@@ -1,47 +1,58 @@
-# VrMiniGamesClient
+# VR MiniGames Client
 
-![Coverage](./badges/vr-mini-games-client/coverage.svg)
-![Coverage](./badges/vr-mini-games-client/coverage-branches.svg)
-![Coverage](./badges/vr-mini-games-client/coverage-functions.svg)
-![Coverage](./badges/vr-mini-games-client/coverage-lines.svg)
-![Coverage](./badges/vr-mini-games-client/coverage-statements.svg)
+Modern **Angular 19 (Standalone + Signals)** arcade client paired with [VRMiniGameServer](https://github.com/vladern/VRMiniGameServer) — featuring **2 real playable minigames** (**Neon Tetris** and **Cyber Pong**), Hexagonal separation of pure TypeScript game engines, live GraphQL leaderboards/rooms, and automatic offline fallback.
 
-## Description
-Platform where you can find various virtual reality games directly from your browser, without installation or downloading.
+## Client–Server Communication Architecture
 
-## Purpose
-Create a portfolio that demonstrates my technical capabilities.
+```mermaid
+flowchart LR
+  subgraph Client["VRMiniGamesClient (Angular 19 + Signals)"]
+    Hub["Arcade Hub & Auth"]
+    TetrisUI["Neon Tetris Canvas UI"]
+    PongUI["Cyber Pong Canvas UI"]
+    TetrisCore["Pure TS Tetris Engine (Vitest)"]
+    PongCore["Pure TS Pong Engine (Vitest)"]
+    Gateway["GraphqlGateway (Online / Local Fallback)"]
 
-## Development techniques that will be used
- ### Architecture
- - [DDD (Clean Architecture)](https://www.youtube.com/watch?v=g5z_8ecIic0&list=PL6PxPH2IZvJre4df2MIIiwJ3zFYffis7i)
- 
- - [Atomic Design](https://atomicdesign.bradfrost.com/chapter-2/)
- 
- - [TDD](https://dev.to/qarunqb/tdd-in-angular-the-basics-of-general-testing-2bfb)
- 
- - [NgRx](https://ngrx.io)
- 
- - [OOP](https://www.typescriptlang.org/docs/)
- 
- - [Functional programming](https://medium.com/@lizfaria/intro-to-es6-and-functional-programming-in-javascript-4bf25b7b8e63)
- 
- ### Angular features
- 
- - [Angular material](https://material.angular.io)
- 
- - [GraphQL](https://apollo-angular.com/docs/)
- 
- - Modules
- 
- - Components
- 
- - Services
- 
- - Directives
- 
- - Guards
- 
- - Routing
- 
- - Lazy loading
+    TetrisUI --> TetrisCore
+    PongUI --> PongCore
+    Hub --> Gateway
+    TetrisUI --> Gateway
+    PongUI --> Gateway
+  end
+
+  subgraph Server["VRMiniGameServer (GraphQL Yoga v5)"]
+    API["POST /graphql · GET /health"]
+    Resolvers["Games · Auth JWT · Leaderboards · Rooms"]
+    API --> Resolvers
+  end
+
+  Gateway -- "GraphQL over HTTPS" --> API
+```
+
+## Playable Minigames
+
+1. **Neon Tetris (`/play/tetris`):**
+   - 10×20 board, 7-bag tetromino randomizer, clockwise rotation with wall kicks, ghost piece projection, soft/hard drop, level progression, keyboard + mobile touch controls, and leaderboard submission.
+2. **Cyber Pong (`/play/pong`):**
+   - **1P vs Adaptive AI** and **2P Local Multiplayer** (`W/S` vs `↑/↓`), paddle angle deflection physics, rally combo counter, first-to-7 match rules, touch controls, and leaderboard submission.
+
+## Local Development
+
+```bash
+# 1. Start the GraphQL server (in VRMiniGameServer)
+npm install
+npm run dev   # http://localhost:3333/graphql
+
+# 2. Start the Angular 19 client (in VRMiniGamesClient)
+npm install
+npm start     # http://localhost:4200
+```
+
+## Verification & Build
+
+```bash
+npm run typecheck # Strict TypeScript check
+npm test          # Vitest unit tests for Tetris & Pong engines
+npm run build     # Production Angular build (dist/vr-mini-games-client/browser)
+```

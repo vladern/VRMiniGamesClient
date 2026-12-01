@@ -1,49 +1,96 @@
-/* stylelint-disable scss/at-mixin-argumentless-call-parentheses */
-/* stylelint-disable scss/dollar-variable-colon-space-after */
-/* stylelint-disable declaration-block-no-redundant-longhand-properties */
-/* stylelint-disable scss/no-global-function-names */
-@import '@angular/material/theming';
-
-// Include the common styles for Angular Material. We include this here so that you only
-// have to load a single css file for Angular Material in your app.
-// Be sure that you only ever include this mixin once!
-
-@include mat-core();
-
-// Define the palettes for your theme using the Material Design palettes available in palette.scss
-// (imported above). For each palette, you can optionally specify a default, lighter, and darker
-// hue. Available color palettes: https://material.io/design/color/
-$app-primary: mat-palette($mat-cyan);
-$app-accent:  mat-palette($mat-orange);
-$app-warn:    mat-palette($mat-red);
-$app-success: mat-palette($mat-light-green);
-
-// Create the theme object (a Sass map containing all of the palettes).
-$app-theme: mat-light-theme($app-primary, $app-accent, $app-warn);
-
-// Include theme styles for core and each component used in your app.
-// Alternatively, you can import and @include the theme mixins for each component
-// that you are using.
-@include angular-material-theme($app-theme);
-
-$primary: map-get($app-theme, primary);
-$accent: map-get($app-theme, accent);
-
 :root {
-  --color-primary: #{mat-color($app-primary)};
-  --color-accent: #{mat-color($app-accent)};
-  --color-warn: #{mat-color($app-warn)};
-  --color-success: #{mat-color($app-success)};
+  --bg-canvas: #090a10;
+  --bg-surface: #121420;
+  --bg-elevated: #1a1d2e;
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --text-primary: #f4f5f9;
+  --text-muted: #98a0b8;
+  --neon-cyan: #00f5d4;
+  --neon-pink: #ff2e97;
+  --neon-amber: #ffb703;
+  --neon-violet: #9b5de5;
+  --radius-md: 12px;
+  --radius-lg: 18px;
 }
 
-html,
-body {
-  position: fixed;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  right: 0;
+* {
+  box-sizing: border-box;
+}
+
+html, body {
   margin: 0;
   padding: 0;
-  height: 100%;
+  min-height: 100%;
+  background: radial-gradient(circle at top center, #14182b 0%, var(--bg-canvas) 62%);
+  color: var(--text-primary);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.mono {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  padding: 0.6rem 1.1rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  transition: transform 0.12s ease, box-shadow 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, var(--neon-cyan), #00c4a7);
+  color: #061214;
+  border-color: transparent;
+}
+
+.btn-primary:hover {
+  box-shadow: 0 0 20px rgba(0, 245, 212, 0.35);
+}
+
+.btn-pink {
+  background: linear-gradient(135deg, var(--neon-pink), #d61f7c);
+  color: #fff;
+  border-color: transparent;
+}
+
+.btn-pink:hover {
+  box-shadow: 0 0 20px rgba(255, 46, 151, 0.35);
+}
+
+.btn-ghost {
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-primary);
+}
+
+.btn-ghost:hover {
+  border-color: rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.card {
+  background: rgba(18, 20, 32, 0.88);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  backdrop-filter: blur(12px);
 }
