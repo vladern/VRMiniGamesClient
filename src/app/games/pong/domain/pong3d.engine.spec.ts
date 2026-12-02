@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest';
+import {
+  OPPONENT_Z,
+  PLAYER_Z,
+  Pong3dEngine,
+  TUNNEL_HALF_H,
+  TUNNEL_HALF_W,
+  WIN_SCORE_3D,
+} from './pong3d.engine';
+
+describe('Pong3dEngine (Stereoscopic Z-Corridor)', () => {
+  it('starts centered in the 3D corridor with valid Z depth bounds', () => {
+    const engine = new Pong3dEngine('ai');
+    const st = engine.getState();
+    expect(st.p1X).toBe(0);
+    expect(st.p1Y).toBe(0);
+    expect(st.ballZ).toBeLessThan(PLAYER_Z);
+    expect(st.ballZ).toBeGreaterThan(OPPONENT_Z);
+    expect(st.trail.length).toBeGreaterThan(0);
+  });
+
+  it('moves P1 paddle along both X and Y axes and clamps to tunnel bounds', () => {
+    const engine = new Pong3dEngine('ai');
+    engine.step(2.0, { p1Left: true, p1Up: true });
+    const st = engine.getState();
+    expect(st.p1X).toBeLessThan(0);
+    expect(st.p1Y).toBeGreaterThan(0);
+    expect(Math.abs(st.p1X)).toBeLessThanOrEqual(TUNNEL_HALF_W);
+    expect(Math.abs(st.p1Y)).toBeLessThanOrEqual(TUNNEL_HALF_H);
+  });
+
+  it('tracks pointer/VR raycast target smoothly on the front paddle plane', () => {
+    const engine = new Pong3dEngine('ai');
+    engine.setPointerTarget(1.2, -0.6);
+    for (let i = 0; i < 20; i++) {
+      engine.step(0.016, {});
+    }
+    const st = engine.getState();
+    expect(st.p1X).toBeCloseTo(1.2, 1);
+    expect(st.p1Y).toBeCloseTo(-0.6, 1);
+  });
+
+  it('deflects incoming ball off P1 front shield along +Z -> -Z and increments rally + emits impact event', () => {
+    const engine = new Pong3dEngine('ai');
+    const st = engine.getState();
+    st.p1X = 0;
+    st.p1Y = 0;
+    st.ballX = 0.1;
+    st.ballY = -0.05;
+    st.ballZ = PLAYER_Z - 0.22;
+    st.ballVx = 0;
+    st.ballVy = 0;
+    st.ballVz = 6.5; // flying toward player at PLAYER_Z (-2.2)
+
+    const events = engine.step(0.05, {});
+    expect(st.ballVz).toBeLessThan(0); // reflected back down the corridor
+    expect(st.rally).toBe(1);
+    expect(events.some((e) => e.type === 'paddle-p1')).toBe(true);
+  });
+
+  it('bounces off corridor side/top walls and emits spatial wall impact event', () => {
+    const engine = new Pong3dEngine('ai');
+    const st = engine.getState();
+    st.ballX = TUNNEL_HALF_W - 0.05;
+    st.ballVx = 4.0;
+    st.ballVz = -5.0;
+
+    const events = engine.step(0.05, {});
+    expect(st.ballVx).toBeLessThan(0);
+    expect(events.some((e) => e.type === 'wall')).toBe(true);
+  });
+
+  it('awards point and declares winner at WIN_SCORE_3D when ball passes opponent plane', () => {
+    const engine = new Pong3dEngine('2p');
+    const st = engine.getState();
+    st.p1Score = WIN_SCORE_3D - 1;
+    st.p2X = TUNNEL_HALF_W - 0.4; // out of the way
+    st.p2Y = TUNNEL_HALF_H - 0.3;
+    st.ballX = -1.2;
+    st.ballY = -0.8;
+    st.ballZ = OPPONENT_Z + 0.05;
+    st.ballVz = -8.0;
+
+    const events = engine.step(0.05, {});
+    expect(st.p1Score).toBe(WIN_SCORE_3D);
+    expect(st.winner).toBe('P1');
+    expect(events.some((e) => e.type === 'score-p1')).toBe(true);
+  });
+});

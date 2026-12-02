@@ -61,5 +61,7 @@ describe('TetrisEngine', () => {
     engine.hardDrop();
     expect(engine.getState().lines).toBe(1);
     expect(engine.getState().score).toBeGreaterThanOrEqual(100);
+    expect(engine.consumeClearedRows()).toEqual([BOARD_ROWS - 1]);
+    expect(engine.consumeClearedRows()).toEqual([]);
   });
 });

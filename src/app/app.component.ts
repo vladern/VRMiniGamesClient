@@ -1,5 +1,6 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { SoundService } from './core/infrastructure/sound.service';
 
 @Component({
   selector: 'vrmg-root',
@@ -16,6 +17,24 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
           <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Hub</a>
           <a routerLink="/play/tetris" routerLinkActive="active">Neon Tetris</a>
           <a routerLink="/play/pong" routerLinkActive="active">Cyber Pong</a>
+          <div class="audio-controls">
+            <button
+              type="button"
+              class="audio-pill mono"
+              [class.on]="sound.musicEnabled()"
+              (click)="sound.toggleMusic()"
+            >
+              {{ sound.musicEnabled() ? '♪ Music ON' : '♪ Music OFF' }}
+            </button>
+            <button
+              type="button"
+              class="audio-pill mono"
+              [class.on]="sound.sfxEnabled()"
+              (click)="sound.toggleSfx()"
+            >
+              {{ sound.sfxEnabled() ? 'SFX ON' : 'SFX OFF' }}
+            </button>
+          </div>
           <a href="https://github.com/vladern/VRMiniGameServer" target="_blank" rel="noopener noreferrer" class="ext mono">
             Server Repo ↗
           </a>
@@ -32,11 +51,17 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
     .brand { display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 700; font-size: 1rem; letter-spacing: 0.04em; }
     .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--neon-cyan); box-shadow: 0 0 12px var(--neon-cyan); }
     .accent { color: var(--neon-cyan); }
-    .nav { display: flex; gap: 1rem; align-items: center; font-size: 0.9rem; }
+    .nav { display: flex; gap: 0.85rem; align-items: center; font-size: 0.9rem; flex-wrap: wrap; }
     .nav a { color: var(--text-muted); transition: color 0.15s ease; }
     .nav a:hover, .nav a.active { color: var(--text-primary); }
     .nav a.active { color: var(--neon-cyan); font-weight: 600; }
+    .audio-controls { display: inline-flex; gap: 0.4rem; align-items: center; }
+    .audio-pill { background: rgba(255, 255, 255, 0.04); color: var(--text-muted); border: 1px solid var(--border-subtle); border-radius: 999px; padding: 0.25rem 0.65rem; font-size: 0.74rem; cursor: pointer; transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease; }
+    .audio-pill.on { color: var(--neon-cyan); border-color: rgba(0, 245, 212, 0.45); background: rgba(0, 245, 212, 0.1); }
+    .audio-pill:hover { border-color: var(--neon-cyan); color: var(--text-primary); }
     .ext { font-size: 0.8rem; color: var(--neon-pink) !important; }
   `],
 })
-export class AppComponent {}
+export class AppComponent {
+  readonly sound = inject(SoundService);
+}

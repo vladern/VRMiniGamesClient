@@ -102,6 +102,7 @@ export function createPiece(type: PieceType): ActivePiece {
 export class TetrisEngine {
   private bag: PieceType[] = [];
   private state: TetrisState;
+  private lastClearedRows: number[] = [];
 
   constructor(initialType?: PieceType, nextType?: PieceType) {
     const first = initialType ?? this.drawFromBag();
@@ -120,6 +121,12 @@ export class TetrisEngine {
 
   getState(): TetrisState {
     return this.state;
+  }
+
+  consumeClearedRows(): number[] {
+    const rows = this.lastClearedRows;
+    this.lastClearedRows = [];
+    return rows;
   }
 
   getDropIntervalMs(): number {
@@ -228,8 +235,20 @@ export class TetrisEngine {
   }
 
   private clearFullRows(): number {
-    const remaining = this.state.board.filter((row) => row.some((cell) => cell === null));
-    const cleared = BOARD_ROWS - remaining.length;
+    const clearedIndices: number[] = [];
+    const remaining: (string | null)[][] = [];
+    for (let r = 0; r < this.state.board.length; r++) {
+      const row = this.state.board[r];
+      if (row.some((cell) => cell === null)) {
+        remaining.push(row);
+      } else {
+        clearedIndices.push(r);
+      }
+    }
+    const cleared = clearedIndices.length;
+    if (cleared > 0) {
+      this.lastClearedRows = clearedIndices;
+    }
     while (remaining.length < BOARD_ROWS) {
       remaining.unshift(Array<string | null>(BOARD_COLS).fill(null));
     }
