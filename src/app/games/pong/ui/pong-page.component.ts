@@ -5,7 +5,7 @@ import {
   ElementRef,
   HostListener,
   OnDestroy,
-   QueryList,
+  QueryList,
   ViewChild,
   ViewChildren,
   inject,
@@ -45,6 +45,7 @@ interface ThreeVector3 {
 }
 
 interface AFrameEntity extends HTMLElement {
+  is?: (state: string) => boolean;
   object3D?: {
     position: ThreeVector3;
     scale: ThreeVector3;
@@ -52,7 +53,8 @@ interface AFrameEntity extends HTMLElement {
   };
   components?: {
     raycaster?: {
-      getIntersection(el: HTMLElement): { point: { x: number; y: number; z: number } } | null;
+      intersections?: unknown[];
+      getIntersection?: (el: HTMLElement) => { point: { x: number; y: number; z: number } } | null;
     };
   };
 }
@@ -67,7 +69,7 @@ interface AFrameEntity extends HTMLElement {
       <div class="game-header">
         <div>
           <a routerLink="/" class="back-link mono">← Back to Arcade Hub</a>
-          <h1>Cyber Pong <span class="vr-tag mono">3D Stereoscopic Tunnel + PC</span></h1>
+          <h1>Cyber Pong <span class="vr-tag mono">3D Stereoscopic Court + 2D Classic</span></h1>
         </div>
         <div class="header-actions">
           <button
@@ -76,7 +78,7 @@ interface AFrameEntity extends HTMLElement {
             [class.btn-ghost]="viewMode() !== 'vr'"
             (click)="setViewMode('vr')"
           >
-            VR 3D Corridor
+            VR 3D Arena
           </button>
           <button
             class="btn"
@@ -112,17 +114,26 @@ interface AFrameEntity extends HTMLElement {
       <div class="scoreboard card">
         <div class="score-side">
           <span class="mono label">
-            {{ viewMode() === 'vr' ? 'PLAYER 1 SHIELD (MOUSE / VR LASER / WASD)' : 'PLAYER 1 (W / S)' }}
+            {{ viewMode() === 'vr' ? 'YOU · FRONT CYAN PADDLE (MOUSE / WASD)' : 'PLAYER 1 · LEFT PADDLE (MOUSE / W-S)' }}
           </span>
           <strong class="mono score cyan">{{ p1Score() }}</strong>
         </div>
         <div class="rally-box">
           <span class="mono label">RALLY · FIRST TO {{ winScore }}</span>
           <strong class="mono rally">{{ rally() }} (Best: {{ bestRally() }})</strong>
+          <span class="status-pill mono" [class.incoming]="approaching() && viewMode() === 'vr'">
+            @if (paused()) {
+              PAUSED
+            } @else if (viewMode() === 'vr') {
+              {{ approaching() ? (lockedOn() ? 'SHIELD LOCKED ON ✓' : 'INCOMING BALL →') : 'BALL FLYING TO AI ↑' }}
+            } @else {
+              2D ARCADE ACTIVE
+            }
+          </span>
         </div>
         <div class="score-side right">
           <span class="mono label">
-            {{ mode() === 'ai' ? 'DEEP CORRIDOR AI' : 'PLAYER 2 (ARROWS)' }}
+            {{ mode() === 'ai' ? 'OPPONENT · CYBER AI (PINK)' : 'PLAYER 2 · PINK PADDLE (ARROWS)' }}
           </span>
           <strong class="mono score pink">{{ p2Score() }}</strong>
         </div>
@@ -137,142 +148,167 @@ interface AFrameEntity extends HTMLElement {
             (pointerleave)="onStagePointerLeave()"
           >
             <a-scene
+              #vrScene
               embedded
               renderer="antialias: true; colorManagement: true"
               vr-mode-ui="enabled: true"
-              background="color: #040610"
+              background="color: #050816"
             >
-              <a-sky color="#040610"></a-sky>
-              <a-light type="ambient" color="#b8c6ff" intensity="0.62"></a-light>
-              <a-light type="directional" color="#6f86ff" intensity="0.45" position="0 5 2"></a-light>
+              <a-sky color="#050816"></a-sky>
+              <a-light type="ambient" color="#d0dcff" intensity="0.78"></a-light>
+              <a-light type="directional" color="#8fa8ff" intensity="0.55" position="0 5 3"></a-light>
 
-              <!-- Ambient Stereoscopic Parallax Environment (multi-depth cyber structures) -->
-              <a-entity position="0 1.6 0">
-                <a-octahedron
-                  radius="0.45"
-                  position="-4.3 1.3 -6.4"
-                  material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.5; wireframe: true"
-                  [attr.animation]="reducedMotion() ? null : 'property: rotation; to: 360 360 0; loop: true; dur: 16000; easing: linear'"
-                ></a-octahedron>
-                <a-octahedron
-                  radius="0.55"
-                  position="4.4 1.2 -8.8"
-                  material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 0.5; wireframe: true"
-                  [attr.animation]="reducedMotion() ? null : 'property: rotation; to: 0 360 360; loop: true; dur: 19000; easing: linear'"
-                ></a-octahedron>
-                <a-torus
-                  radius="6.4"
-                  radius-tubular="0.03"
-                  position="0 0 -13.2"
-                  material="color: #9b5de5; emissive: #9b5de5; emissiveIntensity: 0.65; opacity: 0.55; transparent: true"
-                  [attr.animation]="reducedMotion() ? null : 'property: rotation; to: 0 0 360; loop: true; dur: 28000; easing: linear'"
-                ></a-torus>
-              </a-entity>
+              <!-- Ambient Stereoscopic Cyber Horizon Grid + Polyhedra Outside the Court -->
+              <a-plane
+                position="0 0.28 -6.5"
+                rotation="-90 0 0"
+                width="26"
+                height="22"
+                segments-width="20"
+                segments-height="16"
+                material="color: #00f5d4; wireframe: true; opacity: 0.14; transparent: true"
+              ></a-plane>
+              <a-octahedron
+                radius="0.38"
+                position="-3.1 2.25 -5.8"
+                material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.55; wireframe: true"
+                [attr.animation]="reducedMotion() ? null : 'property: rotation; to: 360 360 0; loop: true; dur: 16000; easing: linear'"
+              ></a-octahedron>
+              <a-octahedron
+                radius="0.4"
+                position="3.1 2.25 -7.2"
+                material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 0.55; wireframe: true"
+                [attr.animation]="reducedMotion() ? null : 'property: rotation; to: 0 360 360; loop: true; dur: 19000; easing: linear'"
+              ></a-octahedron>
 
-              <!-- True Stereoscopic 3D Corridor Root (Centered at Eye Height Y = 1.6m) -->
-              <a-entity position="0 1.6 0">
-                <!-- Recessed Wireframe Tunnel Walls for Strong Linear Perspective -->
+              <!-- 3D Stereoscopic Cyber Court Centered at Eye Level (Y = 1.55m, Z = -2.2m to -10.2m) -->
+              <a-entity position="0 1.55 0">
+                <!-- SOLID TWO-TONE CYBER COURT FLOOR (Instant human spatial grounding!) -->
+                <!-- Player Half Floor (Z = -2.2 to -6.2, Cyan-tinted dark court) -->
                 <a-plane
-                  position="0 -1.4 -7.2"
+                  position="0 -1.25 -4.2"
                   rotation="-90 0 0"
-                  width="4.6"
-                  height="10.0"
-                  segments-width="6"
-                  segments-height="10"
-                  material="color: #00f5d4; wireframe: true; opacity: 0.22; transparent: true"
+                  width="4.2"
+                  height="4.0"
+                  material="color: #071929; emissive: #00f5d4; emissiveIntensity: 0.08; opacity: 0.95"
                 ></a-plane>
+                <!-- Opponent Half Floor (Z = -6.2 to -10.2, Pink-tinted dark court) -->
                 <a-plane
-                  position="0 1.4 -7.2"
-                  rotation="90 0 0"
-                  width="4.6"
-                  height="10.0"
-                  segments-width="6"
-                  segments-height="10"
-                  material="color: #9b5de5; wireframe: true; opacity: 0.18; transparent: true"
+                  position="0 -1.25 -8.2"
+                  rotation="-90 0 0"
+                  width="4.2"
+                  height="4.0"
+                  material="color: #1c0824; emissive: #ff2e97; emissiveIntensity: 0.08; opacity: 0.95"
                 ></a-plane>
-                <a-plane
-                  position="-2.3 0 -7.2"
-                  rotation="0 90 0"
-                  width="10.0"
-                  height="2.8"
-                  segments-width="10"
-                  segments-height="4"
-                  material="color: #00f5d4; wireframe: true; opacity: 0.16; transparent: true"
-                ></a-plane>
-                <a-plane
-                  position="2.3 0 -7.2"
-                  rotation="0 -90 0"
-                  width="10.0"
-                  height="2.8"
-                  segments-width="10"
-                  segments-height="4"
-                  material="color: #ff2e97; wireframe: true; opacity: 0.16; transparent: true"
-                ></a-plane>
+                <!-- Center Longitudinal Court Service Line on Floor -->
+                <a-box width="0.03" height="0.01" depth="8.0" position="0 -1.24 -6.2" material="color: #ffffff; opacity: 0.25; transparent: true"></a-box>
 
-                <!-- 4 Longitudinal Corner Laser Rails (-2.2m to -12.2m) -->
-                <a-box width="0.04" height="0.04" depth="10.0" position="-2.3 1.4 -7.2" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.75"></a-box>
-                <a-box width="0.04" height="0.04" depth="10.0" position="2.3 1.4 -7.2" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.75"></a-box>
-                <a-box width="0.04" height="0.04" depth="10.0" position="-2.3 -1.4 -7.2" material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 0.75"></a-box>
-                <a-box width="0.04" height="0.04" depth="10.0" position="2.3 -1.4 -7.2" material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 0.75"></a-box>
+                <!-- Subtle Translucent Side Glass Bumpers -->
+                <a-plane position="-2.1 0 -6.2" rotation="0 90 0" width="8.0" height="2.5" segments-width="8" segments-height="3" material="color: #00f5d4; wireframe: true; opacity: 0.13; transparent: true"></a-plane>
+                <a-plane position="2.1 0 -6.2" rotation="0 -90 0" width="8.0" height="2.5" segments-width="8" segments-height="3" material="color: #ff2e97; wireframe: true; opacity: 0.13; transparent: true"></a-plane>
 
-                <!-- Fixed Depth Marker Gates every 2 meters so Z-distance is effortless to read -->
-                @for (gate of depthGates; track gate.z) {
-                  <a-entity [attr.position]="'0 0 ' + gate.z">
-                    <a-box width="4.64" height="0.035" depth="0.035" position="0 1.4 0" [attr.material]="'color: ' + gate.color + '; emissive: ' + gate.color + '; emissiveIntensity: 0.55; opacity: 0.72; transparent: true'"></a-box>
-                    <a-box width="4.64" height="0.035" depth="0.035" position="0 -1.4 0" [attr.material]="'color: ' + gate.color + '; emissive: ' + gate.color + '; emissiveIntensity: 0.55; opacity: 0.72; transparent: true'"></a-box>
-                    <a-box width="0.035" height="2.84" depth="0.035" position="-2.3 0 0" [attr.material]="'color: ' + gate.color + '; emissive: ' + gate.color + '; emissiveIntensity: 0.55; opacity: 0.72; transparent: true'"></a-box>
-                    <a-box width="0.035" height="2.84" depth="0.035" position="2.3 0 0" [attr.material]="'color: ' + gate.color + '; emissive: ' + gate.color + '; emissiveIntensity: 0.55; opacity: 0.72; transparent: true'"></a-box>
-                  </a-entity>
-                }
+                <!-- 4 Glowing Corner Rails Defining the 3D Arena Bounds -->
+                <a-box width="0.045" height="0.045" depth="8.0" position="-2.1 1.25 -6.2" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.7"></a-box>
+                <a-box width="0.045" height="0.045" depth="8.0" position="2.1 1.25 -6.2" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.7"></a-box>
+                <a-box width="0.055" height="0.055" depth="8.0" position="-2.1 -1.25 -6.2" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.9"></a-box>
+                <a-box width="0.055" height="0.055" depth="8.0" position="2.1 -1.25 -6.2" material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 0.9"></a-box>
 
-                <!-- Dynamic Z-Tracking Slice Frame (slides along Z with the ball for unmistakable depth perception!) -->
-                <a-entity #vrDepthFrame position="0 0 -7.2">
-                  <a-box width="4.58" height="0.055" depth="0.055" position="0 1.39 0" [attr.material]="'color: ' + trackerColor() + '; emissive: ' + trackerColor() + '; emissiveIntensity: 0.95'"></a-box>
-                  <a-box width="4.58" height="0.055" depth="0.055" position="0 -1.39 0" [attr.material]="'color: ' + trackerColor() + '; emissive: ' + trackerColor() + '; emissiveIntensity: 0.95'"></a-box>
-                  <a-box width="0.055" height="2.78" depth="0.055" position="-2.29 0 0" [attr.material]="'color: ' + trackerColor() + '; emissive: ' + trackerColor() + '; emissiveIntensity: 0.95'"></a-box>
-                  <a-box width="0.055" height="2.78" depth="0.055" position="2.29 0 0" [attr.material]="'color: ' + trackerColor() + '; emissive: ' + trackerColor() + '; emissiveIntensity: 0.95'"></a-box>
+                <!-- Center Court Net Laser Line & Arch at Z = -6.2m -->
+                <a-entity position="0 0 -6.2">
+                  <a-box width="4.2" height="0.05" depth="0.05" position="0 -1.23 0" material="color: #ffffff; emissive: #9b5de5; emissiveIntensity: 0.95"></a-box>
+                  <a-box width="4.24" height="0.03" depth="0.03" position="0 1.25 0" material="color: #9b5de5; emissive: #9b5de5; emissiveIntensity: 0.55; opacity: 0.6; transparent: true"></a-box>
+                  <a-box width="0.03" height="2.5" depth="0.03" position="-2.1 0 0" material="color: #9b5de5; emissive: #9b5de5; emissiveIntensity: 0.65"></a-box>
+                  <a-box width="0.03" height="2.5" depth="0.03" position="2.1 0 0" material="color: #9b5de5; emissive: #9b5de5; emissiveIntensity: 0.65"></a-box>
                 </a-entity>
 
-                <!-- Predicted Landing Reticle on Player Front Plane (visible when ball approaches) -->
-                <a-entity #vrReticle position="0 0 -2.2">
+                <!-- Front Goal Frame (YOUR GOAL LINE at Z = -2.2m) & Far Goal Frame (AI GOAL LINE at Z = -10.2m) -->
+                <a-entity [attr.position]="'0 0 ' + playerZ">
+                  <a-box width="4.26" height="0.035" depth="0.035" position="0 1.25 0" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.55; opacity: 0.55; transparent: true"></a-box>
+                  <a-box width="4.26" height="0.045" depth="0.045" position="0 -1.25 0" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.85"></a-box>
+                </a-entity>
+                <a-entity [attr.position]="'0 0 ' + opponentZ">
+                  <a-box width="4.26" height="0.045" depth="0.045" position="0 1.25 0" material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 0.85"></a-box>
+                  <a-box width="4.26" height="0.045" depth="0.045" position="0 -1.25 0" material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 0.85"></a-box>
+                  <a-box width="0.045" height="2.54" depth="0.045" position="-2.1 0 0" material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 0.85"></a-box>
+                  <a-box width="0.045" height="2.54" depth="0.045" position="2.1 0 0" material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 0.85"></a-box>
+                </a-entity>
+
+                <!-- Floating Overhead 3D Arcade Scoreboard Arch (Always Centered Inside View) -->
+                <a-entity position="0 1.02 -10.15">
+                  <a-plane width="2.9" height="0.48" material="color: #070b1a; opacity: 0.88; transparent: true"></a-plane>
+                  <a-box width="2.94" height="0.03" depth="0.03" position="0 0.24 0.01" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.85"></a-box>
+                  <a-text
+                    [attr.value]="'YOU  ' + p1Score() + '   -   ' + p2Score() + (mode() === 'ai' ? '  AI' : '  P2')"
+                    align="center"
+                    color="#ffffff"
+                    width="4.6"
+                    position="0 0.05 0.02"
+                  ></a-text>
+                  <a-text
+                    [attr.value]="'RALLY ' + rally()"
+                    align="center"
+                    color="#ffb703"
+                    width="2.7"
+                    position="0 -0.14 0.02"
+                  ></a-text>
+                </a-entity>
+
+                <!-- Dynamic Z-Tracking Floor & Wall Laser Slice (Follows ball.z so depth is 100% unmistakable!) -->
+                <a-entity #vrDepthFrame position="0 0 -6.2">
+                  <a-box width="4.18" height="0.04" depth="0.06" position="0 -1.23 0" [attr.material]="'color: ' + trackerColor() + '; emissive: ' + trackerColor() + '; emissiveIntensity: 1.0'"></a-box>
+                  <a-box width="0.045" height="2.48" depth="0.05" position="-2.09 0 0" [attr.material]="'color: ' + trackerColor() + '; emissive: ' + trackerColor() + '; emissiveIntensity: 0.9'"></a-box>
+                  <a-box width="0.045" height="2.48" depth="0.05" position="2.09 0 0" [attr.material]="'color: ' + trackerColor() + '; emissive: ' + trackerColor() + '; emissiveIntensity: 0.9'"></a-box>
+                </a-entity>
+
+                <!-- Real-Time Ball Ground Shadow Disc on the Floor -->
+                <a-entity #vrBallShadow position="0 -1.23 -6.2">
                   <a-ring
-                    radius-inner="0.17"
-                    radius-outer="0.23"
-                    material="color: #ffb703; emissive: #ffb703; emissiveIntensity: 0.9; opacity: 0.82; transparent: true; side: double"
-                  ></a-ring>
-                  <a-ring
-                    radius-inner="0.03"
-                    radius-outer="0.06"
-                    material="color: #ffffff; emissive: #ffb703; emissiveIntensity: 0.9; side: double"
+                    rotation="-90 0 0"
+                    radius-inner="0.06"
+                    radius-outer="0.24"
+                    material="color: #ffb703; emissive: #ffb703; emissiveIntensity: 0.95; opacity: 0.75; transparent: true; side: double"
                   ></a-ring>
                 </a-entity>
 
-                <!-- Far Opponent / AI Energy Paddle at Z = -12.2 -->
+                <!-- Incoming Ball Crosshair Marker (Only shown when ball is flying toward YOU!) -->
+                <a-entity #vrReticle position="0 0 -2.2" visible="false">
+                  <a-ring
+                    radius-inner="0.11"
+                    radius-outer="0.15"
+                    material="color: #ffb703; emissive: #ffb703; emissiveIntensity: 1.0; opacity: 0.9; transparent: true; side: double"
+                  ></a-ring>
+                  <a-box width="0.36" height="0.02" depth="0.01" material="color: #ffb703; emissive: #ffb703; emissiveIntensity: 1.0"></a-box>
+                  <a-box width="0.02" height="0.36" depth="0.01" material="color: #ffb703; emissive: #ffb703; emissiveIntensity: 1.0"></a-box>
+                </a-entity>
+
+                <!-- Far Opponent / AI Holographic Magenta Racket at Z = -10.2m -->
                 <a-entity #vrP2 [attr.position]="'0 0 ' + opponentZ">
                   <a-box
                     [attr.width]="paddle3dW"
                     [attr.height]="paddle3dH"
-                    depth="0.08"
-                    material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 0.65; opacity: 0.55; transparent: true"
+                    depth="0.1"
+                    material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 0.78; opacity: 0.72; transparent: true"
                   ></a-box>
-                  <a-box [attr.width]="paddle3dW + 0.04" height="0.05" depth="0.1" [attr.position]="'0 ' + (paddle3dH / 2) + ' 0'" material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 1"></a-box>
-                  <a-box [attr.width]="paddle3dW + 0.04" height="0.05" depth="0.1" [attr.position]="'0 ' + (-paddle3dH / 2) + ' 0'" material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 1"></a-box>
-                  <a-ring radius-inner="0.08" radius-outer="0.13" position="0 0 0.06" material="color: #ffffff; emissive: #ff2e97; emissiveIntensity: 0.95; side: double"></a-ring>
+                  <a-box [attr.width]="paddle3dW + 0.06" height="0.06" depth="0.12" [attr.position]="'0 ' + (paddle3dH / 2) + ' 0'" material="color: #ffffff; emissive: #ff2e97; emissiveIntensity: 1"></a-box>
+                  <a-box [attr.width]="paddle3dW + 0.06" height="0.06" depth="0.12" [attr.position]="'0 ' + (-paddle3dH / 2) + ' 0'" material="color: #ffffff; emissive: #ff2e97; emissiveIntensity: 1"></a-box>
                 </a-entity>
 
-                <!-- Foreground Player 1 Translucent Energy Shield at Z = -2.2 (see-through!) -->
+                <!-- Foreground Player 1 See-Through Cyan Energy Racket at Z = -2.2m -->
                 <a-entity #vrP1 [attr.position]="'0 0 ' + playerZ">
+                  <!-- Frosted glass core lights up bright emerald when aligned with incoming ball! -->
                   <a-box
                     [attr.width]="paddle3dW"
                     [attr.height]="paddle3dH"
                     depth="0.03"
-                    material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.35; opacity: 0.16; transparent: true"
+                    [attr.material]="'color: ' + (lockedOn() ? '#06d6a0' : '#00f5d4') + '; emissive: ' + (lockedOn() ? '#06d6a0' : '#00f5d4') + '; emissiveIntensity: ' + (lockedOn() ? '0.65' : '0.3') + '; opacity: ' + (lockedOn() ? '0.32' : '0.16') + '; transparent: true'"
                   ></a-box>
-                  <a-box [attr.width]="paddle3dW + 0.04" height="0.038" depth="0.05" [attr.position]="'0 ' + (paddle3dH / 2) + ' 0'" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.95"></a-box>
-                  <a-box [attr.width]="paddle3dW + 0.04" height="0.038" depth="0.05" [attr.position]="'0 ' + (-paddle3dH / 2) + ' 0'" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.95"></a-box>
-                  <a-box width="0.038" [attr.height]="paddle3dH + 0.04" depth="0.05" [attr.position]="(-paddle3dW / 2) + ' 0 0'" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.95"></a-box>
-                  <a-box width="0.038" [attr.height]="paddle3dH + 0.04" depth="0.05" [attr.position]="(paddle3dW / 2) + ' 0 0'" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.95"></a-box>
-                  <a-ring radius-inner="0.045" radius-outer="0.075" position="0 0 0.02" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.95; side: double"></a-ring>
+                  <!-- Beveled Outer Neon Bumper Bars -->
+                  <a-box [attr.width]="paddle3dW + 0.05" height="0.045" depth="0.06" [attr.position]="'0 ' + (paddle3dH / 2) + ' 0'" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 1"></a-box>
+                  <a-box [attr.width]="paddle3dW + 0.05" height="0.045" depth="0.06" [attr.position]="'0 ' + (-paddle3dH / 2) + ' 0'" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 1"></a-box>
+                  <a-box width="0.045" [attr.height]="paddle3dH + 0.05" depth="0.06" [attr.position]="(-paddle3dW / 2) + ' 0 0'" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 1"></a-box>
+                  <a-box width="0.045" [attr.height]="paddle3dH + 0.05" depth="0.06" [attr.position]="(paddle3dW / 2) + ' 0 0'" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 1"></a-box>
+                  <!-- Subtle Corner Grip Accents (distinct from crosshair!) -->
+                  <a-box width="0.14" height="0.02" depth="0.07" position="0 0 0.01" material="color: #ffffff; emissive: #00f5d4; emissiveIntensity: 0.9"></a-box>
                 </a-entity>
 
                 <!-- 6-Sphere Stereoscopic 3D Comet Trail -->
@@ -280,30 +316,30 @@ interface AFrameEntity extends HTMLElement {
                   <a-sphere
                     #vrTrail
                     [attr.radius]="item.radius"
-                    position="0 0 -7.2"
-                    [attr.material]="'color: #00f5d4; emissive: #ffb703; emissiveIntensity: 0.75; opacity: ' + item.opacity + '; transparent: true'"
+                    position="0 0.1 -6.2"
+                    [attr.material]="'color: #00f5d4; emissive: #ffb703; emissiveIntensity: 0.85; opacity: ' + item.opacity + '; transparent: true'"
                   ></a-sphere>
                 }
 
-                <!-- Energy Plasma Ball + Dynamic Corridor Point Light -->
-                <a-entity #vrBall position="0 0 -7.2">
+                <!-- Bright Plasma Energy Ball + Dynamic Point Light -->
+                <a-entity #vrBall position="0 0.1 -6.2">
                   <a-sphere
-                    radius="0.15"
+                    radius="0.18"
                     material="color: #ffffff; emissive: #ffb703; emissiveIntensity: 1.0"
                   ></a-sphere>
                   <a-sphere
-                    radius="0.22"
-                    material="color: #ffb703; emissive: #ff2e97; emissiveIntensity: 0.65; opacity: 0.32; transparent: true"
+                    radius="0.26"
+                    material="color: #ffb703; emissive: #ff2e97; emissiveIntensity: 0.75; opacity: 0.36; transparent: true"
                   ></a-sphere>
-                  <a-light type="point" color="#ffb703" intensity="1.5" distance="5.5"></a-light>
+                  <a-light type="point" color="#ffb703" intensity="1.6" distance="5.5"></a-light>
                 </a-entity>
 
-                <!-- 3D Expanding Impact Shockwave Ring (Paddle Bounce / Wall Ricochet) -->
+                <!-- 3D Expanding Impact Shockwave Ring -->
                 <a-entity #vrShockwave position="0 0 -5" visible="false">
                   <a-ring
-                    radius-inner="0.18"
-                    radius-outer="0.28"
-                    [attr.material]="'color: ' + shockwaveColor() + '; emissive: ' + shockwaveColor() + '; emissiveIntensity: 1.0; opacity: 0.85; transparent: true; side: double'"
+                    radius-inner="0.2"
+                    radius-outer="0.32"
+                    [attr.material]="'color: ' + shockwaveColor() + '; emissive: ' + shockwaveColor() + '; emissiveIntensity: 1.0; opacity: 0.88; transparent: true; side: double'"
                   ></a-ring>
                 </a-entity>
 
@@ -312,39 +348,41 @@ interface AFrameEntity extends HTMLElement {
                   #vrHitPlane
                   class="vr-hit-plane"
                   [attr.position]="'0 0 ' + playerZ"
-                  width="5.2"
-                  height="3.4"
+                  width="5.0"
+                  height="3.2"
                   material="opacity: 0.001; transparent: true; side: double"
                 ></a-plane>
-
-                <!-- Angled Diegetic 3D Hologram HUD Panels (Visible inside VR Headset) -->
-                <a-entity position="-2.85 0.35 -3.6" rotation="0 28 0">
-                  <a-plane width="1.25" height="0.85" material="color: #091024; opacity: 0.78; transparent: true"></a-plane>
-                  <a-text value="YOU (SHIELD)" align="center" color="#00f5d4" width="2.4" position="0 0.24 0.02"></a-text>
-                  <a-text [attr.value]="'' + p1Score()" align="center" color="#ffffff" width="5.2" position="0 -0.08 0.02"></a-text>
-                </a-entity>
-
-                <a-entity position="2.85 0.35 -3.6" rotation="0 -28 0">
-                  <a-plane width="1.25" height="0.85" material="color: #1a0920; opacity: 0.78; transparent: true"></a-plane>
-                  <a-text [attr.value]="mode() === 'ai' ? 'CORRIDOR AI' : 'PLAYER 2'" align="center" color="#ff2e97" width="2.4" position="0 0.24 0.02"></a-text>
-                  <a-text [attr.value]="'' + p2Score()" align="center" color="#ffffff" width="5.2" position="0 -0.08 0.02"></a-text>
-                  <a-text [attr.value]="'RALLY ' + rally()" align="center" color="#ffb703" width="2.3" position="0 -0.32 0.02"></a-text>
-                </a-entity>
               </a-entity>
 
-              <!-- VR Camera + Left/Right WebXR Laser Controllers -->
-              <a-entity position="0 1.6 0.25">
-                <a-camera look-controls="enabled: true" wasd-controls="enabled: false"></a-camera>
+              <!-- Immersive Frustum-Matched Camera Rig (Fills viewport & aligns 1:1 with mouse cursor!) -->
+              <a-entity position="0 -0.05 0.15">
+                <a-camera
+                  fov="62"
+                  position="0 1.6 0"
+                  look-controls="mouseEnabled: false; touchEnabled: false"
+                  wasd-controls="enabled: false"
+                ></a-camera>
                 <a-entity #vrLaserLeft laser-controls="hand: left" raycaster="objects: .vr-hit-plane"></a-entity>
                 <a-entity #vrLaserRight laser-controls="hand: right" raycaster="objects: .vr-hit-plane"></a-entity>
               </a-entity>
             </a-scene>
             <p class="vr-tip mono">
-              Move Mouse / Touch across viewport, use W/A/S/D or Arrows, or aim VR Laser Controllers to steer your translucent front shield! Amber ring = landing spot.
+              Simply move your mouse/finger over the 3D court (or use WASD / Arrow keys / VR Controllers) to steer your cyan front racket and return the ball across the net!
             </p>
           </div>
         } @else {
-          <canvas #courtCanvas [width]="width" [height]="height" class="court-canvas"></canvas>
+          <div class="classic-stage">
+            <canvas
+              #courtCanvas
+              [width]="width"
+              [height]="height"
+              class="court-canvas"
+              (pointermove)="on2dPointerMove($event)"
+            ></canvas>
+            <p class="vr-tip mono">
+              2D Classic Controls: Move mouse over court or press W / S (Player 1) · Up / Down Arrows (Player 2 in 2P Local) · Space to Pause
+            </p>
+          </div>
         }
 
         @if (winner()) {
@@ -370,9 +408,10 @@ interface AFrameEntity extends HTMLElement {
 
       <div class="bottom-grid">
         <div class="card panel">
-          <span class="mono label">TOUCH / SHIELD D-PAD (P1 X & Y)</span>
+          <span class="mono label">TOUCH / RACKET D-PAD (P1)</span>
           <div class="touch-dpad">
             <button
+              type="button"
               class="btn btn-ghost"
               (pointerdown)="setTouchKey('p1Left', true)"
               (pointerup)="setTouchKey('p1Left', false)"
@@ -381,6 +420,7 @@ interface AFrameEntity extends HTMLElement {
               ◀ Left
             </button>
             <button
+              type="button"
               class="btn btn-ghost"
               (pointerdown)="setTouchKey('p1Up', true)"
               (pointerup)="setTouchKey('p1Up', false)"
@@ -389,6 +429,7 @@ interface AFrameEntity extends HTMLElement {
               ▲ Up
             </button>
             <button
+              type="button"
               class="btn btn-ghost"
               (pointerdown)="setTouchKey('p1Down', true)"
               (pointerup)="setTouchKey('p1Down', false)"
@@ -397,6 +438,7 @@ interface AFrameEntity extends HTMLElement {
               ▼ Down
             </button>
             <button
+              type="button"
               class="btn btn-ghost"
               (pointerdown)="setTouchKey('p1Right', true)"
               (pointerup)="setTouchKey('p1Right', false)"
@@ -422,25 +464,28 @@ interface AFrameEntity extends HTMLElement {
     </div>
   `,
   styles: [`
-    .game-shell { max-width: 1040px; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; }
-    .game-header { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap; }
-    .back-link { font-size: 0.8rem; color: var(--neon-pink); display: inline-block; margin-bottom: 0.35rem; }
-    h1 { margin: 0; font-size: 1.75rem; display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap; }
+    .game-shell { max-width: 1040px; margin: 0 auto; padding: 1.25rem 1.25rem 3rem; }
+    .game-header { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; margin-bottom: 0.85rem; flex-wrap: wrap; }
+    .back-link { font-size: 0.8rem; color: var(--neon-pink); display: inline-block; margin-bottom: 0.3rem; }
+    h1 { margin: 0; font-size: 1.7rem; display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap; }
     .vr-tag { font-size: 0.72rem; padding: 0.25rem 0.55rem; border-radius: 6px; background: rgba(255, 46, 151, 0.14); color: var(--neon-pink); border: 1px solid rgba(255, 46, 151, 0.35); }
     .header-actions { display: flex; gap: 0.45rem; flex-wrap: wrap; }
-    .scoreboard { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0.9rem 1.25rem; margin-bottom: 1rem; gap: 1rem; }
+    .scoreboard { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0.75rem 1.25rem; margin-bottom: 0.85rem; gap: 1rem; }
     .score-side.right { text-align: right; }
-    .rally-box { text-align: center; }
-    .label { font-size: 0.72rem; color: var(--text-muted); letter-spacing: 0.08em; display: block; }
-    .score { font-size: 2rem; }
-    .rally { font-size: 0.95rem; color: var(--neon-amber); }
+    .rally-box { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 0.18rem; }
+    .label { font-size: 0.7rem; color: var(--text-muted); letter-spacing: 0.07em; display: block; }
+    .score { font-size: 1.95rem; line-height: 1.1; }
+    .rally { font-size: 0.92rem; color: var(--neon-amber); }
+    .status-pill { font-size: 0.68rem; padding: 0.15rem 0.55rem; border-radius: 999px; background: rgba(255, 255, 255, 0.06); color: var(--text-muted); border: 1px solid var(--border-subtle); }
+    .status-pill.incoming { color: var(--neon-cyan); border-color: rgba(0, 245, 212, 0.45); background: rgba(0, 245, 212, 0.12); }
     .cyan { color: var(--neon-cyan); }
     .pink { color: var(--neon-pink); }
-    .court-card { position: relative; padding: 1rem; display: flex; justify-content: center; margin-bottom: 1rem; }
-    .vr-stage { width: 100%; display: flex; flex-direction: column; gap: 0.55rem; cursor: crosshair; }
-    a-scene { width: 100%; height: 500px; display: block; border-radius: 12px; overflow: hidden; border: 1px solid rgba(0, 245, 212, 0.32); box-shadow: 0 0 36px rgba(0, 245, 212, 0.1); }
+    .court-card { position: relative; padding: 0.9rem; display: flex; justify-content: center; margin-bottom: 0.9rem; }
+    .vr-stage, .classic-stage { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 0.5rem; }
+    .vr-stage { cursor: crosshair; }
+    a-scene { width: 100%; height: 480px; display: block; border-radius: 12px; overflow: hidden; border: 1px solid rgba(0, 245, 212, 0.32); box-shadow: 0 0 36px rgba(0, 245, 212, 0.1); }
     .vr-tip { margin: 0; font-size: 0.75rem; color: var(--text-muted); text-align: center; }
-    .court-canvas { width: 100%; max-width: 720px; height: auto; background: #060811; border-radius: 10px; border: 1px solid rgba(255, 46, 151, 0.3); box-shadow: 0 0 32px rgba(255, 46, 151, 0.1); }
+    .court-canvas { width: 100%; max-width: 720px; height: auto; display: block; background: #060811; border-radius: 10px; border: 1px solid rgba(255, 46, 151, 0.35); box-shadow: 0 0 32px rgba(255, 46, 151, 0.12); cursor: ns-resize; }
     .overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(6, 8, 17, 0.84); border-radius: var(--radius-lg); padding: 1rem; z-index: 10; }
     .overlay-box { text-align: center; padding: 1.5rem; max-width: 320px; width: 100%; }
     .eyebrow { font-size: 0.72rem; color: var(--neon-cyan); letter-spacing: 0.12em; margin: 0 0 0.4rem; }
@@ -448,19 +493,21 @@ interface AFrameEntity extends HTMLElement {
     .overlay-actions { display: flex; flex-direction: column; gap: 0.6rem; }
     .bottom-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
     @media (max-width: 680px) { .bottom-grid { grid-template-columns: 1fr; } }
-    .panel { padding: 1rem 1.2rem; }
-    .touch-dpad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; margin-top: 0.7rem; }
+    .panel { padding: 0.9rem 1.15rem; }
+    .touch-dpad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; margin-top: 0.6rem; }
     @media (max-width: 520px) { .touch-dpad { grid-template-columns: repeat(2, 1fr); } }
-    .mini-board { margin: 0.65rem 0 0; padding-left: 1.25rem; display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.88rem; }
+    .mini-board { margin: 0.6rem 0 0; padding-left: 1.25rem; display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.88rem; }
     .mini-board li { display: flex; justify-content: space-between; }
   `],
 })
 export class PongPageComponent implements AfterViewInit, OnDestroy {
   @ViewChild('courtCanvas') courtCanvas?: ElementRef<HTMLCanvasElement>;
   @ViewChild('vrStage') vrStage?: ElementRef<HTMLDivElement>;
+  @ViewChild('vrScene') vrScene?: ElementRef<AFrameEntity>;
   @ViewChild('vrP1') vrP1?: ElementRef<AFrameEntity>;
   @ViewChild('vrP2') vrP2?: ElementRef<AFrameEntity>;
   @ViewChild('vrBall') vrBall?: ElementRef<AFrameEntity>;
+  @ViewChild('vrBallShadow') vrBallShadow?: ElementRef<AFrameEntity>;
   @ViewChild('vrDepthFrame') vrDepthFrame?: ElementRef<AFrameEntity>;
   @ViewChild('vrReticle') vrReticle?: ElementRef<AFrameEntity>;
   @ViewChild('vrShockwave') vrShockwave?: ElementRef<AFrameEntity>;
@@ -477,6 +524,7 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
   private lastFrame = 0;
   private shockwaveUntil = 0;
   private shockwaveStart = 0;
+  private trail2d: { x: number; y: number }[] = [];
 
   private prev2dRally = 0;
   private prev2dP1 = 0;
@@ -490,22 +538,13 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
   readonly paddle3dW = PADDLE_3D_W;
   readonly paddle3dH = PADDLE_3D_H;
 
-  readonly depthGates = [
-    { z: -2.2, color: '#00f5d4' },
-    { z: -4.2, color: '#9b5de5' },
-    { z: -6.2, color: '#00f5d4' },
-    { z: -8.2, color: '#9b5de5' },
-    { z: -10.2, color: '#00f5d4' },
-    { z: -12.2, color: '#ff2e97' },
-  ];
-
   readonly trailSpecs = [
-    { idx: 0, radius: 0.115, opacity: 0.5 },
-    { idx: 1, radius: 0.095, opacity: 0.38 },
-    { idx: 2, radius: 0.08, opacity: 0.28 },
-    { idx: 3, radius: 0.065, opacity: 0.2 },
-    { idx: 4, radius: 0.05, opacity: 0.14 },
-    { idx: 5, radius: 0.038, opacity: 0.09 },
+    { idx: 0, radius: 0.13, opacity: 0.52 },
+    { idx: 1, radius: 0.105, opacity: 0.4 },
+    { idx: 2, radius: 0.088, opacity: 0.3 },
+    { idx: 3, radius: 0.072, opacity: 0.22 },
+    { idx: 4, radius: 0.056, opacity: 0.15 },
+    { idx: 5, radius: 0.042, opacity: 0.1 },
   ];
 
   readonly input3d: Pong3dInput = {
@@ -527,7 +566,9 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
   readonly bestRally = signal(0);
   readonly paused = signal(false);
   readonly winner = signal<'P1' | 'P2' | null>(null);
-  readonly trackerColor = signal('#00f5d4');
+  readonly approaching = signal(false);
+  readonly lockedOn = signal(false);
+  readonly trackerColor = signal('#ff2e97');
   readonly shockwaveColor = signal('#00f5d4');
   readonly reducedMotion = signal(
     typeof window !== 'undefined' &&
@@ -542,7 +583,7 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
     this.sound.setSceneActive(true);
     this.syncSignals();
     this.lastFrame = performance.now();
-    this.loop(this.lastFrame);
+    this.rafId = requestAnimationFrame(this.loop);
     this.leaderboard.set(await this.gateway.getLeaderboard('cyber-pong', 5));
   }
 
@@ -550,12 +591,16 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
     this.sound.setSceneActive(false);
     if (this.rafId !== null) {
       cancelAnimationFrame(this.rafId);
+      this.rafId = null;
     }
   }
 
   setViewMode(mode: 'vr' | '2d'): void {
     this.viewMode.set(mode);
     this.syncSignals();
+    if (mode === '2d') {
+      setTimeout(() => this.draw2d(), 0);
+    }
   }
 
   setTouchKey(key: keyof Pong3dInput, active: boolean): void {
@@ -571,11 +616,27 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
 
     const normX = ((event.clientX - rect.left) / rect.width) * 2 - 1;
     const normY = 1 - ((event.clientY - rect.top) / rect.height) * 2;
-    this.engine3d.setPointerTarget(normX * TUNNEL_HALF_W, normY * TUNNEL_HALF_H);
+    // Exact perspective ray projection onto front paddle plane Z = -2.2 from camera Z = +0.15, FOV = 62deg
+    const distToPlane = 0.15 - PLAYER_Z; // 2.35m
+    const halfViewH = distToPlane * Math.tan((31 * Math.PI) / 180);
+    const halfViewW = halfViewH * (rect.width / rect.height);
+    this.engine3d.setPointerTarget(normX * halfViewW, normY * halfViewH);
   }
 
   onStagePointerLeave(): void {
     this.engine3d.clearPointerTarget();
+  }
+
+  on2dPointerMove(event: PointerEvent): void {
+    const canvas = this.courtCanvas?.nativeElement;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.height <= 0) return;
+    const relY = ((event.clientY - rect.top) / rect.height) * PONG_HEIGHT;
+    const st = this.engine2d.getState();
+    if (!st.paused && !st.winner) {
+      st.p1Y = Math.max(0, Math.min(PONG_HEIGHT - PADDLE_HEIGHT, relY - PADDLE_HEIGHT / 2));
+    }
   }
 
   @HostListener('window:keydown', ['$event'])
@@ -635,6 +696,7 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
     this.mode.set(mode);
     this.engine3d.setMode(mode);
     this.engine2d.setMode(mode);
+    this.trail2d = [];
     this.reset2dAudioTrackers();
     this.submitted.set(false);
     this.syncSignals();
@@ -653,6 +715,7 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
   restart(): void {
     this.engine3d.reset();
     this.engine2d.reset();
+    this.trail2d = [];
     this.reset2dAudioTrackers();
     this.submitted.set(false);
     this.syncSignals();
@@ -671,38 +734,49 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
   }
 
   private loop = (now: number): void => {
-    const dt = (now - this.lastFrame) / 1000;
+    this.rafId = requestAnimationFrame(this.loop);
+
+    const dt = Math.min(0.05, Math.max(0, (now - this.lastFrame) / 1000));
     this.lastFrame = now;
 
-    if (this.viewMode() === 'vr') {
-      this.pollVrLaserControllers();
-      const events = this.engine3d.step(dt, this.input3d);
-      this.handle3dEvents(events, now);
-      this.syncSignals();
-      this.syncVrEntities(now);
-    } else {
-      this.engine2d.step(dt, {
-        p1Up: Boolean(this.input3d.p1Up),
-        p1Down: Boolean(this.input3d.p1Down),
-        p2Up: Boolean(this.input3d.p2Up),
-        p2Down: Boolean(this.input3d.p2Down),
-      });
-      this.handle2dAudio();
-      this.syncSignals();
-      this.draw2d();
+    try {
+      if (this.viewMode() === 'vr') {
+        this.pollVrLaserControllersSafely();
+        const events = this.engine3d.step(dt, this.input3d);
+        this.handle3dEvents(events, now);
+        this.syncSignals();
+        this.syncVrEntities(now);
+      } else {
+        this.engine2d.step(dt, {
+          p1Up: Boolean(this.input3d.p1Up),
+          p1Down: Boolean(this.input3d.p1Down),
+          p2Up: Boolean(this.input3d.p2Up),
+          p2Down: Boolean(this.input3d.p2Down),
+        });
+        this.handle2dAudio();
+        this.syncSignals();
+        this.draw2d();
+      }
+    } catch {
+      // Never allow transient A-Frame WebXR DOM readiness states to abort the game loop
     }
-
-    this.rafId = requestAnimationFrame(this.loop);
   };
 
-  private pollVrLaserControllers(): void {
+  private pollVrLaserControllersSafely(): void {
+    const sceneEl = this.vrScene?.nativeElement;
+    if (!sceneEl || typeof sceneEl.is !== 'function' || !sceneEl.is('vr-mode')) {
+      return;
+    }
     const plane = this.vrHitPlane?.nativeElement;
     if (!plane) return;
+
+    const rightRay = this.vrLaserRight?.nativeElement.components?.raycaster;
+    const leftRay = this.vrLaserLeft?.nativeElement.components?.raycaster;
     const hit =
-      this.vrLaserRight?.nativeElement.components?.raycaster?.getIntersection(plane) ??
-      this.vrLaserLeft?.nativeElement.components?.raycaster?.getIntersection(plane);
+      (Array.isArray(rightRay?.intersections) ? rightRay?.getIntersection?.(plane) : null) ??
+      (Array.isArray(leftRay?.intersections) ? leftRay?.getIntersection?.(plane) : null);
     if (hit) {
-      this.engine3d.setPointerTarget(hit.point.x, hit.point.y - 1.6);
+      this.engine3d.setPointerTarget(hit.point.x, hit.point.y - 1.55);
     }
   }
 
@@ -772,6 +846,8 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
       this.bestRally.set(st.bestRally);
       this.paused.set(st.paused);
       this.winner.set(st.winner);
+      this.approaching.set(st.approachingPlayer);
+      this.lockedOn.set(st.lockedOnTarget);
       const nextColor = st.approachingPlayer ? '#00f5d4' : '#ff2e97';
       if (this.trackerColor() !== nextColor) {
         this.trackerColor.set(nextColor);
@@ -784,6 +860,8 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
       this.bestRally.set(st.bestRally);
       this.paused.set(st.paused);
       this.winner.set(st.winner);
+      this.approaching.set(false);
+      this.lockedOn.set(false);
     }
   }
 
@@ -793,15 +871,19 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
     this.vrP1?.nativeElement.object3D?.position.set(st.p1X, st.p1Y, PLAYER_Z);
     this.vrP2?.nativeElement.object3D?.position.set(st.p2X, st.p2Y, OPPONENT_Z);
     this.vrBall?.nativeElement.object3D?.position.set(st.ballX, st.ballY, st.ballZ);
+    this.vrBallShadow?.nativeElement.object3D?.position.set(st.ballX, -TUNNEL_HALF_H + 0.02, st.ballZ);
     this.vrDepthFrame?.nativeElement.object3D?.position.set(0, 0, st.ballZ);
 
     const reticleObj = this.vrReticle?.nativeElement.object3D;
     if (reticleObj) {
-      reticleObj.visible = st.approachingPlayer && !st.winner;
-      reticleObj.position.set(st.predictedX, st.predictedY, PLAYER_Z + 0.01);
-      if (!this.reducedMotion()) {
-        const pulse = 0.92 + Math.sin(now * 0.012) * 0.12;
-        reticleObj.scale.set(pulse, pulse, 1);
+      const showReticle = st.approachingPlayer && st.ballZ > -7.2 && !st.winner;
+      reticleObj.visible = showReticle;
+      if (showReticle) {
+        reticleObj.position.set(st.predictedX, st.predictedY, PLAYER_Z + 0.015);
+        if (!this.reducedMotion()) {
+          const pulse = 0.9 + Math.sin(now * 0.014) * 0.14;
+          reticleObj.scale.set(pulse, pulse, 1);
+        }
       }
     }
 
@@ -833,39 +915,68 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
     if (!ctx) return;
 
     const st = this.engine2d.getState();
-    ctx.fillStyle = '#060811';
-    ctx.fillRect(0, 0, PONG_WIDTH, PONG_HEIGHT);
+    if (!st.paused && !st.winner) {
+      this.trail2d.unshift({ x: st.ballX, y: st.ballY });
+      if (this.trail2d.length > 10) this.trail2d.length = 10;
+    }
+
+    // Two-tone cyber court background
+    ctx.fillStyle = '#071422';
+    ctx.fillRect(0, 0, PONG_WIDTH / 2, PONG_HEIGHT);
+    ctx.fillStyle = '#16071d';
+    ctx.fillRect(PONG_WIDTH / 2, 0, PONG_WIDTH / 2, PONG_HEIGHT);
+
+    // Subtle court border + center net
+    ctx.strokeStyle = 'rgba(0, 245, 212, 0.35)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(2, 2, PONG_WIDTH - 4, PONG_HEIGHT - 4);
 
     ctx.save();
     ctx.setLineDash([10, 10]);
-    ctx.strokeStyle = 'rgba(255,255,255,0.12)';
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(155, 93, 229, 0.55)';
+    ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.moveTo(PONG_WIDTH / 2, 0);
     ctx.lineTo(PONG_WIDTH / 2, PONG_HEIGHT);
     ctx.stroke();
     ctx.restore();
 
+    // Comet trail in 2D Classic
+    for (let i = this.trail2d.length - 1; i >= 0; i--) {
+      const pt = this.trail2d[i];
+      const ratio = 1 - i / this.trail2d.length;
+      ctx.save();
+      ctx.globalAlpha = ratio * 0.38;
+      ctx.fillStyle = '#ffb703';
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, (BALL_SIZE / 2) * ratio, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Player 1 Paddle (Cyan)
     ctx.save();
     ctx.fillStyle = '#00f5d4';
     ctx.shadowColor = '#00f5d4';
-    ctx.shadowBlur = 14;
+    ctx.shadowBlur = 16;
     ctx.fillRect(24, st.p1Y, PADDLE_WIDTH, PADDLE_HEIGHT);
     ctx.restore();
 
+    // Opponent / P2 Paddle (Pink)
     ctx.save();
     ctx.fillStyle = '#ff2e97';
     ctx.shadowColor = '#ff2e97';
-    ctx.shadowBlur = 14;
+    ctx.shadowBlur = 16;
     ctx.fillRect(PONG_WIDTH - 24 - PADDLE_WIDTH, st.p2Y, PADDLE_WIDTH, PADDLE_HEIGHT);
     ctx.restore();
 
+    // Energy Ball
     ctx.save();
     ctx.fillStyle = '#ffffff';
     ctx.shadowColor = '#ffb703';
-    ctx.shadowBlur = 16;
+    ctx.shadowBlur = 18;
     ctx.beginPath();
-    ctx.arc(st.ballX, st.ballY, BALL_SIZE / 2, 0, Math.PI * 2);
+    ctx.arc(st.ballX, st.ballY, BALL_SIZE / 2 + 1, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }

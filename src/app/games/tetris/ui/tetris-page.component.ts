@@ -258,8 +258,8 @@ interface HardDropBeam {
                 </a-entity>
 
                 <!-- Camera + VR Laser Controllers + Desktop Mouse Raycaster -->
-                <a-entity position="0 1.6 0">
-                  <a-camera look-controls="enabled: true" wasd-controls="enabled: false">
+                <a-entity position="0 0.75 0.35">
+                  <a-camera position="0 1.6 0" look-controls="mouseEnabled: false; touchEnabled: false" wasd-controls="enabled: false">
                     <a-entity cursor="rayOrigin: mouse" raycaster="objects: .vr-btn"></a-entity>
                   </a-camera>
                   <a-entity laser-controls="hand: left" raycaster="objects: .vr-btn"></a-entity>

@@ -1,18 +1,18 @@
 import type { PongMode } from './pong.engine';
 
-export const TUNNEL_HALF_W = 2.3;
-export const TUNNEL_HALF_H = 1.4;
+export const TUNNEL_HALF_W = 2.1;
+export const TUNNEL_HALF_H = 1.25;
 export const PLAYER_Z = -2.2;
-export const OPPONENT_Z = -12.2;
-export const PADDLE_3D_W = 1.08;
-export const PADDLE_3D_H = 0.74;
-export const BALL_3D_RADIUS = 0.15;
+export const OPPONENT_Z = -10.2;
+export const PADDLE_3D_W = 1.06;
+export const PADDLE_3D_H = 0.72;
+export const BALL_3D_RADIUS = 0.18;
 export const WIN_SCORE_3D = 7;
 
 const PADDLE_SPEED_3D = 4.6;
-const AI_SPEED_3D = 3.35;
-const BASE_VZ = 6.2;
-const MAX_VZ = 10.8;
+const AI_SPEED_3D = 3.2;
+const BASE_VZ = 5.4;
+const MAX_VZ = 9.6;
 const TRAIL_LEN = 6;
 
 export interface Pong3dInput {
@@ -55,6 +55,7 @@ export interface Pong3dState {
   predictedX: number;
   predictedY: number;
   approachingPlayer: boolean;
+  lockedOnTarget: boolean;
   trail: Vec3[];
   p1Score: number;
   p2Score: number;
@@ -120,7 +121,7 @@ export class Pong3dEngine {
     const events: Pong3dImpactEvent[] = [];
     if (this.state.paused || this.state.winner) return events;
 
-    const dt = Math.min(dtSeconds, 0.05);
+    const dt = Math.min(Math.max(0, dtSeconds), 0.05);
     const maxPaddleX = TUNNEL_HALF_W - PADDLE_3D_W / 2;
     const maxPaddleY = TUNNEL_HALF_H - PADDLE_3D_H / 2;
 
@@ -132,7 +133,7 @@ export class Pong3dEngine {
       if (input.p1Up) this.state.p1Y += PADDLE_SPEED_3D * dt;
       if (input.p1Down) this.state.p1Y -= PADDLE_SPEED_3D * dt;
     } else if (this.pointerTarget) {
-      const blend = Math.min(1, dt * 16);
+      const blend = Math.min(1, dt * 18);
       this.state.p1X += (this.pointerTarget.x - this.state.p1X) * blend;
       this.state.p1Y += (this.pointerTarget.y - this.state.p1Y) * blend;
     }
@@ -145,14 +146,14 @@ export class Pong3dEngine {
       if (input.p2Up) this.state.p2Y += PADDLE_SPEED_3D * dt;
       if (input.p2Down) this.state.p2Y -= PADDLE_SPEED_3D * dt;
     } else {
-      const targetX = this.state.ballVz < 0 ? this.state.ballX : this.state.ballX * 0.35;
-      const targetY = this.state.ballVz < 0 ? this.state.ballY : this.state.ballY * 0.35;
+      const targetX = this.state.ballVz < 0 ? this.state.ballX : this.state.ballX * 0.3;
+      const targetY = this.state.ballVz < 0 ? this.state.ballY : this.state.ballY * 0.3;
       const dx = targetX - this.state.p2X;
       const dy = targetY - this.state.p2Y;
-      if (Math.abs(dx) > 0.04) {
+      if (Math.abs(dx) > 0.03) {
         this.state.p2X += Math.sign(dx) * Math.min(Math.abs(dx), AI_SPEED_3D * dt);
       }
-      if (Math.abs(dy) > 0.04) {
+      if (Math.abs(dy) > 0.03) {
         this.state.p2Y += Math.sign(dy) * Math.min(Math.abs(dy), AI_SPEED_3D * dt);
       }
     }
@@ -200,7 +201,7 @@ export class Pong3dEngine {
     const hitHalfW = PADDLE_3D_W / 2 + BALL_3D_RADIUS * 0.85;
     const hitHalfH = PADDLE_3D_H / 2 + BALL_3D_RADIUS * 0.85;
 
-    // Front P1 energy shield collision (Z = PLAYER_Z = -2.2)
+    // Front P1 energy racket collision (Z = PLAYER_Z = -2.2)
     if (
       this.state.ballVz > 0 &&
       this.state.ballZ + BALL_3D_RADIUS >= PLAYER_Z - 0.08 &&
@@ -213,8 +214,8 @@ export class Pong3dEngine {
       const nextVz = Math.min(MAX_VZ, Math.abs(this.state.ballVz) * 1.055);
       this.state.ballZ = PLAYER_Z - BALL_3D_RADIUS - 0.09;
       this.state.ballVz = -nextVz;
-      this.state.ballVx = normX * 4.4;
-      this.state.ballVy = normY * 3.2;
+      this.state.ballVx = normX * 4.0;
+      this.state.ballVy = normY * 2.9;
       this.incrementRally();
       events.push({
         type: 'paddle-p1',
@@ -225,7 +226,7 @@ export class Pong3dEngine {
       });
     }
 
-    // Far AI / P2 paddle collision (Z = OPPONENT_Z = -12.2)
+    // Far AI / P2 paddle collision (Z = OPPONENT_Z = -10.2)
     if (
       this.state.ballVz < 0 &&
       this.state.ballZ - BALL_3D_RADIUS <= OPPONENT_Z + 0.08 &&
@@ -238,8 +239,8 @@ export class Pong3dEngine {
       const nextVz = Math.min(MAX_VZ, Math.abs(this.state.ballVz) * 1.045);
       this.state.ballZ = OPPONENT_Z + BALL_3D_RADIUS + 0.09;
       this.state.ballVz = nextVz;
-      this.state.ballVx = normX * 4.1;
-      this.state.ballVy = normY * 3.0;
+      this.state.ballVx = normX * 3.8;
+      this.state.ballVy = normY * 2.7;
       this.incrementRally();
       events.push({
         type: 'paddle-p2',
@@ -250,7 +251,7 @@ export class Pong3dEngine {
       });
     }
 
-    // Scoring checks past front or back tunnel plane
+    // Scoring checks past front or back court boundary
     if (this.state.ballZ > PLAYER_Z + 0.28) {
       const hitX = this.state.ballX;
       const hitY = this.state.ballY;
@@ -275,15 +276,19 @@ export class Pong3dEngine {
       }
     }
 
-    // Update predicted landing reticle on player plane when ball approaches
+    // Update predicted landing reticle + lock-on state when ball approaches player
     this.state.approachingPlayer = this.state.ballVz > 0;
     if (this.state.ballVz > 0.01) {
       const timeToPlane = Math.max(0, (PLAYER_Z - BALL_3D_RADIUS - this.state.ballZ) / this.state.ballVz);
       this.state.predictedX = reflectAxis(this.state.ballX, this.state.ballVx, timeToPlane, wallLimitX);
       this.state.predictedY = reflectAxis(this.state.ballY, this.state.ballVy, timeToPlane, wallLimitY);
+      this.state.lockedOnTarget =
+        Math.abs(this.state.predictedX - this.state.p1X) <= hitHalfW * 0.9 &&
+        Math.abs(this.state.predictedY - this.state.p1Y) <= hitHalfH * 0.9;
     } else {
       this.state.predictedX = this.state.ballX;
       this.state.predictedY = this.state.ballY;
+      this.state.lockedOnTarget = false;
     }
 
     // Update 3D comet trail
@@ -313,16 +318,17 @@ export class Pong3dEngine {
   private serve(zDirection: 1 | -1): void {
     const midZ = (PLAYER_Z + OPPONENT_Z) / 2;
     this.state.ballX = 0;
-    this.state.ballY = 0;
+    this.state.ballY = 0.1;
     this.state.ballZ = midZ;
-    this.state.ballVx = 1.45 * (this.state.p1Score % 2 === 0 ? 1 : -1);
-    this.state.ballVy = 0.95 * (this.state.p2Score % 2 === 0 ? 1 : -1);
+    this.state.ballVx = 1.4 * (this.state.p1Score % 2 === 0 ? 1 : -1);
+    this.state.ballVy = 0.85 * (this.state.p2Score % 2 === 0 ? 1 : -1);
     this.state.ballVz = BASE_VZ * zDirection;
-    this.state.trail = Array.from({ length: TRAIL_LEN }, () => ({ x: 0, y: 0, z: midZ }));
+    this.state.trail = Array.from({ length: TRAIL_LEN }, () => ({ x: 0, y: 0.1, z: midZ }));
   }
 
   private createInitialState(mode: PongMode): Pong3dState {
     const midZ = (PLAYER_Z + OPPONENT_Z) / 2;
+    // Serve toward AI first so player immediately watches ball travel in 3D & bounce back!
     return {
       mode,
       p1X: 0,
@@ -330,15 +336,16 @@ export class Pong3dEngine {
       p2X: 0,
       p2Y: 0,
       ballX: 0,
-      ballY: 0,
+      ballY: 0.1,
       ballZ: midZ,
-      ballVx: 1.5,
-      ballVy: 1.0,
+      ballVx: 1.35,
+      ballVy: 0.85,
       ballVz: -BASE_VZ,
       predictedX: 0,
       predictedY: 0,
       approachingPlayer: false,
-      trail: Array.from({ length: TRAIL_LEN }, () => ({ x: 0, y: 0, z: midZ })),
+      lockedOnTarget: false,
+      trail: Array.from({ length: TRAIL_LEN }, () => ({ x: 0, y: 0.1, z: midZ })),
       p1Score: 0,
       p2Score: 0,
       rally: 0,
