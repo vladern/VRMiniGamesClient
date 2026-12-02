@@ -41,6 +41,14 @@ interface HardDropBeam {
   color: string;
 }
 
+function ensureResponsiveViewportMeta(): void {
+  if (typeof document === 'undefined') return;
+  const meta = document.querySelector('meta[name="viewport"]');
+  if (meta && meta.getAttribute('content') !== 'width=device-width, initial-scale=1') {
+    meta.setAttribute('content', 'width=device-width, initial-scale=1');
+  }
+}
+
 @Component({
   selector: 'vrmg-tetris-page',
   standalone: true,
@@ -55,26 +63,35 @@ interface HardDropBeam {
         </div>
         <div class="header-actions">
           <button
+            type="button"
             class="btn"
             [class.btn-primary]="viewMode() === 'vr'"
             [class.btn-ghost]="viewMode() !== 'vr'"
-            (click)="setViewMode('vr')"
+            (click)="setViewMode('vr', $event)"
           >
             VR 3D Cockpit
           </button>
           <button
+            type="button"
             class="btn"
             [class.btn-primary]="viewMode() === '2d'"
             [class.btn-ghost]="viewMode() !== '2d'"
-            (click)="setViewMode('2d')"
+            (click)="setViewMode('2d', $event)"
           >
             2D Classic
           </button>
-          <button class="btn btn-ghost" (click)="togglePause()">
+          <button type="button" class="btn btn-ghost" (click)="togglePause($event)">
             {{ paused() ? 'Resume (P)' : 'Pause (P)' }}
           </button>
-          <button class="btn btn-pink" (click)="restart()">Restart</button>
+          <button type="button" class="btn btn-pink" (click)="restart($event)">Restart</button>
         </div>
+      </div>
+
+      <!-- Compact Mobile Telemetry Strip (visible above board on narrow screens) -->
+      <div class="mobile-stats card mono">
+        <span>SCORE <strong class="cyan">{{ score() }}</strong></span>
+        <span>LINES <strong>{{ lines() }}</strong></span>
+        <span>LVL <strong class="pink">{{ level() }}</strong></span>
       </div>
 
       <div class="game-grid">
@@ -92,7 +109,7 @@ interface HardDropBeam {
                 <a-light type="point" color="#00f5d4" intensity="1.45" position="0 4.2 -2.2"></a-light>
                 <a-light type="point" color="#ff2e97" intensity="1.2" position="-3.2 2.2 -3.2"></a-light>
 
-                <!-- Deep Stereoscopic Synthwave Environment (Parallax Horizon & Obelisks) -->
+                <!-- Deep Stereoscopic Synthwave Environment -->
                 <a-plane
                   position="0 0 -6"
                   rotation="-90 0 0"
@@ -111,7 +128,6 @@ interface HardDropBeam {
                   [attr.animation]="reducedMotion() ? null : 'property: rotation; to: 0 0 360; loop: true; dur: 30000; easing: linear'"
                 ></a-torus>
 
-                <!-- Multi-Depth Neon Pillars for Strong Binocular Parallax -->
                 <a-box width="0.12" height="5.5" depth="0.12" position="-4.2 2.5 -7.2" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.55"></a-box>
                 <a-box width="0.12" height="5.5" depth="0.12" position="4.2 2.5 -7.2" material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 0.55"></a-box>
                 <a-box width="0.12" height="6.5" depth="0.12" position="-5.6 2.8 -10.4" material="color: #9b5de5; emissive: #9b5de5; emissiveIntensity: 0.5"></a-box>
@@ -132,7 +148,6 @@ interface HardDropBeam {
 
                 <!-- Recessed 3D Voxel Well Shaft (Z = -4.5m) -->
                 <a-entity position="0 2.55 -4.5">
-                  <!-- Deep Back Matrix + Translucent Side Shaft Walls -->
                   <a-plane
                     [attr.width]="boardCols * vrCell + 0.12"
                     [attr.height]="boardRows * vrCell + 0.12"
@@ -147,15 +162,12 @@ interface HardDropBeam {
                     position="0 0 -0.16"
                     material="color: #00f5d4; wireframe: true; opacity: 0.14; transparent: true"
                   ></a-plane>
-                  <!-- Left & Right Depth Shaft Walls (0.42m Z-depth!) -->
                   <a-box width="0.03" [attr.height]="boardRows * vrCell + 0.16" depth="0.42" [attr.position]="(-boardCols * vrCell / 2 - 0.07) + ' 0 -0.02'" material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 0.45; opacity: 0.42; transparent: true"></a-box>
                   <a-box width="0.03" [attr.height]="boardRows * vrCell + 0.16" depth="0.42" [attr.position]="(boardCols * vrCell / 2 + 0.07) + ' 0 -0.02'" material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 0.45; opacity: 0.42; transparent: true"></a-box>
 
-                  <!-- Front & Back Neon Frame Rails -->
                   <a-box [attr.width]="boardCols * vrCell + 0.24" height="0.055" depth="0.44" [attr.position]="'0 ' + (boardRows * vrCell / 2 + 0.06) + ' -0.02'" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.75"></a-box>
                   <a-box [attr.width]="boardCols * vrCell + 0.24" height="0.055" depth="0.44" [attr.position]="'0 ' + (-boardRows * vrCell / 2 - 0.06) + ' -0.02'" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.75"></a-box>
 
-                  <!-- Stereoscopically Z-Layered 3D Voxels (Ghost z=-0.05, Locked z=0, Active z=+0.08) -->
                   @for (cube of vrCubes(); track cube.key) {
                     <a-box
                       [attr.position]="cube.position"
@@ -166,7 +178,6 @@ interface HardDropBeam {
                     ></a-box>
                   }
 
-                  <!-- 3D Vertical Hard-Drop Plasma Beam Animation -->
                   @if (hardDropBeam(); as beam) {
                     <a-box
                       [attr.position]="beam.x + ' ' + beam.centerY + ' 0.06'"
@@ -184,7 +195,6 @@ interface HardDropBeam {
                     ></a-ring>
                   }
 
-                  <!-- 3D Line-Clear Horizontal Shockwave Beams -->
                   @for (ry of clearedRowYs(); track ry) {
                     <a-box
                       [attr.position]="'0 ' + ry + ' 0.14'"
@@ -196,7 +206,7 @@ interface HardDropBeam {
                   }
                 </a-entity>
 
-                <!-- Angled Left Stereoscopic Telemetry Monolith (Closer in Z = -3.8m) -->
+                <!-- Angled Left Stereoscopic Telemetry Monolith -->
                 <a-entity position="-2.25 2.55 -3.8" rotation="0 28 0">
                   <a-plane width="1.45" height="1.65" material="color: #091024; opacity: 0.82; transparent: true"></a-plane>
                   <a-box width="1.48" height="0.035" depth="0.04" position="0 0.83 0.01" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.8"></a-box>
@@ -207,12 +217,11 @@ interface HardDropBeam {
                   <a-text [attr.value]="'LEVEL: ' + level()" align="center" color="#ff2e97" width="2.9" position="0 -0.5 0.02"></a-text>
                 </a-entity>
 
-                <!-- Angled Right 3D Rotating Next-Piece Hologram Pedestal (Closer in Z = -3.8m) -->
+                <!-- Angled Right 3D Rotating Next-Piece Hologram Pedestal -->
                 <a-entity position="2.25 2.55 -3.8" rotation="0 -28 0">
                   <a-plane width="1.35" height="1.45" position="0 0 -0.18" material="color: #091024; opacity: 0.78; transparent: true"></a-plane>
                   <a-text value="NEXT HOLOGRAM" align="center" color="#ffb703" width="2.5" position="0 0.52 0.02"></a-text>
 
-                  <!-- Spinning 3D Next Piece Cluster -->
                   <a-entity
                     position="0 0.02 0.12"
                     [attr.animation]="reducedMotion() ? null : 'property: rotation; to: 0 360 0; loop: true; dur: 7500; easing: linear'"
@@ -228,7 +237,6 @@ interface HardDropBeam {
                     }
                   </a-entity>
 
-                  <!-- Hologram Projector Base Ring -->
                   <a-ring
                     position="0 -0.45 0.12"
                     rotation="-85 0 0"
@@ -281,6 +289,22 @@ interface HardDropBeam {
             </div>
           }
 
+          @if (paused() && !gameOver()) {
+            <div class="overlay">
+              <div class="overlay-box card">
+                <p class="eyebrow mono">GAME PAUSED</p>
+                <h2>Paused</h2>
+                <p class="pause-sub mono">Press P or click below to resume stacking</p>
+                <div class="overlay-actions">
+                  <button type="button" class="btn btn-primary" (click)="togglePause($event)">
+                    Resume Game
+                  </button>
+                  <button type="button" class="btn btn-ghost" (click)="restart($event)">Restart</button>
+                </div>
+              </div>
+            </div>
+          }
+
           @if (gameOver()) {
             <div class="overlay">
               <div class="overlay-box card">
@@ -289,13 +313,22 @@ interface HardDropBeam {
                 <p class="final-score mono">{{ score() }} pts · Lvl {{ level() }}</p>
                 <div class="overlay-actions">
                   <button
+                    type="button"
                     class="btn btn-primary"
-                    [disabled]="submitting() || submitted()"
+                    [disabled]="submitting() || submitted() || score() <= 0"
                     (click)="submitScore()"
                   >
-                    {{ submitted() ? 'Score Saved ✓' : submitting() ? 'Saving...' : 'Submit to Leaderboard' }}
+                    @if (submitted()) {
+                      Score Saved ✓
+                    } @else if (submitting()) {
+                      Saving...
+                    } @else if (score() <= 0) {
+                      Score ≥ 1 pt to Submit
+                    } @else {
+                      Submit to Leaderboard
+                    }
                   </button>
-                  <button class="btn btn-ghost" (click)="restart()">Play Again</button>
+                  <button type="button" class="btn btn-ghost" (click)="restart($event)">Play Again</button>
                 </div>
               </div>
             </div>
@@ -303,7 +336,19 @@ interface HardDropBeam {
         </div>
 
         <aside class="hud-column">
-          <div class="card hud-card">
+          <div class="card hud-card controls-card">
+            <span class="label mono">CONTROLS (PC & TOUCH)</span>
+            <p class="hint">← / → Move · ↑ Rotate · ↓ Soft Drop · Space Hard Drop · P Pause</p>
+            <div class="touch-pad">
+              <button type="button" class="btn btn-ghost" (click)="moveLeft($event)">←</button>
+              <button type="button" class="btn btn-ghost" (click)="rotate($event)">↻</button>
+              <button type="button" class="btn btn-ghost" (click)="moveRight($event)">→</button>
+              <button type="button" class="btn btn-ghost" (click)="softDrop($event)">↓</button>
+              <button type="button" class="btn btn-primary span-2" (click)="hardDrop($event)">HARD DROP</button>
+            </div>
+          </div>
+
+          <div class="card hud-card stats-card">
             <div class="stat-row">
               <span class="label mono">SCORE</span>
               <strong class="value mono cyan">{{ score() }}</strong>
@@ -318,21 +363,9 @@ interface HardDropBeam {
             </div>
           </div>
 
-          <div class="card hud-card">
+          <div class="card hud-card next-card">
             <span class="label mono">NEXT PIECE</span>
             <canvas #nextCanvas width="120" height="90" class="next-canvas"></canvas>
-          </div>
-
-          <div class="card hud-card controls-card">
-            <span class="label mono">CONTROLS (PC & TOUCH)</span>
-            <p class="hint">← / → Move · ↑ Rotate · ↓ Soft Drop · Space Hard Drop · P Pause</p>
-            <div class="touch-pad">
-              <button class="btn btn-ghost" (click)="moveLeft()">←</button>
-              <button class="btn btn-ghost" (click)="rotate()">↻</button>
-              <button class="btn btn-ghost" (click)="moveRight()">→</button>
-              <button class="btn btn-ghost" (click)="softDrop()">↓</button>
-              <button class="btn btn-primary span-2" (click)="hardDrop()">HARD DROP</button>
-            </div>
           </div>
 
           <div class="card hud-card">
@@ -355,38 +388,55 @@ interface HardDropBeam {
     </div>
   `,
   styles: [`
-    .game-shell { max-width: 1120px; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; }
-    .game-header { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; margin-bottom: 1.25rem; flex-wrap: wrap; }
-    .back-link { font-size: 0.8rem; color: var(--neon-cyan); display: inline-block; margin-bottom: 0.35rem; }
-    h1 { margin: 0; font-size: 1.75rem; display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap; }
+    .game-shell { max-width: 1120px; margin: 0 auto; padding: 1.25rem 1.25rem 3rem; scroll-margin-top: 4.5rem; }
+    .game-header { display: flex; justify-content: space-between; align-items: flex-end; gap: 0.85rem; margin-bottom: 1rem; flex-wrap: wrap; }
+    .back-link { font-size: 0.8rem; color: var(--neon-cyan); display: inline-block; margin-bottom: 0.3rem; }
+    h1 { margin: 0; font-size: 1.7rem; display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap; }
     .vr-tag { font-size: 0.72rem; padding: 0.25rem 0.55rem; border-radius: 6px; background: rgba(0, 245, 212, 0.14); color: var(--neon-cyan); border: 1px solid rgba(0, 245, 212, 0.35); }
-    .header-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    .header-actions { display: flex; gap: 0.45rem; flex-wrap: wrap; }
+    .mobile-stats { display: none; }
     .game-grid { display: grid; grid-template-columns: 1fr 290px; gap: 1.25rem; align-items: start; }
-    @media (max-width: 880px) { .game-grid { grid-template-columns: 1fr; } }
-    .stage-card { position: relative; padding: 1rem; overflow: hidden; }
-    .vr-stage { display: flex; flex-direction: column; gap: 0.6rem; }
-    a-scene { width: 100%; height: 540px; display: block; border-radius: 12px; overflow: hidden; border: 1px solid rgba(0, 245, 212, 0.28); box-shadow: 0 0 36px rgba(0, 245, 212, 0.08); }
-    .vr-tip { margin: 0; font-size: 0.76rem; color: var(--text-muted); text-align: center; }
-    .board-2d { display: flex; justify-content: center; padding: 0.5rem; }
-    .game-canvas { background: #060811; border-radius: 10px; border: 1px solid rgba(0, 245, 212, 0.25); box-shadow: 0 0 30px rgba(0, 245, 212, 0.08); }
+    .stage-card { position: relative; padding: 0.9rem; overflow: hidden; }
+    .vr-stage { display: flex; flex-direction: column; gap: 0.5rem; }
+    a-scene { width: 100%; height: 530px; display: block; border-radius: 12px; overflow: hidden; border: 1px solid rgba(0, 245, 212, 0.28); box-shadow: 0 0 36px rgba(0, 245, 212, 0.08); }
+    .vr-tip { margin: 0; font-size: 0.75rem; color: var(--text-muted); text-align: center; }
+    .board-2d { display: flex; justify-content: center; padding: 0.35rem; }
+    .game-canvas { background: #060811; border-radius: 10px; border: 1px solid rgba(0, 245, 212, 0.25); box-shadow: 0 0 30px rgba(0, 245, 212, 0.08); max-width: 100%; height: auto; }
     .overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(6, 8, 17, 0.84); border-radius: var(--radius-lg); padding: 1rem; z-index: 10; }
-    .overlay-box { text-align: center; padding: 1.5rem; max-width: 300px; width: 100%; }
-    .eyebrow { font-size: 0.72rem; color: var(--neon-pink); letter-spacing: 0.12em; margin: 0 0 0.4rem; }
+    .overlay-box { text-align: center; padding: 1.4rem; max-width: 300px; width: 100%; }
+    .eyebrow { font-size: 0.72rem; color: var(--neon-pink); letter-spacing: 0.12em; margin: 0 0 0.35rem; }
+    .pause-sub { font-size: 0.8rem; color: var(--text-muted); margin: 0.4rem 0 1.1rem; }
     .final-score { font-size: 1.25rem; color: var(--neon-cyan); margin: 0.5rem 0 1.2rem; }
     .overlay-actions { display: flex; flex-direction: column; gap: 0.6rem; }
-    .hud-column { display: flex; flex-direction: column; gap: 1rem; }
-    .hud-card { padding: 1rem 1.15rem; }
-    .stat-row { display: flex; justify-content: space-between; align-items: center; padding: 0.3rem 0; }
+    .hud-column { display: flex; flex-direction: column; gap: 0.9rem; }
+    .hud-card { padding: 0.95rem 1.1rem; }
+    .stat-row { display: flex; justify-content: space-between; align-items: center; padding: 0.28rem 0; }
     .label { font-size: 0.74rem; color: var(--text-muted); letter-spacing: 0.08em; display: block; }
-    .value { font-size: 1.25rem; }
+    .value { font-size: 1.2rem; }
     .cyan { color: var(--neon-cyan); }
     .pink { color: var(--neon-pink); }
-    .next-canvas { display: block; margin: 0.65rem auto 0; background: #060811; border-radius: 8px; border: 1px solid var(--border-subtle); }
-    .hint { font-size: 0.82rem; color: var(--text-muted); margin: 0.45rem 0 0.75rem; line-height: 1.45; }
+    .next-canvas { display: block; margin: 0.55rem auto 0; background: #060811; border-radius: 8px; border: 1px solid var(--border-subtle); }
+    .hint { font-size: 0.8rem; color: var(--text-muted); margin: 0.4rem 0 0.65rem; line-height: 1.4; }
     .touch-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.45rem; }
+    .touch-pad button { touch-action: manipulation; user-select: none; }
     .span-2 { grid-column: span 2; }
-    .mini-board { margin: 0.6rem 0 0; padding-left: 1.25rem; display: flex; flex-direction: column; gap: 0.4rem; font-size: 0.88rem; }
-    .mini-board li { display: flex; justify-content: space-between; }
+    .mini-board { margin: 0.55rem 0 0; padding-left: 1.25rem; display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.86rem; }
+    .mini-board li { display: flex; justify-content: space-between; gap: 0.5rem; }
+    @media (max-width: 880px) {
+      .game-shell { padding: 0.65rem 0.75rem 2rem; }
+      h1 { font-size: 1.3rem; }
+      .game-header { margin-bottom: 0.55rem; }
+      .header-actions .btn { padding: 0.4rem 0.65rem; font-size: 0.78rem; }
+      .mobile-stats { display: flex; justify-content: space-around; padding: 0.45rem 0.75rem; margin-bottom: 0.55rem; font-size: 0.78rem; }
+      .game-grid { grid-template-columns: 1fr; gap: 0.65rem; }
+      .stage-card { padding: 0.5rem; }
+      a-scene { height: 280px; }
+      .game-canvas { max-height: 285px; width: auto; }
+      .vr-tip, .hint, .stats-card { display: none; }
+      .hud-card { padding: 0.65rem 0.8rem; }
+      .touch-pad { margin-top: 0.4rem; gap: 0.35rem; }
+      .touch-pad button { padding: 0.5rem 0.4rem; font-size: 0.82rem; }
+    }
   `],
 })
 export class TetrisPageComponent implements AfterViewInit, OnDestroy {
@@ -432,28 +482,47 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
     this.syncSignals();
     this.draw();
     this.lastTick = performance.now();
-    this.loop(this.lastTick);
+    this.rafId = requestAnimationFrame(this.loop);
+
+    setTimeout(() => {
+      ensureResponsiveViewportMeta();
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('resize'));
+      }
+    }, 60);
+
     this.leaderboard.set(await this.gateway.getLeaderboard('neon-tetris', 5));
   }
 
   ngOnDestroy(): void {
     this.sound.setSceneActive(false);
+    ensureResponsiveViewportMeta();
     if (this.rafId !== null) {
       cancelAnimationFrame(this.rafId);
+      this.rafId = null;
     }
     if (this.beamTimeout) clearTimeout(this.beamTimeout);
     if (this.clearTimeout) clearTimeout(this.clearTimeout);
   }
 
-  setViewMode(mode: 'vr' | '2d'): void {
+  setViewMode(mode: 'vr' | '2d', event?: Event): void {
+    (event?.currentTarget as HTMLElement | null)?.blur();
     this.viewMode.set(mode);
-    setTimeout(() => this.draw(), 0);
+    setTimeout(() => {
+      ensureResponsiveViewportMeta();
+      this.draw();
+      if (mode === 'vr' && typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('resize'));
+      }
+    }, 20);
   }
 
   @HostListener('window:keydown', ['$event'])
   onKeyDown(event: KeyboardEvent): void {
-    if (['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', 'Space', ' '].includes(event.key)) {
-      event.preventDefault();
+    if (['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', 'Space', ' ', 'Enter'].includes(event.key)) {
+      if (event.cancelable) {
+        event.preventDefault();
+      }
     }
     switch (event.key) {
       case 'ArrowLeft':
@@ -474,46 +543,55 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
       case 'ArrowUp':
       case 'w':
       case 'W':
-        this.rotate();
+        if (!event.repeat) this.rotate();
         break;
       case ' ':
-        this.hardDrop();
+        if (!event.repeat) this.hardDrop();
         break;
       case 'p':
       case 'P':
-        this.togglePause();
+        if (!event.repeat) this.togglePause();
         break;
     }
   }
 
-  moveLeft(): void {
+  moveLeft(event?: Event): void {
+    (event?.currentTarget as HTMLElement | null)?.blur();
     if (this.engine.move(-1, 0)) {
       this.sound.playMove(this.getActivePan());
     }
     this.afterEngineStep();
   }
 
-  moveRight(): void {
+  moveRight(event?: Event): void {
+    (event?.currentTarget as HTMLElement | null)?.blur();
     if (this.engine.move(1, 0)) {
       this.sound.playMove(this.getActivePan());
     }
     this.afterEngineStep();
   }
 
-  softDrop(): void {
-    this.engine.tick();
-    this.sound.playSoftDrop(this.getActivePan());
+  softDrop(event?: Event): void {
+    (event?.currentTarget as HTMLElement | null)?.blur();
+    const st = this.engine.getState();
+    if (st.paused || st.gameOver) return;
+    if (this.engine.softDrop()) {
+      this.sound.playSoftDrop(this.getActivePan());
+    }
+    this.lastTick = performance.now();
     this.afterEngineStep();
   }
 
-  rotate(): void {
+  rotate(event?: Event): void {
+    (event?.currentTarget as HTMLElement | null)?.blur();
     if (this.engine.rotate()) {
       this.sound.playRotate(this.getActivePan());
     }
     this.afterEngineStep();
   }
 
-  hardDrop(): void {
+  hardDrop(event?: Event): void {
+    (event?.currentTarget as HTMLElement | null)?.blur();
     const st = this.engine.getState();
     if (st.gameOver || st.paused) return;
 
@@ -524,6 +602,7 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
     const dropColor = st.active.color;
 
     const dropped = this.engine.hardDrop();
+    this.lastTick = performance.now();
     this.sound.playHardDrop(pan);
 
     if (dropped > 0) {
@@ -544,42 +623,49 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
     this.afterEngineStep();
   }
 
-  togglePause(): void {
+  togglePause(event?: Event): void {
+    (event?.currentTarget as HTMLElement | null)?.blur();
     this.engine.togglePause();
+    this.lastTick = performance.now();
     this.syncSignals();
     this.sound.setSceneActive(!this.paused() && !this.gameOver());
   }
 
-  restart(): void {
+  restart(event?: Event): void {
+    (event?.currentTarget as HTMLElement | null)?.blur();
     this.engine.reset();
     this.wasGameOver = false;
     this.submitted.set(false);
     this.hardDropBeam.set(null);
     this.clearedRowYs.set([]);
+    this.lastTick = performance.now();
     this.syncSignals();
     this.draw();
     this.sound.setSceneActive(true);
   }
 
   async submitScore(): Promise<void> {
+    if (this.score() <= 0) return;
     this.submitting.set(true);
     try {
-      await this.gateway.submitScore('neon-tetris', this.score(), this.level());
-      this.submitted.set(true);
-      this.leaderboard.set(await this.gateway.getLeaderboard('neon-tetris', 5));
+      const saved = await this.gateway.submitScore('neon-tetris', this.score(), this.level());
+      if (saved) {
+        this.submitted.set(true);
+        this.leaderboard.set(await this.gateway.getLeaderboard('neon-tetris', 5));
+      }
     } finally {
       this.submitting.set(false);
     }
   }
 
   private loop = (now: number): void => {
+    this.rafId = requestAnimationFrame(this.loop);
     const interval = this.engine.getDropIntervalMs();
     if (now - this.lastTick >= interval) {
       this.engine.tick();
       this.lastTick = now;
       this.afterEngineStep();
     }
-    this.rafId = requestAnimationFrame(this.loop);
   };
 
   private afterEngineStep(): void {
@@ -670,7 +756,6 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
 
     this.vrCubes.set(cubes);
 
-    // Sync 3D Next-Piece Hologram cubes
     const preview = createPiece(st.nextType);
     const nextCubes: { key: string; position: string; color: string }[] = [];
     const step = 0.185;

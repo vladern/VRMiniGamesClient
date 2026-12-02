@@ -28,9 +28,23 @@ export class SoundService {
 
   constructor() {
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-      const unlock = () => this.unlockAudio();
+      const unlock = () => {
+        this.unlockAudio();
+        if (this.ctx?.state === 'running') {
+          window.removeEventListener('pointerdown', unlock);
+          window.removeEventListener('keydown', unlock);
+        }
+      };
+      // Never pass { passive: true } on window 'keydown' because Zone.js shares one global listener
+      // and would make @HostListener('window:keydown') passive, breaking event.preventDefault()!
       window.addEventListener('pointerdown', unlock, { passive: true });
-      window.addEventListener('keydown', unlock, { passive: true });
+      window.addEventListener('keydown', unlock);
+
+      if (typeof document !== 'undefined') {
+        document.addEventListener('visibilitychange', () => {
+          this.syncMusicLoop();
+        });
+      }
     }
   }
 
@@ -187,7 +201,9 @@ export class SoundService {
   }
 
   private syncMusicLoop(): void {
-    const shouldPlay = this.musicEnabled() && this.sceneActive() && this.ensureContext() !== null;
+    const isHidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
+    const shouldPlay =
+      !isHidden && this.musicEnabled() && this.sceneActive() && this.ensureContext() !== null;
     if (!shouldPlay) {
       if (this.musicTimer !== null) {
         clearInterval(this.musicTimer);

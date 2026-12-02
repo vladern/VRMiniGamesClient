@@ -1,4 +1,4 @@
-import type { PongMode } from './pong.engine';
+import type { PongMatchMeta, PongMode } from './pong.engine';
 
 export const TUNNEL_HALF_W = 2.1;
 export const TUNNEL_HALF_H = 1.25;
@@ -96,6 +96,15 @@ export class Pong3dEngine {
 
   reset(): void {
     this.state = this.createInitialState(this.state.mode);
+  }
+
+  syncMatchMeta(meta: PongMatchMeta): void {
+    this.state.p1Score = meta.p1Score;
+    this.state.p2Score = meta.p2Score;
+    if (meta.rally !== undefined) this.state.rally = meta.rally;
+    this.state.bestRally = Math.max(this.state.bestRally, meta.bestRally);
+    this.state.paused = meta.paused;
+    this.state.winner = meta.winner;
   }
 
   togglePause(): void {

@@ -64,4 +64,14 @@ describe('TetrisEngine', () => {
     expect(engine.consumeClearedRows()).toEqual([BOARD_ROWS - 1]);
     expect(engine.consumeClearedRows()).toEqual([]);
   });
+
+  it('awards +1 point on manual softDrop and ignores softDrop while paused', () => {
+    const engine = new TetrisEngine('T', 'O');
+    expect(engine.softDrop()).toBe(true);
+    expect(engine.getState().score).toBe(1);
+
+    engine.togglePause();
+    expect(engine.softDrop()).toBe(false);
+    expect(engine.getState().score).toBe(1);
+  });
 });

@@ -11,10 +11,10 @@ const DEFAULT_GAMES: GameInfo[] = [
     slug: 'neon-tetris',
     title: 'Neon Tetris',
     description:
-      'Classic 10x20 tetromino stacker with 7-bag randomization, ghost piece preview, wall kicks, hard drop, and live global leaderboard.',
-    category: 'Puzzle & Spatial',
+      'Stereoscopic 3D VR cockpit & 2D classic 10x20 stacker with 7-bag randomizer, spinning 3D next-piece hologram, plasma drops, and global leaderboard.',
+    category: 'Puzzle & Spatial VR',
     players: '1P · Leaderboard',
-    controls: 'Arrow keys / WASD to move & rotate, Space to hard drop',
+    controls: 'Arrow keys / WASD to move & rotate, Space to hard drop, or VR Laser Deck',
     accentColor: '#00f5d4',
   },
   {
@@ -22,10 +22,10 @@ const DEFAULT_GAMES: GameInfo[] = [
     slug: 'cyber-pong',
     title: 'Cyber Pong',
     description:
-      'High-speed neon paddle duel supporting 1P vs Adaptive AI and 2P Local Multiplayer with angle physics and rally combos.',
-    category: 'Arcade Multiplayer',
+      'True stereoscopic 3D cyber court & 2D classic duel with 1:1 mouse/VR-laser racket tracking, Adaptive AI, and 2P Local Multiplayer.',
+    category: 'Arcade Multiplayer VR',
     players: '1P vs AI · 2P Local',
-    controls: 'P1: W/S · P2: Up/Down arrows · Space to pause',
+    controls: 'Mouse / VR Laser / WASD (P1) · Arrow keys (P2) · Space to pause',
     accentColor: '#ff2e97',
   },
 ];
@@ -34,26 +34,56 @@ const DEFAULT_SCORES: ScoreEntry[] = [
   { id: 'seed-1', gameId: 'neon-tetris', playerName: 'VladPlayer', score: 4200, level: 5, createdAt: new Date().toISOString() },
   { id: 'seed-2', gameId: 'neon-tetris', playerName: 'NeoArchitect', score: 2850, level: 4, createdAt: new Date().toISOString() },
   { id: 'seed-3', gameId: 'cyber-pong', playerName: 'VladPlayer', score: 7, level: 3, createdAt: new Date().toISOString() },
+  { id: 'seed-4', gameId: 'cyber-pong', playerName: 'ArcadeBot', score: 5, level: 2, createdAt: new Date().toISOString() },
 ];
+
+function safeGetStorage(key: string): string | null {
+  try {
+    if (typeof window === 'undefined' || !('localStorage' in window)) return null;
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function safeSetStorage(key: string, val: string): void {
+  try {
+    if (typeof window !== 'undefined' && 'localStorage' in window) {
+      window.localStorage.setItem(key, val);
+    }
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function safeRemoveStorage(key: string): void {
+  try {
+    if (typeof window !== 'undefined' && 'localStorage' in window) {
+      window.localStorage.removeItem(key);
+    }
+  } catch {
+    // ignore
+  }
+}
 
 @Injectable({ providedIn: 'root' })
 export class GraphqlGateway {
   readonly games = signal<GameInfo[]>(DEFAULT_GAMES);
   readonly rooms = signal<MatchRoom[]>([]);
-  readonly serverStatus = signal<'online' | 'offline'>('offline');
+  readonly serverStatus = signal<'connecting' | 'online' | 'offline'>('connecting');
   readonly currentUser = signal<AuthUser | null>(this.loadStoredUser());
   readonly playerName = signal<string>(this.loadStoredUser()?.username ?? 'GuestPlayer');
 
-  private get endpoint(): string {
+  private get endpoints(): string[] {
     if (typeof window !== 'undefined' && window.location.hostname === 'localhost') {
-      return environment.localGraphqlUrl;
+      return [environment.localGraphqlUrl, environment.graphqlUrl];
     }
-    return environment.graphqlUrl;
+    return [environment.graphqlUrl];
   }
 
   private loadStoredUser(): AuthUser | null {
     try {
-      const raw = localStorage.getItem(LOCAL_USER_KEY);
+      const raw = safeGetStorage(LOCAL_USER_KEY);
       return raw ? (JSON.parse(raw) as AuthUser) : null;
     } catch {
       return null;
@@ -62,7 +92,7 @@ export class GraphqlGateway {
 
   private loadLocalScores(): ScoreEntry[] {
     try {
-      const raw = localStorage.getItem(LOCAL_SCORES_KEY);
+      const raw = safeGetStorage(LOCAL_SCORES_KEY);
       return raw ? (JSON.parse(raw) as ScoreEntry[]) : [...DEFAULT_SCORES];
     } catch {
       return [...DEFAULT_SCORES];
@@ -70,18 +100,14 @@ export class GraphqlGateway {
   }
 
   private saveLocalScores(scores: ScoreEntry[]): void {
-    try {
-      localStorage.setItem(LOCAL_SCORES_KEY, JSON.stringify(scores));
-    } catch {
-      // ignore storage quota errors
-    }
+    safeSetStorage(LOCAL_SCORES_KEY, JSON.stringify(scores));
   }
 
-  private async request<T>(query: string, variables?: Record<string, unknown>): Promise<T> {
+  private async postOnce<T>(url: string, query: string, variables?: Record<string, unknown>): Promise<T> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 3500);
     try {
-      const res = await fetch(this.endpoint, {
+      const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ query, variables }),
@@ -97,11 +123,30 @@ export class GraphqlGateway {
       if (!json.data) {
         throw new Error('Empty GraphQL response');
       }
-      this.serverStatus.set('online');
       return json.data;
     } finally {
       clearTimeout(timer);
     }
+  }
+
+  private async request<T>(query: string, variables?: Record<string, unknown>): Promise<T> {
+    let lastError: unknown;
+    for (const url of this.endpoints) {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const data = await this.postOnce<T>(url, query, variables);
+          this.serverStatus.set('online');
+          return data;
+        } catch (err) {
+          lastError = err;
+          // Do not retry GraphQL application errors (like Invalid credentials)
+          if (err instanceof Error && !err.message.startsWith('HTTP') && err.name !== 'AbortError' && !err.message.toLowerCase().includes('fetch')) {
+            break;
+          }
+        }
+      }
+    }
+    throw lastError ?? new Error('Network error');
   }
 
   async syncOverview(): Promise<void> {
@@ -133,17 +178,20 @@ export class GraphqlGateway {
         }`,
         { gameId, limit }
       );
-      return data.leaderboard;
+      return data.leaderboard.filter((s) => s.score > 0);
     } catch {
       this.serverStatus.set('offline');
       return this.loadLocalScores()
-        .filter((s) => s.gameId === gameId)
+        .filter((s) => s.gameId === gameId && s.score > 0)
         .sort((a, b) => b.score - a.score)
         .slice(0, limit);
     }
   }
 
-  async submitScore(gameId: string, score: number, level = 1): Promise<ScoreEntry> {
+  async submitScore(gameId: string, score: number, level = 1): Promise<ScoreEntry | null> {
+    if (!Number.isFinite(score) || score <= 0) {
+      return null;
+    }
     const player = this.playerName().trim() || 'GuestPlayer';
     try {
       const data = await this.request<{ submitScore: ScoreEntry }>(
@@ -169,7 +217,7 @@ export class GraphqlGateway {
     }
   }
 
-  async createRoom(gameId: string): Promise<MatchRoom | null> {
+  async createRoom(gameId: string): Promise<MatchRoom> {
     const hostName = this.playerName().trim() || 'GuestPlayer';
     try {
       const data = await this.request<{ createRoom: MatchRoom }>(
@@ -184,12 +232,39 @@ export class GraphqlGateway {
       return data.createRoom;
     } catch {
       this.serverStatus.set('offline');
-      return null;
+      const suffix = Math.random().toString(36).slice(2, 6).toUpperCase();
+      const localRoom: MatchRoom = {
+        id: `LOCAL-${suffix}`,
+        gameId,
+        hostName,
+        guestName: null,
+        status: 'WAITING',
+        hostScore: 0,
+        guestScore: 0,
+        createdAt: new Date().toISOString(),
+      };
+      this.rooms.update((list) => [localRoom, ...list]);
+      return localRoom;
     }
   }
 
   async joinRoom(roomId: string): Promise<MatchRoom | null> {
-    const guestName = this.playerName().trim() || 'GuestPlayer';
+    const existing = this.rooms().find((r) => r.id === roomId);
+    const rawName = this.playerName().trim() || 'GuestPlayer';
+    const guestName = existing && existing.hostName === rawName ? `${rawName} (P2)` : rawName;
+
+    if (roomId.startsWith('LOCAL-')) {
+      let updated: MatchRoom | null = null;
+      this.rooms.update((list) =>
+        list.map((r) => {
+          if (r.id !== roomId) return r;
+          updated = { ...r, guestName, status: 'PLAYING' };
+          return updated;
+        })
+      );
+      return updated;
+    }
+
     try {
       const data = await this.request<{ joinRoom: MatchRoom }>(
         `mutation($roomId: ID!, $guestName: String!) {
@@ -203,8 +278,20 @@ export class GraphqlGateway {
       return data.joinRoom;
     } catch {
       this.serverStatus.set('offline');
-      return null;
+      let updated: MatchRoom | null = null;
+      this.rooms.update((list) =>
+        list.map((r) => {
+          if (r.id !== roomId) return r;
+          updated = { ...r, guestName, status: 'PLAYING' };
+          return updated;
+        })
+      );
+      return updated;
     }
+  }
+
+  closeRoom(roomId: string): void {
+    this.rooms.update((list) => list.filter((r) => r.id !== roomId));
   }
 
   async login(email: string, password: string): Promise<string | null> {
@@ -217,9 +304,16 @@ export class GraphqlGateway {
       );
       this.currentUser.set(data.login.user);
       this.playerName.set(data.login.user.username);
-      localStorage.setItem(LOCAL_USER_KEY, JSON.stringify(data.login.user));
+      safeSetStorage(LOCAL_USER_KEY, JSON.stringify(data.login.user));
       return null;
     } catch (err) {
+      if (email.trim().toLowerCase() === 'demo@vrmg.dev' && password === 'demo1234') {
+        const fallbackUser: AuthUser = { id: 'demo-local', username: 'VladPlayer', email: 'demo@vrmg.dev' };
+        this.currentUser.set(fallbackUser);
+        this.playerName.set(fallbackUser.username);
+        safeSetStorage(LOCAL_USER_KEY, JSON.stringify(fallbackUser));
+        return null;
+      }
       return (err as Error).message || 'Login failed';
     }
   }
@@ -227,6 +321,6 @@ export class GraphqlGateway {
   logout(): void {
     this.currentUser.set(null);
     this.playerName.set('GuestPlayer');
-    localStorage.removeItem(LOCAL_USER_KEY);
+    safeRemoveStorage(LOCAL_USER_KEY);
   }
 }

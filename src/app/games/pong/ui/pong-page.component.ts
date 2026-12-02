@@ -11,7 +11,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { GraphqlGateway } from '../../../core/infrastructure/graphql.gateway';
 import { SoundService } from '../../../core/infrastructure/sound.service';
 import type { ScoreEntry } from '../../../core/domain/models';
@@ -59,6 +59,14 @@ interface AFrameEntity extends HTMLElement {
   };
 }
 
+function ensureResponsiveViewportMeta(): void {
+  if (typeof document === 'undefined') return;
+  const meta = document.querySelector('meta[name="viewport"]');
+  if (meta && meta.getAttribute('content') !== 'width=device-width, initial-scale=1') {
+    meta.setAttribute('content', 'width=device-width, initial-scale=1');
+  }
+}
+
 @Component({
   selector: 'vrmg-pong-page',
   standalone: true,
@@ -73,68 +81,80 @@ interface AFrameEntity extends HTMLElement {
         </div>
         <div class="header-actions">
           <button
+            type="button"
             class="btn"
             [class.btn-primary]="viewMode() === 'vr'"
             [class.btn-ghost]="viewMode() !== 'vr'"
-            (click)="setViewMode('vr')"
+            (click)="setViewMode('vr', $event)"
           >
             VR 3D Arena
           </button>
           <button
+            type="button"
             class="btn"
             [class.btn-primary]="viewMode() === '2d'"
             [class.btn-ghost]="viewMode() !== '2d'"
-            (click)="setViewMode('2d')"
+            (click)="setViewMode('2d', $event)"
           >
             2D Classic
           </button>
           <button
+            type="button"
             class="btn"
             [class.btn-pink]="mode() === 'ai'"
             [class.btn-ghost]="mode() !== 'ai'"
-            (click)="setMode('ai')"
+            (click)="setMode('ai', $event)"
           >
             1P vs AI
           </button>
           <button
+            type="button"
             class="btn"
             [class.btn-primary]="mode() === '2p'"
             [class.btn-ghost]="mode() !== '2p'"
-            (click)="setMode('2p')"
+            (click)="setMode('2p', $event)"
           >
             2P Local
           </button>
-          <button class="btn btn-ghost" (click)="togglePause()">
+          <button type="button" class="btn btn-ghost" (click)="togglePause($event)">
             {{ paused() ? 'Resume' : 'Pause' }}
           </button>
-          <button class="btn btn-ghost" (click)="restart()">Reset</button>
+          <button type="button" class="btn btn-ghost" (click)="restart($event)">Reset</button>
         </div>
       </div>
 
       <div class="scoreboard card">
         <div class="score-side">
-          <span class="mono label">
-            {{ viewMode() === 'vr' ? 'YOU · FRONT CYAN PADDLE (MOUSE / WASD)' : 'PLAYER 1 · LEFT PADDLE (MOUSE / W-S)' }}
+          <span class="mono label desktop-label">
+            {{ viewMode() === 'vr' ? 'YOU · CYAN PADDLE (MOUSE / WASD)' : 'PLAYER 1 · CYAN (MOUSE / W-S)' }}
           </span>
+          <span class="mono label mobile-label">P1 (CYAN)</span>
           <strong class="mono score cyan">{{ p1Score() }}</strong>
         </div>
         <div class="rally-box">
           <span class="mono label">RALLY · FIRST TO {{ winScore }}</span>
           <strong class="mono rally">{{ rally() }} (Best: {{ bestRally() }})</strong>
-          <span class="status-pill mono" [class.incoming]="approaching() && viewMode() === 'vr'">
-            @if (paused()) {
+          <span class="status-pill mono" [class.incoming]="approaching() && viewMode() === 'vr' && !winner() && !paused()">
+            @if (winner()) {
+              MATCH COMPLETE
+            } @else if (paused()) {
               PAUSED
             } @else if (viewMode() === 'vr') {
-              {{ approaching() ? (lockedOn() ? 'SHIELD LOCKED ON ✓' : 'INCOMING BALL →') : 'BALL FLYING TO AI ↑' }}
+              @if (approaching()) {
+                {{ lockedOn() ? 'SHIELD LOCKED ON ✓' : 'INCOMING BALL →' }}
+              } @else {
+                {{ mode() === 'ai' ? 'BALL FLYING TO AI ↑' : 'BALL FLYING TO P2 ↑' }}
+              }
             } @else {
               2D ARCADE ACTIVE
             }
           </span>
         </div>
         <div class="score-side right">
-          <span class="mono label">
-            {{ mode() === 'ai' ? 'OPPONENT · CYBER AI (PINK)' : 'PLAYER 2 · PINK PADDLE (ARROWS)' }}
+          <span class="mono label desktop-label">
+            {{ mode() === 'ai' ? 'OPPONENT · CYBER AI (PINK)' : 'PLAYER 2 · PINK (ARROWS)' }}
           </span>
+          <span class="mono label mobile-label">{{ mode() === 'ai' ? 'CYBER AI' : 'P2 (PINK)' }}</span>
           <strong class="mono score pink">{{ p2Score() }}</strong>
         </div>
       </div>
@@ -183,8 +203,7 @@ interface AFrameEntity extends HTMLElement {
 
               <!-- 3D Stereoscopic Cyber Court Centered at Eye Level (Y = 1.55m, Z = -2.2m to -10.2m) -->
               <a-entity position="0 1.55 0">
-                <!-- SOLID TWO-TONE CYBER COURT FLOOR (Instant human spatial grounding!) -->
-                <!-- Player Half Floor (Z = -2.2 to -6.2, Cyan-tinted dark court) -->
+                <!-- SOLID TWO-TONE CYBER COURT FLOOR -->
                 <a-plane
                   position="0 -1.25 -4.2"
                   rotation="-90 0 0"
@@ -192,7 +211,6 @@ interface AFrameEntity extends HTMLElement {
                   height="4.0"
                   material="color: #071929; emissive: #00f5d4; emissiveIntensity: 0.08; opacity: 0.95"
                 ></a-plane>
-                <!-- Opponent Half Floor (Z = -6.2 to -10.2, Pink-tinted dark court) -->
                 <a-plane
                   position="0 -1.25 -8.2"
                   rotation="-90 0 0"
@@ -200,7 +218,6 @@ interface AFrameEntity extends HTMLElement {
                   height="4.0"
                   material="color: #1c0824; emissive: #ff2e97; emissiveIntensity: 0.08; opacity: 0.95"
                 ></a-plane>
-                <!-- Center Longitudinal Court Service Line on Floor -->
                 <a-box width="0.03" height="0.01" depth="8.0" position="0 -1.24 -6.2" material="color: #ffffff; opacity: 0.25; transparent: true"></a-box>
 
                 <!-- Subtle Translucent Side Glass Bumpers -->
@@ -221,7 +238,7 @@ interface AFrameEntity extends HTMLElement {
                   <a-box width="0.03" height="2.5" depth="0.03" position="2.1 0 0" material="color: #9b5de5; emissive: #9b5de5; emissiveIntensity: 0.65"></a-box>
                 </a-entity>
 
-                <!-- Front Goal Frame (YOUR GOAL LINE at Z = -2.2m) & Far Goal Frame (AI GOAL LINE at Z = -10.2m) -->
+                <!-- Front Goal Frame (Z = -2.2m) & Far Goal Frame (Z = -10.2m) -->
                 <a-entity [attr.position]="'0 0 ' + playerZ">
                   <a-box width="4.26" height="0.035" depth="0.035" position="0 1.25 0" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.55; opacity: 0.55; transparent: true"></a-box>
                   <a-box width="4.26" height="0.045" depth="0.045" position="0 -1.25 0" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.85"></a-box>
@@ -233,7 +250,7 @@ interface AFrameEntity extends HTMLElement {
                   <a-box width="0.045" height="2.54" depth="0.045" position="2.1 0 0" material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 0.85"></a-box>
                 </a-entity>
 
-                <!-- Floating Overhead 3D Arcade Scoreboard Arch (Always Centered Inside View) -->
+                <!-- Floating Overhead 3D Arcade Scoreboard Arch -->
                 <a-entity position="0 1.02 -10.15">
                   <a-plane width="2.9" height="0.48" material="color: #070b1a; opacity: 0.88; transparent: true"></a-plane>
                   <a-box width="2.94" height="0.03" depth="0.03" position="0 0.24 0.01" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.85"></a-box>
@@ -253,14 +270,14 @@ interface AFrameEntity extends HTMLElement {
                   ></a-text>
                 </a-entity>
 
-                <!-- Dynamic Z-Tracking Floor & Wall Laser Slice (Follows ball.z so depth is 100% unmistakable!) -->
+                <!-- Dynamic Z-Tracking Floor & Wall Laser Slice -->
                 <a-entity #vrDepthFrame position="0 0 -6.2">
                   <a-box width="4.18" height="0.04" depth="0.06" position="0 -1.23 0" [attr.material]="'color: ' + trackerColor() + '; emissive: ' + trackerColor() + '; emissiveIntensity: 1.0'"></a-box>
                   <a-box width="0.045" height="2.48" depth="0.05" position="-2.09 0 0" [attr.material]="'color: ' + trackerColor() + '; emissive: ' + trackerColor() + '; emissiveIntensity: 0.9'"></a-box>
                   <a-box width="0.045" height="2.48" depth="0.05" position="2.09 0 0" [attr.material]="'color: ' + trackerColor() + '; emissive: ' + trackerColor() + '; emissiveIntensity: 0.9'"></a-box>
                 </a-entity>
 
-                <!-- Real-Time Ball Ground Shadow Disc on the Floor -->
+                <!-- Real-Time Ball Ground Shadow Disc -->
                 <a-entity #vrBallShadow position="0 -1.23 -6.2">
                   <a-ring
                     rotation="-90 0 0"
@@ -270,7 +287,7 @@ interface AFrameEntity extends HTMLElement {
                   ></a-ring>
                 </a-entity>
 
-                <!-- Incoming Ball Crosshair Marker (Only shown when ball is flying toward YOU!) -->
+                <!-- Incoming Ball Crosshair Marker -->
                 <a-entity #vrReticle position="0 0 -2.2" visible="false">
                   <a-ring
                     radius-inner="0.11"
@@ -295,19 +312,16 @@ interface AFrameEntity extends HTMLElement {
 
                 <!-- Foreground Player 1 See-Through Cyan Energy Racket at Z = -2.2m -->
                 <a-entity #vrP1 [attr.position]="'0 0 ' + playerZ">
-                  <!-- Frosted glass core lights up bright emerald when aligned with incoming ball! -->
                   <a-box
                     [attr.width]="paddle3dW"
                     [attr.height]="paddle3dH"
                     depth="0.03"
                     [attr.material]="'color: ' + (lockedOn() ? '#06d6a0' : '#00f5d4') + '; emissive: ' + (lockedOn() ? '#06d6a0' : '#00f5d4') + '; emissiveIntensity: ' + (lockedOn() ? '0.65' : '0.3') + '; opacity: ' + (lockedOn() ? '0.32' : '0.16') + '; transparent: true'"
                   ></a-box>
-                  <!-- Beveled Outer Neon Bumper Bars -->
                   <a-box [attr.width]="paddle3dW + 0.05" height="0.045" depth="0.06" [attr.position]="'0 ' + (paddle3dH / 2) + ' 0'" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 1"></a-box>
                   <a-box [attr.width]="paddle3dW + 0.05" height="0.045" depth="0.06" [attr.position]="'0 ' + (-paddle3dH / 2) + ' 0'" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 1"></a-box>
                   <a-box width="0.045" [attr.height]="paddle3dH + 0.05" depth="0.06" [attr.position]="(-paddle3dW / 2) + ' 0 0'" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 1"></a-box>
                   <a-box width="0.045" [attr.height]="paddle3dH + 0.05" depth="0.06" [attr.position]="(paddle3dW / 2) + ' 0 0'" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 1"></a-box>
-                  <!-- Subtle Corner Grip Accents (distinct from crosshair!) -->
                   <a-box width="0.14" height="0.02" depth="0.07" position="0 0 0.01" material="color: #ffffff; emissive: #00f5d4; emissiveIntensity: 0.9"></a-box>
                 </a-entity>
 
@@ -354,10 +368,10 @@ interface AFrameEntity extends HTMLElement {
                 ></a-plane>
               </a-entity>
 
-              <!-- Immersive Frustum-Matched Camera Rig (Fills viewport & aligns 1:1 with mouse cursor!) -->
-              <a-entity position="0 -0.05 0.15">
+              <!-- Responsive Frustum-Matched Camera Rig -->
+              <a-entity [attr.position]="'0 -0.05 ' + cameraZ()">
                 <a-camera
-                  fov="62"
+                  [attr.fov]="cameraFov()"
                   position="0 1.6 0"
                   look-controls="mouseEnabled: false; touchEnabled: false"
                   wasd-controls="enabled: false"
@@ -367,7 +381,11 @@ interface AFrameEntity extends HTMLElement {
               </a-entity>
             </a-scene>
             <p class="vr-tip mono">
-              Simply move your mouse/finger over the 3D court (or use WASD / Arrow keys / VR Controllers) to steer your cyan front racket and return the ball across the net!
+              @if (mode() === 'ai') {
+                Move mouse/finger over the 3D court (or use WASD / Arrow keys / VR Controllers) to steer your cyan racket!
+              } @else {
+                2P Local: Player 1 steers cyan front racket with Mouse or W/A/S/D · Player 2 steers pink far racket with Arrow Keys!
+              }
             </p>
           </div>
         } @else {
@@ -380,8 +398,28 @@ interface AFrameEntity extends HTMLElement {
               (pointermove)="on2dPointerMove($event)"
             ></canvas>
             <p class="vr-tip mono">
-              2D Classic Controls: Move mouse over court or press W / S (Player 1) · Up / Down Arrows (Player 2 in 2P Local) · Space to Pause
+              @if (mode() === 'ai') {
+                2D Classic: Move mouse/finger over court or press W / S / Up / Down Arrows · Space to Pause
+              } @else {
+                2D Classic 2P Local: Player 1 (W / S or Mouse) · Player 2 (Up / Down Arrows) · Space to Pause
+              }
             </p>
+          </div>
+        }
+
+        @if (paused() && !winner()) {
+          <div class="overlay">
+            <div class="overlay-box card">
+              <p class="eyebrow mono">GAME PAUSED</p>
+              <h2>Paused</h2>
+              <p class="pause-sub mono">Press Space or click below to continue the rally</p>
+              <div class="overlay-actions">
+                <button type="button" class="btn btn-primary" (click)="togglePause($event)">
+                  Resume Match
+                </button>
+                <button type="button" class="btn btn-ghost" (click)="restart($event)">Reset Match</button>
+              </div>
+            </div>
           </div>
         }
 
@@ -393,13 +431,22 @@ interface AFrameEntity extends HTMLElement {
               <p class="final-score mono">{{ p1Score() }} — {{ p2Score() }} · Best Rally {{ bestRally() }}</p>
               <div class="overlay-actions">
                 <button
+                  type="button"
                   class="btn btn-pink"
-                  [disabled]="submitting() || submitted()"
+                  [disabled]="submitting() || submitted() || p1Score() <= 0"
                   (click)="submitScore()"
                 >
-                  {{ submitted() ? 'Score Saved ✓' : submitting() ? 'Saving...' : 'Submit P1 Score' }}
+                  @if (submitted()) {
+                    Score Saved ✓
+                  } @else if (submitting()) {
+                    Saving...
+                  } @else if (p1Score() <= 0) {
+                    Score ≥ 1 pt to Submit
+                  } @else {
+                    Submit P1 Score
+                  }
                 </button>
-                <button class="btn btn-ghost" (click)="restart()">Rematch</button>
+                <button type="button" class="btn btn-ghost" (click)="restart($event)">Rematch</button>
               </div>
             </div>
           </div>
@@ -408,17 +455,21 @@ interface AFrameEntity extends HTMLElement {
 
       <div class="bottom-grid">
         <div class="card panel">
-          <span class="mono label">TOUCH / RACKET D-PAD (P1)</span>
-          <div class="touch-dpad">
-            <button
-              type="button"
-              class="btn btn-ghost"
-              (pointerdown)="setTouchKey('p1Left', true)"
-              (pointerup)="setTouchKey('p1Left', false)"
-              (pointerleave)="setTouchKey('p1Left', false)"
-            >
-              ◀ Left
-            </button>
+          <span class="mono label">
+            {{ viewMode() === 'vr' ? 'TOUCH / RACKET D-PAD (P1 X & Y)' : 'TOUCH CONTROLS (P1 UP / DOWN)' }}
+          </span>
+          <div class="touch-dpad" [class.two-col]="viewMode() === '2d'">
+            @if (viewMode() === 'vr') {
+              <button
+                type="button"
+                class="btn btn-ghost"
+                (pointerdown)="setTouchKey('p1Left', true)"
+                (pointerup)="setTouchKey('p1Left', false)"
+                (pointerleave)="setTouchKey('p1Left', false)"
+              >
+                ◀ Left
+              </button>
+            }
             <button
               type="button"
               class="btn btn-ghost"
@@ -426,7 +477,7 @@ interface AFrameEntity extends HTMLElement {
               (pointerup)="setTouchKey('p1Up', false)"
               (pointerleave)="setTouchKey('p1Up', false)"
             >
-              ▲ Up
+              ▲ Move Up
             </button>
             <button
               type="button"
@@ -435,17 +486,19 @@ interface AFrameEntity extends HTMLElement {
               (pointerup)="setTouchKey('p1Down', false)"
               (pointerleave)="setTouchKey('p1Down', false)"
             >
-              ▼ Down
+              ▼ Move Down
             </button>
-            <button
-              type="button"
-              class="btn btn-ghost"
-              (pointerdown)="setTouchKey('p1Right', true)"
-              (pointerup)="setTouchKey('p1Right', false)"
-              (pointerleave)="setTouchKey('p1Right', false)"
-            >
-              Right ▶
-            </button>
+            @if (viewMode() === 'vr') {
+              <button
+                type="button"
+                class="btn btn-ghost"
+                (pointerdown)="setTouchKey('p1Right', true)"
+                (pointerup)="setTouchKey('p1Right', false)"
+                (pointerleave)="setTouchKey('p1Right', false)"
+              >
+                Right ▶
+              </button>
+            }
           </div>
         </div>
 
@@ -464,40 +517,58 @@ interface AFrameEntity extends HTMLElement {
     </div>
   `,
   styles: [`
-    .game-shell { max-width: 1040px; margin: 0 auto; padding: 1.25rem 1.25rem 3rem; }
-    .game-header { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; margin-bottom: 0.85rem; flex-wrap: wrap; }
-    .back-link { font-size: 0.8rem; color: var(--neon-pink); display: inline-block; margin-bottom: 0.3rem; }
-    h1 { margin: 0; font-size: 1.7rem; display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap; }
-    .vr-tag { font-size: 0.72rem; padding: 0.25rem 0.55rem; border-radius: 6px; background: rgba(255, 46, 151, 0.14); color: var(--neon-pink); border: 1px solid rgba(255, 46, 151, 0.35); }
-    .header-actions { display: flex; gap: 0.45rem; flex-wrap: wrap; }
-    .scoreboard { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0.75rem 1.25rem; margin-bottom: 0.85rem; gap: 1rem; }
+    .game-shell { max-width: 1040px; margin: 0 auto; padding: 1.15rem 1.25rem 3rem; scroll-margin-top: 4.5rem; }
+    .game-header { display: flex; justify-content: space-between; align-items: flex-end; gap: 0.85rem; margin-bottom: 0.75rem; flex-wrap: wrap; }
+    .back-link { font-size: 0.8rem; color: var(--neon-pink); display: inline-block; margin-bottom: 0.25rem; }
+    h1 { margin: 0; font-size: 1.65rem; display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+    .vr-tag { font-size: 0.7rem; padding: 0.22rem 0.5rem; border-radius: 6px; background: rgba(255, 46, 151, 0.14); color: var(--neon-pink); border: 1px solid rgba(255, 46, 151, 0.35); }
+    .header-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+    .scoreboard { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0.7rem 1.15rem; margin-bottom: 0.75rem; gap: 0.75rem; }
     .score-side.right { text-align: right; }
-    .rally-box { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 0.18rem; }
-    .label { font-size: 0.7rem; color: var(--text-muted); letter-spacing: 0.07em; display: block; }
-    .score { font-size: 1.95rem; line-height: 1.1; }
-    .rally { font-size: 0.92rem; color: var(--neon-amber); }
-    .status-pill { font-size: 0.68rem; padding: 0.15rem 0.55rem; border-radius: 999px; background: rgba(255, 255, 255, 0.06); color: var(--text-muted); border: 1px solid var(--border-subtle); }
+    .mobile-label { display: none; }
+    .rally-box { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 0.16rem; }
+    .label { font-size: 0.7rem; color: var(--text-muted); letter-spacing: 0.06em; display: block; }
+    .score { font-size: 1.9rem; line-height: 1.1; }
+    .rally { font-size: 0.9rem; color: var(--neon-amber); }
+    .status-pill { font-size: 0.68rem; padding: 0.14rem 0.52rem; border-radius: 999px; background: rgba(255, 255, 255, 0.06); color: var(--text-muted); border: 1px solid var(--border-subtle); }
     .status-pill.incoming { color: var(--neon-cyan); border-color: rgba(0, 245, 212, 0.45); background: rgba(0, 245, 212, 0.12); }
     .cyan { color: var(--neon-cyan); }
     .pink { color: var(--neon-pink); }
-    .court-card { position: relative; padding: 0.9rem; display: flex; justify-content: center; margin-bottom: 0.9rem; }
-    .vr-stage, .classic-stage { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 0.5rem; }
-    .vr-stage { cursor: crosshair; }
-    a-scene { width: 100%; height: 480px; display: block; border-radius: 12px; overflow: hidden; border: 1px solid rgba(0, 245, 212, 0.32); box-shadow: 0 0 36px rgba(0, 245, 212, 0.1); }
-    .vr-tip { margin: 0; font-size: 0.75rem; color: var(--text-muted); text-align: center; }
-    .court-canvas { width: 100%; max-width: 720px; height: auto; display: block; background: #060811; border-radius: 10px; border: 1px solid rgba(255, 46, 151, 0.35); box-shadow: 0 0 32px rgba(255, 46, 151, 0.12); cursor: ns-resize; }
+    .court-card { position: relative; padding: 0.8rem; display: flex; justify-content: center; margin-bottom: 0.8rem; }
+    .vr-stage, .classic-stage { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 0.45rem; }
+    .vr-stage { cursor: crosshair; touch-action: none; user-select: none; }
+    a-scene { width: 100%; height: 470px; display: block; border-radius: 12px; overflow: hidden; border: 1px solid rgba(0, 245, 212, 0.32); box-shadow: 0 0 36px rgba(0, 245, 212, 0.1); }
+    .vr-tip { margin: 0; font-size: 0.74rem; color: var(--text-muted); text-align: center; }
+    .court-canvas { width: 100%; max-width: 720px; height: auto; display: block; background: #060811; border-radius: 10px; border: 1px solid rgba(255, 46, 151, 0.35); box-shadow: 0 0 32px rgba(255, 46, 151, 0.12); cursor: ns-resize; touch-action: none; }
     .overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(6, 8, 17, 0.84); border-radius: var(--radius-lg); padding: 1rem; z-index: 10; }
-    .overlay-box { text-align: center; padding: 1.5rem; max-width: 320px; width: 100%; }
-    .eyebrow { font-size: 0.72rem; color: var(--neon-cyan); letter-spacing: 0.12em; margin: 0 0 0.4rem; }
+    .overlay-box { text-align: center; padding: 1.4rem; max-width: 320px; width: 100%; }
+    .eyebrow { font-size: 0.72rem; color: var(--neon-cyan); letter-spacing: 0.12em; margin: 0 0 0.35rem; }
+    .pause-sub { font-size: 0.8rem; color: var(--text-muted); margin: 0.4rem 0 1.1rem; }
     .final-score { font-size: 1.1rem; color: var(--neon-pink); margin: 0.5rem 0 1.2rem; }
     .overlay-actions { display: flex; flex-direction: column; gap: 0.6rem; }
-    .bottom-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
-    @media (max-width: 680px) { .bottom-grid { grid-template-columns: 1fr; } }
-    .panel { padding: 0.9rem 1.15rem; }
-    .touch-dpad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; margin-top: 0.6rem; }
-    @media (max-width: 520px) { .touch-dpad { grid-template-columns: repeat(2, 1fr); } }
-    .mini-board { margin: 0.6rem 0 0; padding-left: 1.25rem; display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.88rem; }
-    .mini-board li { display: flex; justify-content: space-between; }
+    .bottom-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.9rem; }
+    .panel { padding: 0.85rem 1.1rem; }
+    .touch-dpad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.45rem; margin-top: 0.55rem; }
+    .touch-dpad.two-col { grid-template-columns: repeat(2, 1fr); }
+    .touch-dpad button { touch-action: none; user-select: none; }
+    .mini-board { margin: 0.55rem 0 0; padding-left: 1.25rem; display: flex; flex-direction: column; gap: 0.32rem; font-size: 0.86rem; }
+    .mini-board li { display: flex; justify-content: space-between; gap: 0.5rem; }
+    @media (max-width: 680px) {
+      .game-shell { padding: 0.65rem 0.75rem 2rem; }
+      h1 { font-size: 1.3rem; }
+      .header-actions .btn { padding: 0.4rem 0.65rem; font-size: 0.78rem; }
+      .scoreboard { padding: 0.5rem 0.75rem; margin-bottom: 0.55rem; }
+      .desktop-label { display: none; }
+      .mobile-label { display: block; }
+      .score { font-size: 1.45rem; }
+      .court-card { padding: 0.5rem; margin-bottom: 0.55rem; }
+      a-scene { height: 245px; }
+      .vr-tip { font-size: 0.68rem; }
+      .bottom-grid { grid-template-columns: 1fr; gap: 0.65rem; }
+      .panel { padding: 0.65rem 0.8rem; }
+      .touch-dpad { grid-template-columns: repeat(4, 1fr); gap: 0.35rem; margin-top: 0.4rem; }
+      .touch-dpad button { padding: 0.48rem 0.35rem; font-size: 0.76rem; }
+    }
   `],
 })
 export class PongPageComponent implements AfterViewInit, OnDestroy {
@@ -518,6 +589,7 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
 
   private readonly gateway = inject(GraphqlGateway);
   private readonly sound = inject(SoundService);
+  private readonly route = inject(ActivatedRoute);
   private readonly engine2d = new PongEngine('ai');
   private readonly engine3d = new Pong3dEngine('ai');
   private rafId: number | null = null;
@@ -560,6 +632,8 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
 
   readonly viewMode = signal<'vr' | '2d'>('vr');
   readonly mode = signal<PongMode>('ai');
+  readonly cameraFov = signal(62);
+  readonly cameraZ = signal(0.15);
   readonly p1Score = signal(0);
   readonly p2Score = signal(0);
   readonly rally = signal(0);
@@ -580,27 +654,85 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
   readonly leaderboard = signal<ScoreEntry[]>([]);
 
   async ngAfterViewInit(): Promise<void> {
+    const qpMode = this.route.snapshot.queryParamMap.get('mode');
+    if (qpMode === '2p') {
+      this.setMode('2p');
+    }
+
+    this.updateCameraFrustum();
     this.sound.setSceneActive(true);
     this.syncSignals();
     this.lastFrame = performance.now();
     this.rafId = requestAnimationFrame(this.loop);
+
+    setTimeout(() => {
+      ensureResponsiveViewportMeta();
+      this.updateCameraFrustum();
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('resize'));
+      }
+    }, 60);
+
     this.leaderboard.set(await this.gateway.getLeaderboard('cyber-pong', 5));
   }
 
   ngOnDestroy(): void {
     this.sound.setSceneActive(false);
+    ensureResponsiveViewportMeta();
     if (this.rafId !== null) {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
   }
 
-  setViewMode(mode: 'vr' | '2d'): void {
-    this.viewMode.set(mode);
-    this.syncSignals();
-    if (mode === '2d') {
-      setTimeout(() => this.draw2d(), 0);
+  @HostListener('window:resize')
+  onWindowResize(): void {
+    ensureResponsiveViewportMeta();
+    this.updateCameraFrustum();
+  }
+
+  setViewMode(nextMode: 'vr' | '2d', event?: Event): void {
+    (event?.currentTarget as HTMLElement | null)?.blur();
+    if (this.viewMode() === nextMode) return;
+
+    if (nextMode === '2d') {
+      const st = this.engine3d.getState();
+      this.engine2d.syncMatchMeta({
+        p1Score: st.p1Score,
+        p2Score: st.p2Score,
+        rally: st.rally,
+        bestRally: st.bestRally,
+        paused: st.paused,
+        winner: st.winner,
+      });
+      this.prev2dP1 = st.p1Score;
+      this.prev2dP2 = st.p2Score;
+      this.prev2dRally = st.rally;
+    } else {
+      const st = this.engine2d.getState();
+      this.engine3d.syncMatchMeta({
+        p1Score: st.p1Score,
+        p2Score: st.p2Score,
+        rally: st.rally,
+        bestRally: st.bestRally,
+        paused: st.paused,
+        winner: st.winner,
+      });
     }
+
+    this.viewMode.set(nextMode);
+    this.syncSignals();
+    this.sound.setSceneActive(!this.paused() && !this.winner());
+
+    setTimeout(() => {
+      ensureResponsiveViewportMeta();
+      this.updateCameraFrustum();
+      if (nextMode === '2d') {
+        this.draw2d();
+      } else if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('resize'));
+      }
+    }, 20);
   }
 
   setTouchKey(key: keyof Pong3dInput, active: boolean): void {
@@ -608,7 +740,7 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
   }
 
   onStagePointerMove(event: PointerEvent): void {
-    if (this.viewMode() !== 'vr') return;
+    if (this.viewMode() !== 'vr' || this.paused() || this.winner()) return;
     const el = this.vrStage?.nativeElement;
     if (!el) return;
     const rect = el.getBoundingClientRect();
@@ -616,9 +748,9 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
 
     const normX = ((event.clientX - rect.left) / rect.width) * 2 - 1;
     const normY = 1 - ((event.clientY - rect.top) / rect.height) * 2;
-    // Exact perspective ray projection onto front paddle plane Z = -2.2 from camera Z = +0.15, FOV = 62deg
-    const distToPlane = 0.15 - PLAYER_Z; // 2.35m
-    const halfViewH = distToPlane * Math.tan((31 * Math.PI) / 180);
+    const distToPlane = this.cameraZ() - PLAYER_Z;
+    const halfFovRad = ((this.cameraFov() / 2) * Math.PI) / 180;
+    const halfViewH = distToPlane * Math.tan(halfFovRad);
     const halfViewW = halfViewH * (rect.width / rect.height);
     this.engine3d.setPointerTarget(normX * halfViewW, normY * halfViewH);
   }
@@ -641,8 +773,10 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
 
   @HostListener('window:keydown', ['$event'])
   onKeyDown(event: KeyboardEvent): void {
-    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(event.key)) {
-      event.preventDefault();
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'Enter'].includes(event.key)) {
+      if (event.cancelable) {
+        event.preventDefault();
+      }
     }
     if (event.key === 'w' || event.key === 'W') this.input3d.p1Up = true;
     if (event.key === 's' || event.key === 'S') this.input3d.p1Down = true;
@@ -665,7 +799,9 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
       if (this.mode() === 'ai') this.input3d.p1Right = true;
       else this.input3d.p2Right = true;
     }
-    if (event.key === ' ') this.togglePause();
+    if (event.key === ' ' && !event.repeat) {
+      this.togglePause();
+    }
   }
 
   @HostListener('window:keyup', ['$event'])
@@ -692,27 +828,36 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
     }
   }
 
-  setMode(mode: PongMode): void {
+  setMode(mode: PongMode, event?: Event): void {
+    (event?.currentTarget as HTMLElement | null)?.blur();
     this.mode.set(mode);
+    this.clearAllKeys();
     this.engine3d.setMode(mode);
     this.engine2d.setMode(mode);
     this.trail2d = [];
     this.reset2dAudioTrackers();
     this.submitted.set(false);
     this.syncSignals();
+    this.sound.setSceneActive(true);
   }
 
-  togglePause(): void {
-    if (this.viewMode() === 'vr') {
-      this.engine3d.togglePause();
-    } else {
-      this.engine2d.togglePause();
-    }
+  togglePause(event?: Event): void {
+    (event?.currentTarget as HTMLElement | null)?.blur();
+    this.engine3d.togglePause();
+    this.engine2d.syncMatchMeta({
+      p1Score: this.engine2d.getState().p1Score,
+      p2Score: this.engine2d.getState().p2Score,
+      bestRally: this.engine2d.getState().bestRally,
+      paused: this.engine3d.getState().paused,
+      winner: this.engine2d.getState().winner,
+    });
     this.syncSignals();
     this.sound.setSceneActive(!this.paused() && !this.winner());
   }
 
-  restart(): void {
+  restart(event?: Event): void {
+    (event?.currentTarget as HTMLElement | null)?.blur();
+    this.clearAllKeys();
     this.engine3d.reset();
     this.engine2d.reset();
     this.trail2d = [];
@@ -723,14 +868,45 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
   }
 
   async submitScore(): Promise<void> {
+    if (this.p1Score() <= 0) return;
     this.submitting.set(true);
     try {
-      await this.gateway.submitScore('cyber-pong', this.p1Score(), Math.max(1, this.bestRally()));
-      this.submitted.set(true);
-      this.leaderboard.set(await this.gateway.getLeaderboard('cyber-pong', 5));
+      const saved = await this.gateway.submitScore('cyber-pong', this.p1Score(), Math.max(1, this.bestRally()));
+      if (saved) {
+        this.submitted.set(true);
+        this.leaderboard.set(await this.gateway.getLeaderboard('cyber-pong', 5));
+      }
     } finally {
       this.submitting.set(false);
     }
+  }
+
+  private updateCameraFrustum(): void {
+    if (typeof window === 'undefined') return;
+    const stageEl = this.vrStage?.nativeElement;
+    const w = stageEl?.clientWidth || window.innerWidth;
+    const h = stageEl?.clientHeight || (window.innerWidth <= 680 ? 245 : 470);
+    const aspect = h > 0 ? w / h : 1.8;
+
+    if (aspect < 1.35) {
+      // Narrow / mobile viewport: step camera back slightly so entire 4.2m court width fits cleanly!
+      this.cameraFov.set(74);
+      this.cameraZ.set(0.95);
+    } else {
+      this.cameraFov.set(62);
+      this.cameraZ.set(0.15);
+    }
+  }
+
+  private clearAllKeys(): void {
+    this.input3d.p1Left = false;
+    this.input3d.p1Right = false;
+    this.input3d.p1Up = false;
+    this.input3d.p1Down = false;
+    this.input3d.p2Left = false;
+    this.input3d.p2Right = false;
+    this.input3d.p2Up = false;
+    this.input3d.p2Down = false;
   }
 
   private loop = (now: number): void => {
@@ -829,6 +1005,9 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
     this.prev2dRally = st.rally;
     this.prev2dP1 = st.p1Score;
     this.prev2dP2 = st.p2Score;
+    if (st.winner) {
+      this.sound.setSceneActive(false);
+    }
   }
 
   private reset2dAudioTrackers(): void {
@@ -920,13 +1099,11 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
       if (this.trail2d.length > 10) this.trail2d.length = 10;
     }
 
-    // Two-tone cyber court background
     ctx.fillStyle = '#071422';
     ctx.fillRect(0, 0, PONG_WIDTH / 2, PONG_HEIGHT);
     ctx.fillStyle = '#16071d';
     ctx.fillRect(PONG_WIDTH / 2, 0, PONG_WIDTH / 2, PONG_HEIGHT);
 
-    // Subtle court border + center net
     ctx.strokeStyle = 'rgba(0, 245, 212, 0.35)';
     ctx.lineWidth = 2;
     ctx.strokeRect(2, 2, PONG_WIDTH - 4, PONG_HEIGHT - 4);
@@ -941,7 +1118,6 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
     ctx.stroke();
     ctx.restore();
 
-    // Comet trail in 2D Classic
     for (let i = this.trail2d.length - 1; i >= 0; i--) {
       const pt = this.trail2d[i];
       const ratio = 1 - i / this.trail2d.length;
@@ -954,7 +1130,6 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
       ctx.restore();
     }
 
-    // Player 1 Paddle (Cyan)
     ctx.save();
     ctx.fillStyle = '#00f5d4';
     ctx.shadowColor = '#00f5d4';
@@ -962,7 +1137,6 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
     ctx.fillRect(24, st.p1Y, PADDLE_WIDTH, PADDLE_HEIGHT);
     ctx.restore();
 
-    // Opponent / P2 Paddle (Pink)
     ctx.save();
     ctx.fillStyle = '#ff2e97';
     ctx.shadowColor = '#ff2e97';
@@ -970,7 +1144,6 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
     ctx.fillRect(PONG_WIDTH - 24 - PADDLE_WIDTH, st.p2Y, PADDLE_WIDTH, PADDLE_HEIGHT);
     ctx.restore();
 
-    // Energy Ball
     ctx.save();
     ctx.fillStyle = '#ffffff';
     ctx.shadowColor = '#ffb703';

@@ -14,6 +14,15 @@ export interface PongInput {
   p2Down: boolean;
 }
 
+export interface PongMatchMeta {
+  p1Score: number;
+  p2Score: number;
+  rally?: number;
+  bestRally: number;
+  paused: boolean;
+  winner: 'P1' | 'P2' | null;
+}
+
 export interface PongState {
   mode: PongMode;
   p1Y: number;
@@ -71,6 +80,15 @@ export class PongEngine {
 
   reset(): void {
     this.state = this.createInitialState(this.state.mode);
+  }
+
+  syncMatchMeta(meta: PongMatchMeta): void {
+    this.state.p1Score = meta.p1Score;
+    this.state.p2Score = meta.p2Score;
+    if (meta.rally !== undefined) this.state.rally = meta.rally;
+    this.state.bestRally = Math.max(this.state.bestRally, meta.bestRally);
+    this.state.paused = meta.paused;
+    this.state.winner = meta.winner;
   }
 
   step(dtSeconds: number, input: PongInput): void {

@@ -36,4 +36,13 @@ describe('PongEngine', () => {
     engine.step(0.02, IDLE);
     expect(engine.getState().winner).toBe('P1');
   });
+
+  it('syncs match score, bestRally, and pause state across view switches', () => {
+    const engine = new PongEngine('ai');
+    engine.syncMatchMeta({ p1Score: 2, p2Score: 5, bestRally: 6, paused: true, winner: null });
+    expect(engine.getState().p1Score).toBe(2);
+    expect(engine.getState().p2Score).toBe(5);
+    expect(engine.getState().bestRally).toBe(6);
+    expect(engine.getState().paused).toBe(true);
+  });
 });

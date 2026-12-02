@@ -22,7 +22,7 @@ import { SoundService } from './core/infrastructure/sound.service';
               type="button"
               class="audio-pill mono"
               [class.on]="sound.musicEnabled()"
-              (click)="sound.toggleMusic()"
+              (click)="onToggleMusic($event)"
             >
               {{ sound.musicEnabled() ? '♪ Music ON' : '♪ Music OFF' }}
             </button>
@@ -30,7 +30,7 @@ import { SoundService } from './core/infrastructure/sound.service';
               type="button"
               class="audio-pill mono"
               [class.on]="sound.sfxEnabled()"
-              (click)="sound.toggleSfx()"
+              (click)="onToggleSfx($event)"
             >
               {{ sound.sfxEnabled() ? 'SFX ON' : 'SFX OFF' }}
             </button>
@@ -58,10 +58,23 @@ import { SoundService } from './core/infrastructure/sound.service';
     .audio-controls { display: inline-flex; gap: 0.4rem; align-items: center; }
     .audio-pill { background: rgba(255, 255, 255, 0.04); color: var(--text-muted); border: 1px solid var(--border-subtle); border-radius: 999px; padding: 0.25rem 0.65rem; font-size: 0.74rem; cursor: pointer; transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease; }
     .audio-pill.on { color: var(--neon-cyan); border-color: rgba(0, 245, 212, 0.45); background: rgba(0, 245, 212, 0.1); }
-    .audio-pill:hover { border-color: var(--neon-cyan); color: var(--text-primary); }
+    @media (hover: hover) {
+      .audio-pill:hover { border-color: rgba(255, 255, 255, 0.28); color: var(--text-primary); }
+      .audio-pill.on:hover { border-color: var(--neon-cyan); }
+    }
     .ext { font-size: 0.8rem; color: var(--neon-pink) !important; }
   `],
 })
 export class AppComponent {
   readonly sound = inject(SoundService);
+
+  onToggleMusic(event: Event): void {
+    this.sound.toggleMusic();
+    (event.currentTarget as HTMLElement | null)?.blur();
+  }
+
+  onToggleSfx(event: Event): void {
+    this.sound.toggleSfx();
+    (event.currentTarget as HTMLElement | null)?.blur();
+  }
 }

@@ -86,4 +86,20 @@ describe('Pong3dEngine (Stereoscopic Z-Corridor)', () => {
     expect(st.winner).toBe('P1');
     expect(events.some((e) => e.type === 'score-p1')).toBe(true);
   });
+
+  it('syncs match score, pause, bestRally, and winner seamlessly from 2D mode', () => {
+    const engine = new Pong3dEngine('ai');
+    engine.syncMatchMeta({
+      p1Score: 4,
+      p2Score: 3,
+      bestRally: 8,
+      paused: true,
+      winner: null,
+    });
+    const st = engine.getState();
+    expect(st.p1Score).toBe(4);
+    expect(st.p2Score).toBe(3);
+    expect(st.bestRally).toBe(8);
+    expect(st.paused).toBe(true);
+  });
 });

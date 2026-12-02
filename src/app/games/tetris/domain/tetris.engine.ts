@@ -204,6 +204,16 @@ export class TetrisEngine {
     }
   }
 
+  softDrop(): boolean {
+    if (this.state.gameOver || this.state.paused) return false;
+    if (this.move(0, 1)) {
+      this.state.score += 1;
+      return true;
+    }
+    this.lockAndSpawn();
+    return false;
+  }
+
   private lockAndSpawn(): void {
     const { active, board } = this.state;
     for (let r = 0; r < active.matrix.length; r++) {
