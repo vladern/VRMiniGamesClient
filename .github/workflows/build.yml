@@ -1,39 +1,31 @@
-name: Build
+name: CI
+
 on:
   push:
+    branches: [master, main]
   pull_request:
-    branches:
-      - master
+    branches: [master, main]
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        node-version: [18.x]
 
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v4
 
-      - name: Cache node modules
-        uses: actions/cache@v2
+      - uses: actions/setup-node@v4
         with:
-          path: ~/.npm
-          key: ${{ runner.os }}-node-${{ hashFiles('**/package-lock.json') }}
-          restore-keys: |
-            ${{ runner.os }}-node-
-      - name: Node ${{ matrix.node-version }}
-        uses: actions/setup-node@v2
-        with:
-          node-version: ${{ matrix.node-version }}
+          node-version: 22
+          cache: npm
 
-      - name: Run tests & linter
-        run: |
-          npm ci
-          npm run test:coverage
-          npm run lint
-      - name: Coverage badge
-        uses: demyanets/angular-coverage-badges-action@v1
-        with:
-          coverage-summary-path: coverage/vr-mini-games-client/coverage-summary.json
-          github_token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Production build
+        run: npm run build
