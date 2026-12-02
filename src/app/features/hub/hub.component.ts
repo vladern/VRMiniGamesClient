@@ -18,8 +18,8 @@ import type { ScoreEntry } from '../../core/domain/models';
           </span>
           <h1>VR MiniGames <span class="accent">Multiplayer</span></h1>
           <p class="subtitle">
-            Modern Angular 19 + Signals arcade client paired with a TypeScript GraphQL Yoga v5 backend.
-            Play immediately as a guest or sign in to submit scores and host multiplayer rooms.
+            WebXR / <strong>A-Frame 3D</strong> + PC arcade client built with Angular 19 + Signals and a TypeScript GraphQL Yoga v5 backend.
+            Play in a VR headset (WebXR) or on PC desktop—as a guest or signed in to submit scores and host multiplayer rooms.
           </p>
         </div>
 

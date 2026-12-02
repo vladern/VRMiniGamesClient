@@ -1,5 +1,6 @@
 import {
   AfterViewInit,
+  CUSTOM_ELEMENTS_SCHEMA,
   Component,
   ElementRef,
   HostListener,
@@ -22,18 +23,39 @@ import {
   WIN_SCORE,
 } from '../domain/pong.engine';
 
+interface AFrameEntity extends HTMLElement {
+  object3D?: { position: { set(x: number, y: number, z: number): void } };
+}
+
 @Component({
   selector: 'vrmg-pong-page',
   standalone: true,
   imports: [RouterLink],
+  schemas: [CUSTOM_ELEMENTS_SCHEMA],
   template: `
     <div class="game-shell">
       <div class="game-header">
         <div>
           <a routerLink="/" class="back-link mono">← Back to Arcade Hub</a>
-          <h1>Cyber Pong</h1>
+          <h1>Cyber Pong <span class="vr-tag mono">VR 3D + PC</span></h1>
         </div>
         <div class="header-actions">
+          <button
+            class="btn"
+            [class.btn-primary]="viewMode() === 'vr'"
+            [class.btn-ghost]="viewMode() !== 'vr'"
+            (click)="setViewMode('vr')"
+          >
+            VR 3D (A-Frame)
+          </button>
+          <button
+            class="btn"
+            [class.btn-primary]="viewMode() === '2d'"
+            [class.btn-ghost]="viewMode() !== '2d'"
+            (click)="setViewMode('2d')"
+          >
+            2D Classic
+          </button>
           <button
             class="btn"
             [class.btn-pink]="mode() === 'ai'"
@@ -73,7 +95,53 @@ import {
       </div>
 
       <div class="court-card card">
-        <canvas #courtCanvas [width]="width" [height]="height" class="court-canvas"></canvas>
+        @if (viewMode() === 'vr') {
+          <div class="vr-stage">
+            <a-scene
+              embedded
+              renderer="antialias: true; colorManagement: true"
+              vr-mode-ui="enabled: true"
+              background="color: #060811"
+            >
+              <a-sky color="#050712"></a-sky>
+              <a-light type="ambient" color="#c4ccff" intensity="0.7"></a-light>
+              <a-light type="point" color="#ff2e97" intensity="1.5" position="2 4 -3"></a-light>
+              <a-light type="point" color="#00f5d4" intensity="1.5" position="-2 4 -3"></a-light>
+
+              <!-- 3D Neon Pong Arena Table -->
+              <a-entity position="0 1.4 -4.2" rotation="-24 0 0">
+                <!-- Court Surface -->
+                <a-box width="7.4" height="4.4" depth="0.12" position="0 0 -0.14" material="color: #090d1c; opacity: 0.96"></a-box>
+                <!-- Top / Bottom Walls -->
+                <a-box width="7.4" height="0.09" depth="0.22" position="0 2.18 0" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.65"></a-box>
+                <a-box width="7.4" height="0.09" depth="0.22" position="0 -2.18 0" material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 0.65"></a-box>
+                <!-- Center Net Line -->
+                <a-box width="0.04" height="4.2" depth="0.05" position="0 0 -0.05" material="color: #ffffff; opacity: 0.18; transparent: true"></a-box>
+
+                <!-- Dynamic 3D Paddles & Energy Ball (60fps object3D sync) -->
+                <a-box #vrP1 width="0.18" height="0.88" depth="0.24" position="-3.3 0 0.08" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.75"></a-box>
+                <a-box #vrP2 width="0.18" height="0.88" depth="0.24" position="3.3 0 0.08" material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 0.75"></a-box>
+                <a-sphere #vrBall radius="0.14" position="0 0 0.1" material="color: #ffffff; emissive: #ffb703; emissiveIntensity: 0.9"></a-sphere>
+
+                <!-- Floating 3D Scoreboard -->
+                <a-text [attr.value]="p1Score() + '  :  ' + p2Score()" align="center" color="#ffffff" width="8" position="0 2.75 0.1"></a-text>
+                <a-text [attr.value]="'RALLY ' + rally()" align="center" color="#ffb703" width="4.2" position="0 2.38 0.1"></a-text>
+              </a-entity>
+
+              <!-- VR Camera + Controllers -->
+              <a-entity position="0 1.6 0.4">
+                <a-camera look-controls="enabled: true" wasd-controls="enabled: false"></a-camera>
+                <a-entity laser-controls="hand: left"></a-entity>
+                <a-entity laser-controls="hand: right"></a-entity>
+              </a-entity>
+            </a-scene>
+            <p class="vr-tip mono">
+              PC: W/S (P1) & ↑/↓ (P2) · Space Pause · VR Headset: Click "VR" bottom-right to enter WebXR arena
+            </p>
+          </div>
+        } @else {
+          <canvas #courtCanvas [width]="width" [height]="height" class="court-canvas"></canvas>
+        }
 
         @if (winner()) {
           <div class="overlay">
@@ -134,11 +202,12 @@ import {
     </div>
   `,
   styles: [`
-    .game-shell { max-width: 900px; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; }
+    .game-shell { max-width: 1020px; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; }
     .game-header { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap; }
     .back-link { font-size: 0.8rem; color: var(--neon-pink); display: inline-block; margin-bottom: 0.35rem; }
-    h1 { margin: 0; font-size: 1.75rem; }
-    .header-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    h1 { margin: 0; font-size: 1.75rem; display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap; }
+    .vr-tag { font-size: 0.72rem; padding: 0.25rem 0.55rem; border-radius: 6px; background: rgba(255, 46, 151, 0.14); color: var(--neon-pink); border: 1px solid rgba(255, 46, 151, 0.35); }
+    .header-actions { display: flex; gap: 0.45rem; flex-wrap: wrap; }
     .scoreboard { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0.9rem 1.25rem; margin-bottom: 1rem; gap: 1rem; }
     .score-side.right { text-align: right; }
     .rally-box { text-align: center; }
@@ -148,8 +217,11 @@ import {
     .cyan { color: var(--neon-cyan); }
     .pink { color: var(--neon-pink); }
     .court-card { position: relative; padding: 1rem; display: flex; justify-content: center; margin-bottom: 1rem; }
+    .vr-stage { width: 100%; display: flex; flex-direction: column; gap: 0.55rem; }
+    a-scene { width: 100%; height: 470px; display: block; border-radius: 12px; overflow: hidden; border: 1px solid rgba(255, 46, 151, 0.3); }
+    .vr-tip { margin: 0; font-size: 0.76rem; color: var(--text-muted); text-align: center; }
     .court-canvas { width: 100%; max-width: 720px; height: auto; background: #060811; border-radius: 10px; border: 1px solid rgba(255, 46, 151, 0.3); box-shadow: 0 0 32px rgba(255, 46, 151, 0.1); }
-    .overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(6, 8, 17, 0.82); border-radius: var(--radius-lg); padding: 1rem; }
+    .overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(6, 8, 17, 0.84); border-radius: var(--radius-lg); padding: 1rem; z-index: 10; }
     .overlay-box { text-align: center; padding: 1.5rem; max-width: 320px; width: 100%; }
     .eyebrow { font-size: 0.72rem; color: var(--neon-cyan); letter-spacing: 0.12em; margin: 0 0 0.4rem; }
     .final-score { font-size: 1.1rem; color: var(--neon-pink); margin: 0.5rem 0 1.2rem; }
@@ -163,7 +235,10 @@ import {
   `],
 })
 export class PongPageComponent implements AfterViewInit, OnDestroy {
-  @ViewChild('courtCanvas') courtCanvas!: ElementRef<HTMLCanvasElement>;
+  @ViewChild('courtCanvas') courtCanvas?: ElementRef<HTMLCanvasElement>;
+  @ViewChild('vrP1') vrP1?: ElementRef<AFrameEntity>;
+  @ViewChild('vrP2') vrP2?: ElementRef<AFrameEntity>;
+  @ViewChild('vrBall') vrBall?: ElementRef<AFrameEntity>;
 
   private readonly gateway = inject(GraphqlGateway);
   private readonly engine = new PongEngine('ai');
@@ -176,6 +251,7 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
 
   readonly input = { p1Up: false, p1Down: false, p2Up: false, p2Down: false };
 
+  readonly viewMode = signal<'vr' | '2d'>('vr');
   readonly mode = signal<PongMode>('ai');
   readonly p1Score = signal(0);
   readonly p2Score = signal(0);
@@ -198,6 +274,10 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
     if (this.rafId !== null) {
       cancelAnimationFrame(this.rafId);
     }
+  }
+
+  setViewMode(mode: 'vr' | '2d'): void {
+    this.viewMode.set(mode);
   }
 
   @HostListener('window:keydown', ['$event'])
@@ -266,7 +346,8 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
     this.lastFrame = now;
     this.engine.step(dt, this.input);
     this.syncSignals();
-    this.draw();
+    this.syncVrEntities();
+    this.draw2d();
     this.rafId = requestAnimationFrame(this.loop);
   };
 
@@ -280,7 +361,18 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
     this.winner.set(st.winner);
   }
 
-  private draw(): void {
+  private syncVrEntities(): void {
+    if (this.viewMode() !== 'vr') return;
+    const st = this.engine.getState();
+    const toVrX = (px: number) => ((px / PONG_WIDTH) - 0.5) * 7.2;
+    const toVrY = (py: number) => (0.5 - (py / PONG_HEIGHT)) * 4.2;
+
+    this.vrP1?.nativeElement.object3D?.position.set(toVrX(24 + PADDLE_WIDTH / 2), toVrY(st.p1Y + PADDLE_HEIGHT / 2), 0.08);
+    this.vrP2?.nativeElement.object3D?.position.set(toVrX(PONG_WIDTH - 24 - PADDLE_WIDTH / 2), toVrY(st.p2Y + PADDLE_HEIGHT / 2), 0.08);
+    this.vrBall?.nativeElement.object3D?.position.set(toVrX(st.ballX), toVrY(st.ballY), 0.1);
+  }
+
+  private draw2d(): void {
     const canvas = this.courtCanvas?.nativeElement;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -290,7 +382,6 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
     ctx.fillStyle = '#060811';
     ctx.fillRect(0, 0, PONG_WIDTH, PONG_HEIGHT);
 
-    // Center dashed line
     ctx.save();
     ctx.setLineDash([10, 10]);
     ctx.strokeStyle = 'rgba(255,255,255,0.12)';
@@ -301,7 +392,6 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
     ctx.stroke();
     ctx.restore();
 
-    // P1 Paddle (Cyan)
     ctx.save();
     ctx.fillStyle = '#00f5d4';
     ctx.shadowColor = '#00f5d4';
@@ -309,7 +399,6 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
     ctx.fillRect(24, st.p1Y, PADDLE_WIDTH, PADDLE_HEIGHT);
     ctx.restore();
 
-    // P2 Paddle (Pink)
     ctx.save();
     ctx.fillStyle = '#ff2e97';
     ctx.shadowColor = '#ff2e97';
@@ -317,7 +406,6 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
     ctx.fillRect(PONG_WIDTH - 24 - PADDLE_WIDTH, st.p2Y, PADDLE_WIDTH, PADDLE_HEIGHT);
     ctx.restore();
 
-    // Ball (Amber glow)
     ctx.save();
     ctx.fillStyle = '#ffffff';
     ctx.shadowColor = '#ffb703';
