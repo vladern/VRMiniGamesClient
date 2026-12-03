@@ -62,6 +62,8 @@ interface XrInputSourceLike {
 
 interface XrSessionLike {
   inputSources?: Iterable<XrInputSourceLike>;
+  requestAnimationFrame?: (callback: (time: number, frame?: unknown) => void) => number;
+  cancelAnimationFrame?: (handle: number) => void;
 }
 
 interface AFrameEntity extends HTMLElement {
@@ -221,6 +223,8 @@ function ensureResponsiveViewportMeta(): void {
               renderer="antialias: true; colorManagement: true"
               vr-mode-ui="enabled: true"
               background="color: #050816"
+              (enter-vr)="onEnterVr()"
+              (exit-vr)="onExitVr()"
             >
               <a-sky color="#050816"></a-sky>
               <a-light type="ambient" color="#d0dcff" intensity="0.78"></a-light>
@@ -657,6 +661,8 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
   private readonly engine2d = new PongEngine('ai');
   private readonly engine3d = new Pong3dEngine('ai');
   private rafId: number | null = null;
+  private xrRafId: number | null = null;
+  private xrRafSession: XrSessionLike | null = null;
   private lastFrame = 0;
   private shockwaveUntil = 0;
   private shockwaveStart = 0;
@@ -730,7 +736,7 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
     this.sound.setSceneActive(true);
     this.syncSignals();
     this.lastFrame = performance.now();
-    this.rafId = requestAnimationFrame(this.loop);
+    this.scheduleNextFrame();
 
     setTimeout(() => {
       ensureResponsiveViewportMeta();
@@ -746,9 +752,49 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     this.sound.setSceneActive(false);
     ensureResponsiveViewportMeta();
+    this.cancelScheduledFrames();
+  }
+
+  onEnterVr(): void {
+    this.vrPrevButtons.clear();
+    this.lastFrame = performance.now();
+    this.cancelScheduledFrames();
+    this.scheduleNextFrame();
+  }
+
+  onExitVr(): void {
+    this.vrPrevButtons.clear();
+    this.lastFrame = performance.now();
+    this.cancelScheduledFrames();
+    this.scheduleNextFrame();
+  }
+
+  private cancelScheduledFrames(): void {
     if (this.rafId !== null) {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
+    }
+    if (this.xrRafId !== null && this.xrRafSession?.cancelAnimationFrame) {
+      this.xrRafSession.cancelAnimationFrame(this.xrRafId);
+    }
+    this.xrRafId = null;
+    this.xrRafSession = null;
+  }
+
+  private scheduleNextFrame(): void {
+    const sceneEl = this.vrScene?.nativeElement;
+    const inVr =
+      this.viewMode() === 'vr' &&
+      Boolean(sceneEl?.is?.('vr-mode') || sceneEl?.renderer?.xr?.isPresenting);
+    const session = inVr ? sceneEl?.renderer?.xr?.getSession?.() : null;
+
+    if (session && typeof session.requestAnimationFrame === 'function') {
+      this.xrRafSession = session;
+      this.xrRafId = session.requestAnimationFrame((time: number) => this.loop(time));
+    } else {
+      this.xrRafSession = null;
+      this.xrRafId = null;
+      this.rafId = requestAnimationFrame(this.loop);
     }
   }
 
@@ -992,10 +1038,13 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
   }
 
   private loop = (now: number): void => {
-    this.rafId = requestAnimationFrame(this.loop);
+    this.rafId = null;
+    this.xrRafId = null;
+    this.scheduleNextFrame();
 
-    const dt = Math.min(0.05, Math.max(0, (now - this.lastFrame) / 1000));
-    this.lastFrame = now;
+    const clockNow = Number.isFinite(now) ? now : performance.now();
+    const dt = Math.min(0.05, Math.max(0, (clockNow - this.lastFrame) / 1000));
+    this.lastFrame = clockNow;
 
     try {
       if (this.viewMode() === 'vr') {

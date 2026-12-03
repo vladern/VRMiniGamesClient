@@ -59,6 +59,8 @@ interface XrInputSourceLike {
 
 interface XrSessionLike {
   inputSources?: Iterable<XrInputSourceLike>;
+  requestAnimationFrame?: (callback: (time: number, frame?: unknown) => void) => number;
+  cancelAnimationFrame?: (handle: number) => void;
 }
 
 interface AFrameSceneLike extends HTMLElement {
@@ -159,8 +161,8 @@ function ensureResponsiveViewportMeta(): void {
                 renderer="antialias: true; colorManagement: true"
                 vr-mode-ui="enabled: true"
                 background="color: #040610"
-                (enter-vr)="isVrMode.set(true)"
-                (exit-vr)="isVrMode.set(false)"
+                (enter-vr)="onEnterVr()"
+                (exit-vr)="onExitVr()"
               >
                 <a-sky color="#040610"></a-sky>
                 <a-light type="ambient" color="#b8c4ff" intensity="0.68"></a-light>
@@ -539,6 +541,8 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
   private readonly sound = inject(SoundService);
   private readonly engine = new TetrisEngine();
   private rafId: number | null = null;
+  private xrRafId: number | null = null;
+  private xrRafSession: XrSessionLike | null = null;
   private lastTick = 0;
   private beamTimeout: ReturnType<typeof setTimeout> | null = null;
   private clearTimeout: ReturnType<typeof setTimeout> | null = null;
@@ -580,7 +584,7 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
     this.syncSignals();
     this.draw();
     this.lastTick = performance.now();
-    this.rafId = requestAnimationFrame(this.loop);
+    this.scheduleNextFrame();
 
     setTimeout(() => {
       ensureResponsiveViewportMeta();
@@ -595,12 +599,56 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     this.sound.setSceneActive(false);
     ensureResponsiveViewportMeta();
+    this.cancelScheduledFrames();
+    if (this.beamTimeout) clearTimeout(this.beamTimeout);
+    if (this.clearTimeout) clearTimeout(this.clearTimeout);
+  }
+
+  onEnterVr(): void {
+    this.isVrMode.set(true);
+    this.vrPrevButtons.clear();
+    this.vrRotateStickHeld = false;
+    this.lastTick = performance.now();
+    this.cancelScheduledFrames();
+    this.scheduleNextFrame();
+  }
+
+  onExitVr(): void {
+    this.isVrMode.set(false);
+    this.vrPrevButtons.clear();
+    this.vrRotateStickHeld = false;
+    this.lastTick = performance.now();
+    this.cancelScheduledFrames();
+    this.scheduleNextFrame();
+  }
+
+  private cancelScheduledFrames(): void {
     if (this.rafId !== null) {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
-    if (this.beamTimeout) clearTimeout(this.beamTimeout);
-    if (this.clearTimeout) clearTimeout(this.clearTimeout);
+    if (this.xrRafId !== null && this.xrRafSession?.cancelAnimationFrame) {
+      this.xrRafSession.cancelAnimationFrame(this.xrRafId);
+    }
+    this.xrRafId = null;
+    this.xrRafSession = null;
+  }
+
+  private scheduleNextFrame(): void {
+    const sceneEl = this.vrScene?.nativeElement;
+    const inVr =
+      this.viewMode() === 'vr' &&
+      Boolean(sceneEl?.is?.('vr-mode') || sceneEl?.renderer?.xr?.isPresenting);
+    const session = inVr ? sceneEl?.renderer?.xr?.getSession?.() : null;
+
+    if (session && typeof session.requestAnimationFrame === 'function') {
+      this.xrRafSession = session;
+      this.xrRafId = session.requestAnimationFrame((time: number) => this.loop(time));
+    } else {
+      this.xrRafSession = null;
+      this.xrRafId = null;
+      this.rafId = requestAnimationFrame(this.loop);
+    }
   }
 
   toggleMusic(): void {
@@ -768,14 +816,18 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
   }
 
   private loop = (now: number): void => {
-    this.rafId = requestAnimationFrame(this.loop);
+    this.rafId = null;
+    this.xrRafId = null;
+    this.scheduleNextFrame();
+
+    const clockNow = Number.isFinite(now) ? now : performance.now();
     if (this.viewMode() === 'vr') {
-      this.pollVrControllersSafely(now);
+      this.pollVrControllersSafely(clockNow);
     }
     const interval = this.engine.getDropIntervalMs();
-    if (now - this.lastTick >= interval) {
+    if (clockNow - this.lastTick >= interval) {
       this.engine.tick();
-      this.lastTick = now;
+      this.lastTick = clockNow;
       this.afterEngineStep();
     }
   };
