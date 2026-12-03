@@ -63,6 +63,12 @@ import { SoundService } from './core/infrastructure/sound.service';
       .audio-pill.on:hover { border-color: var(--neon-cyan); }
     }
     .ext { font-size: 0.8rem; color: var(--neon-pink) !important; }
+    @media (max-width: 680px) {
+      .topbar-inner { padding: 0.45rem 0.75rem; gap: 0.45rem; }
+      .nav { gap: 0.5rem; font-size: 0.78rem; }
+      .audio-pill { padding: 0.2rem 0.5rem; font-size: 0.68rem; }
+      .ext { display: none; }
+    }
   `],
 })
 export class AppComponent {

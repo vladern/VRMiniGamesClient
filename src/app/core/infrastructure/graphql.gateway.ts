@@ -11,24 +11,52 @@ const DEFAULT_GAMES: GameInfo[] = [
     slug: 'neon-tetris',
     title: 'Neon Tetris',
     description:
-      'Stereoscopic 3D VR cockpit & 2D classic 10x20 stacker with 7-bag randomizer, spinning 3D next-piece hologram, plasma drops, and global leaderboard.',
+      'Step inside a recessed stereoscopic 3D voxel cockpit or switch anytime to 2D Classic. Stack 7-bag tetrominoes with a spinning 3D next-piece hologram, laser hard-drop beams, procedural synthwave audio, and a pocket GameBoy deck on mobile.',
     category: 'Puzzle & Spatial VR',
     players: '1P · Leaderboard',
-    controls: 'Arrow keys / WASD to move & rotate, Space to hard drop, or VR Laser Deck',
+    controls: 'Arrow keys / WASD to move & rotate, Space to hard drop, or GameBoy D-Pad on mobile',
     accentColor: '#00f5d4',
+    coverImage: '/games/neon-tetris-vr.jpg',
+    coverAlt: 'Neon Tetris stereoscopic 3D voxel well with glowing cyan, magenta, and amber tetrominoes and floating hologram',
+    modeBadge: 'WEBXR 3D · PC · GAMEBOY',
+    highlights: ['Stereoscopic 3D Well', 'Spinning 3D Hologram', 'Web Audio Synthwave'],
   },
   {
     id: 'cyber-pong',
     slug: 'cyber-pong',
     title: 'Cyber Pong',
     description:
-      'True stereoscopic 3D cyber court & 2D classic duel with 1:1 mouse/VR-laser racket tracking, Adaptive AI, and 2P Local Multiplayer.',
+      'Defend your holographic shield down a 10m stereoscopic 3D cyber court—or toggle to 2D Classic arcade view. Features 1:1 mouse and WebXR laser tracking, Adaptive Cyber AI, 2P local duels, and responsive GameBoy handheld controls on phones.',
     category: 'Arcade Multiplayer VR',
     players: '1P vs AI · 2P Local',
-    controls: 'Mouse / VR Laser / WASD (P1) · Arrow keys (P2) · Space to pause',
+    controls: 'Mouse / VR Laser / WASD (P1) · Arrow keys (P2) · GameBoy D-Pad on mobile',
     accentColor: '#ff2e97',
+    coverImage: '/games/cyber-pong-vr.jpg',
+    coverAlt: 'Cyber Pong stereoscopic 3D corridor viewed behind a cyan energy racket toward a pink AI paddle and golden plasma ball',
+    modeBadge: 'WEBXR 3D · PC · GAMEBOY',
+    highlights: ['10m 3D Cyber Court', '1:1 Laser & Mouse Aim', '1P Adaptive AI & 2P'],
   },
 ];
+
+function mergeGameMetadata(remoteGames: GameInfo[]): GameInfo[] {
+  const localBySlug = new Map(DEFAULT_GAMES.map((game) => [game.slug, game]));
+  const localById = new Map(DEFAULT_GAMES.map((game) => [game.id, game]));
+
+  return remoteGames.map((remote) => {
+    const local = localBySlug.get(remote.slug) ?? localById.get(remote.id);
+    if (!local) {
+      return remote;
+    }
+    return {
+      ...remote,
+      description: local.description,
+      coverImage: remote.coverImage ?? local.coverImage,
+      coverAlt: remote.coverAlt ?? local.coverAlt,
+      modeBadge: remote.modeBadge ?? local.modeBadge,
+      highlights: remote.highlights?.length ? remote.highlights : local.highlights,
+    };
+  });
+}
 
 const DEFAULT_SCORES: ScoreEntry[] = [
   { id: 'seed-1', gameId: 'neon-tetris', playerName: 'VladPlayer', score: 4200, level: 5, createdAt: new Date().toISOString() },
@@ -158,7 +186,7 @@ export class GraphqlGateway {
         }
       `);
       if (data.games?.length) {
-        this.games.set(data.games);
+        this.games.set(mergeGameMetadata(data.games));
       }
       if (data.rooms) {
         this.rooms.set(data.rooms);

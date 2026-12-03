@@ -72,22 +72,56 @@ import type { MatchRoom, ScoreEntry } from '../../core/domain/models';
       <section class="games-grid">
         @for (game of gateway.games(); track game.id) {
           <article class="card game-card" [style.border-top-color]="game.accentColor">
-            <div class="game-top">
-              <span class="mono badge" [style.color]="game.accentColor">{{ game.category }}</span>
-              <span class="mono players">{{ game.players }}</span>
-            </div>
-            <h2>{{ game.title }}</h2>
-            <p class="desc">{{ game.description }}</p>
-            <p class="controls mono">{{ game.controls }}</p>
-            <div class="card-actions">
-              <a
-                [routerLink]="game.slug === 'neon-tetris' ? '/play/tetris' : '/play/pong'"
-                class="btn"
-                [class.btn-primary]="game.slug === 'neon-tetris'"
-                [class.btn-pink]="game.slug === 'cyber-pong'"
-              >
-                Play {{ game.title }} →
-              </a>
+            @if (game.coverImage) {
+              <div class="game-cover">
+                <img
+                  [src]="game.coverImage"
+                  [alt]="game.coverAlt ?? game.title"
+                  width="1280"
+                  height="720"
+                  loading="eager"
+                  decoding="async"
+                  class="cover-img"
+                />
+                <div class="cover-scrim" aria-hidden="true"></div>
+                @if (game.modeBadge) {
+                  <span class="mono cover-chip mode-chip">{{ game.modeBadge }}</span>
+                }
+                <span class="mono cover-chip players-chip">{{ game.players }}</span>
+              </div>
+            }
+
+            <div class="game-body">
+              <div class="game-top">
+                <span class="mono badge" [style.color]="game.accentColor">{{ game.category }}</span>
+                @if (!game.coverImage) {
+                  <span class="mono players">{{ game.players }}</span>
+                }
+              </div>
+              <h2>{{ game.title }}</h2>
+              <p class="desc">{{ game.description }}</p>
+
+              @if (game.highlights?.length) {
+                <ul class="highlights" aria-label="Game highlights">
+                  @for (item of game.highlights; track item) {
+                    <li class="mono highlight-chip" [style.border-color]="game.accentColor + '44'">
+                      {{ item }}
+                    </li>
+                  }
+                </ul>
+              }
+
+              <p class="controls mono">{{ game.controls }}</p>
+              <div class="card-actions">
+                <a
+                  [routerLink]="game.slug === 'neon-tetris' ? '/play/tetris' : '/play/pong'"
+                  class="btn play-cta"
+                  [class.btn-primary]="game.slug === 'neon-tetris'"
+                  [class.btn-pink]="game.slug === 'cyber-pong'"
+                >
+                  Play {{ game.title }} →
+                </a>
+              </div>
             </div>
           </article>
         }
@@ -219,13 +253,30 @@ import type { MatchRoom, ScoreEntry } from '../../core/domain/models';
     .err { color: var(--neon-pink); font-size: 0.82rem; margin: 0; }
     .games-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.25rem; margin-bottom: 1.75rem; }
     @media (max-width: 720px) { .games-grid { grid-template-columns: 1fr; } }
-    .game-card { padding: 1.4rem; border-top: 3px solid var(--neon-cyan); display: flex; flex-direction: column; gap: 0.65rem; }
+    .game-card { padding: 0; border-top: 3px solid var(--neon-cyan); display: flex; flex-direction: column; overflow: hidden; }
+    .game-cover { position: relative; aspect-ratio: 16 / 9; background: #070a14; overflow: hidden; border-bottom: 1px solid var(--border-subtle); }
+    .cover-img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.35s ease; }
+    @media (hover: hover) {
+      .game-card:hover .cover-img { transform: scale(1.03); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .cover-img { transition: none; }
+      .game-card:hover .cover-img { transform: none; }
+    }
+    .cover-scrim { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(9, 10, 16, 0.25) 0%, transparent 45%, rgba(12, 14, 24, 0.86) 100%); pointer-events: none; }
+    .cover-chip { position: absolute; top: 0.7rem; font-size: 0.68rem; padding: 0.26rem 0.58rem; border-radius: 999px; background: rgba(7, 10, 20, 0.82); border: 1px solid rgba(255, 255, 255, 0.16); backdrop-filter: blur(8px); letter-spacing: 0.04em; }
+    .mode-chip { left: 0.7rem; color: var(--neon-cyan); }
+    .players-chip { right: 0.7rem; color: var(--text-primary); }
+    .game-body { padding: 1.2rem 1.35rem 1.35rem; display: flex; flex-direction: column; gap: 0.65rem; flex: 1; }
     .game-top { display: flex; justify-content: space-between; font-size: 0.75rem; gap: 0.5rem; }
     .players { color: var(--text-muted); }
-    .game-card h2 { margin: 0; font-size: 1.45rem; }
-    .desc { color: var(--text-muted); margin: 0; line-height: 1.5; font-size: 0.93rem; flex: 1; }
-    .controls { font-size: 0.78rem; color: var(--text-muted); background: rgba(255,255,255,0.03); padding: 0.55rem 0.75rem; border-radius: 8px; margin: 0.25rem 0; }
-    .card-actions { margin-top: 0.35rem; }
+    .game-card h2 { margin: 0; font-size: 1.45rem; text-wrap: balance; }
+    .desc { color: var(--text-muted); margin: 0; line-height: 1.55; font-size: 0.92rem; text-wrap: pretty; }
+    .highlights { list-style: none; margin: 0.15rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4rem; }
+    .highlight-chip { font-size: 0.7rem; color: var(--text-primary); background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 0.22rem 0.5rem; }
+    .controls { font-size: 0.78rem; color: var(--text-muted); background: rgba(255, 255, 255, 0.03); padding: 0.55rem 0.75rem; border-radius: 8px; margin: 0.15rem 0 0; }
+    .card-actions { margin-top: auto; padding-top: 0.4rem; }
+    .play-cta { width: 100%; min-height: 44px; }
     .lower-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
     @media (max-width: 780px) { .lower-grid { grid-template-columns: 1fr; } }
     .panel { padding: 1.25rem; }

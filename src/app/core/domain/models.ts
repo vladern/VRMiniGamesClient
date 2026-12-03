@@ -7,6 +7,10 @@ export interface GameInfo {
   players: string;
   controls: string;
   accentColor: string;
+  coverImage?: string;
+  coverAlt?: string;
+  modeBadge?: string;
+  highlights?: string[];
 }
 
 export interface ScoreEntry {

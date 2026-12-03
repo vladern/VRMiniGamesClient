@@ -12,6 +12,7 @@ import {
 import { RouterLink } from '@angular/router';
 import { GraphqlGateway } from '../../../core/infrastructure/graphql.gateway';
 import { SoundService } from '../../../core/infrastructure/sound.service';
+import { GameboyShellComponent, type GameboyDirection } from '../../../shared/ui/gameboy-shell.component';
 import type { ScoreEntry } from '../../../core/domain/models';
 import {
   BOARD_COLS,
@@ -52,7 +53,7 @@ function ensureResponsiveViewportMeta(): void {
 @Component({
   selector: 'vrmg-tetris-page',
   standalone: true,
-  imports: [RouterLink],
+  imports: [RouterLink, GameboyShellComponent],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   template: `
     <div class="game-shell">
@@ -95,7 +96,22 @@ function ensureResponsiveViewportMeta(): void {
       </div>
 
       <div class="game-grid">
-        <div class="stage-card card">
+        <vrmg-gameboy-shell
+          accent="cyan"
+          gameTitle="NEON TETRIS"
+          [modeTag]="viewMode() === 'vr' ? 'VR 3D' : '2D'"
+          bLabel="ROTATE"
+          aLabel="DROP"
+          selectLabel="VR / 2D"
+          [startLabel]="paused() ? 'RESUME' : 'PAUSE'"
+          [paused]="paused()"
+          (dpadTap)="onGameboyDpadTap($event)"
+          (pressB)="rotate()"
+          (pressA)="hardDrop()"
+          (pressSelect)="toggleViewMode()"
+          (pressStart)="togglePause()"
+        >
+          <div gbScreen class="stage-card card">
           @if (viewMode() === 'vr') {
             <div class="vr-stage">
               <a-scene
@@ -333,7 +349,15 @@ function ensureResponsiveViewportMeta(): void {
               </div>
             </div>
           }
-        </div>
+          </div>
+
+          <div gbHud class="gb-lcd mono">
+            <span>SCR <strong class="cyan">{{ score() }}</strong></span>
+            <span>LNS <strong>{{ lines() }}</strong></span>
+            <span>LVL <strong class="pink">{{ level() }}</strong></span>
+            <span>NXT <strong class="amber">{{ nextPieceType() }}</strong></span>
+          </div>
+        </vrmg-gameboy-shell>
 
         <aside class="hud-column">
           <div class="card hud-card controls-card">
@@ -415,6 +439,8 @@ function ensureResponsiveViewportMeta(): void {
     .value { font-size: 1.2rem; }
     .cyan { color: var(--neon-cyan); }
     .pink { color: var(--neon-pink); }
+    .amber { color: var(--neon-amber); }
+    .gb-lcd { display: none; }
     .next-canvas { display: block; margin: 0.55rem auto 0; background: #060811; border-radius: 8px; border: 1px solid var(--border-subtle); }
     .hint { font-size: 0.8rem; color: var(--text-muted); margin: 0.4rem 0 0.65rem; line-height: 1.4; }
     .touch-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.45rem; }
@@ -436,6 +462,27 @@ function ensureResponsiveViewportMeta(): void {
       .hud-card { padding: 0.65rem 0.8rem; }
       .touch-pad { margin-top: 0.4rem; gap: 0.35rem; }
       .touch-pad button { padding: 0.5rem 0.4rem; font-size: 0.82rem; }
+    }
+    @media (max-width: 680px) {
+      .game-shell { padding: 0.4rem 0.45rem 1.75rem; }
+      .game-header, .mobile-stats, .controls-card, .next-card { display: none; }
+      .stage-card { padding: 0; border: none; border-radius: 0; background: transparent; backdrop-filter: none; }
+      .board-2d { padding: 0; background: #040610; }
+      a-scene { height: 240px; border: none; border-radius: 0; box-shadow: none; }
+      .game-canvas { max-height: 240px; width: auto; border: none; border-radius: 0; box-shadow: none; }
+      .gb-lcd {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.28rem 0.5rem;
+        background: rgba(10, 15, 28, 0.92);
+        border: 1px solid rgba(0, 245, 212, 0.2);
+        border-radius: 6px;
+        font-size: 0.68rem;
+        color: var(--text-muted);
+      }
+      .gb-lcd strong { color: var(--text-primary); }
     }
   `],
 })
@@ -471,6 +518,7 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
   readonly score = signal(0);
   readonly lines = signal(0);
   readonly level = signal(1);
+  readonly nextPieceType = signal('T');
   readonly gameOver = signal(false);
   readonly paused = signal(false);
   readonly submitting = signal(false);
@@ -503,6 +551,17 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
     }
     if (this.beamTimeout) clearTimeout(this.beamTimeout);
     if (this.clearTimeout) clearTimeout(this.clearTimeout);
+  }
+
+  toggleViewMode(): void {
+    this.setViewMode(this.viewMode() === 'vr' ? '2d' : 'vr');
+  }
+
+  onGameboyDpadTap(dir: GameboyDirection): void {
+    if (dir === 'left') this.moveLeft();
+    else if (dir === 'right') this.moveRight();
+    else if (dir === 'down') this.softDrop();
+    else if (dir === 'up') this.rotate();
   }
 
   setViewMode(mode: 'vr' | '2d', event?: Event): void {
@@ -699,6 +758,7 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
     this.score.set(st.score);
     this.lines.set(st.lines);
     this.level.set(st.level);
+    this.nextPieceType.set(st.nextType);
     this.gameOver.set(st.gameOver);
     this.paused.set(st.paused);
 

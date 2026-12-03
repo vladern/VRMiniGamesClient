@@ -14,6 +14,7 @@ import {
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { GraphqlGateway } from '../../../core/infrastructure/graphql.gateway';
 import { SoundService } from '../../../core/infrastructure/sound.service';
+import { GameboyShellComponent, type GameboyDpadEvent } from '../../../shared/ui/gameboy-shell.component';
 import type { ScoreEntry } from '../../../core/domain/models';
 import {
   BALL_SIZE,
@@ -70,7 +71,7 @@ function ensureResponsiveViewportMeta(): void {
 @Component({
   selector: 'vrmg-pong-page',
   standalone: true,
-  imports: [RouterLink],
+  imports: [RouterLink, GameboyShellComponent],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   template: `
     <div class="game-shell">
@@ -159,7 +160,24 @@ function ensureResponsiveViewportMeta(): void {
         </div>
       </div>
 
-      <div class="court-card card">
+      <vrmg-gameboy-shell
+        accent="pink"
+        gameTitle="CYBER PONG"
+        [modeTag]="viewMode() === 'vr' ? 'VR 3D' : '2D'"
+        [subTag]="mode() === 'ai' ? '1P AI' : '2P'"
+        [horizontalEnabled]="viewMode() === 'vr'"
+        bLabel="1P / 2P"
+        aLabel="VR / 2D"
+        selectLabel="RESET"
+        [startLabel]="paused() ? 'RESUME' : 'PAUSE'"
+        [paused]="paused()"
+        (dpadChange)="onGameboyDpad($event)"
+        (pressB)="togglePlayerMode()"
+        (pressA)="toggleViewMode()"
+        (pressSelect)="restart()"
+        (pressStart)="togglePause()"
+      >
+        <div gbScreen class="court-card card">
         @if (viewMode() === 'vr') {
           <div
             #vrStage
@@ -451,7 +469,14 @@ function ensureResponsiveViewportMeta(): void {
             </div>
           </div>
         }
-      </div>
+        </div>
+
+        <div gbHud class="gb-lcd mono">
+          <span>P1 <strong class="cyan">{{ p1Score() }}</strong></span>
+          <span>RALLY <strong class="amber">{{ rally() }}</strong></span>
+          <span>{{ mode() === 'ai' ? 'AI' : 'P2' }} <strong class="pink">{{ p2Score() }}</strong></span>
+        </div>
+      </vrmg-gameboy-shell>
 
       <div class="bottom-grid">
         <div class="card panel">
@@ -525,15 +550,17 @@ function ensureResponsiveViewportMeta(): void {
     .header-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; }
     .scoreboard { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0.7rem 1.15rem; margin-bottom: 0.75rem; gap: 0.75rem; }
     .score-side.right { text-align: right; }
-    .mobile-label { display: none; }
     .rally-box { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 0.16rem; }
     .label { font-size: 0.7rem; color: var(--text-muted); letter-spacing: 0.06em; display: block; }
+    .label.mobile-label { display: none; }
     .score { font-size: 1.9rem; line-height: 1.1; }
     .rally { font-size: 0.9rem; color: var(--neon-amber); }
     .status-pill { font-size: 0.68rem; padding: 0.14rem 0.52rem; border-radius: 999px; background: rgba(255, 255, 255, 0.06); color: var(--text-muted); border: 1px solid var(--border-subtle); }
     .status-pill.incoming { color: var(--neon-cyan); border-color: rgba(0, 245, 212, 0.45); background: rgba(0, 245, 212, 0.12); }
     .cyan { color: var(--neon-cyan); }
     .pink { color: var(--neon-pink); }
+    .amber { color: var(--neon-amber); }
+    .gb-lcd { display: none; }
     .court-card { position: relative; padding: 0.8rem; display: flex; justify-content: center; margin-bottom: 0.8rem; }
     .vr-stage, .classic-stage { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 0.45rem; }
     .vr-stage { cursor: crosshair; touch-action: none; user-select: none; }
@@ -554,20 +581,27 @@ function ensureResponsiveViewportMeta(): void {
     .mini-board { margin: 0.55rem 0 0; padding-left: 1.25rem; display: flex; flex-direction: column; gap: 0.32rem; font-size: 0.86rem; }
     .mini-board li { display: flex; justify-content: space-between; gap: 0.5rem; }
     @media (max-width: 680px) {
-      .game-shell { padding: 0.65rem 0.75rem 2rem; }
-      h1 { font-size: 1.3rem; }
-      .header-actions .btn { padding: 0.4rem 0.65rem; font-size: 0.78rem; }
-      .scoreboard { padding: 0.5rem 0.75rem; margin-bottom: 0.55rem; }
-      .desktop-label { display: none; }
-      .mobile-label { display: block; }
-      .score { font-size: 1.45rem; }
-      .court-card { padding: 0.5rem; margin-bottom: 0.55rem; }
-      a-scene { height: 245px; }
-      .vr-tip { font-size: 0.68rem; }
+      .game-shell { padding: 0.4rem 0.45rem 1.75rem; }
+      .game-header, .scoreboard, .vr-tip { display: none; }
+      .court-card { padding: 0; margin-bottom: 0; border: none; border-radius: 0; background: transparent; backdrop-filter: none; }
+      a-scene { height: 230px; border: none; border-radius: 0; box-shadow: none; }
+      .court-canvas { max-height: 230px; width: 100%; border: none; border-radius: 0; box-shadow: none; }
+      .gb-lcd {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.28rem 0.55rem;
+        background: rgba(10, 15, 28, 0.92);
+        border: 1px solid rgba(255, 46, 151, 0.24);
+        border-radius: 6px;
+        font-size: 0.7rem;
+        color: var(--text-muted);
+      }
+      .gb-lcd strong { color: var(--text-primary); }
       .bottom-grid { grid-template-columns: 1fr; gap: 0.65rem; }
+      .bottom-grid > .panel:first-child { display: none; }
       .panel { padding: 0.65rem 0.8rem; }
-      .touch-dpad { grid-template-columns: repeat(4, 1fr); gap: 0.35rem; margin-top: 0.4rem; }
-      .touch-dpad button { padding: 0.48rem 0.35rem; font-size: 0.76rem; }
     }
   `],
 })
@@ -739,6 +773,21 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
     this.input3d[key] = active;
   }
 
+  onGameboyDpad(ev: GameboyDpadEvent): void {
+    if (ev.direction === 'up') this.setTouchKey('p1Up', ev.active);
+    else if (ev.direction === 'down') this.setTouchKey('p1Down', ev.active);
+    else if (ev.direction === 'left') this.setTouchKey('p1Left', ev.active);
+    else if (ev.direction === 'right') this.setTouchKey('p1Right', ev.active);
+  }
+
+  toggleViewMode(): void {
+    this.setViewMode(this.viewMode() === 'vr' ? '2d' : 'vr');
+  }
+
+  togglePlayerMode(): void {
+    this.setMode(this.mode() === 'ai' ? '2p' : 'ai');
+  }
+
   onStagePointerMove(event: PointerEvent): void {
     if (this.viewMode() !== 'vr' || this.paused() || this.winner()) return;
     const el = this.vrStage?.nativeElement;
@@ -885,7 +934,7 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
     if (typeof window === 'undefined') return;
     const stageEl = this.vrStage?.nativeElement;
     const w = stageEl?.clientWidth || window.innerWidth;
-    const h = stageEl?.clientHeight || (window.innerWidth <= 680 ? 245 : 470);
+    const h = stageEl?.clientHeight || (window.innerWidth <= 680 ? 230 : 470);
     const aspect = h > 0 ? w / h : 1.8;
 
     if (aspect < 1.35) {

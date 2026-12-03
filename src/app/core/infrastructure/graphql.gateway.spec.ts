@@ -36,4 +36,62 @@ describe('GraphqlGateway regressions', () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it('preserves local cover images, highlights, modeBadge, and rich copy when syncOverview receives remote games', async () => {
+    const remotePayload = {
+      data: {
+        games: [
+          {
+            id: 'neon-tetris',
+            slug: 'neon-tetris',
+            title: 'Neon Tetris',
+            description: 'Short remote description.',
+            category: 'Puzzle VR',
+            players: '1P',
+            controls: 'Keys',
+            accentColor: '#00f5d4',
+          },
+          {
+            id: 'cyber-pong',
+            slug: 'cyber-pong',
+            title: 'Cyber Pong',
+            description: 'Short remote pong description.',
+            category: 'Arcade VR',
+            players: '1P / 2P',
+            controls: 'Mouse / Keys',
+            accentColor: '#ff2e97',
+          },
+        ],
+        rooms: [],
+      },
+    };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => remotePayload,
+      })
+    );
+    try {
+      const gw = new GraphqlGateway();
+      await gw.syncOverview();
+
+      const tetris = gw.games().find((g) => g.slug === 'neon-tetris');
+      const pong = gw.games().find((g) => g.slug === 'cyber-pong');
+
+      expect(tetris?.coverImage).toBe('/games/neon-tetris-vr.jpg');
+      expect(tetris?.coverAlt).toBeTruthy();
+      expect(tetris?.modeBadge).toBe('WEBXR 3D · PC · GAMEBOY');
+      expect(tetris?.highlights?.length).toBeGreaterThanOrEqual(3);
+      expect(tetris?.description.length).toBeGreaterThan(80);
+
+      expect(pong?.coverImage).toBe('/games/cyber-pong-vr.jpg');
+      expect(pong?.coverAlt).toBeTruthy();
+      expect(pong?.modeBadge).toBe('WEBXR 3D · PC · GAMEBOY');
+      expect(pong?.highlights?.length).toBeGreaterThanOrEqual(3);
+      expect(pong?.description.length).toBeGreaterThan(80);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
