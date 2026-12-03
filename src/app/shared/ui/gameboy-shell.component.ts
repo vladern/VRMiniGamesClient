@@ -10,6 +10,17 @@ import {
 
 export type { GameboyDirection, GameboyDpadEvent };
 
+export type GameboyViewMode = 'vr' | '2d';
+
+/** True when the viewport uses the handheld (GameBoy) layout. */
+export function prefersHandheldLayout(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(max-width: 680px)').matches
+  );
+}
+
 /**
  * Wraps the game viewport and projects a tactile Cyberpunk GameBoy handheld
  * console around it on mobile viewports (<= 680px), while staying invisible
@@ -20,6 +31,25 @@ export type { GameboyDirection, GameboyDpadEvent };
   standalone: true,
   imports: [RouterLink],
   template: `
+    <div class="gb-view-switch mono" [class.accent-pink]="accent === 'pink'" role="group" aria-label="View mode">
+      <button
+        type="button"
+        [class.active]="viewMode === 'vr'"
+        [attr.aria-pressed]="viewMode === 'vr'"
+        (click)="selectView('vr', $event)"
+      >
+        3D VR
+      </button>
+      <button
+        type="button"
+        [class.active]="viewMode === '2d'"
+        [attr.aria-pressed]="viewMode === '2d'"
+        (click)="selectView('2d', $event)"
+      >
+        2D CLASSIC
+      </button>
+    </div>
+
     <div class="gb-frame" [class.accent-pink]="accent === 'pink'">
       <div class="gb-top-ridge">
         <a routerLink="/" class="gb-hub-link mono">← HUB</a>
@@ -183,9 +213,33 @@ export type { GameboyDirection, GameboyDpadEvent };
   styles: [`
     :host { display: block; }
     .gb-frame, .gb-bezel, .gb-screen-well { display: contents; }
-    .gb-top-ridge, .gb-bezel-top, .gb-hud-slot, .gb-bezel-brand, .gb-deck { display: none; }
+    .gb-top-ridge, .gb-bezel-top, .gb-hud-slot, .gb-bezel-brand, .gb-deck, .gb-view-switch { display: none; }
 
     @media (max-width: 680px) {
+      .gb-view-switch {
+        display: flex;
+        gap: 0.35rem;
+        max-width: 390px;
+        margin: 0 auto 0.5rem;
+        padding: 0.3rem;
+        border-radius: 999px;
+        background: rgba(12, 14, 26, 0.9);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+      }
+      .gb-view-switch button {
+        flex: 1;
+        min-height: 44px;
+        border: none;
+        border-radius: 999px;
+        background: transparent;
+        color: var(--text-muted);
+        font-size: 0.8rem;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        touch-action: manipulation;
+      }
+      .gb-view-switch button.active { background: var(--neon-cyan); color: #051314; }
+      .gb-view-switch.accent-pink button.active { background: var(--neon-pink); color: #fff; }
       .gb-frame {
         display: flex;
         flex-direction: column;
@@ -308,19 +362,19 @@ export type { GameboyDirection, GameboyDpadEvent };
       }
       .gb-dpad {
         display: grid;
-        grid-template-columns: repeat(3, 44px);
-        grid-template-rows: repeat(3, 44px);
+        grid-template-columns: repeat(3, 51px);
+        grid-template-rows: repeat(3, 51px);
         flex-shrink: 0;
         touch-action: none;
         user-select: none;
       }
       .dpad-btn {
-        min-width: 44px;
-        min-height: 44px;
+        min-width: 51px;
+        min-height: 51px;
         border: 1px solid rgba(255, 255, 255, 0.14);
         background: linear-gradient(180deg, #272d44 0%, #171b2b 100%);
         color: var(--text-primary);
-        font-size: 0.85rem;
+        font-size: 1rem;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -341,8 +395,8 @@ export type { GameboyDirection, GameboyDpadEvent };
         justify-content: center;
       }
       .dpad-dimple {
-        width: 18px;
-        height: 18px;
+        width: 21px;
+        height: 21px;
         border-radius: 50%;
         background: radial-gradient(circle, #0e111d 0%, #1d2236 100%);
         border: 1px solid rgba(255, 255, 255, 0.08);
@@ -381,11 +435,11 @@ export type { GameboyDirection, GameboyDpadEvent };
         transform: rotate(20deg);
       }
       .gb-round-btn {
-        width: 50px;
-        height: 50px;
+        width: 58px;
+        height: 58px;
         border-radius: 50%;
         border: 2px solid rgba(255, 255, 255, 0.22);
-        font-size: 1rem;
+        font-size: 1.15rem;
         font-weight: 800;
         color: #fff;
         touch-action: manipulation;
@@ -396,7 +450,7 @@ export type { GameboyDirection, GameboyDpadEvent };
       .gb-round-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #090b14; }
       .btn-b { background: radial-gradient(circle at 30% 30%, #26f7de, #008c7a); color: #051314; border-color: rgba(0, 245, 212, 0.75); }
       .btn-a { background: radial-gradient(circle at 30% 30%, #ff58ae, #b51264); border-color: rgba(255, 46, 151, 0.75); }
-      .gb-btn-cap { font-size: 0.62rem; color: var(--text-muted); font-weight: 700; letter-spacing: 0.05em; }
+      .gb-btn-cap { font-size: 0.7rem; color: var(--text-muted); font-weight: 700; letter-spacing: 0.05em; }
 
       .gb-bottom-row {
         display: flex;
@@ -417,8 +471,8 @@ export type { GameboyDirection, GameboyDpadEvent };
         align-items: center;
         justify-content: center;
         gap: 0.24rem;
-        min-width: 56px;
-        min-height: 44px;
+        min-width: 64px;
+        min-height: 51px;
         background: transparent;
         border: none;
         padding: 0.2rem;
@@ -427,8 +481,8 @@ export type { GameboyDirection, GameboyDpadEvent };
         touch-action: manipulation;
       }
       .gb-rubber-pill {
-        width: 48px;
-        height: 12px;
+        width: 55px;
+        height: 14px;
         border-radius: 999px;
         background: linear-gradient(180deg, #3a425e 0%, #202538 100%);
         border: 1px solid rgba(255, 255, 255, 0.16);
@@ -440,7 +494,7 @@ export type { GameboyDirection, GameboyDpadEvent };
         border-color: var(--neon-amber);
         box-shadow: 0 0 10px rgba(255, 183, 3, 0.55);
       }
-      .gb-pill-cap { font-size: 0.58rem; letter-spacing: 0.06em; font-weight: 700; }
+      .gb-pill-cap { font-size: 0.66rem; letter-spacing: 0.06em; font-weight: 700; }
 
       .gb-speaker {
         display: flex;
@@ -450,7 +504,7 @@ export type { GameboyDirection, GameboyDpadEvent };
       }
       .gb-speaker span {
         width: 4px;
-        height: 24px;
+        height: 28px;
         border-radius: 999px;
         background: #070910;
         border: 1px solid rgba(255, 255, 255, 0.07);
@@ -473,7 +527,9 @@ export class GameboyShellComponent implements OnDestroy {
   @Input() startLabel = 'PAUSE';
   @Input() paused = false;
   @Input() horizontalEnabled = true;
+  @Input() viewMode: GameboyViewMode = 'vr';
 
+  @Output() viewChange = new EventEmitter<GameboyViewMode>();
   @Output() dpadChange = new EventEmitter<GameboyDpadEvent>();
   @Output() dpadTap = new EventEmitter<GameboyDirection>();
   @Output() pressA = new EventEmitter<void>();
@@ -528,6 +584,13 @@ export class GameboyShellComponent implements OnDestroy {
       this.dpadChange.emit({ direction: dir, active: false });
     }
     this.activeDirs.set(this.dpad.snapshot());
+  }
+
+  selectView(mode: GameboyViewMode, event?: Event): void {
+    (event?.currentTarget as HTMLElement | null)?.blur();
+    if (mode !== this.viewMode) {
+      this.viewChange.emit(mode);
+    }
   }
 
   emitAction(btn: 'a' | 'b' | 'select' | 'start', event?: Event): void {

@@ -14,7 +14,11 @@ import {
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { GraphqlGateway } from '../../../core/infrastructure/graphql.gateway';
 import { SoundService } from '../../../core/infrastructure/sound.service';
-import { GameboyShellComponent, type GameboyDpadEvent } from '../../../shared/ui/gameboy-shell.component';
+import {
+  GameboyShellComponent,
+  type GameboyDpadEvent,
+  prefersHandheldLayout,
+} from '../../../shared/ui/gameboy-shell.component';
 import type { ScoreEntry } from '../../../core/domain/models';
 import {
   BALL_SIZE,
@@ -166,15 +170,17 @@ function ensureResponsiveViewportMeta(): void {
         [modeTag]="viewMode() === 'vr' ? 'VR 3D' : '2D'"
         [subTag]="mode() === 'ai' ? '1P AI' : '2P'"
         [horizontalEnabled]="viewMode() === 'vr'"
-        bLabel="1P / 2P"
-        aLabel="VR / 2D"
-        selectLabel="RESET"
+        bLabel="RESET"
+        aLabel="1P / 2P"
+        selectLabel="MUSIC"
         [startLabel]="paused() ? 'RESUME' : 'PAUSE'"
         [paused]="paused()"
+        [viewMode]="viewMode()"
+        (viewChange)="setViewMode($event)"
         (dpadChange)="onGameboyDpad($event)"
-        (pressB)="togglePlayerMode()"
-        (pressA)="toggleViewMode()"
-        (pressSelect)="restart()"
+        (pressB)="restart()"
+        (pressA)="togglePlayerMode()"
+        (pressSelect)="toggleMusic()"
         (pressStart)="togglePause()"
       >
         <div gbScreen class="court-card card">
@@ -664,7 +670,7 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
     p2Down: false,
   };
 
-  readonly viewMode = signal<'vr' | '2d'>('vr');
+  readonly viewMode = signal<'vr' | '2d'>(prefersHandheldLayout() ? '2d' : 'vr');
   readonly mode = signal<PongMode>('ai');
   readonly cameraFov = signal(62);
   readonly cameraZ = signal(0.15);
@@ -780,8 +786,8 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
     else if (ev.direction === 'right') this.setTouchKey('p1Right', ev.active);
   }
 
-  toggleViewMode(): void {
-    this.setViewMode(this.viewMode() === 'vr' ? '2d' : 'vr');
+  toggleMusic(): void {
+    this.sound.toggleMusic();
   }
 
   togglePlayerMode(): void {

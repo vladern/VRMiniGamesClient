@@ -12,7 +12,11 @@ import {
 import { RouterLink } from '@angular/router';
 import { GraphqlGateway } from '../../../core/infrastructure/graphql.gateway';
 import { SoundService } from '../../../core/infrastructure/sound.service';
-import { GameboyShellComponent, type GameboyDirection } from '../../../shared/ui/gameboy-shell.component';
+import {
+  GameboyShellComponent,
+  type GameboyDirection,
+  prefersHandheldLayout,
+} from '../../../shared/ui/gameboy-shell.component';
 import type { ScoreEntry } from '../../../core/domain/models';
 import {
   BOARD_COLS,
@@ -102,13 +106,15 @@ function ensureResponsiveViewportMeta(): void {
           [modeTag]="viewMode() === 'vr' ? 'VR 3D' : '2D'"
           bLabel="ROTATE"
           aLabel="DROP"
-          selectLabel="VR / 2D"
+          selectLabel="MUSIC"
           [startLabel]="paused() ? 'RESUME' : 'PAUSE'"
           [paused]="paused()"
+          [viewMode]="viewMode()"
+          (viewChange)="setViewMode($event)"
           (dpadTap)="onGameboyDpadTap($event)"
           (pressB)="rotate()"
           (pressA)="hardDrop()"
-          (pressSelect)="toggleViewMode()"
+          (pressSelect)="toggleMusic()"
           (pressStart)="togglePause()"
         >
           <div gbScreen class="stage-card card">
@@ -505,7 +511,7 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
   readonly boardWidth = BOARD_COLS * CELL_SIZE;
   readonly boardHeight = BOARD_ROWS * CELL_SIZE;
 
-  readonly viewMode = signal<'vr' | '2d'>('vr');
+  readonly viewMode = signal<'vr' | '2d'>(prefersHandheldLayout() ? '2d' : 'vr');
   readonly vrCubes = signal<VrCube[]>([]);
   readonly vrNextCubes = signal<{ key: string; position: string; color: string }[]>([]);
   readonly hardDropBeam = signal<HardDropBeam | null>(null);
@@ -553,8 +559,8 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
     if (this.clearTimeout) clearTimeout(this.clearTimeout);
   }
 
-  toggleViewMode(): void {
-    this.setViewMode(this.viewMode() === 'vr' ? '2d' : 'vr');
+  toggleMusic(): void {
+    this.sound.toggleMusic();
   }
 
   onGameboyDpadTap(dir: GameboyDirection): void {
