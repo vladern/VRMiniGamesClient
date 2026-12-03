@@ -14,6 +14,7 @@ import {
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { GraphqlGateway } from '../../../core/infrastructure/graphql.gateway';
 import { SoundService } from '../../../core/infrastructure/sound.service';
+import { intersectRayWithZPlane, readXrThumbstick } from '../../../core/infrastructure/vr-controller.helper';
 import {
   GameboyShellComponent,
   type GameboyDpadEvent,
@@ -49,16 +50,39 @@ interface ThreeVector3 {
   set(x: number, y: number, z: number): void;
 }
 
+interface XrGamepadLike {
+  axes?: readonly number[];
+  buttons?: readonly { pressed: boolean }[];
+}
+
+interface XrInputSourceLike {
+  handedness?: string;
+  gamepad?: XrGamepadLike;
+}
+
+interface XrSessionLike {
+  inputSources?: Iterable<XrInputSourceLike>;
+}
+
 interface AFrameEntity extends HTMLElement {
   is?: (state: string) => boolean;
+  renderer?: {
+    xr?: {
+      isPresenting?: boolean;
+      getSession?: () => XrSessionLike | null;
+    };
+  };
   object3D?: {
     position: ThreeVector3;
     scale: ThreeVector3;
     visible: boolean;
+    getWorldPosition?: (target: ThreeVector3) => ThreeVector3;
+    getWorldDirection?: (target: ThreeVector3) => ThreeVector3;
   };
   components?: {
     raycaster?: {
       intersections?: unknown[];
+      ray?: { origin: ThreeVector3; direction: ThreeVector3 };
       getIntersection?: (el: HTMLElement) => { point: { x: number; y: number; z: number } } | null;
     };
   };
@@ -386,8 +410,8 @@ function ensureResponsiveViewportMeta(): void {
                   #vrHitPlane
                   class="vr-hit-plane"
                   [attr.position]="'0 0 ' + playerZ"
-                  width="5.0"
-                  height="3.2"
+                  width="8.0"
+                  height="5.0"
                   material="opacity: 0.001; transparent: true; side: double"
                 ></a-plane>
               </a-entity>
@@ -400,13 +424,13 @@ function ensureResponsiveViewportMeta(): void {
                   look-controls="mouseEnabled: false; touchEnabled: false"
                   wasd-controls="enabled: false"
                 ></a-camera>
-                <a-entity #vrLaserLeft laser-controls="hand: left" raycaster="objects: .vr-hit-plane"></a-entity>
-                <a-entity #vrLaserRight laser-controls="hand: right" raycaster="objects: .vr-hit-plane"></a-entity>
+                <a-entity #vrLaserLeft laser-controls="hand: left" raycaster="objects: .vr-hit-plane; far: 25" line="color: #00f5d4; opacity: 0.85"></a-entity>
+                <a-entity #vrLaserRight laser-controls="hand: right" raycaster="objects: .vr-hit-plane; far: 25" line="color: #ff2e97; opacity: 0.85"></a-entity>
               </a-entity>
             </a-scene>
             <p class="vr-tip mono">
               @if (mode() === 'ai') {
-                Move mouse/finger over the 3D court (or use WASD / Arrow keys / VR Controllers) to steer your cyan racket!
+                Mouse/WASD/Arrows · VR Headset: Aim Laser or Thumbstick to steer · A/X Pause · B/Y Reset
               } @else {
                 2P Local: Player 1 steers cyan front racket with Mouse or W/A/S/D · Player 2 steers pink far racket with Arrow Keys!
               }
@@ -641,6 +665,9 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
   private prev2dRally = 0;
   private prev2dP1 = 0;
   private prev2dP2 = 0;
+  private lastVrRayHit: { x: number; y: number } | null = null;
+  private vrStickActive = false;
+  private readonly vrPrevButtons = new Map<string, boolean[]>();
 
   readonly width = PONG_WIDTH;
   readonly height = PONG_HEIGHT;
@@ -995,20 +1022,108 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
 
   private pollVrLaserControllersSafely(): void {
     const sceneEl = this.vrScene?.nativeElement;
-    if (!sceneEl || typeof sceneEl.is !== 'function' || !sceneEl.is('vr-mode')) {
+    const inVr = Boolean(sceneEl?.is?.('vr-mode') || sceneEl?.renderer?.xr?.isPresenting);
+    if (!sceneEl || !inVr) {
+      if (this.vrStickActive) {
+        this.vrStickActive = false;
+        this.input3d.p1Left = false;
+        this.input3d.p1Right = false;
+        this.input3d.p1Up = false;
+        this.input3d.p1Down = false;
+      }
+      this.vrPrevButtons.clear();
       return;
     }
-    const plane = this.vrHitPlane?.nativeElement;
-    if (!plane) return;
 
-    const rightRay = this.vrLaserRight?.nativeElement.components?.raycaster;
-    const leftRay = this.vrLaserLeft?.nativeElement.components?.raycaster;
-    const hit =
-      (Array.isArray(rightRay?.intersections) ? rightRay?.getIntersection?.(plane) : null) ??
-      (Array.isArray(leftRay?.intersections) ? leftRay?.getIntersection?.(plane) : null);
-    if (hit) {
-      this.engine3d.setPointerTarget(hit.point.x, hit.point.y - 1.55);
+    // 1. Poll WebXR Gamepad thumbsticks & buttons directly from active XRSession
+    let stickX = 0;
+    let stickY = 0;
+    const session = sceneEl.renderer?.xr?.getSession?.();
+    if (session?.inputSources) {
+      for (const source of session.inputSources) {
+        const gp = source.gamepad;
+        if (!gp) continue;
+
+        const stick = readXrThumbstick(gp.axes);
+        if (Math.abs(stick.x) > Math.abs(stickX)) stickX = stick.x;
+        if (Math.abs(stick.y) > Math.abs(stickY)) stickY = stick.y;
+
+        const handKey = source.handedness || 'xr';
+        const prev = this.vrPrevButtons.get(handKey) ?? [];
+        const btns = gp.buttons ?? [];
+        const justPressed = (idx: number): boolean => Boolean(btns[idx]?.pressed && !prev[idx]);
+
+        if (justPressed(4) || (this.winner() && justPressed(0))) {
+          if (this.winner()) this.restart();
+          else this.togglePause();
+        } else if (justPressed(5)) {
+          this.restart();
+        }
+        this.vrPrevButtons.set(handKey, btns.map((b) => Boolean(b.pressed)));
+      }
     }
+
+    if (stickX !== 0 || stickY !== 0) {
+      this.vrStickActive = true;
+      this.engine3d.clearPointerTarget();
+      this.input3d.p1Left = stickX < -0.28;
+      this.input3d.p1Right = stickX > 0.28;
+      this.input3d.p1Up = stickY < -0.28;
+      this.input3d.p1Down = stickY > 0.28;
+    } else if (this.vrStickActive) {
+      this.vrStickActive = false;
+      this.input3d.p1Left = false;
+      this.input3d.p1Right = false;
+      this.input3d.p1Up = false;
+      this.input3d.p1Down = false;
+    }
+
+    // 2. Raycast or mathematically project VR controller beam onto Z = PLAYER_Z plane
+    const plane = this.vrHitPlane?.nativeElement;
+    const hit =
+      this.resolveControllerHit(this.vrLaserRight?.nativeElement, plane) ??
+      this.resolveControllerHit(this.vrLaserLeft?.nativeElement, plane);
+
+    if (hit) {
+      const moved =
+        !this.lastVrRayHit ||
+        Math.abs(hit.x - this.lastVrRayHit.x) > 0.012 ||
+        Math.abs(hit.y - this.lastVrRayHit.y) > 0.012;
+      if (moved || !this.vrStickActive) {
+        this.lastVrRayHit = hit;
+        this.engine3d.setPointerTarget(hit.x, hit.y - 1.55);
+      }
+    }
+  }
+
+  private resolveControllerHit(
+    controllerEl: AFrameEntity | undefined,
+    plane: AFrameEntity | undefined
+  ): { x: number; y: number } | null {
+    if (!controllerEl) return null;
+    const rayComp = controllerEl.components?.raycaster;
+
+    if (plane && Array.isArray(rayComp?.intersections)) {
+      const meshHit = rayComp.getIntersection?.(plane);
+      if (meshHit) {
+        return { x: meshHit.point.x, y: meshHit.point.y };
+      }
+    }
+
+    if (rayComp?.ray) {
+      return intersectRayWithZPlane(rayComp.ray.origin, rayComp.ray.direction, PLAYER_Z);
+    }
+
+    const obj = controllerEl.object3D;
+    if (obj?.getWorldPosition && obj.getWorldDirection) {
+      const origin = { x: 0, y: 0, z: 0, set() {} };
+      const dir = { x: 0, y: 0, z: 0, set() {} };
+      obj.getWorldPosition(origin);
+      obj.getWorldDirection(dir);
+      // Three.js Object3D.getWorldDirection points along +Z; VR beams project along -Z
+      return intersectRayWithZPlane(origin, { x: -dir.x, y: -dir.y, z: -dir.z }, PLAYER_Z);
+    }
+    return null;
   }
 
   private handle3dEvents(events: Pong3dImpactEvent[], now: number): void {

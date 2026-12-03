@@ -12,6 +12,7 @@ import {
 import { RouterLink } from '@angular/router';
 import { GraphqlGateway } from '../../../core/infrastructure/graphql.gateway';
 import { SoundService } from '../../../core/infrastructure/sound.service';
+import { readXrThumbstick } from '../../../core/infrastructure/vr-controller.helper';
 import {
   GameboyShellComponent,
   type GameboyDirection,
@@ -44,6 +45,38 @@ interface HardDropBeam {
   height: number;
   bottomY: number;
   color: string;
+}
+
+interface XrGamepadLike {
+  axes?: readonly number[];
+  buttons?: readonly { pressed: boolean }[];
+}
+
+interface XrInputSourceLike {
+  handedness?: string;
+  gamepad?: XrGamepadLike;
+}
+
+interface XrSessionLike {
+  inputSources?: Iterable<XrInputSourceLike>;
+}
+
+interface AFrameSceneLike extends HTMLElement {
+  is?: (state: string) => boolean;
+  renderer?: {
+    xr?: {
+      isPresenting?: boolean;
+      getSession?: () => XrSessionLike | null;
+    };
+  };
+}
+
+interface AFrameLaserLike extends HTMLElement {
+  components?: {
+    raycaster?: {
+      intersections?: unknown[];
+    };
+  };
 }
 
 function ensureResponsiveViewportMeta(): void {
@@ -121,10 +154,13 @@ function ensureResponsiveViewportMeta(): void {
           @if (viewMode() === 'vr') {
             <div class="vr-stage">
               <a-scene
+                #vrScene
                 embedded
                 renderer="antialias: true; colorManagement: true"
                 vr-mode-ui="enabled: true"
                 background="color: #040610"
+                (enter-vr)="isVrMode.set(true)"
+                (exit-vr)="isVrMode.set(false)"
               >
                 <a-sky color="#040610"></a-sky>
                 <a-light type="ambient" color="#b8c4ff" intensity="0.68"></a-light>
@@ -288,16 +324,16 @@ function ensureResponsiveViewportMeta(): void {
                 </a-entity>
 
                 <!-- Camera + VR Laser Controllers + Desktop Mouse Raycaster -->
-                <a-entity position="0 0.75 0.35">
+                <a-entity [attr.position]="isVrMode() ? '0 0 0.35' : '0 0.75 0.35'">
                   <a-camera position="0 1.6 0" look-controls="mouseEnabled: false; touchEnabled: false" wasd-controls="enabled: false">
                     <a-entity cursor="rayOrigin: mouse" raycaster="objects: .vr-btn"></a-entity>
                   </a-camera>
-                  <a-entity laser-controls="hand: left" raycaster="objects: .vr-btn"></a-entity>
-                  <a-entity laser-controls="hand: right" raycaster="objects: .vr-btn"></a-entity>
+                  <a-entity #vrLaserLeft laser-controls="hand: left" raycaster="objects: .vr-btn; far: 25" line="color: #00f5d4; opacity: 0.85"></a-entity>
+                  <a-entity #vrLaserRight laser-controls="hand: right" raycaster="objects: .vr-btn; far: 25" line="color: #ff2e97; opacity: 0.85"></a-entity>
                 </a-entity>
               </a-scene>
               <p class="vr-tip mono">
-                PC: Arrow Keys / WASD + Space · VR Headset: Click "VR" bottom-right & aim laser controllers at the 3D cockpit deck
+                PC: Arrows/WASD + Space · VR Headset: Thumbstick Move/Drop · A/X Rotate · B/Y/Grip Hard Drop · Laser Deck
               </p>
             </div>
           } @else {
@@ -495,6 +531,9 @@ function ensureResponsiveViewportMeta(): void {
 export class TetrisPageComponent implements AfterViewInit, OnDestroy {
   @ViewChild('boardCanvas') boardCanvas?: ElementRef<HTMLCanvasElement>;
   @ViewChild('nextCanvas') nextCanvas!: ElementRef<HTMLCanvasElement>;
+  @ViewChild('vrScene') vrScene?: ElementRef<AFrameSceneLike>;
+  @ViewChild('vrLaserLeft') vrLaserLeft?: ElementRef<AFrameLaserLike>;
+  @ViewChild('vrLaserRight') vrLaserRight?: ElementRef<AFrameLaserLike>;
 
   private readonly gateway = inject(GraphqlGateway);
   private readonly sound = inject(SoundService);
@@ -504,6 +543,10 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
   private beamTimeout: ReturnType<typeof setTimeout> | null = null;
   private clearTimeout: ReturnType<typeof setTimeout> | null = null;
   private wasGameOver = false;
+  private lastVrMoveAt = 0;
+  private lastVrSoftDropAt = 0;
+  private vrRotateStickHeld = false;
+  private readonly vrPrevButtons = new Map<string, boolean[]>();
 
   readonly boardCols = BOARD_COLS;
   readonly boardRows = BOARD_ROWS;
@@ -512,6 +555,7 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
   readonly boardHeight = BOARD_ROWS * CELL_SIZE;
 
   readonly viewMode = signal<'vr' | '2d'>(prefersHandheldLayout() ? '2d' : 'vr');
+  readonly isVrMode = signal(false);
   readonly vrCubes = signal<VrCube[]>([]);
   readonly vrNextCubes = signal<{ key: string; position: string; color: string }[]>([]);
   readonly hardDropBeam = signal<HardDropBeam | null>(null);
@@ -725,6 +769,9 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
 
   private loop = (now: number): void => {
     this.rafId = requestAnimationFrame(this.loop);
+    if (this.viewMode() === 'vr') {
+      this.pollVrControllersSafely(now);
+    }
     const interval = this.engine.getDropIntervalMs();
     if (now - this.lastTick >= interval) {
       this.engine.tick();
@@ -732,6 +779,74 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
       this.afterEngineStep();
     }
   };
+
+  private pollVrControllersSafely(now: number): void {
+    const sceneEl = this.vrScene?.nativeElement;
+    const inVr = Boolean(sceneEl?.is?.('vr-mode') || sceneEl?.renderer?.xr?.isPresenting);
+    if (!sceneEl || !inVr) {
+      this.vrRotateStickHeld = false;
+      this.vrPrevButtons.clear();
+      return;
+    }
+
+    const session = sceneEl.renderer?.xr?.getSession?.();
+    if (!session?.inputSources) return;
+
+    let stickX = 0;
+    let stickY = 0;
+    const hasDeckHit = Boolean(
+      this.vrLaserRight?.nativeElement.components?.raycaster?.intersections?.length ||
+        this.vrLaserLeft?.nativeElement.components?.raycaster?.intersections?.length
+    );
+
+    for (const source of session.inputSources) {
+      const gp = source.gamepad;
+      if (!gp) continue;
+
+      const stick = readXrThumbstick(gp.axes);
+      if (Math.abs(stick.x) > Math.abs(stickX)) stickX = stick.x;
+      if (Math.abs(stick.y) > Math.abs(stickY)) stickY = stick.y;
+
+      const handKey = source.handedness || 'xr';
+      const prev = this.vrPrevButtons.get(handKey) ?? [];
+      const btns = gp.buttons ?? [];
+      const justPressed = (idx: number): boolean => Boolean(btns[idx]?.pressed && !prev[idx]);
+
+      if (justPressed(3)) {
+        if (this.gameOver()) this.restart();
+        else this.togglePause();
+      } else if (justPressed(4) || (justPressed(0) && !hasDeckHit)) {
+        if (this.gameOver()) this.restart();
+        else this.rotate();
+      } else if (justPressed(5) || justPressed(1)) {
+        this.hardDrop();
+      }
+
+      this.vrPrevButtons.set(handKey, btns.map((b) => Boolean(b.pressed)));
+    }
+
+    if (stickX < -0.35 && now - this.lastVrMoveAt >= 140) {
+      this.lastVrMoveAt = now;
+      this.moveLeft();
+    } else if (stickX > 0.35 && now - this.lastVrMoveAt >= 140) {
+      this.lastVrMoveAt = now;
+      this.moveRight();
+    }
+
+    if (stickY > 0.42 && now - this.lastVrSoftDropAt >= 85) {
+      this.lastVrSoftDropAt = now;
+      this.softDrop();
+    }
+
+    if (stickY < -0.55) {
+      if (!this.vrRotateStickHeld) {
+        this.vrRotateStickHeld = true;
+        this.rotate();
+      }
+    } else {
+      this.vrRotateStickHeld = false;
+    }
+  }
 
   private afterEngineStep(): void {
     const cleared = this.engine.consumeClearedRows();
