@@ -116,10 +116,19 @@ interface ThreeGeometryLike {
   computeBoundingBox: () => void;
 }
 
+interface ThreePedestalMaterialLike {
+  color?: { set: (value: string) => void };
+  emissive?: { set: (value: string) => void };
+  emissiveIntensity?: number;
+  roughness?: number;
+  metalness?: number;
+  needsUpdate?: boolean;
+}
+
 interface ThreeObjectLike {
   isMesh?: boolean;
   geometry?: ThreeGeometryLike;
-  material?: unknown;
+  material?: ThreePedestalMaterialLike | ThreePedestalMaterialLike[] | unknown;
   traverse: (cb: (node: ThreeObjectLike) => void) => void;
 }
 
@@ -134,6 +143,8 @@ interface AFrameThreeLike {
   ShaderMaterial: new (params: Record<string, unknown>) => unknown;
   MeshStandardMaterial: new (params: Record<string, unknown>) => unknown;
   CanvasTexture: new (canvas: HTMLCanvasElement) => unknown;
+  DoubleSide: number;
+  AdditiveBlending: number;
 }
 
 interface AFrameGlobalLike {
@@ -277,6 +288,94 @@ function ensureNeonTintComponent(): void {
       },
     });
   }
+
+  if (!aframe.components['vrmg-holo-beam']) {
+    aframe.registerComponent('vrmg-holo-beam', {
+      schema: {
+        color: { type: 'color', default: '#00f5d4' },
+        opacity: { type: 'number', default: 0.34 },
+      },
+      init(this: AFrameComponentContext) {
+        this.applyTint = () => {
+          const mesh = this.el.getObject3D('mesh');
+          if (!mesh) return;
+          mesh.traverse((node) => {
+            if (!node.isMesh) return;
+            node.material = new THREE.ShaderMaterial({
+              transparent: true,
+              depthWrite: false,
+              side: THREE.DoubleSide,
+              blending: THREE.AdditiveBlending,
+              uniforms: {
+                uColor: { value: new THREE.Color(this.data.color) },
+                uOpacity: { value: (this.data as unknown as { opacity: number }).opacity ?? 0.34 },
+              },
+              vertexShader: `
+                varying vec2 vUv;
+                void main() {
+                  vUv = uv;
+                  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+                }
+              `,
+              fragmentShader: `
+                uniform vec3 uColor;
+                uniform float uOpacity;
+                varying vec2 vUv;
+                void main() {
+                  float fade = pow(1.0 - clamp(vUv.y, 0.0, 1.0), 1.65);
+                  gl_FragColor = vec4(uColor, fade * uOpacity);
+                }
+              `,
+            });
+          });
+        };
+        this.applyTint();
+      },
+      update(this: AFrameComponentContext) {
+        this.applyTint?.();
+      },
+    });
+  }
+
+  if (!aframe.components['vrmg-pedestal-lit']) {
+    aframe.registerComponent('vrmg-pedestal-lit', {
+      schema: {
+        emissive: { type: 'color', default: '#33587a' },
+        intensity: { type: 'number', default: 0.9 },
+      },
+      init(this: AFrameComponentContext) {
+        this.applyTint = () => {
+          const mesh = this.el.getObject3D('mesh');
+          if (!mesh) return;
+          const data = this.data as unknown as { emissive: string; intensity: number };
+          mesh.traverse((node) => {
+            if (!node.isMesh || !node.material) return;
+            const mats = Array.isArray(node.material) ? node.material : [node.material];
+            for (const rawMat of mats) {
+              const mat = rawMat as ThreePedestalMaterialLike;
+              mat.color?.set('#d0e4ff');
+              if (mat.emissive) {
+                mat.emissive.set(data.emissive);
+                mat.emissiveIntensity = data.intensity;
+              }
+              if (typeof mat.roughness === 'number') mat.roughness = 0.42;
+              if (typeof mat.metalness === 'number') mat.metalness = 0.25;
+              mat.needsUpdate = true;
+            }
+          });
+        };
+        this.el.addEventListener('model-loaded', this.applyTint);
+      },
+      update(this: AFrameComponentContext) {
+        this.applyTint?.();
+      },
+      remove(this: AFrameComponentContext) {
+        if (this.applyTint) {
+          this.el.removeEventListener('model-loaded', this.applyTint);
+        }
+      },
+    });
+  }
 }
 
 function ensureResponsiveViewportMeta(): void {
@@ -393,20 +492,20 @@ function ensureResponsiveViewportMeta(): void {
                   [attr.animation]="reducedMotion() ? null : 'property: rotation; to: 0 0 360; loop: true; dur: 30000; easing: linear'"
                 ></a-torus>
 
-                <a-box width="0.12" height="5.5" depth="0.12" position="-4.2 2.5 -7.2" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.55"></a-box>
-                <a-box width="0.12" height="5.5" depth="0.12" position="4.2 2.5 -7.2" material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 0.55"></a-box>
-                <a-box width="0.12" height="6.5" depth="0.12" position="-5.6 2.8 -10.4" material="color: #9b5de5; emissive: #9b5de5; emissiveIntensity: 0.5"></a-box>
-                <a-box width="0.12" height="6.5" depth="0.12" position="5.6 2.8 -10.4" material="color: #9b5de5; emissive: #9b5de5; emissiveIntensity: 0.5"></a-box>
+                <a-box width="0.12" height="5.5" depth="0.12" position="-8.2 2.5 -7.2" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.55"></a-box>
+                <a-box width="0.12" height="5.5" depth="0.12" position="8.2 2.5 -7.2" material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 0.55"></a-box>
+                <a-box width="0.12" height="6.5" depth="0.12" position="-10.5 2.8 -10.4" material="color: #9b5de5; emissive: #9b5de5; emissiveIntensity: 0.5"></a-box>
+                <a-box width="0.12" height="6.5" depth="0.12" position="10.5 2.8 -10.4" material="color: #9b5de5; emissive: #9b5de5; emissiveIntensity: 0.5"></a-box>
 
                 <a-icosahedron
                   radius="0.38"
-                  position="-3.4 4.1 -6.4"
+                  position="-7.2 4.1 -6.4"
                   material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.6; wireframe: true"
                   [attr.animation]="reducedMotion() ? null : 'property: rotation; to: 360 360 0; loop: true; dur: 17000; easing: linear'"
                 ></a-icosahedron>
                 <a-icosahedron
                   radius="0.42"
-                  position="3.4 4.1 -6.8"
+                  position="7.2 4.1 -6.8"
                   material="color: #ffb703; emissive: #ffb703; emissiveIntensity: 0.6; wireframe: true"
                   [attr.animation]="reducedMotion() ? null : 'property: rotation; to: 0 360 360; loop: true; dur: 19000; easing: linear'"
                 ></a-icosahedron>
@@ -550,57 +649,77 @@ function ensureResponsiveViewportMeta(): void {
                 </a-entity>
 
                 <!-- Angled Right 3D Rotating Next-Piece Hologram Pedestal -->
-                <a-entity position="2.25 2.55 -3.8" rotation="0 -28 0">
-                  <a-plane width="1.35" height="1.55" position="0 0 -0.35" material="color: #091024; opacity: 0.72; transparent: true"></a-plane>
-                  <a-text value="NEXT HOLOGRAM" align="center" color="#ffb703" width="2.5" position="0 0.62 0.02"></a-text>
+                <a-entity position="1.95 2.55 -2.65" rotation="0 -28 0">
+                  <a-text value="NEXT HOLOGRAM" align="center" color="#ffb703" width="2.4" position="0 0.56 0.22"></a-text>
 
                   <!-- 3D Pedestal Base Model -->
-                  <a-entity
-                    gltf-model="#tetris-next-pedestal"
-                    position="0 -0.49 0.12"
-                    scale="0.52 0.52 0.52"
-                  ></a-entity>
+                  @if (vrNextModel()) {
+                    <a-entity
+                      gltf-model="url(/models/tetris/next-hologram.glb)"
+                      vrmg-pedestal-lit="emissive: #385e82; intensity: 0.95"
+                      position="0 -0.76 0.12"
+                      scale="0.48 0.48 0.48"
+                    ></a-entity>
+                  }
 
                   <!-- Top Pedestal Glowing Neon Rings -->
                   <a-ring
-                    position="0 -0.35 0.12"
+                    position="0 -0.63 0.12"
+                    rotation="-90 0 0"
+                    radius-inner="0.18"
+                    radius-outer="0.23"
+                    material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 1.4; opacity: 0.95; transparent: true; side: double"
+                  ></a-ring>
+                  <a-ring
+                    position="0 -0.632 0.12"
+                    rotation="-90 0 0"
+                    radius-inner="0.09"
+                    radius-outer="0.14"
+                    material="color: #9bf6ff; emissive: #00f5d4; emissiveIntensity: 1.2; opacity: 0.6; transparent: true; side: double"
+                  ></a-ring>
+
+                  <!-- Lower Halo Rings Beneath Pedestal (3 cascading rings) -->
+                  <a-ring
+                    position="0 -0.94 0.12"
                     rotation="-90 0 0"
                     radius-inner="0.24"
-                    radius-outer="0.31"
-                    material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 1.3; opacity: 0.92; transparent: true; side: double"
+                    radius-outer="0.29"
+                    material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 1.15; opacity: 0.82; transparent: true; side: double"
                   ></a-ring>
                   <a-ring
-                    position="0 -0.352 0.12"
+                    position="0 -1.07 0.12"
                     rotation="-90 0 0"
-                    radius-inner="0.12"
-                    radius-outer="0.18"
-                    material="color: #9bf6ff; emissive: #00f5d4; emissiveIntensity: 1.1; opacity: 0.55; transparent: true; side: double"
+                    radius-inner="0.19"
+                    radius-outer="0.23"
+                    material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 1.05; opacity: 0.62; transparent: true; side: double"
                   ></a-ring>
-
-                  <!-- Lower Halo Ring Beneath Pedestal -->
                   <a-ring
-                    position="0 -0.70 0.12"
+                    position="0 -1.20 0.12"
                     rotation="-90 0 0"
-                    radius-inner="0.30"
-                    radius-outer="0.38"
-                    material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 1.05; opacity: 0.72; transparent: true; side: double"
+                    radius-inner="0.14"
+                    radius-outer="0.17"
+                    material="color: #9bf6ff; emissive: #00f5d4; emissiveIntensity: 0.95; opacity: 0.44; transparent: true; side: double"
                   ></a-ring>
 
-                  <!-- Volumetric Holographic Light Cone -->
-                  <a-cylinder
-                    open-ended="true"
-                    radius-bottom="0.26"
-                    radius-top="0.58"
-                    height="0.86"
-                    position="0 0.08 0.12"
-                    material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.9; opacity: 0.16; transparent: true; side: double; depthWrite: false"
-                  ></a-cylinder>
+                  <!-- Volumetric Holographic Light Cone (starts at pedestal ring, flares upward) -->
+                  <a-entity
+                    geometry="primitive: cone; radiusBottom: 0.21; radiusTop: 0.48; height: 0.98; openEnded: true"
+                    position="0 -0.14 0.12"
+                    vrmg-holo-beam="color: #00f5d4; opacity: 0.36"
+                  ></a-entity>
                   <a-light
                     type="point"
                     color="#00f5d4"
-                    intensity="1.25"
+                    intensity="1.7"
+                    distance="2.8"
+                    position="0 -0.40 0.12"
+                  ></a-light>
+                  <a-light
+                    type="point"
+                    color="#c8e6ff"
+                    intensity="2.9"
                     distance="2.6"
-                    position="0 -0.14 0.12"
+                    position="0 -0.42 0.85"
                   ></a-light>
 
                   <a-entity
@@ -897,6 +1016,10 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
   readonly submitting = signal(false);
   readonly submitted = signal(false);
   readonly leaderboard = signal<ScoreEntry[]>([]);
+
+  constructor() {
+    ensureNeonTintComponent();
+  }
 
   async ngAfterViewInit(): Promise<void> {
     ensureNeonTintComponent();
