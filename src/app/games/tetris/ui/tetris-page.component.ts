@@ -120,6 +120,8 @@ interface ThreePedestalMaterialLike {
   color?: { set: (value: string) => void };
   emissive?: { set: (value: string) => void };
   emissiveIntensity?: number;
+  emissiveMap?: unknown;
+  map?: unknown;
   roughness?: number;
   metalness?: number;
   needsUpdate?: boolean;
@@ -353,13 +355,14 @@ function ensureNeonTintComponent(): void {
             const mats = Array.isArray(node.material) ? node.material : [node.material];
             for (const rawMat of mats) {
               const mat = rawMat as ThreePedestalMaterialLike;
-              mat.color?.set('#d0e4ff');
+              mat.color?.set('#e2eeff');
               if (mat.emissive) {
                 mat.emissive.set(data.emissive);
+                mat.emissiveMap = mat.map ?? null;
                 mat.emissiveIntensity = data.intensity;
               }
-              if (typeof mat.roughness === 'number') mat.roughness = 0.42;
-              if (typeof mat.metalness === 'number') mat.metalness = 0.25;
+              if (typeof mat.roughness === 'number') mat.roughness = 0.34;
+              if (typeof mat.metalness === 'number') mat.metalness = 0.48;
               mat.needsUpdate = true;
             }
           });
@@ -649,14 +652,14 @@ function ensureResponsiveViewportMeta(): void {
                 </a-entity>
 
                 <!-- Angled Right 3D Rotating Next-Piece Hologram Pedestal -->
-                <a-entity position="1.95 2.55 -2.65" rotation="0 -28 0">
+                <a-entity position="2.05 2.55 -2.95" rotation="0 -28 0">
                   <a-text value="NEXT HOLOGRAM" align="center" color="#ffb703" width="2.4" position="0 0.56 0.22"></a-text>
 
                   <!-- 3D Pedestal Base Model -->
                   @if (vrNextModel()) {
                     <a-entity
                       gltf-model="url(/models/tetris/next-hologram.glb)"
-                      vrmg-pedestal-lit="emissive: #385e82; intensity: 0.95"
+                      vrmg-pedestal-lit="emissive: #4a7ba8; intensity: 0.22"
                       position="0 -0.76 0.12"
                       scale="0.48 0.48 0.48"
                     ></a-entity>
@@ -717,9 +720,9 @@ function ensureResponsiveViewportMeta(): void {
                   <a-light
                     type="point"
                     color="#c8e6ff"
-                    intensity="2.9"
-                    distance="2.6"
-                    position="0 -0.42 0.85"
+                    intensity="3.4"
+                    distance="2.8"
+                    position="0.85 -0.15 0.95"
                   ></a-light>
 
                   <a-entity
