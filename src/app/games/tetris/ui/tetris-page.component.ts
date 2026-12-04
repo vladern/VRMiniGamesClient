@@ -91,6 +91,8 @@ interface ThreeMaterialLike {
   color?: { set: (value: string) => void };
   emissive?: { set: (value: string) => void };
   emissiveIntensity?: number;
+  roughness?: number;
+  metalness?: number;
   needsUpdate?: boolean;
 }
 
@@ -133,6 +135,8 @@ function ensureNeonTintComponent(): void {
               mat.emissive.set(this.data.color);
               mat.emissiveIntensity = this.data.intensity;
             }
+            if (typeof mat.roughness === 'number') mat.roughness = 0.28;
+            if (typeof mat.metalness === 'number') mat.metalness = 0.2;
             mat.needsUpdate = true;
           }
         });
@@ -240,6 +244,7 @@ function ensureResponsiveViewportMeta(): void {
                 </a-assets>
                 <a-sky color="#040610"></a-sky>
                 <a-light type="ambient" color="#b8c4ff" intensity="0.68"></a-light>
+                <a-light type="directional" color="#e8f4ff" intensity="0.95" position="1.2 3.5 2.8"></a-light>
                 <a-light type="point" color="#00f5d4" intensity="1.45" position="0 4.2 -2.2"></a-light>
                 <a-light type="point" color="#ff2e97" intensity="1.2" position="-3.2 2.2 -3.2"></a-light>
 
@@ -302,15 +307,27 @@ function ensureResponsiveViewportMeta(): void {
                   <a-box [attr.width]="boardCols * vrCell + 0.24" height="0.055" depth="0.44" [attr.position]="'0 ' + (boardRows * vrCell / 2 + 0.06) + ' -0.02'" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.75"></a-box>
                   <a-box [attr.width]="boardCols * vrCell + 0.24" height="0.055" depth="0.44" [attr.position]="'0 ' + (-boardRows * vrCell / 2 - 0.06) + ' -0.02'" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.75"></a-box>
 
-                  @for (cube of vrCubes(); track cube.key) {
+                  @for (cube of vrBoardCubes(); track cube.key) {
                     <a-box
                       [attr.position]="cube.position"
                       [attr.width]="vrCell - 0.024"
                       [attr.height]="vrCell - 0.024"
                       [attr.depth]="vrCell - 0.01"
-                      [attr.material]="'color: ' + cube.color + '; emissive: ' + cube.color + '; emissiveIntensity: ' + cube.emissive + '; opacity: ' + cube.opacity + '; transparent: ' + (cube.opacity < 1) + '; wireframe: ' + (cube.wireframe ? 'true' : 'false')"
+                      [attr.material]="'color: ' + cube.color + '; emissive: ' + cube.color + '; emissiveIntensity: ' + cube.emissive + '; opacity: ' + cube.opacity + '; transparent: ' + (cube.opacity < 1)"
                     ></a-box>
                   }
+
+                  <a-entity>
+                    @for (cube of vrGhostCubes(); track cube.key) {
+                      <a-box
+                        [attr.position]="cube.position"
+                        [attr.width]="vrCell - 0.024"
+                        [attr.height]="vrCell - 0.024"
+                        [attr.depth]="vrCell - 0.01"
+                        [attr.material]="'color: ' + cube.color + '; emissive: ' + cube.color + '; emissiveIntensity: ' + cube.emissive + '; opacity: ' + cube.opacity + '; transparent: true; wireframe: true'"
+                      ></a-box>
+                    }
+                  </a-entity>
 
                   @if (vrActiveModel(); as activeModel) {
                     <a-entity
@@ -320,7 +337,7 @@ function ensureResponsiveViewportMeta(): void {
                       <a-entity [attr.rotation]="activeModel.flipRotation">
                         <a-entity
                           [attr.gltf-model]="activeModel.assetRef"
-                          [attr.vrmg-neon-tint]="'color: ' + activeModel.color + '; intensity: 0.72'"
+                          [attr.vrmg-neon-tint]="'color: ' + activeModel.color + '; intensity: 0.28'"
                           rotation="90 0 0"
                           [attr.scale]="activeModel.scale"
                         ></a-entity>
@@ -380,7 +397,7 @@ function ensureResponsiveViewportMeta(): void {
                       <a-entity [attr.rotation]="nextModel.flipRotation">
                         <a-entity
                           [attr.gltf-model]="nextModel.assetRef"
-                          [attr.vrmg-neon-tint]="'color: ' + nextModel.color + '; intensity: 0.75'"
+                          [attr.vrmg-neon-tint]="'color: ' + nextModel.color + '; intensity: 0.32'"
                           rotation="90 0 0"
                           [attr.scale]="nextModel.scale"
                         ></a-entity>
@@ -652,7 +669,8 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
 
   readonly viewMode = signal<'vr' | '2d'>(prefersHandheldLayout() ? '2d' : 'vr');
   readonly isVrMode = signal(false);
-  readonly vrCubes = signal<VrCube[]>([]);
+  readonly vrBoardCubes = signal<VrCube[]>([]);
+  readonly vrGhostCubes = signal<VrCube[]>([]);
   readonly vrActiveModel = signal<VrPieceTransform | null>(null);
   readonly vrNextModel = signal<VrPieceTransform | null>(null);
   readonly hardDropBeam = signal<HardDropBeam | null>(null);
@@ -1029,7 +1047,8 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
     this.gameOver.set(st.gameOver);
     this.paused.set(st.paused);
 
-    const cubes: VrCube[] = [];
+    const boardCubes: VrCube[] = [];
+    const ghostCubes: VrCube[] = [];
     const toPos = (col: number, row: number, z = 0): string => {
       const x = (col - (BOARD_COLS - 1) / 2) * VR_CELL;
       const y = ((BOARD_ROWS - 1) / 2 - row) * VR_CELL;
@@ -1040,7 +1059,7 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
       for (let c = 0; c < BOARD_COLS; c++) {
         const color = st.board[r][c];
         if (color) {
-          cubes.push({
+          boardCubes.push({
             key: `b-${r}-${c}`,
             position: toPos(c, r, 0),
             color,
@@ -1055,7 +1074,7 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
     for (let r = 0; r < st.active.matrix.length; r++) {
       for (let c = 0; c < st.active.matrix[r].length; c++) {
         if (st.active.matrix[r][c]) {
-          cubes.push({
+          ghostCubes.push({
             key: `g-${r}-${c}`,
             position: toPos(st.active.x + c, ghostY + r, -0.05),
             color: st.active.color,
@@ -1067,7 +1086,8 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
       }
     }
 
-    this.vrCubes.set(cubes);
+    this.vrBoardCubes.set(boardCubes);
+    this.vrGhostCubes.set(ghostCubes);
     this.vrActiveModel.set(
       st.gameOver ? null : buildActivePieceModel(st.active, VR_CELL, BOARD_COLS, BOARD_ROWS, 0.08)
     );
