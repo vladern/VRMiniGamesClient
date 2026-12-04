@@ -307,7 +307,7 @@ function ensureResponsiveViewportMeta(): void {
                   <a-box [attr.width]="boardCols * vrCell + 0.24" height="0.055" depth="0.44" [attr.position]="'0 ' + (boardRows * vrCell / 2 + 0.06) + ' -0.02'" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.75"></a-box>
                   <a-box [attr.width]="boardCols * vrCell + 0.24" height="0.055" depth="0.44" [attr.position]="'0 ' + (-boardRows * vrCell / 2 - 0.06) + ' -0.02'" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.75"></a-box>
 
-                  @for (cube of vrBoardCubes(); track cube.key) {
+                  @for (cube of vrBoardCubes(); track $index) {
                     <a-box
                       [attr.position]="cube.position"
                       [attr.width]="vrCell - 0.024"
