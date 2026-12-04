@@ -1,4 +1,4 @@
-import type { ActivePiece, PieceType } from './tetris.engine';
+import { PIECE_COLORS, type ActivePiece, type PieceType } from './tetris.engine';
 
 export interface TetrisModelAsset {
   type: PieceType;
@@ -12,6 +12,7 @@ export interface TetrisModelAsset {
 
 export interface VrPieceTransform {
   assetRef: string;
+  color: string;
   position: string;
   rotationZ: string;
   flipRotation: string;
@@ -84,6 +85,7 @@ export function buildActivePieceModel(
 
   return {
     assetRef: `#${spec.id}`,
+    color: piece.color,
     position: `${x.toFixed(3)} ${y.toFixed(3)} ${z}`,
     rotationZ: `0 0 ${rotZDeg}`,
     flipRotation: spec.flipY ? '0 180 0' : '0 0 0',
@@ -95,6 +97,7 @@ export function buildNextPieceModel(type: PieceType, cellSize = 0.185): VrPieceT
   const spec = MODEL_BY_TYPE[type];
   return {
     assetRef: `#${spec.id}`,
+    color: PIECE_COLORS[type],
     position: '0 0 0',
     rotationZ: '0 0 0',
     flipRotation: spec.flipY ? '0 180 0' : '0 0 0',

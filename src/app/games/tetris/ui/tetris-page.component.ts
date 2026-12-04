@@ -87,6 +87,69 @@ interface AFrameLaserLike extends HTMLElement {
   };
 }
 
+interface ThreeMaterialLike {
+  color?: { set: (value: string) => void };
+  emissive?: { set: (value: string) => void };
+  emissiveIntensity?: number;
+  needsUpdate?: boolean;
+}
+
+interface ThreeObjectLike {
+  isMesh?: boolean;
+  material?: ThreeMaterialLike | ThreeMaterialLike[];
+  traverse: (cb: (node: ThreeObjectLike) => void) => void;
+}
+
+interface AFrameComponentContext {
+  el: HTMLElement & { getObject3D: (type: string) => ThreeObjectLike | undefined };
+  data: { color: string; intensity: number };
+  applyTint?: () => void;
+}
+
+interface AFrameGlobalLike {
+  components: Record<string, unknown>;
+  registerComponent: (name: string, definition: Record<string, unknown>) => void;
+}
+
+function ensureNeonTintComponent(): void {
+  const aframe = (globalThis as { AFRAME?: AFrameGlobalLike }).AFRAME;
+  if (!aframe || aframe.components['vrmg-neon-tint']) return;
+
+  aframe.registerComponent('vrmg-neon-tint', {
+    schema: {
+      color: { type: 'color', default: '#00f5d4' },
+      intensity: { type: 'number', default: 0.72 },
+    },
+    init(this: AFrameComponentContext) {
+      this.applyTint = () => {
+        const mesh = this.el.getObject3D('mesh');
+        if (!mesh) return;
+        mesh.traverse((node) => {
+          if (!node.isMesh || !node.material) return;
+          const mats = Array.isArray(node.material) ? node.material : [node.material];
+          for (const mat of mats) {
+            mat.color?.set(this.data.color);
+            if (mat.emissive) {
+              mat.emissive.set(this.data.color);
+              mat.emissiveIntensity = this.data.intensity;
+            }
+            mat.needsUpdate = true;
+          }
+        });
+      };
+      this.el.addEventListener('model-loaded', this.applyTint);
+    },
+    update(this: AFrameComponentContext) {
+      this.applyTint?.();
+    },
+    remove(this: AFrameComponentContext) {
+      if (this.applyTint) {
+        this.el.removeEventListener('model-loaded', this.applyTint);
+      }
+    },
+  });
+}
+
 function ensureResponsiveViewportMeta(): void {
   if (typeof document === 'undefined') return;
   const meta = document.querySelector('meta[name="viewport"]');
@@ -257,6 +320,7 @@ function ensureResponsiveViewportMeta(): void {
                       <a-entity [attr.rotation]="activeModel.flipRotation">
                         <a-entity
                           [attr.gltf-model]="activeModel.assetRef"
+                          [attr.vrmg-neon-tint]="'color: ' + activeModel.color + '; intensity: 0.72'"
                           rotation="90 0 0"
                           [attr.scale]="activeModel.scale"
                         ></a-entity>
@@ -316,6 +380,7 @@ function ensureResponsiveViewportMeta(): void {
                       <a-entity [attr.rotation]="nextModel.flipRotation">
                         <a-entity
                           [attr.gltf-model]="nextModel.assetRef"
+                          [attr.vrmg-neon-tint]="'color: ' + nextModel.color + '; intensity: 0.75'"
                           rotation="90 0 0"
                           [attr.scale]="nextModel.scale"
                         ></a-entity>
@@ -608,6 +673,7 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
   readonly leaderboard = signal<ScoreEntry[]>([]);
 
   async ngAfterViewInit(): Promise<void> {
+    ensureNeonTintComponent();
     this.sound.setSceneActive(true);
     this.syncSignals();
     this.draw();
