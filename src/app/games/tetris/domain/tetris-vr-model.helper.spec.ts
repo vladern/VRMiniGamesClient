@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   BOARD_COLS,
   BOARD_ROWS,
+  PIECE_COLORS,
   TetrisEngine,
   createPiece,
 } from './tetris.engine';
@@ -36,6 +37,7 @@ describe('tetris-vr-model.helper', () => {
     const engine = new TetrisEngine('T', 'O');
     const initial = buildActivePieceModel(engine.getState().active, 0.22, BOARD_COLS, BOARD_ROWS);
     expect(initial.assetRef).toBe('#tetris-model-T');
+    expect(initial.color).toBe(PIECE_COLORS.T);
     expect(initial.rotationZ).toBe('0 0 0');
     expect(initial.flipRotation).toBe('0 0 0');
     expect(initial.scale).toBe('0.3300 0.3300 0.3300');
@@ -51,6 +53,7 @@ describe('tetris-vr-model.helper', () => {
     const lNext = buildNextPieceModel('L', 0.185);
 
     expect(jNext.flipRotation).toBe('0 180 0');
+    expect(jNext.color).toBe(PIECE_COLORS.J);
     expect(zNext.flipRotation).toBe('0 180 0');
     expect(lNext.flipRotation).toBe('0 0 0');
   });
