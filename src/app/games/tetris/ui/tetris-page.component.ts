@@ -154,11 +154,14 @@ function getNeonBoxTexture(three: AFrameThreeLike): unknown | null {
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
 
-  ctx.fillStyle = '#181c28';
+  ctx.fillStyle = '#686868';
   ctx.fillRect(0, 0, 64, 64);
+  ctx.strokeStyle = '#a4a4a4';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(5, 5, 54, 54);
   ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 8;
-  ctx.strokeRect(4, 4, 56, 56);
+  ctx.lineWidth = 6;
+  ctx.strokeRect(3, 3, 58, 58);
 
   sharedNeonBoxTexture = new three.CanvasTexture(canvas);
   return sharedNeonBoxTexture;
@@ -221,8 +224,8 @@ function ensureNeonTintComponent(): void {
                   vec3 v = normalize(vViewPos);
                   float fresnel = pow(1.0 - clamp(abs(dot(n, v)), 0.0, 1.0), 1.6);
                   float edgeGlow = clamp(max(rimMask, fresnel * 0.9), 0.0, 1.0);
-                  vec3 darkCore = uColor * 0.14;
-                  vec3 neonRim = uColor * (1.15 * uIntensity) + vec3(0.16);
+                  vec3 darkCore = uColor * 0.40;
+                  vec3 neonRim = uColor * (1.15 * uIntensity) + vec3(0.18);
                   vec3 finalColor = mix(darkCore, neonRim, edgeGlow);
                   gl_FragColor = vec4(finalColor, 1.0);
                 }
@@ -435,7 +438,7 @@ function ensureResponsiveViewportMeta(): void {
                       [attr.width]="vrCell - 0.024"
                       [attr.height]="vrCell - 0.024"
                       [attr.depth]="vrCell - 0.01"
-                      [attr.vrmg-neon-box]="'color: ' + cube.color + '; intensity: 0.9'"
+                      [attr.vrmg-neon-box]="'color: ' + cube.color + '; intensity: 1.0'"
                     ></a-box>
                   }
 
