@@ -9,6 +9,7 @@ export interface ActivePiece {
   x: number;
   y: number;
   color: string;
+  rotation: 0 | 1 | 2 | 3;
 }
 
 export interface TetrisState {
@@ -96,6 +97,7 @@ export function createPiece(type: PieceType): ActivePiece {
     x: Math.floor((BOARD_COLS - matrix[0].length) / 2),
     y: 0,
     color: PIECE_COLORS[type],
+    rotation: 0,
   };
 }
 
@@ -173,6 +175,7 @@ export class TetrisEngine {
       if (!this.collides(rotated, this.state.active.x + kick, this.state.active.y)) {
         this.state.active.matrix = rotated;
         this.state.active.x += kick;
+        this.state.active.rotation = ((this.state.active.rotation + 1) % 4) as 0 | 1 | 2 | 3;
         return true;
       }
     }

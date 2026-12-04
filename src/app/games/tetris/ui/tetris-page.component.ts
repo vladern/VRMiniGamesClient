@@ -26,6 +26,12 @@ import {
   TetrisEngine,
   createPiece,
 } from '../domain/tetris.engine';
+import {
+  TETRIS_GLB_ASSETS,
+  type VrPieceTransform,
+  buildActivePieceModel,
+  buildNextPieceModel,
+} from '../domain/tetris-vr-model.helper';
 
 const CELL_SIZE = 26;
 const VR_CELL = 0.22;
@@ -164,6 +170,11 @@ function ensureResponsiveViewportMeta(): void {
                 (enter-vr)="onEnterVr()"
                 (exit-vr)="onExitVr()"
               >
+                <a-assets timeout="10000">
+                  @for (asset of tetrisGlbAssets; track asset.id) {
+                    <a-asset-item [attr.id]="asset.id" [attr.src]="asset.src"></a-asset-item>
+                  }
+                </a-assets>
                 <a-sky color="#040610"></a-sky>
                 <a-light type="ambient" color="#b8c4ff" intensity="0.68"></a-light>
                 <a-light type="point" color="#00f5d4" intensity="1.45" position="0 4.2 -2.2"></a-light>
@@ -238,6 +249,21 @@ function ensureResponsiveViewportMeta(): void {
                     ></a-box>
                   }
 
+                  @if (vrActiveModel(); as activeModel) {
+                    <a-entity
+                      [attr.position]="activeModel.position"
+                      [attr.rotation]="activeModel.rotationZ"
+                    >
+                      <a-entity [attr.rotation]="activeModel.flipRotation">
+                        <a-entity
+                          [attr.gltf-model]="activeModel.assetRef"
+                          rotation="90 0 0"
+                          [attr.scale]="activeModel.scale"
+                        ></a-entity>
+                      </a-entity>
+                    </a-entity>
+                  }
+
                   @if (hardDropBeam(); as beam) {
                     <a-box
                       [attr.position]="beam.x + ' ' + beam.centerY + ' 0.06'"
@@ -286,14 +312,14 @@ function ensureResponsiveViewportMeta(): void {
                     position="0 0.02 0.12"
                     [attr.animation]="reducedMotion() ? null : 'property: rotation; to: 0 360 0; loop: true; dur: 7500; easing: linear'"
                   >
-                    @for (nc of vrNextCubes(); track nc.key) {
-                      <a-box
-                        [attr.position]="nc.position"
-                        width="0.165"
-                        height="0.165"
-                        depth="0.165"
-                        [attr.material]="'color: ' + nc.color + '; emissive: ' + nc.color + '; emissiveIntensity: 0.75'"
-                      ></a-box>
+                    @if (vrNextModel(); as nextModel) {
+                      <a-entity [attr.rotation]="nextModel.flipRotation">
+                        <a-entity
+                          [attr.gltf-model]="nextModel.assetRef"
+                          rotation="90 0 0"
+                          [attr.scale]="nextModel.scale"
+                        ></a-entity>
+                      </a-entity>
                     }
                   </a-entity>
 
@@ -555,13 +581,15 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
   readonly boardCols = BOARD_COLS;
   readonly boardRows = BOARD_ROWS;
   readonly vrCell = VR_CELL;
+  readonly tetrisGlbAssets = TETRIS_GLB_ASSETS;
   readonly boardWidth = BOARD_COLS * CELL_SIZE;
   readonly boardHeight = BOARD_ROWS * CELL_SIZE;
 
   readonly viewMode = signal<'vr' | '2d'>(prefersHandheldLayout() ? '2d' : 'vr');
   readonly isVrMode = signal(false);
   readonly vrCubes = signal<VrCube[]>([]);
-  readonly vrNextCubes = signal<{ key: string; position: string; color: string }[]>([]);
+  readonly vrActiveModel = signal<VrPieceTransform | null>(null);
+  readonly vrNextModel = signal<VrPieceTransform | null>(null);
   readonly hardDropBeam = signal<HardDropBeam | null>(null);
   readonly clearedRowYs = signal<number[]>([]);
   readonly reducedMotion = signal(
@@ -973,41 +1001,11 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
       }
     }
 
-    for (let r = 0; r < st.active.matrix.length; r++) {
-      for (let c = 0; c < st.active.matrix[r].length; c++) {
-        if (st.active.matrix[r][c]) {
-          cubes.push({
-            key: `a-${r}-${c}`,
-            position: toPos(st.active.x + c, st.active.y + r, 0.08),
-            color: st.active.color,
-            opacity: 1,
-            emissive: 0.72,
-          });
-        }
-      }
-    }
-
     this.vrCubes.set(cubes);
-
-    const preview = createPiece(st.nextType);
-    const nextCubes: { key: string; position: string; color: string }[] = [];
-    const step = 0.185;
-    const rows = preview.matrix.length;
-    const cols = preview.matrix[0].length;
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        if (preview.matrix[r][c]) {
-          const nx = (c - (cols - 1) / 2) * step;
-          const ny = ((rows - 1) / 2 - r) * step;
-          nextCubes.push({
-            key: `n-${r}-${c}`,
-            position: `${nx.toFixed(3)} ${ny.toFixed(3)} 0`,
-            color: preview.color,
-          });
-        }
-      }
-    }
-    this.vrNextCubes.set(nextCubes);
+    this.vrActiveModel.set(
+      st.gameOver ? null : buildActivePieceModel(st.active, VR_CELL, BOARD_COLS, BOARD_ROWS, 0.08)
+    );
+    this.vrNextModel.set(buildNextPieceModel(st.nextType, 0.185));
   }
 
   private draw(): void {
