@@ -658,18 +658,18 @@ function ensureResponsiveViewportMeta(): void {
 
                 <!-- Raised Neon Dais Under The Well -->
                 <a-box
-                  [attr.width]="boardCols * vrCell + 0.7"
+                  [attr.width]="boardCols * vrCell + 1.7"
                   height="0.3"
-                  depth="1.5"
+                  depth="2.5"
                   position="0 0.15 -4.6"
                   material="color: #0a0f24; emissive: #0b1030; emissiveIntensity: 0.4; roughness: 0.6; metalness: 0.2"
                 ></a-box>
-                <a-box [attr.width]="boardCols * vrCell + 0.72" height="0.03" depth="0.03" position="0 0.3 -3.85" material="color: #9bf6ff; emissive: #00f5d4; emissiveIntensity: 1.4"></a-box>
-                <a-box [attr.width]="boardCols * vrCell + 0.72" height="0.025" depth="0.025" position="0 0.012 -3.85" material="color: #ff85c0; emissive: #ff2e97; emissiveIntensity: 1.3"></a-box>
-                <a-box [attr.width]="boardCols * vrCell + 1.3" height="0.02" depth="0.04" position="0 0.012 -3.55" material="color: #ff85c0; emissive: #ff2e97; emissiveIntensity: 1.35"></a-box>
-                <a-box [attr.width]="boardCols * vrCell + 1.3" height="0.02" depth="0.04" position="0 0.012 -5.65" material="color: #ff85c0; emissive: #ff2e97; emissiveIntensity: 1.35"></a-box>
-                <a-box width="0.04" height="0.02" depth="2.1" [attr.position]="(-(boardCols * vrCell + 1.3) / 2) + ' 0.012 -4.6'" material="color: #ff85c0; emissive: #ff2e97; emissiveIntensity: 1.35"></a-box>
-                <a-box width="0.04" height="0.02" depth="2.1" [attr.position]="((boardCols * vrCell + 1.3) / 2) + ' 0.012 -4.6'" material="color: #ff85c0; emissive: #ff2e97; emissiveIntensity: 1.35"></a-box>
+                <a-box [attr.width]="boardCols * vrCell + 1.72" height="0.03" depth="0.03" position="0 0.3 -3.35" material="color: #9bf6ff; emissive: #00f5d4; emissiveIntensity: 1.4"></a-box>
+                <a-box [attr.width]="boardCols * vrCell + 1.72" height="0.025" depth="0.025" position="0 0.012 -3.35" material="color: #ff85c0; emissive: #ff2e97; emissiveIntensity: 1.3"></a-box>
+                <a-box [attr.width]="boardCols * vrCell + 2.3" height="0.02" depth="0.04" position="0 0.012 -3.05" material="color: #ff85c0; emissive: #ff2e97; emissiveIntensity: 1.35"></a-box>
+                <a-box [attr.width]="boardCols * vrCell + 2.3" height="0.02" depth="0.04" position="0 0.012 -6.15" material="color: #ff85c0; emissive: #ff2e97; emissiveIntensity: 1.35"></a-box>
+                <a-box width="0.04" height="0.02" depth="3.1" [attr.position]="(-(boardCols * vrCell + 2.3) / 2) + ' 0.012 -4.6'" material="color: #ff85c0; emissive: #ff2e97; emissiveIntensity: 1.35"></a-box>
+                <a-box width="0.04" height="0.02" depth="3.1" [attr.position]="((boardCols * vrCell + 2.3) / 2) + ' 0.012 -4.6'" material="color: #ff85c0; emissive: #ff2e97; emissiveIntensity: 1.35"></a-box>
 
                 <!-- Deep Recessed 3D Voxel Well Shaft (Z = -4.5m, 0.82m deep tunnel) -->
                 <a-entity position="0 2.55 -4.5">
@@ -913,9 +913,9 @@ function ensureResponsiveViewportMeta(): void {
 
                 <!-- Angled Right 3D Rotating Next-Piece Hologram Pedestal (~0.5m above floor, floating) -->
                 <a-entity
-                  position="2.35 1.38 -3.95"
+                  position="1.85 1.88 -3.95"
                   rotation="0 -28 0"
-                  [attr.animation]="reducedMotion() ? null : 'property: position; from: 2.35 1.33 -3.95; to: 2.35 1.45 -3.95; dir: alternate; loop: true; dur: 2400; easing: easeInOutSine'"
+                  [attr.animation]="reducedMotion() ? null : 'property: position; from: 1.85 1.83 -3.95; to: 1.85 1.95 -3.95; dir: alternate; loop: true; dur: 2400; easing: easeInOutSine'"
                 >
                   <a-text value="NEXT HOLOGRAM" align="center" color="#ffb703" width="2.4" position="0 0.56 0.22"></a-text>
 
@@ -945,13 +945,14 @@ function ensureResponsiveViewportMeta(): void {
                     material="color: #9bf6ff; emissive: #00f5d4; emissiveIntensity: 1.2; opacity: 0.6; transparent: true; side: double"
                   ></a-ring>
 
-                  <!-- Lower Halo Rings Beneath Pedestal (3 cascading rings) -->
+                  <!-- Lower Halo Rings Beneath Pedestal (3 cascading desynchronized rings) -->
                   <a-ring
                     position="0 -0.94 0.12"
                     rotation="-90 0 0"
                     radius-inner="0.24"
                     radius-outer="0.29"
                     material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 1.15; opacity: 0.82; transparent: true; side: double"
+                    [attr.animation]="reducedMotion() ? null : 'property: position; from: 0 -0.98 0.12; to: 0 -0.89 0.12; dir: alternate; loop: true; dur: 1700; easing: easeInOutSine'"
                   ></a-ring>
                   <a-ring
                     position="0 -1.07 0.12"
@@ -959,6 +960,7 @@ function ensureResponsiveViewportMeta(): void {
                     radius-inner="0.19"
                     radius-outer="0.23"
                     material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 1.05; opacity: 0.62; transparent: true; side: double"
+                    [attr.animation]="reducedMotion() ? null : 'property: position; from: 0 -1.12 0.12; to: 0 -1.01 0.12; dir: alternate; loop: true; dur: 2050; delay: 320; easing: easeInOutSine'"
                   ></a-ring>
                   <a-ring
                     position="0 -1.20 0.12"
@@ -966,6 +968,7 @@ function ensureResponsiveViewportMeta(): void {
                     radius-inner="0.14"
                     radius-outer="0.17"
                     material="color: #9bf6ff; emissive: #00f5d4; emissiveIntensity: 0.95; opacity: 0.44; transparent: true; side: double"
+                    [attr.animation]="reducedMotion() ? null : 'property: position; from: 0 -1.26 0.12; to: 0 -1.13 0.12; dir: alternate; loop: true; dur: 2500; delay: 640; easing: easeInOutSine'"
                   ></a-ring>
 
                   <!-- Volumetric Holographic Light Cone (starts at pedestal ring, flares upward) -->
