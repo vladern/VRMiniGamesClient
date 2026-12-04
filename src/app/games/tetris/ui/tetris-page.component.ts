@@ -87,18 +87,26 @@ interface AFrameLaserLike extends HTMLElement {
   };
 }
 
-interface ThreeMaterialLike {
-  color?: { set: (value: string) => void };
-  emissive?: { set: (value: string) => void };
-  emissiveIntensity?: number;
-  roughness?: number;
-  metalness?: number;
-  needsUpdate?: boolean;
+interface ThreeVector3Like {
+  x: number;
+  y: number;
+  z: number;
+}
+
+interface ThreeBox3Like {
+  min: ThreeVector3Like;
+  max: ThreeVector3Like;
+}
+
+interface ThreeGeometryLike {
+  boundingBox: ThreeBox3Like | null;
+  computeBoundingBox: () => void;
 }
 
 interface ThreeObjectLike {
   isMesh?: boolean;
-  material?: ThreeMaterialLike | ThreeMaterialLike[];
+  geometry?: ThreeGeometryLike;
+  material?: unknown;
   traverse: (cb: (node: ThreeObjectLike) => void) => void;
 }
 
@@ -108,50 +116,151 @@ interface AFrameComponentContext {
   applyTint?: () => void;
 }
 
+interface AFrameThreeLike {
+  Color: new (color: string) => unknown;
+  ShaderMaterial: new (params: Record<string, unknown>) => unknown;
+  MeshStandardMaterial: new (params: Record<string, unknown>) => unknown;
+  CanvasTexture: new (canvas: HTMLCanvasElement) => unknown;
+}
+
 interface AFrameGlobalLike {
+  THREE?: AFrameThreeLike;
   components: Record<string, unknown>;
   registerComponent: (name: string, definition: Record<string, unknown>) => void;
 }
 
+let sharedNeonBoxTexture: unknown | null = null;
+
+function getNeonBoxTexture(three: AFrameThreeLike): unknown | null {
+  if (sharedNeonBoxTexture) return sharedNeonBoxTexture;
+  if (typeof document === 'undefined') return null;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  ctx.fillStyle = '#181c28';
+  ctx.fillRect(0, 0, 64, 64);
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(4, 4, 56, 56);
+
+  sharedNeonBoxTexture = new three.CanvasTexture(canvas);
+  return sharedNeonBoxTexture;
+}
+
 function ensureNeonTintComponent(): void {
   const aframe = (globalThis as { AFRAME?: AFrameGlobalLike }).AFRAME;
-  if (!aframe || aframe.components['vrmg-neon-tint']) return;
+  if (!aframe?.THREE) return;
+  const THREE = aframe.THREE;
 
-  aframe.registerComponent('vrmg-neon-tint', {
-    schema: {
-      color: { type: 'color', default: '#00f5d4' },
-      intensity: { type: 'number', default: 0.72 },
-    },
-    init(this: AFrameComponentContext) {
-      this.applyTint = () => {
-        const mesh = this.el.getObject3D('mesh');
-        if (!mesh) return;
-        mesh.traverse((node) => {
-          if (!node.isMesh || !node.material) return;
-          const mats = Array.isArray(node.material) ? node.material : [node.material];
-          for (const mat of mats) {
-            mat.color?.set(this.data.color);
-            if (mat.emissive) {
-              mat.emissive.set(this.data.color);
-              mat.emissiveIntensity = this.data.intensity;
+  if (!aframe.components['vrmg-neon-tint']) {
+    aframe.registerComponent('vrmg-neon-tint', {
+      schema: {
+        color: { type: 'color', default: '#00f5d4' },
+        intensity: { type: 'number', default: 1.0 },
+      },
+      init(this: AFrameComponentContext) {
+        this.applyTint = () => {
+          const mesh = this.el.getObject3D('mesh');
+          if (!mesh) return;
+          mesh.traverse((node) => {
+            if (!node.isMesh || !node.geometry) return;
+            if (!node.geometry.boundingBox) {
+              node.geometry.computeBoundingBox();
             }
-            if (typeof mat.roughness === 'number') mat.roughness = 0.28;
-            if (typeof mat.metalness === 'number') mat.metalness = 0.2;
-            mat.needsUpdate = true;
-          }
-        });
-      };
-      this.el.addEventListener('model-loaded', this.applyTint);
-    },
-    update(this: AFrameComponentContext) {
-      this.applyTint?.();
-    },
-    remove(this: AFrameComponentContext) {
-      if (this.applyTint) {
-        this.el.removeEventListener('model-loaded', this.applyTint);
-      }
-    },
-  });
+            const box = node.geometry.boundingBox;
+            const maxY = box
+              ? Math.max(Math.abs(box.min.y), Math.abs(box.max.y), 0.1)
+              : 0.35;
+
+            node.material = new THREE.ShaderMaterial({
+              uniforms: {
+                uColor: { value: new THREE.Color(this.data.color) },
+                uMaxY: { value: maxY },
+                uIntensity: { value: this.data.intensity },
+              },
+              vertexShader: `
+                varying float vLocalY;
+                varying vec3 vViewNormal;
+                varying vec3 vViewPos;
+                void main() {
+                  vLocalY = position.y;
+                  vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+                  vViewPos = -mvPos.xyz;
+                  vViewNormal = normalize(normalMatrix * normal);
+                  gl_Position = projectionMatrix * mvPos;
+                }
+              `,
+              fragmentShader: `
+                uniform vec3 uColor;
+                uniform float uMaxY;
+                uniform float uIntensity;
+                varying float vLocalY;
+                varying vec3 vViewNormal;
+                varying vec3 vViewPos;
+                void main() {
+                  float depthRatio = abs(vLocalY) / uMaxY;
+                  float rimMask = smoothstep(0.76, 0.89, depthRatio);
+                  vec3 n = normalize(vViewNormal);
+                  vec3 v = normalize(vViewPos);
+                  float fresnel = pow(1.0 - clamp(abs(dot(n, v)), 0.0, 1.0), 1.6);
+                  float edgeGlow = clamp(max(rimMask, fresnel * 0.9), 0.0, 1.0);
+                  vec3 darkCore = uColor * 0.14;
+                  vec3 neonRim = uColor * (1.15 * uIntensity) + vec3(0.16);
+                  vec3 finalColor = mix(darkCore, neonRim, edgeGlow);
+                  gl_FragColor = vec4(finalColor, 1.0);
+                }
+              `,
+            });
+          });
+        };
+        this.el.addEventListener('model-loaded', this.applyTint);
+      },
+      update(this: AFrameComponentContext) {
+        this.applyTint?.();
+      },
+      remove(this: AFrameComponentContext) {
+        if (this.applyTint) {
+          this.el.removeEventListener('model-loaded', this.applyTint);
+        }
+      },
+    });
+  }
+
+  if (!aframe.components['vrmg-neon-box']) {
+    aframe.registerComponent('vrmg-neon-box', {
+      schema: {
+        color: { type: 'color', default: '#00f5d4' },
+        intensity: { type: 'number', default: 0.9 },
+      },
+      init(this: AFrameComponentContext) {
+        this.applyTint = () => {
+          const mesh = this.el.getObject3D('mesh');
+          if (!mesh) return;
+          const tex = getNeonBoxTexture(THREE);
+          mesh.traverse((node) => {
+            if (!node.isMesh) return;
+            node.material = new THREE.MeshStandardMaterial({
+              color: new THREE.Color(this.data.color),
+              emissive: new THREE.Color(this.data.color),
+              emissiveIntensity: this.data.intensity,
+              map: tex,
+              emissiveMap: tex,
+              roughness: 0.25,
+              metalness: 0.15,
+            });
+          });
+        };
+        this.applyTint();
+      },
+      update(this: AFrameComponentContext) {
+        this.applyTint?.();
+      },
+    });
+  }
 }
 
 function ensureResponsiveViewportMeta(): void {
@@ -313,7 +422,7 @@ function ensureResponsiveViewportMeta(): void {
                       [attr.width]="vrCell - 0.024"
                       [attr.height]="vrCell - 0.024"
                       [attr.depth]="vrCell - 0.01"
-                      [attr.material]="'color: ' + cube.color + '; emissive: ' + cube.color + '; emissiveIntensity: ' + cube.emissive + '; opacity: ' + cube.opacity + '; transparent: ' + (cube.opacity < 1)"
+                      [attr.vrmg-neon-box]="'color: ' + cube.color + '; intensity: 0.9'"
                     ></a-box>
                   }
 
@@ -337,7 +446,7 @@ function ensureResponsiveViewportMeta(): void {
                       <a-entity [attr.rotation]="activeModel.flipRotation">
                         <a-entity
                           [attr.gltf-model]="activeModel.assetRef"
-                          [attr.vrmg-neon-tint]="'color: ' + activeModel.color + '; intensity: 0.28'"
+                          [attr.vrmg-neon-tint]="'color: ' + activeModel.color + '; intensity: 1.05'"
                           rotation="90 0 0"
                           [attr.scale]="activeModel.scale"
                         ></a-entity>
@@ -397,7 +506,7 @@ function ensureResponsiveViewportMeta(): void {
                       <a-entity [attr.rotation]="nextModel.flipRotation">
                         <a-entity
                           [attr.gltf-model]="nextModel.assetRef"
-                          [attr.vrmg-neon-tint]="'color: ' + nextModel.color + '; intensity: 0.32'"
+                          [attr.vrmg-neon-tint]="'color: ' + nextModel.color + '; intensity: 1.05'"
                           rotation="90 0 0"
                           [attr.scale]="nextModel.scale"
                         ></a-entity>
