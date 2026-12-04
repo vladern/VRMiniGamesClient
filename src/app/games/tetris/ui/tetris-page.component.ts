@@ -776,14 +776,21 @@ function ensureResponsiveViewportMeta(): void {
                     }
                   </a-entity>
 
-                  <!-- Vertical Guide Light Beam From Active Piece To Landing Spot -->
-                  <a-plane
-                    [attr.visible]="vrGuideBeam().visible"
-                    [attr.position]="vrGuideBeam().x + ' ' + vrGuideBeam().centerY + ' 0.02'"
-                    [attr.width]="vrCell * 0.34"
-                    [attr.height]="vrGuideBeam().height"
-                    [attr.material]="'color: ' + vrGuideBeam().color + '; emissive: ' + vrGuideBeam().color + '; emissiveIntensity: 1.3; opacity: 0.42; transparent: true; side: double; depthWrite: false'"
-                  ></a-plane>
+                  <!-- 3D Cylindrical Guide Laser From Active Piece To Landing Spot -->
+                  <a-entity [attr.visible]="vrGuideBeam().visible">
+                    <a-cylinder
+                      [attr.position]="vrGuideBeam().x + ' ' + vrGuideBeam().centerY + ' 0.04'"
+                      radius="0.016"
+                      [attr.height]="vrGuideBeam().height"
+                      [attr.material]="'color: #ffffff; emissive: ' + vrGuideBeam().color + '; emissiveIntensity: 1.5; opacity: 0.78; transparent: true; depthWrite: false'"
+                    ></a-cylinder>
+                    <a-cylinder
+                      [attr.position]="vrGuideBeam().x + ' ' + vrGuideBeam().centerY + ' 0.04'"
+                      radius="0.052"
+                      [attr.height]="vrGuideBeam().height"
+                      [attr.material]="'color: ' + vrGuideBeam().color + '; emissive: ' + vrGuideBeam().color + '; emissiveIntensity: 1.1; opacity: 0.22; transparent: true; depthWrite: false'"
+                    ></a-cylinder>
+                  </a-entity>
 
                   @if (vrActiveModel(); as activeModel) {
                     <a-entity
@@ -802,51 +809,65 @@ function ensureResponsiveViewportMeta(): void {
                   }
 
                   @if (hardDropBeam(); as beam) {
-                    <a-box
+                    <a-cylinder
                       [attr.position]="beam.x + ' ' + beam.centerY + ' 0.06'"
-                      [attr.width]="vrCell * 1.6"
+                      radius="0.042"
                       [attr.height]="beam.height"
-                      depth="0.16"
-                      [attr.material]="'color: ' + beam.color + '; emissive: ' + beam.color + '; emissiveIntensity: 1.0; opacity: 0.48; transparent: true'"
-                    ></a-box>
-                    <a-ring
-                      [attr.position]="beam.x + ' ' + beam.bottomY + ' 0.12'"
-                      rotation="-75 0 0"
-                      radius-inner="0.16"
-                      radius-outer="0.36"
-                      [attr.material]="'color: #ffffff; emissive: ' + beam.color + '; emissiveIntensity: 1.0; opacity: 0.85; transparent: true; side: double'"
-                    ></a-ring>
+                      [attr.material]="'color: #ffffff; emissive: ' + beam.color + '; emissiveIntensity: 1.5; opacity: 0.85; transparent: true; depthWrite: false'"
+                    ></a-cylinder>
+                    <a-cylinder
+                      [attr.position]="beam.x + ' ' + beam.centerY + ' 0.06'"
+                      radius="0.13"
+                      [attr.height]="beam.height"
+                      [attr.material]="'color: ' + beam.color + '; emissive: ' + beam.color + '; emissiveIntensity: 1.1; opacity: 0.28; transparent: true; depthWrite: false'"
+                    ></a-cylinder>
+                    <a-torus
+                      [attr.position]="beam.x + ' ' + beam.bottomY + ' 0.08'"
+                      rotation="75 0 0"
+                      radius="0.22"
+                      radius-tubular="0.018"
+                      [attr.material]="'color: #ffffff; emissive: ' + beam.color + '; emissiveIntensity: 1.4; opacity: 0.9; transparent: true'"
+                      [attr.animation]="reducedMotion() ? null : 'property: scale; from: 0.4 0.4 0.4; to: 2.4 2.4 2.4; dur: 220; easing: easeOutQuad'"
+                    ></a-torus>
+                    @for (sp of hardDropSparks; track $index) {
+                      <a-octahedron
+                        radius="0.032"
+                        [attr.position]="beam.x + ' ' + beam.bottomY + ' 0.08'"
+                        [attr.material]="'color: #ffffff; emissive: ' + beam.color + '; emissiveIntensity: 1.5'"
+                        [attr.animation__pos]="reducedMotion() ? null : 'property: position; from: ' + beam.x + ' ' + beam.bottomY + ' 0.08; to: ' + (beam.x + sp.dx) + ' ' + (beam.bottomY + sp.dy) + ' ' + sp.dz + '; dur: 240; easing: easeOutCubic'"
+                        [attr.animation__scale]="reducedMotion() ? null : 'property: scale; from: 1 1 1; to: 0.05 0.05 0.05; dur: 240; easing: easeInQuad'"
+                      ></a-octahedron>
+                    }
                   }
 
                   @for (ry of clearedRowYs(); track $index) {
                     <a-box
-                      [attr.position]="'0 ' + ry + ' 0.14'"
-                      [attr.width]="boardCols * vrCell + 0.65"
-                      [attr.height]="vrCell * 1.15"
-                      depth="0.32"
+                      [attr.position]="'0 ' + ry + ' 0.04'"
+                      [attr.width]="boardCols * vrCell + 0.45"
+                      [attr.height]="vrCell * 1.1"
+                      depth="0.34"
                       material="color: #ffffff; emissive: #00f5d4; emissiveIntensity: 1.4; opacity: 0.92; transparent: true"
-                      [attr.animation]="reducedMotion() ? null : 'property: scale; from: 0.25 1.1 1; to: 1.55 0.06 1.8; dur: 520; easing: easeOutExpo'"
+                      [attr.animation]="reducedMotion() ? null : 'property: scale; from: 0.3 1.1 1; to: 1.55 0.05 2.0; dur: 520; easing: easeOutExpo'"
                     ></a-box>
-                    <a-ring
-                      [attr.position]="'0 ' + ry + ' 0.18'"
-                      radius-inner="0.22"
-                      radius-outer="0.34"
-                      material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 1.3; opacity: 0.9; transparent: true; side: double"
-                      [attr.animation]="reducedMotion() ? null : 'property: scale; from: 0.3 0.3 1; to: 4.2 1.8 1; dur: 580; easing: easeOutQuad'"
-                    ></a-ring>
+                    <a-torus
+                      [attr.position]="'0 ' + ry + ' 0.06'"
+                      rotation="78 0 0"
+                      radius="0.35"
+                      radius-tubular="0.022"
+                      material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 1.4; opacity: 0.92; transparent: true"
+                      [attr.animation]="reducedMotion() ? null : 'property: scale; from: 0.35 0.35 0.35; to: 3.8 2.4 2.4; dur: 580; easing: easeOutQuad'"
+                    ></a-torus>
                   }
 
                   @for (shard of lineClearShards(); track $index) {
-                    <a-box
-                      width="0.09"
-                      height="0.09"
-                      depth="0.09"
+                    <a-octahedron
+                      radius="0.06"
                       [attr.position]="shard.startPos"
-                      [attr.material]="'color: #ffffff; emissive: ' + shard.color + '; emissiveIntensity: 1.35'"
+                      [attr.material]="'color: #ffffff; emissive: ' + shard.color + '; emissiveIntensity: 1.4'"
                       [attr.animation__pos]="reducedMotion() ? null : 'property: position; from: ' + shard.startPos + '; to: ' + shard.endPos + '; dur: 680; easing: easeOutCubic'"
                       [attr.animation__rot]="reducedMotion() ? null : 'property: rotation; to: ' + shard.endRot + '; dur: 680; easing: linear'"
-                      [attr.animation__scale]="reducedMotion() ? null : 'property: scale; from: 1.1 1.1 1.1; to: 0.01 0.01 0.01; dur: 680; easing: easeInQuad'"
-                    ></a-box>
+                      [attr.animation__scale]="reducedMotion() ? null : 'property: scale; from: 1.15 1.15 1.15; to: 0.01 0.01 0.01; dur: 680; easing: easeInQuad'"
+                    ></a-octahedron>
                   }
 
                   @if (lineClearBanner(); as banner) {
@@ -1239,6 +1260,16 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
     { x: 0.15, h: 0.6, color: '#9b5de5', dur: 700 },
     { x: 0.3, h: 0.75, color: '#00f5d4', dur: 580 },
     { x: 0.45, h: 0.45, color: '#ff2e97', dur: 820 },
+  ];
+  readonly hardDropSparks = [
+    { dx: -0.45, dy: 0.32, dz: 0.32 },
+    { dx: -0.22, dy: 0.48, dz: -0.18 },
+    { dx: 0.22, dy: 0.48, dz: 0.28 },
+    { dx: 0.45, dy: 0.32, dz: -0.15 },
+    { dx: -0.38, dy: 0.14, dz: -0.22 },
+    { dx: 0.38, dy: 0.14, dz: 0.26 },
+    { dx: -0.15, dy: 0.52, dz: 0.38 },
+    { dx: 0.15, dy: 0.52, dz: -0.20 },
   ];
   readonly clearedRowYs = signal<number[]>([]);
   readonly lineClearShards = signal<LineClearShard[]>([]);
