@@ -911,8 +911,12 @@ function ensureResponsiveViewportMeta(): void {
                   }
                 </a-entity>
 
-                <!-- Angled Right 3D Rotating Next-Piece Hologram Pedestal -->
-                <a-entity position="2.05 2.55 -2.95" rotation="0 -28 0">
+                <!-- Angled Right 3D Rotating Next-Piece Hologram Pedestal (~0.5m above floor, floating) -->
+                <a-entity
+                  position="2.35 1.38 -3.95"
+                  rotation="0 -28 0"
+                  [attr.animation]="reducedMotion() ? null : 'property: position; from: 2.35 1.33 -3.95; to: 2.35 1.45 -3.95; dir: alternate; loop: true; dur: 2400; easing: easeInOutSine'"
+                >
                   <a-text value="NEXT HOLOGRAM" align="center" color="#ffb703" width="2.4" position="0 0.56 0.22"></a-text>
 
                   <!-- 3D Pedestal Base Model -->
