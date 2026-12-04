@@ -366,6 +366,7 @@ function ensureResponsiveViewportMeta(): void {
                   @for (asset of tetrisGlbAssets; track asset.id) {
                     <a-asset-item [attr.id]="asset.id" [attr.src]="asset.src"></a-asset-item>
                   }
+                  <a-asset-item id="tetris-next-pedestal" src="/models/tetris/next-hologram.glb"></a-asset-item>
                 </a-assets>
                 <a-sky color="#040610"></a-sky>
                 <a-light type="ambient" color="#b8c4ff" intensity="0.68"></a-light>
@@ -550,11 +551,60 @@ function ensureResponsiveViewportMeta(): void {
 
                 <!-- Angled Right 3D Rotating Next-Piece Hologram Pedestal -->
                 <a-entity position="2.25 2.55 -3.8" rotation="0 -28 0">
-                  <a-plane width="1.35" height="1.45" position="0 0 -0.18" material="color: #091024; opacity: 0.78; transparent: true"></a-plane>
-                  <a-text value="NEXT HOLOGRAM" align="center" color="#ffb703" width="2.5" position="0 0.52 0.02"></a-text>
+                  <a-plane width="1.35" height="1.55" position="0 0 -0.35" material="color: #091024; opacity: 0.72; transparent: true"></a-plane>
+                  <a-text value="NEXT HOLOGRAM" align="center" color="#ffb703" width="2.5" position="0 0.62 0.02"></a-text>
+
+                  <!-- 3D Pedestal Base Model -->
+                  <a-entity
+                    gltf-model="#tetris-next-pedestal"
+                    position="0 -0.49 0.12"
+                    scale="0.52 0.52 0.52"
+                  ></a-entity>
+
+                  <!-- Top Pedestal Glowing Neon Rings -->
+                  <a-ring
+                    position="0 -0.35 0.12"
+                    rotation="-90 0 0"
+                    radius-inner="0.24"
+                    radius-outer="0.31"
+                    material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 1.3; opacity: 0.92; transparent: true; side: double"
+                  ></a-ring>
+                  <a-ring
+                    position="0 -0.352 0.12"
+                    rotation="-90 0 0"
+                    radius-inner="0.12"
+                    radius-outer="0.18"
+                    material="color: #9bf6ff; emissive: #00f5d4; emissiveIntensity: 1.1; opacity: 0.55; transparent: true; side: double"
+                  ></a-ring>
+
+                  <!-- Lower Halo Ring Beneath Pedestal -->
+                  <a-ring
+                    position="0 -0.70 0.12"
+                    rotation="-90 0 0"
+                    radius-inner="0.30"
+                    radius-outer="0.38"
+                    material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 1.05; opacity: 0.72; transparent: true; side: double"
+                  ></a-ring>
+
+                  <!-- Volumetric Holographic Light Cone -->
+                  <a-cylinder
+                    open-ended="true"
+                    radius-bottom="0.26"
+                    radius-top="0.58"
+                    height="0.86"
+                    position="0 0.08 0.12"
+                    material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.9; opacity: 0.16; transparent: true; side: double; depthWrite: false"
+                  ></a-cylinder>
+                  <a-light
+                    type="point"
+                    color="#00f5d4"
+                    intensity="1.25"
+                    distance="2.6"
+                    position="0 -0.14 0.12"
+                  ></a-light>
 
                   <a-entity
-                    position="0 0.02 0.12"
+                    position="0 0.08 0.12"
                     [attr.animation]="reducedMotion() ? null : 'property: rotation; to: 0 360 0; loop: true; dur: 7500; easing: linear'"
                   >
                     @if (vrNextModel(); as nextModel) {
@@ -568,14 +618,6 @@ function ensureResponsiveViewportMeta(): void {
                       </a-entity>
                     }
                   </a-entity>
-
-                  <a-ring
-                    position="0 -0.45 0.12"
-                    rotation="-85 0 0"
-                    radius-inner="0.28"
-                    radius-outer="0.38"
-                    material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.85; opacity: 0.75; transparent: true; side: double"
-                  ></a-ring>
                 </a-entity>
 
                 <!-- Interactive 5-Button VR Laser Cockpit Deck -->
