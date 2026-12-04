@@ -317,8 +317,8 @@ function ensureResponsiveViewportMeta(): void {
                     ></a-box>
                   }
 
-                  <a-entity>
-                    @for (cube of vrGhostCubes(); track cube.key) {
+                  <a-entity [attr.visible]="!gameOver()">
+                    @for (cube of vrGhostCubes(); track $index) {
                       <a-box
                         [attr.position]="cube.position"
                         [attr.width]="vrCell - 0.024"
