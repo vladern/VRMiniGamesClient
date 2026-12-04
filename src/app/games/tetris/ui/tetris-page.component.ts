@@ -53,6 +53,19 @@ interface HardDropBeam {
   color: string;
 }
 
+interface LineClearShard {
+  startPos: string;
+  endPos: string;
+  endRot: string;
+  color: string;
+}
+
+interface LineClearBanner {
+  y: number;
+  label: string;
+  color: string;
+}
+
 interface XrGamepadLike {
   axes?: readonly number[];
   buttons?: readonly { pressed: boolean }[];
@@ -471,14 +484,53 @@ function ensureResponsiveViewportMeta(): void {
                     ></a-ring>
                   }
 
-                  @for (ry of clearedRowYs(); track ry) {
+                  @for (ry of clearedRowYs(); track $index) {
                     <a-box
                       [attr.position]="'0 ' + ry + ' 0.14'"
-                      [attr.width]="boardCols * vrCell + 0.55"
-                      [attr.height]="vrCell * 0.92"
-                      depth="0.28"
-                      material="color: #ffffff; emissive: #00f5d4; emissiveIntensity: 1.0; opacity: 0.85; transparent: true"
+                      [attr.width]="boardCols * vrCell + 0.65"
+                      [attr.height]="vrCell * 1.15"
+                      depth="0.32"
+                      material="color: #ffffff; emissive: #00f5d4; emissiveIntensity: 1.4; opacity: 0.92; transparent: true"
+                      [attr.animation]="reducedMotion() ? null : 'property: scale; from: 0.25 1.1 1; to: 1.55 0.06 1.8; dur: 520; easing: easeOutExpo'"
                     ></a-box>
+                    <a-ring
+                      [attr.position]="'0 ' + ry + ' 0.18'"
+                      radius-inner="0.22"
+                      radius-outer="0.34"
+                      material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 1.3; opacity: 0.9; transparent: true; side: double"
+                      [attr.animation]="reducedMotion() ? null : 'property: scale; from: 0.3 0.3 1; to: 4.2 1.8 1; dur: 580; easing: easeOutQuad'"
+                    ></a-ring>
+                  }
+
+                  @for (shard of lineClearShards(); track $index) {
+                    <a-box
+                      width="0.09"
+                      height="0.09"
+                      depth="0.09"
+                      [attr.position]="shard.startPos"
+                      [attr.material]="'color: #ffffff; emissive: ' + shard.color + '; emissiveIntensity: 1.35'"
+                      [attr.animation__pos]="reducedMotion() ? null : 'property: position; from: ' + shard.startPos + '; to: ' + shard.endPos + '; dur: 680; easing: easeOutCubic'"
+                      [attr.animation__rot]="reducedMotion() ? null : 'property: rotation; to: ' + shard.endRot + '; dur: 680; easing: linear'"
+                      [attr.animation__scale]="reducedMotion() ? null : 'property: scale; from: 1.1 1.1 1.1; to: 0.01 0.01 0.01; dur: 680; easing: easeInQuad'"
+                    ></a-box>
+                  }
+
+                  @if (lineClearBanner(); as banner) {
+                    <a-light
+                      type="point"
+                      [attr.color]="banner.color"
+                      intensity="3.2"
+                      distance="5.5"
+                      [attr.position]="'0 ' + banner.y + ' 0.65'"
+                    ></a-light>
+                    <a-text
+                      [attr.value]="banner.label"
+                      align="center"
+                      [attr.color]="banner.color"
+                      width="4.2"
+                      [attr.position]="'0 ' + (banner.y + 0.25) + ' 0.42'"
+                      [attr.animation]="reducedMotion() ? null : 'property: position; from: 0 ' + banner.y + ' 0.42; to: 0 ' + (banner.y + 0.85) + ' 0.55; dur: 740; easing: easeOutCubic'"
+                    ></a-text>
                   }
                 </a-entity>
 
@@ -784,6 +836,8 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
   readonly vrNextModel = signal<VrPieceTransform | null>(null);
   readonly hardDropBeam = signal<HardDropBeam | null>(null);
   readonly clearedRowYs = signal<number[]>([]);
+  readonly lineClearShards = signal<LineClearShard[]>([]);
+  readonly lineClearBanner = signal<LineClearBanner | null>(null);
   readonly reducedMotion = signal(
     typeof window !== 'undefined' &&
       typeof window.matchMedia === 'function' &&
@@ -1126,9 +1180,41 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
     if (cleared.length > 0) {
       this.sound.playLineClear(cleared.length);
       const vrYs = cleared.map((row) => Number((((BOARD_ROWS - 1) / 2 - row) * VR_CELL).toFixed(3)));
+      const avgY = vrYs.reduce((sum, y) => sum + y, 0) / vrYs.length;
+      const palette = ['#00f5d4', '#ff2e97', '#ffb703', '#9b5de5'];
+      const labels = ['', 'LINE CLEAR!', 'DOUBLE x2!', 'TRIPLE x3!', 'TETRIS x4!!'];
+      const countIdx = Math.min(4, cleared.length);
+      const shards: LineClearShard[] = [];
+      const totalShards = Math.min(24, cleared.length * 10);
+
+      for (let i = 0; i < totalShards; i++) {
+        const baseY = vrYs[i % vrYs.length];
+        const startX = (((i % 10) - 4.5) * VR_CELL).toFixed(3);
+        const angle = (i / totalShards) * Math.PI * 2;
+        const spreadX = (Math.cos(angle) * (1.1 + (i % 3) * 0.45)).toFixed(3);
+        const spreadY = (baseY + Math.sin(angle) * (0.65 + (i % 4) * 0.25)).toFixed(3);
+        const spreadZ = (0.35 + (i % 5) * 0.28).toFixed(3);
+        shards.push({
+          startPos: `${startX} ${baseY} 0.14`,
+          endPos: `${spreadX} ${spreadY} ${spreadZ}`,
+          endRot: `${180 + i * 45} ${240 + i * 30} ${360}`,
+          color: palette[i % palette.length],
+        });
+      }
+
       this.clearedRowYs.set(vrYs);
+      this.lineClearShards.set(shards);
+      this.lineClearBanner.set({
+        y: Number(avgY.toFixed(3)),
+        label: labels[countIdx] ?? 'LINE CLEAR!',
+        color: palette[countIdx - 1] ?? '#00f5d4',
+      });
       if (this.clearTimeout) clearTimeout(this.clearTimeout);
-      this.clearTimeout = setTimeout(() => this.clearedRowYs.set([]), 340);
+      this.clearTimeout = setTimeout(() => {
+        this.clearedRowYs.set([]);
+        this.lineClearShards.set([]);
+        this.lineClearBanner.set(null);
+      }, 780);
     }
 
     this.syncSignals();
