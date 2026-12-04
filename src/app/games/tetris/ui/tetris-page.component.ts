@@ -144,7 +144,12 @@ interface AFrameThreeLike {
   Color: new (color: string) => unknown;
   ShaderMaterial: new (params: Record<string, unknown>) => unknown;
   MeshStandardMaterial: new (params: Record<string, unknown>) => unknown;
-  CanvasTexture: new (canvas: HTMLCanvasElement) => unknown;
+  CanvasTexture: new (canvas: HTMLCanvasElement) => {
+    wrapS: number;
+    wrapT: number;
+    repeat: { set: (x: number, y: number) => void };
+  };
+  RepeatWrapping: number;
   DoubleSide: number;
   AdditiveBlending: number;
 }
@@ -156,6 +161,8 @@ interface AFrameGlobalLike {
 }
 
 let sharedNeonBoxTexture: unknown | null = null;
+let sharedGhostBoxTexture: unknown | null = null;
+let sharedQuadGridCanvas: HTMLCanvasElement | null = null;
 
 function getNeonBoxTexture(three: AFrameThreeLike): unknown | null {
   if (sharedNeonBoxTexture) return sharedNeonBoxTexture;
@@ -178,6 +185,48 @@ function getNeonBoxTexture(three: AFrameThreeLike): unknown | null {
 
   sharedNeonBoxTexture = new three.CanvasTexture(canvas);
   return sharedNeonBoxTexture;
+}
+
+function getGhostBoxTexture(three: AFrameThreeLike): unknown | null {
+  if (sharedGhostBoxTexture) return sharedGhostBoxTexture;
+  if (typeof document === 'undefined') return null;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+  ctx.fillRect(0, 0, 64, 64);
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 7;
+  ctx.strokeRect(3.5, 3.5, 57, 57);
+
+  sharedGhostBoxTexture = new three.CanvasTexture(canvas);
+  return sharedGhostBoxTexture;
+}
+
+function getQuadGridTexture(three: AFrameThreeLike, cols: number, rows: number): unknown | null {
+  if (typeof document === 'undefined') return null;
+  if (!sharedQuadGridCanvas) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 64;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.clearRect(0, 0, 64, 64);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, 64, 3);
+    ctx.fillRect(0, 0, 3, 64);
+    sharedQuadGridCanvas = canvas;
+  }
+
+  const tex = new three.CanvasTexture(sharedQuadGridCanvas);
+  tex.wrapS = three.RepeatWrapping;
+  tex.wrapT = three.RepeatWrapping;
+  tex.repeat.set(cols, rows);
+  return tex;
 }
 
 function ensureNeonTintComponent(): void {
@@ -379,6 +428,86 @@ function ensureNeonTintComponent(): void {
       },
     });
   }
+
+  if (!aframe.components['vrmg-ghost-box']) {
+    aframe.registerComponent('vrmg-ghost-box', {
+      schema: {
+        color: { type: 'color', default: '#00f5d4' },
+        opacity: { type: 'number', default: 0.78 },
+      },
+      init(this: AFrameComponentContext) {
+        this.applyTint = () => {
+          const mesh = this.el.getObject3D('mesh');
+          if (!mesh) return;
+          const tex = getGhostBoxTexture(THREE);
+          const data = this.data as unknown as { color: string; opacity: number };
+          mesh.traverse((node) => {
+            if (!node.isMesh) return;
+            node.material = new THREE.MeshStandardMaterial({
+              color: new THREE.Color(data.color),
+              emissive: new THREE.Color(data.color),
+              emissiveIntensity: 1.25,
+              map: tex,
+              emissiveMap: tex,
+              transparent: true,
+              opacity: data.opacity,
+              depthWrite: false,
+            });
+          });
+        };
+        this.applyTint();
+      },
+      update(this: AFrameComponentContext) {
+        this.applyTint?.();
+      },
+    });
+  }
+
+  if (!aframe.components['vrmg-quad-grid']) {
+    aframe.registerComponent('vrmg-quad-grid', {
+      schema: {
+        cols: { type: 'number', default: 10 },
+        rows: { type: 'number', default: 20 },
+        color: { type: 'color', default: '#00f5d4' },
+        opacity: { type: 'number', default: 0.32 },
+        intensity: { type: 'number', default: 0.9 },
+      },
+      init(this: AFrameComponentContext) {
+        this.applyTint = () => {
+          const mesh = this.el.getObject3D('mesh');
+          if (!mesh) return;
+          const data = this.data as unknown as {
+            cols: number;
+            rows: number;
+            color: string;
+            opacity: number;
+            intensity: number;
+          };
+          const tex = getQuadGridTexture(THREE, data.cols, data.rows);
+          mesh.traverse((node) => {
+            if (!node.isMesh) return;
+            node.material = new THREE.MeshStandardMaterial({
+              color: new THREE.Color(data.color),
+              emissive: new THREE.Color(data.color),
+              emissiveIntensity: data.intensity,
+              map: tex,
+              emissiveMap: tex,
+              transparent: true,
+              opacity: data.opacity,
+              roughness: 0.95,
+              metalness: 0,
+              side: THREE.DoubleSide,
+              depthWrite: false,
+            });
+          });
+        };
+        this.applyTint();
+      },
+      update(this: AFrameComponentContext) {
+        this.applyTint?.();
+      },
+    });
+  }
 }
 
 function ensureResponsiveViewportMeta(): void {
@@ -460,7 +589,8 @@ function ensureResponsiveViewportMeta(): void {
                 embedded
                 renderer="antialias: true; colorManagement: true"
                 vr-mode-ui="enabled: true"
-                background="color: #040610"
+                background="color: #070514"
+                fog="type: exponential; color: #090618; density: 0.048"
                 (enter-vr)="onEnterVr()"
                 (exit-vr)="onExitVr()"
               >
@@ -470,70 +600,159 @@ function ensureResponsiveViewportMeta(): void {
                   }
                   <a-asset-item id="tetris-next-pedestal" src="/models/tetris/next-hologram.glb"></a-asset-item>
                 </a-assets>
-                <a-sky color="#040610"></a-sky>
-                <a-light type="ambient" color="#b8c4ff" intensity="0.68"></a-light>
-                <a-light type="directional" color="#e8f4ff" intensity="0.95" position="1.2 3.5 2.8"></a-light>
-                <a-light type="point" color="#00f5d4" intensity="1.45" position="0 4.2 -2.2"></a-light>
-                <a-light type="point" color="#ff2e97" intensity="1.2" position="-3.2 2.2 -3.2"></a-light>
+                <a-sky color="#070514"></a-sky>
+                <a-light type="ambient" color="#4a3b7a" intensity="0.85"></a-light>
+                <a-light type="directional" color="#d8e8ff" intensity="0.85" position="1.2 4.2 2.8"></a-light>
+                <a-light type="point" color="#00f5d4" intensity="2.2" distance="14" position="0 3.2 -3.6"></a-light>
+                <a-light type="point" color="#ff2e97" intensity="1.8" distance="14" position="0 1.4 -4.2"></a-light>
+                <a-light type="point" color="#9b5de5" intensity="3.6" distance="20" position="-3.4 3.5 -6.5"></a-light>
+                <a-light type="point" color="#9b5de5" intensity="3.6" distance="20" position="3.4 3.5 -6.5"></a-light>
 
-                <!-- Deep Stereoscopic Synthwave Environment -->
+                <!-- Deep Stereoscopic Synthwave Floor (glossy dark base + cyan grid) -->
                 <a-plane
-                  position="0 0 -6"
+                  position="0 -0.02 -7"
                   rotation="-90 0 0"
-                  width="24"
-                  height="24"
-                  segments-width="18"
-                  segments-height="18"
-                  material="color: #00f5d4; wireframe: true; opacity: 0.2"
+                  width="36"
+                  height="36"
+                  material="color: #0e1830; emissive: #09152c; emissiveIntensity: 0.5; metalness: 0.15; roughness: 0.42"
+                ></a-plane>
+                <a-plane
+                  position="0 0 -7"
+                  rotation="-90 0 0"
+                  width="30"
+                  height="30"
+                  vrmg-quad-grid="cols: 30; rows: 30; color: #00f5d4; opacity: 0.42; intensity: 1.05"
                 ></a-plane>
 
-                <a-torus
-                  radius="4.6"
-                  radius-tubular="0.04"
-                  position="0 2.8 -11.5"
-                  material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 0.7; opacity: 0.55; transparent: true"
-                  [attr.animation]="reducedMotion() ? null : 'property: rotation; to: 0 0 360; loop: true; dur: 30000; easing: linear'"
-                ></a-torus>
+                <!-- Purple Horizon Haze Glow (fades upward behind the corridor) -->
+                <a-plane
+                  position="0 3.2 -17"
+                  width="34"
+                  height="8"
+                  vrmg-holo-beam="color: #9b5de5; opacity: 0.62"
+                ></a-plane>
+                <a-plane
+                  position="0 1.6 -16.8"
+                  width="34"
+                  height="3.2"
+                  vrmg-holo-beam="color: #ff2e97; opacity: 0.30"
+                ></a-plane>
 
-                <a-box width="0.12" height="5.5" depth="0.12" position="-8.2 2.5 -7.2" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.55"></a-box>
-                <a-box width="0.12" height="5.5" depth="0.12" position="8.2 2.5 -7.2" material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 0.55"></a-box>
-                <a-box width="0.12" height="6.5" depth="0.12" position="-10.5 2.8 -10.4" material="color: #9b5de5; emissive: #9b5de5; emissiveIntensity: 0.5"></a-box>
-                <a-box width="0.12" height="6.5" depth="0.12" position="10.5 2.8 -10.4" material="color: #9b5de5; emissive: #9b5de5; emissiveIntensity: 0.5"></a-box>
+                <!-- Symmetrical Synthwave Architectural Corridor Pillars with Neon Edge Strips -->
+                @for (p of corridorPillars; track $index) {
+                  <a-box
+                    width="0.92"
+                    height="9.5"
+                    depth="0.92"
+                    [attr.position]="p.x + ' 4.2 ' + p.z"
+                    material="color: #26144a; emissive: #3d186b; emissiveIntensity: 0.34; roughness: 0.55; metalness: 0.2"
+                  ></a-box>
+                  <a-box
+                    width="0.05"
+                    height="9.5"
+                    depth="0.05"
+                    [attr.position]="p.stripX + ' 4.2 ' + (p.z + 0.47)"
+                    [attr.material]="'color: ' + p.strip + '; emissive: ' + p.strip + '; emissiveIntensity: 1.5'"
+                  ></a-box>
+                }
 
-                <a-icosahedron
-                  radius="0.38"
-                  position="-7.2 4.1 -6.4"
-                  material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.6; wireframe: true"
-                  [attr.animation]="reducedMotion() ? null : 'property: rotation; to: 360 360 0; loop: true; dur: 17000; easing: linear'"
-                ></a-icosahedron>
-                <a-icosahedron
-                  radius="0.42"
-                  position="7.2 4.1 -6.8"
-                  material="color: #ffb703; emissive: #ffb703; emissiveIntensity: 0.6; wireframe: true"
-                  [attr.animation]="reducedMotion() ? null : 'property: rotation; to: 0 360 360; loop: true; dur: 19000; easing: linear'"
-                ></a-icosahedron>
+                <!-- Raised Neon Dais Under The Well -->
+                <a-box
+                  [attr.width]="boardCols * vrCell + 0.7"
+                  height="0.3"
+                  depth="1.5"
+                  position="0 0.15 -4.6"
+                  material="color: #0a0f24; emissive: #0b1030; emissiveIntensity: 0.4; roughness: 0.6; metalness: 0.2"
+                ></a-box>
+                <a-box [attr.width]="boardCols * vrCell + 0.72" height="0.03" depth="0.03" position="0 0.3 -3.85" material="color: #9bf6ff; emissive: #00f5d4; emissiveIntensity: 1.4"></a-box>
+                <a-box [attr.width]="boardCols * vrCell + 0.72" height="0.025" depth="0.025" position="0 0.012 -3.85" material="color: #ff85c0; emissive: #ff2e97; emissiveIntensity: 1.3"></a-box>
+                <a-box [attr.width]="boardCols * vrCell + 1.3" height="0.02" depth="0.04" position="0 0.012 -3.55" material="color: #ff85c0; emissive: #ff2e97; emissiveIntensity: 1.35"></a-box>
+                <a-box [attr.width]="boardCols * vrCell + 1.3" height="0.02" depth="0.04" position="0 0.012 -5.65" material="color: #ff85c0; emissive: #ff2e97; emissiveIntensity: 1.35"></a-box>
+                <a-box width="0.04" height="0.02" depth="2.1" [attr.position]="(-(boardCols * vrCell + 1.3) / 2) + ' 0.012 -4.6'" material="color: #ff85c0; emissive: #ff2e97; emissiveIntensity: 1.35"></a-box>
+                <a-box width="0.04" height="0.02" depth="2.1" [attr.position]="((boardCols * vrCell + 1.3) / 2) + ' 0.012 -4.6'" material="color: #ff85c0; emissive: #ff2e97; emissiveIntensity: 1.35"></a-box>
 
-                <!-- Recessed 3D Voxel Well Shaft (Z = -4.5m) -->
+                <!-- Deep Recessed 3D Voxel Well Shaft (Z = -4.5m, 0.82m deep tunnel) -->
                 <a-entity position="0 2.55 -4.5">
+                  <!-- Back Wall (deep at z = -0.65, matte to avoid round specular hotspots) -->
                   <a-plane
-                    [attr.width]="boardCols * vrCell + 0.12"
-                    [attr.height]="boardRows * vrCell + 0.12"
-                    position="0 0 -0.18"
-                    material="color: #080d1d; opacity: 0.94"
+                    [attr.width]="boardCols * vrCell + 0.04"
+                    [attr.height]="boardRows * vrCell + 0.04"
+                    position="0 0 -0.66"
+                    material="color: #050816; opacity: 0.96; roughness: 1; metalness: 0"
                   ></a-plane>
                   <a-plane
                     [attr.width]="boardCols * vrCell"
                     [attr.height]="boardRows * vrCell"
-                    segments-width="10"
-                    segments-height="20"
-                    position="0 0 -0.16"
-                    material="color: #00f5d4; wireframe: true; opacity: 0.14; transparent: true"
+                    position="0 0 -0.65"
+                    vrmg-quad-grid="cols: 10; rows: 20; color: #00f5d4; opacity: 0.42; intensity: 1.1"
                   ></a-plane>
-                  <a-box width="0.03" [attr.height]="boardRows * vrCell + 0.16" depth="0.42" [attr.position]="(-boardCols * vrCell / 2 - 0.07) + ' 0 -0.02'" material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 0.45; opacity: 0.42; transparent: true"></a-box>
-                  <a-box width="0.03" [attr.height]="boardRows * vrCell + 0.16" depth="0.42" [attr.position]="(boardCols * vrCell / 2 + 0.07) + ' 0 -0.02'" material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 0.45; opacity: 0.42; transparent: true"></a-box>
 
-                  <a-box [attr.width]="boardCols * vrCell + 0.24" height="0.055" depth="0.44" [attr.position]="'0 ' + (boardRows * vrCell / 2 + 0.06) + ' -0.02'" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.75"></a-box>
-                  <a-box [attr.width]="boardCols * vrCell + 0.24" height="0.055" depth="0.44" [attr.position]="'0 ' + (-boardRows * vrCell / 2 - 0.06) + ' -0.02'" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.75"></a-box>
+                  <!-- Left Inner Tunnel Wall + Perspective Grid -->
+                  <a-plane
+                    width="0.84"
+                    [attr.height]="boardRows * vrCell + 0.04"
+                    rotation="0 90 0"
+                    [attr.position]="(-boardCols * vrCell / 2 - 0.02) + ' 0 -0.24'"
+                    material="color: #060a1c; opacity: 0.92; side: double"
+                  ></a-plane>
+                  <a-plane
+                    width="0.84"
+                    [attr.height]="boardRows * vrCell"
+                    rotation="0 90 0"
+                    [attr.position]="(-boardCols * vrCell / 2 - 0.015) + ' 0 -0.24'"
+                    vrmg-quad-grid="cols: 4; rows: 20; color: #00f5d4; opacity: 0.34; intensity: 0.8"
+                  ></a-plane>
+
+                  <!-- Right Inner Tunnel Wall + Perspective Grid -->
+                  <a-plane
+                    width="0.84"
+                    [attr.height]="boardRows * vrCell + 0.04"
+                    rotation="0 -90 0"
+                    [attr.position]="(boardCols * vrCell / 2 + 0.02) + ' 0 -0.24'"
+                    material="color: #060a1c; opacity: 0.92; side: double"
+                  ></a-plane>
+                  <a-plane
+                    width="0.84"
+                    [attr.height]="boardRows * vrCell"
+                    rotation="0 -90 0"
+                    [attr.position]="(boardCols * vrCell / 2 + 0.015) + ' 0 -0.24'"
+                    vrmg-quad-grid="cols: 4; rows: 20; color: #00f5d4; opacity: 0.34; intensity: 0.8"
+                  ></a-plane>
+
+                  <!-- Bottom Inner Floor + Perspective Grid -->
+                  <a-plane
+                    [attr.width]="boardCols * vrCell + 0.04"
+                    height="0.84"
+                    rotation="-90 0 0"
+                    [attr.position]="'0 ' + (-boardRows * vrCell / 2 - 0.02) + ' -0.24'"
+                    material="color: #060a1c; opacity: 0.94"
+                  ></a-plane>
+                  <a-plane
+                    [attr.width]="boardCols * vrCell"
+                    height="0.84"
+                    rotation="-90 0 0"
+                    [attr.position]="'0 ' + (-boardRows * vrCell / 2 - 0.015) + ' -0.24'"
+                    vrmg-quad-grid="cols: 10; rows: 4; color: #00f5d4; opacity: 0.36; intensity: 0.85"
+                  ></a-plane>
+
+                  <!-- Top Inner Ceiling + Perspective Grid -->
+                  <a-plane
+                    [attr.width]="boardCols * vrCell"
+                    height="0.84"
+                    rotation="90 0 0"
+                    [attr.position]="'0 ' + (boardRows * vrCell / 2 + 0.015) + ' -0.24'"
+                    vrmg-quad-grid="cols: 10; rows: 4; color: #00f5d4; opacity: 0.26; intensity: 0.7"
+                  ></a-plane>
+
+                  <!-- Inner Bright Cyan Vertical Neon Rails (entrance z = +0.18, extend above the well) -->
+                  <a-box width="0.042" [attr.height]="boardRows * vrCell + 1.4" depth="0.06" [attr.position]="(-boardCols * vrCell / 2 - 0.055) + ' 0.63 0.18'" material="color: #9bf6ff; emissive: #00f5d4; emissiveIntensity: 1.45"></a-box>
+                  <a-box width="0.042" [attr.height]="boardRows * vrCell + 1.4" depth="0.06" [attr.position]="(boardCols * vrCell / 2 + 0.055) + ' 0.63 0.18'" material="color: #9bf6ff; emissive: #00f5d4; emissiveIntensity: 1.45"></a-box>
+                  <!-- Outer Bright Magenta Vertical Neon Rails (taller) -->
+                  <a-box width="0.036" [attr.height]="boardRows * vrCell + 2.2" depth="0.05" [attr.position]="(-boardCols * vrCell / 2 - 0.15) + ' 0.96 0.12'" material="color: #ff85c0; emissive: #ff2e97; emissiveIntensity: 1.35; opacity: 0.94; transparent: true"></a-box>
+                  <a-box width="0.036" [attr.height]="boardRows * vrCell + 2.2" depth="0.05" [attr.position]="(boardCols * vrCell / 2 + 0.15) + ' 0.96 0.12'" material="color: #ff85c0; emissive: #ff2e97; emissiveIntensity: 1.35; opacity: 0.94; transparent: true"></a-box>
+
+                  <!-- Sleek Bottom Neon Border -->
+                  <a-box [attr.width]="boardCols * vrCell + 0.15" height="0.036" depth="0.05" [attr.position]="'0 ' + (-boardRows * vrCell / 2 - 0.05) + ' 0.18'" material="color: #9bf6ff; emissive: #00f5d4; emissiveIntensity: 1.35"></a-box>
 
                   @for (cube of vrBoardCubes(); track $index) {
                     <a-box
@@ -552,10 +771,19 @@ function ensureResponsiveViewportMeta(): void {
                         [attr.width]="vrCell - 0.024"
                         [attr.height]="vrCell - 0.024"
                         [attr.depth]="vrCell - 0.01"
-                        [attr.material]="'color: ' + cube.color + '; emissive: ' + cube.color + '; emissiveIntensity: ' + cube.emissive + '; opacity: ' + cube.opacity + '; transparent: true; wireframe: true'"
+                        [attr.vrmg-ghost-box]="'color: ' + cube.color + '; opacity: 0.78'"
                       ></a-box>
                     }
                   </a-entity>
+
+                  <!-- Vertical Guide Light Beam From Active Piece To Landing Spot -->
+                  <a-plane
+                    [attr.visible]="vrGuideBeam().visible"
+                    [attr.position]="vrGuideBeam().x + ' ' + vrGuideBeam().centerY + ' 0.02'"
+                    [attr.width]="vrCell * 0.34"
+                    [attr.height]="vrGuideBeam().height"
+                    [attr.material]="'color: ' + vrGuideBeam().color + '; emissive: ' + vrGuideBeam().color + '; emissiveIntensity: 1.3; opacity: 0.42; transparent: true; side: double; depthWrite: false'"
+                  ></a-plane>
 
                   @if (vrActiveModel(); as activeModel) {
                     <a-entity
@@ -649,6 +877,17 @@ function ensureResponsiveViewportMeta(): void {
                   <a-text [attr.value]="'SCORE: ' + score()" align="center" color="#ffffff" width="2.9" position="0 0.2 0.02"></a-text>
                   <a-text [attr.value]="'LINES: ' + lines()" align="center" color="#98a0b8" width="2.7" position="0 -0.15 0.02"></a-text>
                   <a-text [attr.value]="'LEVEL: ' + level()" align="center" color="#ff2e97" width="2.9" position="0 -0.5 0.02"></a-text>
+                  @for (bar of telemetryBars; track $index) {
+                    <a-box
+                      width="0.1"
+                      height="0.14"
+                      depth="0.02"
+                      [attr.position]="bar.x + ' -0.7 0.02'"
+                      [attr.scale]="'1 ' + bar.h + ' 1'"
+                      [attr.material]="'color: ' + bar.color + '; emissive: ' + bar.color + '; emissiveIntensity: 1.1'"
+                      [attr.animation]="reducedMotion() ? null : 'property: scale; from: 1 ' + bar.h + ' 1; to: 1 ' + (1.15 - bar.h) + ' 1; dir: alternate; loop: true; dur: ' + bar.dur + '; easing: easeInOutSine'"
+                    ></a-box>
+                  }
                 </a-entity>
 
                 <!-- Angled Right 3D Rotating Next-Piece Hologram Pedestal -->
@@ -742,36 +981,15 @@ function ensureResponsiveViewportMeta(): void {
                   </a-entity>
                 </a-entity>
 
-                <!-- Interactive 5-Button VR Laser Cockpit Deck -->
-                <a-entity position="0 0.38 -3.45" rotation="-24 0 0">
-                  <a-box class="vr-btn" position="-1.4 0 0" width="0.6" height="0.28" depth="0.1" material="color: #1a2238; emissive: #00f5d4; emissiveIntensity: 0.28" (click)="moveLeft()">
-                    <a-text value="LEFT" align="center" color="#00f5d4" width="2.2" position="0 0 0.06"></a-text>
-                  </a-box>
-                  <a-box class="vr-btn" position="-0.7 0 0" width="0.62" height="0.28" depth="0.1" material="color: #1a2238; emissive: #9b5de5; emissiveIntensity: 0.38" (click)="rotate()">
-                    <a-text value="ROTATE" align="center" color="#ffffff" width="2.1" position="0 0 0.06"></a-text>
-                  </a-box>
-                  <a-box class="vr-btn" position="0 0 0" width="0.58" height="0.28" depth="0.1" material="color: #1a2238; emissive: #ffb703; emissiveIntensity: 0.3" (click)="softDrop()">
-                    <a-text value="SOFT" align="center" color="#ffb703" width="2.1" position="0 0 0.06"></a-text>
-                  </a-box>
-                  <a-box class="vr-btn" position="0.7 0 0" width="0.6" height="0.28" depth="0.1" material="color: #1a2238; emissive: #00f5d4; emissiveIntensity: 0.28" (click)="moveRight()">
-                    <a-text value="RIGHT" align="center" color="#00f5d4" width="2.2" position="0 0 0.06"></a-text>
-                  </a-box>
-                  <a-box class="vr-btn" position="1.45 0 0" width="0.72" height="0.28" depth="0.1" material="color: #2b1028; emissive: #ff2e97; emissiveIntensity: 0.48" (click)="hardDrop()">
-                    <a-text value="DROP" align="center" color="#ffffff" width="2.3" position="0 0 0.06"></a-text>
-                  </a-box>
-                </a-entity>
-
-                <!-- Camera + VR Laser Controllers + Desktop Mouse Raycaster -->
+                <!-- Camera + VR Laser Controllers -->
                 <a-entity [attr.position]="isVrMode() ? '0 0 0.35' : '0 0.75 0.35'">
-                  <a-camera position="0 1.6 0" look-controls="mouseEnabled: false; touchEnabled: false" wasd-controls="enabled: false">
-                    <a-entity cursor="rayOrigin: mouse" raycaster="objects: .vr-btn"></a-entity>
-                  </a-camera>
+                  <a-camera position="0 1.6 0" look-controls="mouseEnabled: false; touchEnabled: false" wasd-controls="enabled: false"></a-camera>
                   <a-entity #vrLaserLeft laser-controls="hand: left" raycaster="objects: .vr-btn; far: 25" line="color: #00f5d4; opacity: 0.85"></a-entity>
                   <a-entity #vrLaserRight laser-controls="hand: right" raycaster="objects: .vr-btn; far: 25" line="color: #ff2e97; opacity: 0.85"></a-entity>
                 </a-entity>
               </a-scene>
               <p class="vr-tip mono">
-                PC: Arrows/WASD + Space · VR Headset: Thumbstick Move/Drop · A/X Rotate · B/Y/Grip Hard Drop · Laser Deck
+                PC: Arrows/WASD + Space · VR Headset: Thumbstick Move/Drop · A/X Rotate · B/Y/Grip Hard Drop
               </p>
             </div>
           } @else {
@@ -1002,6 +1220,26 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
   readonly vrActiveModel = signal<VrPieceTransform | null>(null);
   readonly vrNextModel = signal<VrPieceTransform | null>(null);
   readonly hardDropBeam = signal<HardDropBeam | null>(null);
+  readonly vrGuideBeam = signal<{ visible: boolean; x: number; centerY: number; height: number; color: string }>({
+    visible: false,
+    x: 0,
+    centerY: 0,
+    height: 0.01,
+    color: '#00f5d4',
+  });
+  readonly corridorPillars = [-5.0, -8.5, -12.0, -15.5].flatMap((z, i) => [
+    { x: -5.4, z, stripX: -4.93, strip: i % 2 === 0 ? '#ff2e97' : '#9b5de5' },
+    { x: 5.4, z, stripX: 4.93, strip: i % 2 === 0 ? '#ff2e97' : '#9b5de5' },
+  ]);
+  readonly telemetryBars = [
+    { x: -0.45, h: 0.55, color: '#00f5d4', dur: 620 },
+    { x: -0.3, h: 0.85, color: '#00f5d4', dur: 780 },
+    { x: -0.15, h: 0.4, color: '#9b5de5', dur: 540 },
+    { x: 0, h: 0.95, color: '#ff2e97', dur: 860 },
+    { x: 0.15, h: 0.6, color: '#9b5de5', dur: 700 },
+    { x: 0.3, h: 0.75, color: '#00f5d4', dur: 580 },
+    { x: 0.45, h: 0.45, color: '#ff2e97', dur: 820 },
+  ];
   readonly clearedRowYs = signal<number[]>([]);
   readonly lineClearShards = signal<LineClearShard[]>([]);
   readonly lineClearBanner = signal<LineClearBanner | null>(null);
@@ -1454,6 +1692,33 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
 
     this.vrBoardCubes.set(boardCubes);
     this.vrGhostCubes.set(ghostCubes);
+
+    let minCol = Number.POSITIVE_INFINITY;
+    let maxCol = -1;
+    let minRow = Number.POSITIVE_INFINITY;
+    let maxRow = -1;
+    for (let r = 0; r < st.active.matrix.length; r++) {
+      for (let c = 0; c < st.active.matrix[r].length; c++) {
+        if (st.active.matrix[r][c]) {
+          minCol = Math.min(minCol, c);
+          maxCol = Math.max(maxCol, c);
+          minRow = Math.min(minRow, r);
+          maxRow = Math.max(maxRow, r);
+        }
+      }
+    }
+    const rowY = (row: number): number => ((BOARD_ROWS - 1) / 2 - row) * VR_CELL;
+    const beamTop = rowY(st.active.y + maxRow) - VR_CELL / 2;
+    const beamBottom = rowY(ghostY + minRow) + VR_CELL / 2;
+    const beamHeight = beamTop - beamBottom;
+    const beamX = (st.active.x + (minCol + maxCol) / 2 - (BOARD_COLS - 1) / 2) * VR_CELL;
+    this.vrGuideBeam.set({
+      visible: !st.gameOver && maxRow >= 0 && beamHeight > 0.01,
+      x: Number(beamX.toFixed(3)),
+      centerY: Number(((beamTop + beamBottom) / 2).toFixed(3)),
+      height: Number(Math.max(0.01, beamHeight).toFixed(3)),
+      color: st.active.color,
+    });
     this.vrActiveModel.set(
       st.gameOver ? null : buildActivePieceModel(st.active, VR_CELL, BOARD_COLS, BOARD_ROWS, 0.08)
     );
