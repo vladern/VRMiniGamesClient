@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { GraphqlGateway } from '../../core/infrastructure/graphql.gateway';
@@ -197,6 +197,7 @@ import type { MatchRoom, ScoreEntry } from '../../core/domain/models';
             <input
               type="text"
               [(ngModel)]="joinCode"
+              (keydown.enter)="joinByCode()"
               placeholder="Room code (e.g. ROOM-AB12)"
               class="input mono"
             />
@@ -223,10 +224,19 @@ import type { MatchRoom, ScoreEntry } from '../../core/domain/models';
                     </span>
                   </div>
                   <div class="room-actions">
-                    @if (room.status === 'WAITING' && !isOwnRoom(room)) {
+                    @if (room.status === 'WAITING') {
                       <button type="button" class="btn btn-pink btn-sm" (click)="joinAndLaunch(room)">
                         Join & Play →
                       </button>
+                      @if (isOwnRoom(room)) {
+                        <a
+                          class="btn btn-ghost btn-sm"
+                          [routerLink]="room.gameId === 'neon-tetris' ? '/play/tetris' : '/play/pong'"
+                          [queryParams]="room.gameId === 'cyber-pong' ? { room: room.id, role: 'host', mode: '2p' } : { room: room.id, role: 'host' }"
+                        >
+                          Host View
+                        </a>
+                      }
                     } @else if (isOwnRoom(room)) {
                       <a
                         class="btn btn-primary btn-sm"
@@ -326,10 +336,11 @@ import type { MatchRoom, ScoreEntry } from '../../core/domain/models';
     .muted { color: var(--text-muted); font-size: 0.85rem; }
   `],
 })
-export class HubComponent implements OnInit {
+export class HubComponent implements OnInit, OnDestroy {
   readonly gateway = inject(GraphqlGateway);
   private readonly router = inject(Router);
   private boardReqSeq = 0;
+  private roomPollTimer: ReturnType<typeof setInterval> | null = null;
 
   readonly selectedGame = signal('neon-tetris');
   readonly roomGame = signal<'cyber-pong' | 'neon-tetris'>('cyber-pong');
@@ -347,6 +358,16 @@ export class HubComponent implements OnInit {
 
   async ngOnInit(): Promise<void> {
     await Promise.all([this.gateway.syncOverview(), this.loadBoard('neon-tetris')]);
+    this.roomPollTimer = setInterval(() => {
+      void this.gateway.syncOverview();
+    }, 5000);
+  }
+
+  ngOnDestroy(): void {
+    if (this.roomPollTimer) {
+      clearInterval(this.roomPollTimer);
+      this.roomPollTimer = null;
+    }
   }
 
   async loadBoard(gameId: string): Promise<void> {
@@ -409,7 +430,7 @@ export class HubComponent implements OnInit {
     this.roomError.set(null);
     const joined = await this.gateway.joinRoom(code);
     if (!joined) {
-      this.roomError.set(`Room ${code} not found or full.`);
+      this.roomError.set(this.gateway.lastRoomError() || `Room ${code} not found or full.`);
       return;
     }
     if (joined.gameId === 'neon-tetris') {
@@ -423,7 +444,7 @@ export class HubComponent implements OnInit {
     this.roomError.set(null);
     const joined = await this.gateway.joinRoom(room.id);
     if (!joined) {
-      this.roomError.set(`Could not join ${room.id}.`);
+      this.roomError.set(this.gateway.lastRoomError() || `Could not join ${room.id}.`);
       return;
     }
     if (joined.gameId === 'neon-tetris') {

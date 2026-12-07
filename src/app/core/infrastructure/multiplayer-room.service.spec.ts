@@ -71,4 +71,51 @@ describe('MultiplayerRoomService', () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it('joins via short code or BroadcastChannel ping/join-ack even when guest gateway lacks the room', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    vi.stubGlobal('BroadcastChannel', MockBroadcastChannel);
+    try {
+      const hostGw = new GraphqlGateway();
+      hostGw.playerName.set('HostOne');
+      const hostInjector = Injector.create({
+        providers: [{ provide: GraphqlGateway, useValue: hostGw }],
+      });
+      const hostService = runInInjectionContext(hostInjector, () => new MultiplayerRoomService());
+
+      const guestGw = new GraphqlGateway();
+      guestGw.playerName.set('GuestTwo');
+      const guestInjector = Injector.create({
+        providers: [{ provide: GraphqlGateway, useValue: guestGw }],
+      });
+      const guestService = runInInjectionContext(guestInjector, () => new MultiplayerRoomService());
+
+      const room = await hostService.hostMatch('cyber-pong');
+      const joined = await guestService.joinMatch(room.id, 'cyber-pong');
+      expect(joined).not.toBeNull();
+      expect(guestService.status()).toBe('connected');
+      expect(guestService.transport()).toBe('local-tab');
+      expect(hostService.status()).toBe('connected');
+
+      // Short code normalization (without ROOM- prefix) on ping fallback when GraphQL rejects
+      const shortRoom = 'AB12';
+      await hostService.attachRoom(`ROOM-${shortRoom}`, 'neon-tetris', 'host');
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue({
+          ok: true,
+          json: async () => ({ errors: [{ message: 'Room not found: ROOM-AB12' }] }),
+        })
+      );
+      const probed = await guestService.joinMatch(shortRoom, 'neon-tetris');
+      expect(probed?.id).toBe('ROOM-AB12');
+      expect(guestService.status()).toBe('connected');
+      expect(guestService.hostName()).toBe('HostOne');
+
+      guestService.leave();
+      hostService.leave();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

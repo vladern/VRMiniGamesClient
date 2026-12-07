@@ -576,6 +576,7 @@ function ensureResponsiveViewportMeta(): void {
           <input
             type="text"
             [(ngModel)]="roomCodeInput"
+            (keydown.enter)="joinVsRoom($event)"
             placeholder="Room code (ROOM-XXXX)"
             class="vs-input mono"
           />
@@ -588,6 +589,9 @@ function ensureResponsiveViewportMeta(): void {
           <span>{{ mp.role() === 'host' ? 'HOST' : 'GUEST' }} · {{ mp.transport().toUpperCase() }}</span>
           @if (mp.status() === 'waiting') {
             <span class="amber">Waiting for opponent...</span>
+            <button type="button" class="btn btn-primary btn-sm" (click)="copyInviteLink($event)">
+              {{ copiedInvite() ? 'Copied!' : 'Copy Invite' }}
+            </button>
           } @else {
             <span>VS <strong class="pink">{{ mp.opponentName() }}</strong> · {{ opponentScore() }} pts</span>
           }
@@ -1080,6 +1084,9 @@ function ensureResponsiveViewportMeta(): void {
                 <p class="final-score mono">{{ mp.roomId() }}</p>
                 <p class="pause-sub mono">Share this room code or open another tab to join</p>
                 <div class="overlay-actions">
+                  <button type="button" class="btn btn-primary" (click)="copyInviteLink($event)">
+                    {{ copiedInvite() ? 'Invite Link Copied!' : 'Copy Invite Link' }}
+                  </button>
                   <button type="button" class="btn btn-ghost" (click)="leaveVsRoom($event)">Cancel Room</button>
                 </div>
               </div>
@@ -1396,6 +1403,7 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
   readonly opponentLevel = signal(1);
   readonly opponentGameOver = signal(false);
   readonly vsResult = signal<'win' | 'lose' | null>(null);
+  readonly copiedInvite = signal(false);
   roomCodeInput = '';
 
   constructor() {
@@ -1446,8 +1454,10 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
 
     const qpRoom = this.route.snapshot.queryParamMap.get('room');
     const qpRole = this.route.snapshot.queryParamMap.get('role');
-    if (qpRoom && (qpRole === 'host' || qpRole === 'guest')) {
-      await this.mp.attachRoom(qpRoom, 'neon-tetris', qpRole);
+    if (qpRoom && qpRole === 'guest') {
+      await this.mp.joinMatch(qpRoom, 'neon-tetris');
+    } else if (qpRoom && qpRole === 'host') {
+      await this.mp.attachRoom(qpRoom, 'neon-tetris', 'host');
     }
 
     this.vsHeartbeatTimer = setInterval(() => {
@@ -1686,8 +1696,23 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
 
   leaveVsRoom(event?: Event): void {
     (event?.currentTarget as HTMLElement | null)?.blur();
+    this.copiedInvite.set(false);
     this.mp.leave();
     this.resetVsTracking();
+  }
+
+  copyInviteLink(event?: Event): void {
+    (event?.currentTarget as HTMLElement | null)?.blur();
+    const id = this.mp.roomId();
+    if (!id || typeof window === 'undefined') return;
+    const url = `${window.location.origin}/play/tetris?room=${encodeURIComponent(id)}&role=guest`;
+    void window.navigator?.clipboard?.writeText(url).then(
+      () => {
+        this.copiedInvite.set(true);
+        setTimeout(() => this.copiedInvite.set(false), 2000);
+      },
+      () => undefined
+    );
   }
 
   private resetVsTracking(): void {
