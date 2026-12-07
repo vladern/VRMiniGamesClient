@@ -25,7 +25,7 @@ export interface ScoreEntry {
 export interface AuthUser {
   id: string;
   username: string;
-  email: string;
+  email?: string | null;
 }
 
 export interface MatchRoom {
@@ -36,5 +36,10 @@ export interface MatchRoom {
   status: string;
   hostScore: number;
   guestScore: number;
+  hostState?: string | null;
+  guestState?: string | null;
+  hostSignal?: string | null;
+  guestSignal?: string | null;
   createdAt: string;
+  updatedAt?: string;
 }

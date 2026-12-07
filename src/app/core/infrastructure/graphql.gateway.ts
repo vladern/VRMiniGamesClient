@@ -4,6 +4,13 @@ import type { AuthUser, GameInfo, MatchRoom, ScoreEntry } from '../domain/models
 
 const LOCAL_SCORES_KEY = 'vrmg_local_scores_v2';
 const LOCAL_USER_KEY = 'vrmg_user_v2';
+const LOCAL_USERS_DB_KEY = 'vrmg_local_users_v1';
+
+interface LocalUserRecord {
+  id: string;
+  username: string;
+  password: string;
+}
 
 const DEFAULT_GAMES: GameInfo[] = [
   {
@@ -13,7 +20,7 @@ const DEFAULT_GAMES: GameInfo[] = [
     description:
       'Step inside a recessed stereoscopic 3D voxel cockpit or switch anytime to 2D Classic. Stack 7-bag tetrominoes with a spinning 3D next-piece hologram, laser hard-drop beams, procedural synthwave audio, and a pocket GameBoy deck on mobile.',
     category: 'Puzzle & Spatial VR',
-    players: '1P · Leaderboard',
+    players: '1P · 2P Online VS',
     controls: 'Arrow keys / WASD to move & rotate, Space to hard drop, or GameBoy D-Pad on mobile',
     accentColor: '#00f5d4',
     coverImage: '/games/neon-tetris-vr.jpg',
@@ -28,7 +35,7 @@ const DEFAULT_GAMES: GameInfo[] = [
     description:
       'Defend your holographic shield down a 10m stereoscopic 3D cyber court—or toggle to 2D Classic arcade view. Features 1:1 mouse and WebXR laser tracking, Adaptive Cyber AI, 2P local duels, and responsive GameBoy handheld controls on phones.',
     category: 'Arcade Multiplayer VR',
-    players: '1P vs AI · 2P Local',
+    players: '1P vs AI · 2P Local & Online',
     controls: 'Mouse / VR Laser / WASD (P1) · Arrow keys (P2) · GameBoy D-Pad on mobile',
     accentColor: '#ff2e97',
     coverImage: '/games/cyber-pong-vr.jpg',
@@ -146,7 +153,9 @@ export class GraphqlGateway {
       }
       const json = (await res.json()) as { data?: T; errors?: Array<{ message: string }> };
       if (json.errors?.length) {
-        throw new Error(json.errors[0].message);
+        const appErr = new Error(json.errors[0].message);
+        appErr.name = 'GraphqlAppError';
+        throw appErr;
       }
       if (!json.data) {
         throw new Error('Empty GraphQL response');
@@ -167,6 +176,9 @@ export class GraphqlGateway {
           return data;
         } catch (err) {
           lastError = err;
+          if (err instanceof Error && err.name === 'GraphqlAppError') {
+            throw err;
+          }
           // Do not retry GraphQL application errors (like Invalid credentials)
           if (err instanceof Error && !err.message.startsWith('HTTP') && err.name !== 'AbortError' && !err.message.toLowerCase().includes('fetch')) {
             break;
@@ -277,15 +289,16 @@ export class GraphqlGateway {
   }
 
   async joinRoom(roomId: string): Promise<MatchRoom | null> {
-    const existing = this.rooms().find((r) => r.id === roomId);
+    const normalizedId = roomId.trim().toUpperCase();
+    const existing = this.rooms().find((r) => r.id.toUpperCase() === normalizedId);
     const rawName = this.playerName().trim() || 'GuestPlayer';
     const guestName = existing && existing.hostName === rawName ? `${rawName} (P2)` : rawName;
 
-    if (roomId.startsWith('LOCAL-')) {
+    if (normalizedId.startsWith('LOCAL-')) {
       let updated: MatchRoom | null = null;
       this.rooms.update((list) =>
         list.map((r) => {
-          if (r.id !== roomId) return r;
+          if (r.id.toUpperCase() !== normalizedId) return r;
           updated = { ...r, guestName, status: 'PLAYING' };
           return updated;
         })
@@ -297,19 +310,27 @@ export class GraphqlGateway {
       const data = await this.request<{ joinRoom: MatchRoom }>(
         `mutation($roomId: ID!, $guestName: String!) {
           joinRoom(roomId: $roomId, guestName: $guestName) {
-            id gameId hostName guestName status hostScore guestScore createdAt
+            id gameId hostName guestName status hostScore guestScore hostState guestState hostSignal guestSignal createdAt updatedAt
           }
         }`,
-        { roomId, guestName }
+        { roomId: normalizedId, guestName }
       );
-      this.rooms.update((list) => list.map((r) => (r.id === roomId ? data.joinRoom : r)));
+      this.rooms.update((list) => {
+        const exists = list.some((r) => r.id.toUpperCase() === normalizedId);
+        return exists
+          ? list.map((r) => (r.id.toUpperCase() === normalizedId ? data.joinRoom : r))
+          : [data.joinRoom, ...list];
+      });
       return data.joinRoom;
-    } catch {
+    } catch (err) {
+      if (err instanceof Error && err.name === 'GraphqlAppError') {
+        return null;
+      }
       this.serverStatus.set('offline');
       let updated: MatchRoom | null = null;
       this.rooms.update((list) =>
         list.map((r) => {
-          if (r.id !== roomId) return r;
+          if (r.id.toUpperCase() !== normalizedId) return r;
           updated = { ...r, guestName, status: 'PLAYING' };
           return updated;
         })
@@ -318,31 +339,180 @@ export class GraphqlGateway {
     }
   }
 
-  closeRoom(roomId: string): void {
-    this.rooms.update((list) => list.filter((r) => r.id !== roomId));
+  async getRoom(roomId: string): Promise<MatchRoom | null> {
+    const normalizedId = roomId.trim().toUpperCase();
+    if (normalizedId.startsWith('LOCAL-')) {
+      return this.rooms().find((r) => r.id.toUpperCase() === normalizedId) ?? null;
+    }
+    try {
+      const data = await this.request<{ room: MatchRoom | null }>(
+        `query($roomId: ID!) {
+          room(roomId: $roomId) {
+            id gameId hostName guestName status hostScore guestScore hostState guestState hostSignal guestSignal createdAt updatedAt
+          }
+        }`,
+        { roomId: normalizedId }
+      );
+      if (data.room) {
+        this.rooms.update((list) => {
+          const exists = list.some((r) => r.id.toUpperCase() === normalizedId);
+          return exists
+            ? list.map((r) => (r.id.toUpperCase() === normalizedId ? data.room! : r))
+            : [data.room!, ...list];
+        });
+      }
+      return data.room;
+    } catch {
+      return this.rooms().find((r) => r.id.toUpperCase() === normalizedId) ?? null;
+    }
   }
 
-  async login(email: string, password: string): Promise<string | null> {
+  async syncRoomState(
+    roomId: string,
+    role: 'host' | 'guest',
+    stateJson: string,
+    score?: number,
+    status?: 'WAITING' | 'PLAYING' | 'FINISHED'
+  ): Promise<MatchRoom | null> {
+    const normalizedId = roomId.trim().toUpperCase();
+    if (normalizedId.startsWith('LOCAL-')) return null;
+    try {
+      const data = await this.request<{ syncRoomState: MatchRoom }>(
+        `mutation($roomId: ID!, $role: String!, $stateJson: String!, $score: Int, $status: String) {
+          syncRoomState(roomId: $roomId, role: $role, stateJson: $stateJson, score: $score, status: $status) {
+            id gameId hostName guestName status hostScore guestScore hostState guestState hostSignal guestSignal createdAt updatedAt
+          }
+        }`,
+        { roomId: normalizedId, role, stateJson, score, status }
+      );
+      return data.syncRoomState;
+    } catch {
+      return null;
+    }
+  }
+
+  async postRoomSignal(
+    roomId: string,
+    role: 'host' | 'guest',
+    signalJson: string
+  ): Promise<MatchRoom | null> {
+    const normalizedId = roomId.trim().toUpperCase();
+    if (normalizedId.startsWith('LOCAL-')) return null;
+    try {
+      const data = await this.request<{ postRoomSignal: MatchRoom }>(
+        `mutation($roomId: ID!, $role: String!, $signalJson: String!) {
+          postRoomSignal(roomId: $roomId, role: $role, signalJson: $signalJson) {
+            id hostSignal guestSignal updatedAt
+          }
+        }`,
+        { roomId: normalizedId, role, signalJson }
+      );
+      return data.postRoomSignal;
+    } catch {
+      return null;
+    }
+  }
+
+  closeRoom(roomId: string): void {
+    const normalizedId = roomId.trim().toUpperCase();
+    this.rooms.update((list) => list.filter((r) => r.id.toUpperCase() !== normalizedId));
+    if (!normalizedId.startsWith('LOCAL-')) {
+      void this.request<{ closeRoom: boolean }>(
+        `mutation($roomId: ID!) { closeRoom(roomId: $roomId) }`,
+        { roomId: normalizedId }
+      ).catch(() => undefined);
+    }
+  }
+
+  private loadLocalUsers(): LocalUserRecord[] {
+    try {
+      const raw = safeGetStorage(LOCAL_USERS_DB_KEY);
+      return raw ? (JSON.parse(raw) as LocalUserRecord[]) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private saveLocalUsers(users: LocalUserRecord[]): void {
+    safeSetStorage(LOCAL_USERS_DB_KEY, JSON.stringify(users));
+  }
+
+  async register(username: string, password: string): Promise<string | null> {
+    const clean = username.trim();
+    if (!clean || !password) {
+      return 'Enter a username and password.';
+    }
+    try {
+      const data = await this.request<{ register: { token: string; user: AuthUser } }>(
+        `mutation($input: RegisterInput!) {
+          register(input: $input) { token user { id username email } }
+        }`,
+        { input: { username: clean, password } }
+      );
+      this.currentUser.set(data.register.user);
+      this.playerName.set(data.register.user.username);
+      safeSetStorage(LOCAL_USER_KEY, JSON.stringify(data.register.user));
+      return null;
+    } catch (err) {
+      if (err instanceof Error && err.name === 'GraphqlAppError') {
+        return err.message;
+      }
+      this.serverStatus.set('offline');
+      const existing = this.loadLocalUsers();
+      const lower = clean.toLowerCase();
+      if (lower === 'vladplayer' || existing.some((u) => u.username.toLowerCase() === lower)) {
+        return 'Username already exists.';
+      }
+      const created: LocalUserRecord = { id: `local-${Date.now()}`, username: clean, password };
+      this.saveLocalUsers([...existing, created]);
+      const user: AuthUser = { id: created.id, username: created.username };
+      this.currentUser.set(user);
+      this.playerName.set(user.username);
+      safeSetStorage(LOCAL_USER_KEY, JSON.stringify(user));
+      return null;
+    }
+  }
+
+  async login(username: string, password: string): Promise<string | null> {
+    const clean = username.trim();
+    if (!clean || !password) {
+      return 'Enter a username and password.';
+    }
     try {
       const data = await this.request<{ login: { token: string; user: AuthUser } }>(
         `mutation($input: LoginInput!) {
           login(input: $input) { token user { id username email } }
         }`,
-        { input: { email, password } }
+        { input: { username: clean, password } }
       );
       this.currentUser.set(data.login.user);
       this.playerName.set(data.login.user.username);
       safeSetStorage(LOCAL_USER_KEY, JSON.stringify(data.login.user));
       return null;
     } catch (err) {
-      if (email.trim().toLowerCase() === 'demo@vrmg.dev' && password === 'demo1234') {
-        const fallbackUser: AuthUser = { id: 'demo-local', username: 'VladPlayer', email: 'demo@vrmg.dev' };
+      if (err instanceof Error && err.name === 'GraphqlAppError') {
+        return err.message;
+      }
+      this.serverStatus.set('offline');
+      const lower = clean.toLowerCase();
+      if (lower === 'vladplayer' && password === 'demo1234') {
+        const fallbackUser: AuthUser = { id: 'demo-local', username: 'VladPlayer' };
         this.currentUser.set(fallbackUser);
         this.playerName.set(fallbackUser.username);
         safeSetStorage(LOCAL_USER_KEY, JSON.stringify(fallbackUser));
         return null;
       }
-      return (err as Error).message || 'Login failed';
+      const localMatch = this.loadLocalUsers().find(
+        (u) => u.username.toLowerCase() === lower && u.password === password
+      );
+      if (localMatch) {
+        const user: AuthUser = { id: localMatch.id, username: localMatch.username };
+        this.currentUser.set(user);
+        this.playerName.set(user.username);
+        safeSetStorage(LOCAL_USER_KEY, JSON.stringify(user));
+        return null;
+      }
+      return 'Invalid username or password.';
     }
   }
 

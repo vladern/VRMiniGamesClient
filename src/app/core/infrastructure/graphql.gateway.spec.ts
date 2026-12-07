@@ -94,4 +94,52 @@ describe('GraphqlGateway regressions', () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it('registers and logs in with simple username/password offline fallback and rejects duplicates', async () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('window', {
+      location: { hostname: 'example.com' },
+      localStorage: {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => store.set(k, v),
+        removeItem: (k: string) => store.delete(k),
+      },
+    });
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    try {
+      const gw = new GraphqlGateway();
+      expect(await gw.register('SimpleUser', '1')).toBeNull();
+      expect(gw.currentUser()?.username).toBe('SimpleUser');
+
+      // Duplicate username (case-insensitive) is rejected
+      expect(await gw.register('simpleuser', '2')).toBe('Username already exists.');
+
+      gw.logout();
+      expect(gw.currentUser()).toBeNull();
+
+      expect(await gw.login('SimpleUser', 'wrong')).toBe('Invalid username or password.');
+      expect(await gw.login('SimpleUser', '1')).toBeNull();
+      expect(gw.currentUser()?.username).toBe('SimpleUser');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('surfaces GraphQL application errors on duplicate register without offline fallback', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ errors: [{ message: 'Username already exists.' }] }),
+      })
+    );
+    try {
+      const gw = new GraphqlGateway();
+      const err = await gw.register('TakenUser', 'pass');
+      expect(err).toBe('Username already exists.');
+      expect(gw.currentUser()).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
