@@ -165,6 +165,7 @@ function ensureResponsiveViewportMeta(): void {
           <input
             type="text"
             [(ngModel)]="roomCodeInput"
+            (keydown.enter)="joinOnlineRoom($event)"
             placeholder="Room code (ROOM-XXXX)"
             class="online-input mono"
           />
@@ -177,6 +178,9 @@ function ensureResponsiveViewportMeta(): void {
           <span>{{ mp.role() === 'host' ? 'HOST' : 'GUEST' }} · {{ mp.transport().toUpperCase() }}</span>
           @if (mp.status() === 'waiting') {
             <span class="amber">Waiting for opponent...</span>
+            <button type="button" class="btn btn-primary btn-sm" (click)="copyInviteLink($event)">
+              {{ copiedInvite() ? 'Copied!' : 'Copy Invite' }}
+            </button>
           } @else {
             <span>VS <strong class="pink">{{ mp.opponentName() }}</strong></span>
           }
@@ -505,6 +509,9 @@ function ensureResponsiveViewportMeta(): void {
               <p class="final-score mono">{{ mp.roomId() }}</p>
               <p class="pause-sub mono">Share this room code or open another tab to join</p>
               <div class="overlay-actions">
+                <button type="button" class="btn btn-primary" (click)="copyInviteLink($event)">
+                  {{ copiedInvite() ? 'Invite Link Copied!' : 'Copy Invite Link' }}
+                </button>
                 <button type="button" class="btn btn-ghost" (click)="leaveOnlineRoom($event)">Cancel Room</button>
               </div>
             </div>
@@ -788,6 +795,7 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
   readonly submitting = signal(false);
   readonly submitted = signal(false);
   readonly leaderboard = signal<ScoreEntry[]>([]);
+  readonly copiedInvite = signal(false);
   roomCodeInput = '';
 
   constructor() {
@@ -853,8 +861,10 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
     if (qpMode === '2p' || qpRoom) {
       this.setMode('2p');
     }
-    if (qpRoom && (qpRole === 'host' || qpRole === 'guest')) {
-      await this.mp.attachRoom(qpRoom, 'cyber-pong', qpRole);
+    if (qpRoom && qpRole === 'guest') {
+      await this.mp.joinMatch(qpRoom, 'cyber-pong');
+    } else if (qpRoom && qpRole === 'host') {
+      await this.mp.attachRoom(qpRoom, 'cyber-pong', 'host');
     }
 
     this.updateCameraFrustum();
@@ -1136,7 +1146,22 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
 
   leaveOnlineRoom(event?: Event): void {
     (event?.currentTarget as HTMLElement | null)?.blur();
+    this.copiedInvite.set(false);
     this.mp.leave();
+  }
+
+  copyInviteLink(event?: Event): void {
+    (event?.currentTarget as HTMLElement | null)?.blur();
+    const id = this.mp.roomId();
+    if (!id || typeof window === 'undefined') return;
+    const url = `${window.location.origin}/play/pong?room=${encodeURIComponent(id)}&role=guest&mode=2p`;
+    void window.navigator?.clipboard?.writeText(url).then(
+      () => {
+        this.copiedInvite.set(true);
+        setTimeout(() => this.copiedInvite.set(false), 2000);
+      },
+      () => undefined
+    );
   }
 
   restart(event?: Event): void {

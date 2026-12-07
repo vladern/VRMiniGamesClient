@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import type { MatchRoom } from '../domain/models';
-import { GraphqlGateway } from './graphql.gateway';
+import { GraphqlGateway, normalizeRoomCode } from './graphql.gateway';
 
 export type MultiplayerGameId = 'neon-tetris' | 'cyber-pong';
 export type MultiplayerRole = 'host' | 'guest';
@@ -8,7 +8,7 @@ export type MultiplayerStatus = 'idle' | 'waiting' | 'connected' | 'finished';
 export type MultiplayerTransport = 'idle' | 'local-tab' | 'webrtc' | 'graphql';
 
 interface ChannelPacket {
-  kind: 'join' | 'state' | 'leave';
+  kind: 'join' | 'join-ack' | 'ping' | 'state' | 'leave';
   senderRole: MultiplayerRole;
   name?: string;
   payload?: Record<string, unknown>;
@@ -59,24 +59,42 @@ export class MultiplayerRoomService {
   }
 
   async joinMatch(roomId: string, gameId: MultiplayerGameId): Promise<MatchRoom | null> {
-    const cleanId = roomId.trim().toUpperCase();
+    const cleanId = normalizeRoomCode(roomId);
     if (!cleanId) {
       this.error.set('Enter a room code.');
       return null;
     }
     this.leave();
     this.error.set(null);
-    const room = await this.gateway.joinRoom(cleanId);
-    if (!room) {
-      this.error.set(`Could not join room ${cleanId}.`);
-      return null;
+    const room = await this.gateway.joinRoom(cleanId, gameId);
+    if (room) {
+      this.startSession(room.id, gameId, 'guest', room.hostName, room.guestName);
+      return room;
     }
-    this.startSession(room.id, gameId, 'guest', room.hostName, room.guestName);
-    return room;
+
+    const ackHost = await this.probeBroadcastHost(cleanId);
+    if (ackHost) {
+      const guestName = this.gateway.playerName().trim() || 'GuestPlayer';
+      const fallbackRoom: MatchRoom = {
+        id: cleanId,
+        gameId,
+        hostName: ackHost,
+        guestName,
+        status: 'PLAYING',
+        hostScore: 0,
+        guestScore: 0,
+        createdAt: new Date().toISOString(),
+      };
+      this.startSession(cleanId, gameId, 'guest', ackHost, guestName);
+      return fallbackRoom;
+    }
+
+    this.error.set(this.gateway.lastRoomError() || `Could not join room ${cleanId}.`);
+    return null;
   }
 
   async attachRoom(roomId: string, gameId: MultiplayerGameId, role: MultiplayerRole): Promise<void> {
-    const cleanId = roomId.trim().toUpperCase();
+    const cleanId = normalizeRoomCode(roomId);
     if (!cleanId) return;
     if (this.roomId() === cleanId && this.role() === role && this.status() !== 'idle') {
       return;
@@ -213,14 +231,72 @@ export class MultiplayerRoomService {
     }
   }
 
+  private probeBroadcastHost(roomId: string): Promise<string | null> {
+    if (typeof BroadcastChannel === 'undefined') return Promise.resolve(null);
+    return new Promise((resolve) => {
+      let settled = false;
+      let probe: BroadcastChannel | null = null;
+      const finish = (host: string | null) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        try {
+          probe?.close();
+        } catch {
+          // ignore
+        }
+        resolve(host);
+      };
+      const timer = setTimeout(() => finish(null), 350);
+      try {
+        probe = new BroadcastChannel(`vrmg-room-${roomId}`);
+        probe.onmessage = (ev: MessageEvent<ChannelPacket>) => {
+          const msg = ev.data;
+          if (msg && msg.senderRole === 'host' && (msg.kind === 'join-ack' || msg.kind === 'join')) {
+            finish(msg.name || 'Host');
+          }
+        };
+        const ping: ChannelPacket = {
+          kind: 'ping',
+          senderRole: 'guest',
+          name: this.gateway.playerName().trim() || 'GuestPlayer',
+        };
+        probe.postMessage(ping);
+      } catch {
+        finish(null);
+      }
+    });
+  }
+
   private handlePeerPacket(msg: ChannelPacket): void {
     if (this.transport() !== 'webrtc') {
       this.transport.set('local-tab');
     }
-    if (msg.kind === 'join') {
+    if (msg.kind === 'join' || msg.kind === 'ping') {
       if (msg.senderRole === 'guest' && msg.name) {
         this.guestName.set(msg.name);
       } else if (msg.senderRole === 'host' && msg.name) {
+        this.hostName.set(msg.name);
+      }
+      if (this.status() === 'waiting') {
+        this.status.set('connected');
+      }
+      if (this.role() === 'host' && this.channel) {
+        try {
+          const ack: ChannelPacket = {
+            kind: 'join-ack',
+            senderRole: 'host',
+            name: this.hostName() || this.gateway.playerName().trim() || 'Host',
+          };
+          this.channel.postMessage(ack);
+        } catch {
+          // ignore
+        }
+      }
+      return;
+    }
+    if (msg.kind === 'join-ack') {
+      if (msg.name) {
         this.hostName.set(msg.name);
       }
       if (this.status() === 'waiting') {

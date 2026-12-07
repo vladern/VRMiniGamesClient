@@ -101,10 +101,17 @@ function safeRemoveStorage(key: string): void {
   }
 }
 
+export function normalizeRoomCode(input: string): string {
+  const clean = input.trim().toUpperCase();
+  if (!clean) return '';
+  return clean.includes('-') ? clean : `ROOM-${clean}`;
+}
+
 @Injectable({ providedIn: 'root' })
 export class GraphqlGateway {
   readonly games = signal<GameInfo[]>(DEFAULT_GAMES);
   readonly rooms = signal<MatchRoom[]>([]);
+  readonly lastRoomError = signal<string | null>(null);
   readonly serverStatus = signal<'connecting' | 'online' | 'offline'>('connecting');
   readonly currentUser = signal<AuthUser | null>(this.loadStoredUser());
   readonly playerName = signal<string>(this.loadStoredUser()?.username ?? 'GuestPlayer');
@@ -288,8 +295,13 @@ export class GraphqlGateway {
     }
   }
 
-  async joinRoom(roomId: string): Promise<MatchRoom | null> {
-    const normalizedId = roomId.trim().toUpperCase();
+  async joinRoom(roomId: string, fallbackGameId = 'neon-tetris'): Promise<MatchRoom | null> {
+    this.lastRoomError.set(null);
+    const normalizedId = normalizeRoomCode(roomId);
+    if (!normalizedId) {
+      this.lastRoomError.set('Enter a room code.');
+      return null;
+    }
     const existing = this.rooms().find((r) => r.id.toUpperCase() === normalizedId);
     const rawName = this.playerName().trim() || 'GuestPlayer';
     const guestName = existing && existing.hostName === rawName ? `${rawName} (P2)` : rawName;
@@ -303,6 +315,19 @@ export class GraphqlGateway {
           return updated;
         })
       );
+      if (!updated) {
+        updated = {
+          id: normalizedId,
+          gameId: fallbackGameId,
+          hostName: 'Host',
+          guestName,
+          status: 'PLAYING',
+          hostScore: 0,
+          guestScore: 0,
+          createdAt: new Date().toISOString(),
+        };
+        this.rooms.update((list) => [updated!, ...list]);
+      }
       return updated;
     }
 
@@ -324,6 +349,7 @@ export class GraphqlGateway {
       return data.joinRoom;
     } catch (err) {
       if (err instanceof Error && err.name === 'GraphqlAppError') {
+        this.lastRoomError.set(err.message);
         return null;
       }
       this.serverStatus.set('offline');
