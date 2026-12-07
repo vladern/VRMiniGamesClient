@@ -103,5 +103,10 @@ describe('TetrisEngine', () => {
     const encoded = serializeBoard(board);
     expect(encoded).toHaveLength(BOARD_ROWS * BOARD_COLS);
     expect(deserializeBoard(encoded)).toEqual(board);
+
+    const active = engine.getState().active;
+    const withActive = deserializeBoard(serializeBoard(board, active));
+    expect(withActive[active.y + 1][active.x]).toBe(active.color);
+    expect(board[active.y + 1][active.x]).toBeNull();
   });
 });

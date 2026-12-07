@@ -16,6 +16,7 @@ import { GraphqlGateway } from '../../../core/infrastructure/graphql.gateway';
 import { MultiplayerRoomService } from '../../../core/infrastructure/multiplayer-room.service';
 import { SoundService } from '../../../core/infrastructure/sound.service';
 import { readXrThumbstick } from '../../../core/infrastructure/vr-controller.helper';
+import { RoomSocialPanelComponent } from '../../../shared/ui/room-social-panel.component';
 import {
   GameboyShellComponent,
   type GameboyDirection,
@@ -527,7 +528,7 @@ function ensureResponsiveViewportMeta(): void {
 @Component({
   selector: 'vrmg-tetris-page',
   standalone: true,
-  imports: [RouterLink, FormsModule, GameboyShellComponent],
+  imports: [RouterLink, FormsModule, GameboyShellComponent, RoomSocialPanelComponent],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   template: `
     <div class="game-shell">
@@ -593,7 +594,7 @@ function ensureResponsiveViewportMeta(): void {
               {{ copiedInvite() ? 'Copied!' : 'Copy Invite' }}
             </button>
           } @else {
-            <span>VS <strong class="pink">{{ mp.opponentName() }}</strong> · {{ opponentScore() }} pts</span>
+            <span>VS <strong class="pink">{{ mp.opponentName() }}</strong> · {{ opponentScore() }} pts · <span class="amber">Series {{ mp.myWins() }}-{{ mp.opponentWins() }}</span></span>
           }
           <button type="button" class="btn btn-ghost btn-sm" (click)="leaveVsRoom($event)">Leave VS</button>
         }
@@ -923,38 +924,153 @@ function ensureResponsiveViewportMeta(): void {
                       [attr.animation]="reducedMotion() ? null : 'property: position; from: 0 ' + banner.y + ' 0.42; to: 0 ' + (banner.y + 0.85) + ' 0.55; dur: 740; easing: easeOutCubic'"
                     ></a-text>
                   }
+                  @if (mp.status() !== 'idle') {
+                    <a-entity position="0 2.48 0.18">
+                      <a-plane width="2.2" height="0.34" material="color: #070c1e; opacity: 0.88; transparent: true"></a-plane>
+                      <a-text
+                        [attr.value]="'YOU ' + score() + '   |   SERIES ' + mp.myWins() + ' - ' + mp.opponentWins()"
+                        align="center"
+                        color="#00f5d4"
+                        width="3.2"
+                        position="0 0 0.02"
+                      ></a-text>
+                    </a-entity>
+                    @if (mp.myReaction(); as myRx) {
+                      <a-entity position="0 2.86 0.25">
+                        <a-plane width="2.1" height="0.34" material="color: #091826; opacity: 0.94; transparent: true"></a-plane>
+                        <a-box width="2.14" height="0.025" depth="0.02" position="0 0.17 0.01" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 1"></a-box>
+                        <a-text [attr.value]="myRx.text" align="center" color="#ffffff" width="2.8" position="0 0 0.02"></a-text>
+                      </a-entity>
+                    }
+                    @if (attackFlash(); as atk) {
+                      <a-entity position="-1.42 0.25 0.15">
+                        <a-cylinder
+                          radius="0.045"
+                          height="1.65"
+                          rotation="0 0 90"
+                          [attr.material]="'color: ' + (atk.dir === 'out' ? '#00f5d4' : '#ff2e97') + '; emissive: ' + (atk.dir === 'out' ? '#00f5d4' : '#ff2e97') + '; emissiveIntensity: 1.4; opacity: 0.86; transparent: true'"
+                        ></a-cylinder>
+                        <a-text
+                          [attr.value]="(atk.dir === 'out' ? 'SENT +' : 'INCOMING +') + atk.count + ' LINES!'"
+                          align="center"
+                          [attr.color]="atk.dir === 'out' ? '#00f5d4' : '#ff2e97'"
+                          width="3.2"
+                          position="0 0.28 0.08"
+                        ></a-text>
+                      </a-entity>
+                    }
+                  }
                 </a-entity>
 
-                <!-- Angled Left Stereoscopic Telemetry Monolith -->
-                <a-entity position="-2.25 2.55 -3.8" rotation="0 28 0">
-                  <a-plane width="1.45" height="1.65" material="color: #091024; opacity: 0.82; transparent: true"></a-plane>
-                  <a-box width="1.48" height="0.035" depth="0.04" position="0 0.83 0.01" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.8"></a-box>
-                  <a-box width="1.48" height="0.035" depth="0.04" position="0 -0.83 0.01" material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 0.8"></a-box>
-                  <a-text value="TELEMETRY" align="center" color="#00f5d4" width="2.8" position="0 0.58 0.02"></a-text>
-                  <a-text [attr.value]="'SCORE: ' + score()" align="center" color="#ffffff" width="2.9" position="0 0.2 0.02"></a-text>
-                  <a-text [attr.value]="'LINES: ' + lines()" align="center" color="#98a0b8" width="2.7" position="0 -0.15 0.02"></a-text>
-                  <a-text [attr.value]="'LEVEL: ' + level()" align="center" color="#ff2e97" width="2.9" position="0 -0.5 0.02"></a-text>
-                  @if (mp.role()) {
+                <!-- Left Cockpit Slot: Telemetry Monolith in Solo, Live 3D Rival Well + Avatar in VS -->
+                @if (mp.status() === 'idle') {
+                  <a-entity position="-2.25 2.55 -3.8" rotation="0 28 0">
+                    <a-plane width="1.45" height="1.65" material="color: #091024; opacity: 0.82; transparent: true"></a-plane>
+                    <a-box width="1.48" height="0.035" depth="0.04" position="0 0.83 0.01" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.8"></a-box>
+                    <a-box width="1.48" height="0.035" depth="0.04" position="0 -0.83 0.01" material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 0.8"></a-box>
+                    <a-text value="TELEMETRY" align="center" color="#00f5d4" width="2.8" position="0 0.58 0.02"></a-text>
+                    <a-text [attr.value]="'SCORE: ' + score()" align="center" color="#ffffff" width="2.9" position="0 0.2 0.02"></a-text>
+                    <a-text [attr.value]="'LINES: ' + lines()" align="center" color="#98a0b8" width="2.7" position="0 -0.15 0.02"></a-text>
+                    <a-text [attr.value]="'LEVEL: ' + level()" align="center" color="#ff2e97" width="2.9" position="0 -0.5 0.02"></a-text>
+                    @for (bar of telemetryBars; track $index) {
+                      <a-box
+                        width="0.1"
+                        height="0.14"
+                        depth="0.02"
+                        [attr.position]="bar.x + ' -0.7 0.02'"
+                        [attr.scale]="'1 ' + bar.h + ' 1'"
+                        [attr.material]="'color: ' + bar.color + '; emissive: ' + bar.color + '; emissiveIntensity: 1.1'"
+                        [attr.animation]="reducedMotion() ? null : 'property: scale; from: 1 ' + bar.h + ' 1; to: 1 ' + (1.15 - bar.h) + ' 1; dir: alternate; loop: true; dur: ' + bar.dur + '; easing: easeInOutSine'"
+                      ></a-box>
+                    }
+                  </a-entity>
+                } @else {
+                  <a-entity position="-2.48 2.38 -4.25" rotation="0 26 0">
+                    <!-- Floating 3D Rival Hologram Avatar -->
+                    <a-entity
+                      position="0 1.62 0.14"
+                      [attr.animation]="reducedMotion() ? null : 'property: position; from: 0 1.58 0.14; to: 0 1.68 0.14; dir: alternate; loop: true; dur: 2100; easing: easeInOutSine'"
+                    >
+                      <a-octahedron
+                        radius="0.21"
+                        position="0 0.16 0"
+                        [attr.material]="'color: #ff2e97; emissive: #ff2e97; emissiveIntensity: ' + (mp.opponentReaction() ? '1.3' : '0.75') + '; opacity: 0.85; transparent: true'"
+                      ></a-octahedron>
+                      <a-box width="0.28" height="0.075" depth="0.18" position="0 0.18 0.12" material="color: #9bf6ff; emissive: #00f5d4; emissiveIntensity: 1.35"></a-box>
+                      <a-box width="0.46" height="0.16" depth="0.22" position="0 -0.11 0" material="color: #1c1033; emissive: #9b5de5; emissiveIntensity: 0.72; opacity: 0.88; transparent: true"></a-box>
+                      <a-ring
+                        position="0 0.44 0"
+                        rotation="-90 0 0"
+                        radius-inner="0.16"
+                        radius-outer="0.21"
+                        material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 1.1; side: double"
+                      ></a-ring>
+                    </a-entity>
+
+                    <!-- Opponent Floating 3D Speech / Emote Bubble -->
+                    @if (mp.opponentReaction(); as oppRx) {
+                      <a-entity position="0 2.34 0.2">
+                        <a-plane width="2.0" height="0.38" material="color: #18081f; opacity: 0.94; transparent: true"></a-plane>
+                        <a-box width="2.04" height="0.028" depth="0.02" position="0 0.19 0.01" material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 1.15"></a-box>
+                        <a-text [attr.value]="oppRx.text" align="center" color="#ffffff" width="2.75" position="0 0 0.02"></a-text>
+                      </a-entity>
+                    }
+
                     <a-text
-                      [attr.value]="'VS ' + mp.opponentName() + ': ' + opponentScore()"
+                      [attr.value]="mp.opponentName() + ' · ' + opponentScore() + ' PTS'"
                       align="center"
-                      color="#ffb703"
-                      width="2.3"
-                      position="0 -0.84 0.02"
+                      color="#ff85c0"
+                      width="3.0"
+                      position="0 1.24 0.14"
                     ></a-text>
-                  }
-                  @for (bar of telemetryBars; track $index) {
-                    <a-box
-                      width="0.1"
-                      height="0.14"
-                      depth="0.02"
-                      [attr.position]="bar.x + ' -0.7 0.02'"
-                      [attr.scale]="'1 ' + bar.h + ' 1'"
-                      [attr.material]="'color: ' + bar.color + '; emissive: ' + bar.color + '; emissiveIntensity: 1.1'"
-                      [attr.animation]="reducedMotion() ? null : 'property: scale; from: 1 ' + bar.h + ' 1; to: 1 ' + (1.15 - bar.h) + ' 1; dir: alternate; loop: true; dur: ' + bar.dur + '; easing: easeInOutSine'"
-                    ></a-box>
-                  }
-                </a-entity>
+
+                    <!-- Live 3D Rival Tetris Well -->
+                    <a-entity scale="0.54 0.54 0.54">
+                      <a-plane
+                        [attr.width]="boardCols * vrCell + 0.08"
+                        [attr.height]="boardRows * vrCell + 0.08"
+                        position="0 0 -0.18"
+                        material="color: #070514; opacity: 0.94"
+                      ></a-plane>
+                      <a-plane
+                        [attr.width]="boardCols * vrCell"
+                        [attr.height]="boardRows * vrCell"
+                        position="0 0 -0.17"
+                        [attr.vrmg-quad-grid]="'cols: 10; rows: 20; color: ' + (opponentDanger() ? '#ff3355' : '#ff2e97') + '; opacity: 0.4; intensity: 1.0'"
+                      ></a-plane>
+                      <a-box
+                        width="0.05"
+                        [attr.height]="boardRows * vrCell + 0.12"
+                        depth="0.06"
+                        [attr.position]="(-boardCols * vrCell / 2 - 0.05) + ' 0 0.05'"
+                        [attr.material]="'color: ' + (opponentDanger() ? '#ff3355' : '#ff2e97') + '; emissive: ' + (opponentDanger() ? '#ff3355' : '#ff2e97') + '; emissiveIntensity: 1.25'"
+                      ></a-box>
+                      <a-box
+                        width="0.05"
+                        [attr.height]="boardRows * vrCell + 0.12"
+                        depth="0.06"
+                        [attr.position]="(boardCols * vrCell / 2 + 0.05) + ' 0 0.05'"
+                        [attr.material]="'color: ' + (opponentDanger() ? '#ff3355' : '#ff2e97') + '; emissive: ' + (opponentDanger() ? '#ff3355' : '#ff2e97') + '; emissiveIntensity: 1.25'"
+                      ></a-box>
+                      <a-box
+                        [attr.width]="boardCols * vrCell + 0.14"
+                        height="0.05"
+                        depth="0.06"
+                        [attr.position]="'0 ' + (-boardRows * vrCell / 2 - 0.05) + ' 0.05'"
+                        [attr.material]="'color: ' + (opponentDanger() ? '#ff3355' : '#ff2e97') + '; emissive: ' + (opponentDanger() ? '#ff3355' : '#ff2e97') + '; emissiveIntensity: 1.25'"
+                      ></a-box>
+                      @for (cube of vrOpponentCubes(); track cube.key) {
+                        <a-box
+                          [attr.position]="cube.position"
+                          [attr.width]="vrCell - 0.026"
+                          [attr.height]="vrCell - 0.026"
+                          [attr.depth]="vrCell - 0.02"
+                          [attr.vrmg-neon-box]="'color: ' + cube.color + '; intensity: 0.95'"
+                        ></a-box>
+                      }
+                    </a-entity>
+                  </a-entity>
+                }
 
                 <!-- Angled Right 3D Rotating Next-Piece Hologram Pedestal (~0.5m above floor, floating) -->
                 <a-entity
@@ -1066,13 +1182,54 @@ function ensureResponsiveViewportMeta(): void {
               </p>
             </div>
           } @else {
-            <div class="board-2d">
-              <canvas
-                #boardCanvas
-                [width]="boardWidth"
-                [height]="boardHeight"
-                class="game-canvas"
-              ></canvas>
+            <div class="board-2d" [class.vs-dual]="mp.status() !== 'idle'">
+              <div class="vs-pane">
+                @if (mp.status() !== 'idle') {
+                  <div class="vs-pane-head mono">
+                    <span class="avatar-dot cyan-bg">{{ mp.localName().slice(0, 1).toUpperCase() }}</span>
+                    <span>{{ mp.localName() }}</span>
+                    <strong class="cyan">{{ score() }}</strong>
+                  </div>
+                  @if (mp.myReaction(); as myRx) {
+                    <div class="bubble-2d mono">{{ myRx.text }}</div>
+                  }
+                }
+                <canvas
+                  #boardCanvas
+                  [width]="boardWidth"
+                  [height]="boardHeight"
+                  class="game-canvas"
+                ></canvas>
+              </div>
+
+              @if (mp.status() !== 'idle') {
+                <div class="vs-divider mono">
+                  <span class="vs-badge">VS</span>
+                  <strong class="amber">{{ mp.myWins() }} - {{ mp.opponentWins() }}</strong>
+                  @if (attackFlash(); as atk) {
+                    <span class="atk-pill" [class.in]="atk.dir === 'in'">
+                      {{ atk.dir === 'out' ? '+' + atk.count + '→' : '←+' + atk.count }}
+                    </span>
+                  }
+                </div>
+                <div class="vs-pane rival">
+                  <div class="vs-pane-head mono">
+                    <span class="avatar-dot pink-bg">{{ mp.opponentName().slice(0, 1).toUpperCase() }}</span>
+                    <span>{{ mp.opponentName() }}</span>
+                    <strong class="pink">{{ opponentScore() }}</strong>
+                  </div>
+                  @if (mp.opponentReaction(); as oppRx) {
+                    <div class="bubble-2d pink-bubble mono">{{ oppRx.text }}</div>
+                  }
+                  <canvas
+                    #opponentCanvas
+                    width="200"
+                    height="400"
+                    class="game-canvas rival-canvas"
+                    [class.danger]="opponentDanger()"
+                  ></canvas>
+                </div>
+              }
             </div>
           }
 
@@ -1125,6 +1282,7 @@ function ensureResponsiveViewportMeta(): void {
                 @if (vsResult()) {
                   <p class="pause-sub mono">
                     {{ vsResult() === 'win' ? mp.opponentName() + ' topped out' : mp.opponentName() + ' wins the round' }}
+                    · Series {{ mp.myWins() }} - {{ mp.opponentWins() }}
                   </p>
                 }
                 <p class="final-score mono">{{ score() }} pts · Lvl {{ level() }}</p>
@@ -1145,7 +1303,24 @@ function ensureResponsiveViewportMeta(): void {
                       Submit to Leaderboard
                     }
                   </button>
-                  <button type="button" class="btn btn-ghost" (click)="restart($event)">Play Again</button>
+                  @if (mp.role()) {
+                    <button
+                      type="button"
+                      class="btn btn-pink"
+                      [disabled]="mp.rematchRequestedBy() === mp.role()"
+                      (click)="requestVsRematch($event)"
+                    >
+                      @if (mp.rematchRequestedBy() === mp.role()) {
+                        Waiting for Opponent...
+                      } @else if (mp.rematchRequestedBy()) {
+                        Accept Rematch!
+                      } @else {
+                        Request Rematch
+                      }
+                    </button>
+                  } @else {
+                    <button type="button" class="btn btn-ghost" (click)="restart($event)">Play Again</button>
+                  }
                 </div>
               </div>
             </div>
@@ -1161,6 +1336,10 @@ function ensureResponsiveViewportMeta(): void {
         </vrmg-gameboy-shell>
 
         <aside class="hud-column">
+          @if (mp.status() !== 'idle') {
+            <vrmg-room-social-panel />
+          }
+
           <div class="card hud-card controls-card">
             <span class="label mono">CONTROLS (PC & TOUCH)</span>
             <p class="hint">← / → Move · ↑ Rotate · ↓ Soft Drop · Space Hard Drop · P Pause</p>
@@ -1192,20 +1371,6 @@ function ensureResponsiveViewportMeta(): void {
             <span class="label mono">NEXT PIECE</span>
             <canvas #nextCanvas width="120" height="90" class="next-canvas"></canvas>
           </div>
-
-          @if (mp.status() !== 'idle') {
-            <div class="card hud-card opponent-card">
-              <div class="stat-row">
-                <span class="label mono">OPPONENT</span>
-                <strong class="mono pink">{{ mp.opponentName() }}</strong>
-              </div>
-              <div class="stat-row">
-                <span class="label mono">SCORE</span>
-                <strong class="mono cyan">{{ opponentScore() }}</strong>
-              </div>
-              <canvas #opponentCanvas width="110" height="220" class="next-canvas"></canvas>
-            </div>
-          }
 
           <div class="card hud-card">
             <span class="label mono">TOP SCORES</span>
@@ -1245,7 +1410,20 @@ function ensureResponsiveViewportMeta(): void {
     .vr-stage { display: flex; flex-direction: column; gap: 0.5rem; }
     a-scene { width: 100%; height: 530px; display: block; border-radius: 12px; overflow: hidden; border: 1px solid rgba(0, 245, 212, 0.28); box-shadow: 0 0 36px rgba(0, 245, 212, 0.08); }
     .vr-tip { margin: 0; font-size: 0.75rem; color: var(--text-muted); text-align: center; }
-    .board-2d { display: flex; justify-content: center; padding: 0.35rem; }
+    .board-2d { display: flex; justify-content: center; align-items: flex-start; gap: 0.65rem; padding: 0.35rem; }
+    .vs-pane { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.35rem; }
+    .vs-pane-head { display: flex; align-items: center; gap: 0.4rem; font-size: 0.74rem; padding: 0.2rem 0.55rem; border-radius: 999px; background: rgba(10, 15, 32, 0.88); border: 1px solid var(--border-subtle); }
+    .avatar-dot { width: 18px; height: 18px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-size: 0.68rem; font-weight: 700; color: #050811; }
+    .cyan-bg { background: var(--neon-cyan); }
+    .pink-bg { background: var(--neon-pink); }
+    .bubble-2d { position: absolute; top: 2rem; z-index: 6; max-width: 190px; padding: 0.25rem 0.55rem; border-radius: 10px; font-size: 0.72rem; background: rgba(7, 18, 32, 0.94); border: 1px solid var(--neon-cyan); color: #fff; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45); pointer-events: none; text-align: center; }
+    .pink-bubble { background: rgba(26, 7, 29, 0.94); border-color: var(--neon-pink); }
+    .vs-divider { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.35rem; align-self: center; font-size: 0.78rem; padding: 0.25rem; }
+    .vs-badge { padding: 0.18rem 0.45rem; border-radius: 999px; background: rgba(155, 93, 229, 0.2); border: 1px solid rgba(155, 93, 229, 0.5); color: #fff; font-weight: 700; }
+    .atk-pill { font-size: 0.68rem; padding: 0.15rem 0.42rem; border-radius: 999px; background: rgba(0, 245, 212, 0.18); border: 1px solid var(--neon-cyan); color: var(--neon-cyan); }
+    .atk-pill.in { background: rgba(255, 46, 151, 0.2); border-color: var(--neon-pink); color: var(--neon-pink); }
+    .rival-canvas { border-color: rgba(255, 46, 151, 0.38); }
+    .rival-canvas.danger { border-color: #ff3355; box-shadow: 0 0 22px rgba(255, 51, 85, 0.4); }
     .game-canvas { background: #060811; border-radius: 10px; border: 1px solid rgba(0, 245, 212, 0.25); box-shadow: 0 0 30px rgba(0, 245, 212, 0.08); max-width: 100%; height: auto; }
     .overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(6, 8, 17, 0.84); border-radius: var(--radius-lg); padding: 1rem; z-index: 10; }
     .overlay-box { text-align: center; padding: 1.4rem; max-width: 300px; width: 100%; }
@@ -1336,6 +1514,9 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
   private prevMpStatus = 'idle';
   private opponentBoardMatrix: (string | null)[][] = [];
   private vsHeartbeatTimer: ReturnType<typeof setInterval> | null = null;
+  private attackFlashTimer: ReturnType<typeof setTimeout> | null = null;
+  private roundWinRecorded = false;
+  private lastRematchRound = 0;
 
   readonly boardCols = BOARD_COLS;
   readonly boardRows = BOARD_ROWS;
@@ -1404,6 +1585,9 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
   readonly opponentGameOver = signal(false);
   readonly vsResult = signal<'win' | 'lose' | null>(null);
   readonly copiedInvite = signal(false);
+  readonly vrOpponentCubes = signal<VrCube[]>([]);
+  readonly opponentDanger = signal(false);
+  readonly attackFlash = signal<{ dir: 'out' | 'in'; count: number } | null>(null);
   roomCodeInput = '';
 
   constructor() {
@@ -1418,6 +1602,14 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
     });
 
     effect(() => {
+      const round = this.mp.rematchRound();
+      if (round > this.lastRematchRound) {
+        this.lastRematchRound = round;
+        this.resetForVsMatch();
+      }
+    });
+
+    effect(() => {
       const opp = this.mp.opponentState();
       if (!opp) return;
       if (typeof opp['score'] === 'number') this.opponentScore.set(opp['score']);
@@ -1425,11 +1617,12 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
       if (typeof opp['level'] === 'number') this.opponentLevel.set(opp['level']);
       if (typeof opp['board'] === 'string') {
         this.opponentBoardMatrix = deserializeBoard(opp['board']);
-        this.drawOpponentBoard();
+        this.syncOpponentVisuals();
       }
       if (typeof opp['garbageSent'] === 'number' && opp['garbageSent'] > this.processedOpponentGarbage) {
         const delta = opp['garbageSent'] - this.processedOpponentGarbage;
         this.processedOpponentGarbage = opp['garbageSent'];
+        this.triggerAttackFlash('in', delta);
         if (!this.gameOver() && !this.vsResult()) {
           this.engine.addGarbageLines(delta);
           this.sound.playHardDrop(0);
@@ -1441,6 +1634,7 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
         this.opponentGameOver.set(true);
         if (!this.gameOver() && this.vsResult() === null) {
           this.vsResult.set('win');
+          this.recordSeriesWin('win');
           if (!this.engine.getState().paused) this.engine.togglePause();
           this.syncSignals();
         }
@@ -1489,6 +1683,7 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
     if (this.beamTimeout) clearTimeout(this.beamTimeout);
     if (this.clearTimeout) clearTimeout(this.clearTimeout);
     if (this.vsHeartbeatTimer) clearInterval(this.vsHeartbeatTimer);
+    if (this.attackFlashTimer) clearTimeout(this.attackFlashTimer);
   }
 
   onEnterVr(): void {
@@ -1555,6 +1750,7 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
     setTimeout(() => {
       ensureResponsiveViewportMeta();
       this.draw();
+      this.drawOpponentBoard();
       if (mode === 'vr' && typeof window !== 'undefined') {
         window.dispatchEvent(new Event('resize'));
       }
@@ -1715,14 +1911,23 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
     );
   }
 
+  requestVsRematch(event?: Event): void {
+    (event?.currentTarget as HTMLElement | null)?.blur();
+    this.mp.requestRematch();
+  }
+
   private resetVsTracking(): void {
     this.totalGarbageSent = 0;
     this.processedOpponentGarbage = 0;
+    this.roundWinRecorded = false;
     this.opponentScore.set(0);
     this.opponentLines.set(0);
     this.opponentLevel.set(1);
     this.opponentGameOver.set(false);
     this.vsResult.set(null);
+    this.opponentDanger.set(false);
+    this.vrOpponentCubes.set([]);
+    this.attackFlash.set(null);
     this.opponentBoardMatrix = [];
   }
 
@@ -1734,6 +1939,7 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
     this.lastTick = performance.now();
     this.syncSignals();
     this.draw();
+    this.drawOpponentBoard();
     this.pushMultiplayerState();
     this.sound.setSceneActive(true);
   }
@@ -1743,7 +1949,7 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
     const st = this.engine.getState();
     this.mp.sendState(
       {
-        board: serializeBoard(st.board),
+        board: serializeBoard(st.board, st.gameOver ? undefined : st.active),
         score: st.score,
         lines: st.lines,
         level: st.level,
@@ -1755,14 +1961,53 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
     );
   }
 
+  private syncOpponentVisuals(): void {
+    this.drawOpponentBoard();
+    const cubes: VrCube[] = [];
+    let danger = false;
+    for (let r = 0; r < this.opponentBoardMatrix.length; r++) {
+      for (let c = 0; c < this.opponentBoardMatrix[r].length; c++) {
+        const color = this.opponentBoardMatrix[r][c];
+        if (color) {
+          if (r <= 4) danger = true;
+          const x = (c - (BOARD_COLS - 1) / 2) * VR_CELL;
+          const y = ((BOARD_ROWS - 1) / 2 - r) * VR_CELL;
+          cubes.push({
+            key: `opp-${r}-${c}`,
+            position: `${x.toFixed(3)} ${y.toFixed(3)} 0`,
+            color,
+            opacity: 1,
+            emissive: 0.45,
+          });
+        }
+      }
+    }
+    this.opponentDanger.set(danger);
+    this.vrOpponentCubes.set(cubes);
+  }
+
   private drawOpponentBoard(): void {
     const canvas = this.opponentCanvas?.nativeElement;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    const cell = 11;
+    const cell = canvas.width / BOARD_COLS;
     ctx.fillStyle = '#060811';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.strokeStyle = 'rgba(255, 46, 151, 0.08)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x <= BOARD_COLS; x++) {
+      ctx.beginPath();
+      ctx.moveTo(x * cell, 0);
+      ctx.lineTo(x * cell, canvas.height);
+      ctx.stroke();
+    }
+    for (let y = 0; y <= BOARD_ROWS; y++) {
+      ctx.beginPath();
+      ctx.moveTo(0, y * cell);
+      ctx.lineTo(canvas.width, y * cell);
+      ctx.stroke();
+    }
     for (let r = 0; r < this.opponentBoardMatrix.length; r++) {
       for (let c = 0; c < this.opponentBoardMatrix[r].length; c++) {
         const color = this.opponentBoardMatrix[r][c];
@@ -1772,6 +2017,20 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
         }
       }
     }
+  }
+
+  private triggerAttackFlash(dir: 'out' | 'in', count: number): void {
+    this.attackFlash.set({ dir, count });
+    if (this.attackFlashTimer) clearTimeout(this.attackFlashTimer);
+    this.attackFlashTimer = setTimeout(() => this.attackFlash.set(null), 1200);
+  }
+
+  private recordSeriesWin(outcome: 'win' | 'lose'): void {
+    const myRole = this.mp.role();
+    if (!myRole || this.roundWinRecorded) return;
+    this.roundWinRecorded = true;
+    const winnerRole = outcome === 'win' ? myRole : myRole === 'host' ? 'guest' : 'host';
+    this.mp.recordRoundWin(winnerRole);
   }
 
   restart(event?: Event): void {
@@ -1896,7 +2155,11 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
   private afterEngineStep(): void {
     const cleared = this.engine.consumeClearedRows();
     if (cleared.length > 0) {
-      this.totalGarbageSent += calculateGarbageToSend(cleared.length);
+      const sent = calculateGarbageToSend(cleared.length);
+      this.totalGarbageSent += sent;
+      if (sent > 0 && this.mp.status() !== 'idle') {
+        this.triggerAttackFlash('out', sent);
+      }
       this.sound.playLineClear(cleared.length);
       const vrYs = cleared.map((row) => Number((((BOARD_ROWS - 1) / 2 - row) * VR_CELL).toFixed(3)));
       const avgY = vrYs.reduce((sum, y) => sum + y, 0) / vrYs.length;
@@ -1943,6 +2206,7 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
       this.wasGameOver = true;
       if (this.mp.status() === 'connected' && this.vsResult() === null) {
         this.vsResult.set('lose');
+        this.recordSeriesWin('lose');
       }
       this.sound.playGameOver();
       this.sound.setSceneActive(false);

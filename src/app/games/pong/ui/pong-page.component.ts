@@ -18,6 +18,7 @@ import { GraphqlGateway } from '../../../core/infrastructure/graphql.gateway';
 import { MultiplayerRoomService } from '../../../core/infrastructure/multiplayer-room.service';
 import { SoundService } from '../../../core/infrastructure/sound.service';
 import { intersectRayWithZPlane, readXrThumbstick } from '../../../core/infrastructure/vr-controller.helper';
+import { RoomSocialPanelComponent } from '../../../shared/ui/room-social-panel.component';
 import {
   GameboyShellComponent,
   type GameboyDpadEvent,
@@ -105,7 +106,7 @@ function ensureResponsiveViewportMeta(): void {
 @Component({
   selector: 'vrmg-pong-page',
   standalone: true,
-  imports: [RouterLink, FormsModule, GameboyShellComponent],
+  imports: [RouterLink, FormsModule, GameboyShellComponent, RoomSocialPanelComponent],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   template: `
     <div class="game-shell">
@@ -182,7 +183,7 @@ function ensureResponsiveViewportMeta(): void {
               {{ copiedInvite() ? 'Copied!' : 'Copy Invite' }}
             </button>
           } @else {
-            <span>VS <strong class="pink">{{ mp.opponentName() }}</strong></span>
+            <span>VS <strong class="pink">{{ mp.opponentName() }}</strong> · <span class="amber">Series {{ mp.myWins() }}-{{ mp.opponentWins() }}</span></span>
           }
           <button type="button" class="btn btn-ghost btn-sm" (click)="leaveOnlineRoom($event)">Leave Online</button>
         }
@@ -346,22 +347,63 @@ function ensureResponsiveViewportMeta(): void {
 
                 <!-- Floating Overhead 3D Arcade Scoreboard Arch -->
                 <a-entity position="0 1.02 -10.15">
-                  <a-plane width="2.9" height="0.48" material="color: #070b1a; opacity: 0.88; transparent: true"></a-plane>
-                  <a-box width="2.94" height="0.03" depth="0.03" position="0 0.24 0.01" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.85"></a-box>
+                  <a-plane width="3.2" height="0.52" material="color: #070b1a; opacity: 0.88; transparent: true"></a-plane>
+                  <a-box width="3.24" height="0.03" depth="0.03" position="0 0.26 0.01" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.85"></a-box>
                   <a-text
-                    [attr.value]="'YOU  ' + p1Score() + '   -   ' + p2Score() + (mode() === 'ai' ? '  AI' : '  P2')"
+                    [attr.value]="(mp.role() ? mp.localName() : 'YOU') + '  ' + p1Score() + '   -   ' + p2Score() + '  ' + (mp.role() ? mp.opponentName() : mode() === 'ai' ? 'AI' : 'P2')"
                     align="center"
                     color="#ffffff"
-                    width="4.6"
-                    position="0 0.05 0.02"
+                    width="4.4"
+                    position="0 0.06 0.02"
                   ></a-text>
                   <a-text
-                    [attr.value]="'RALLY ' + rally()"
+                    [attr.value]="mp.role() ? ('RALLY ' + rally() + '   |   SERIES ' + mp.myWins() + ' - ' + mp.opponentWins()) : 'RALLY ' + rally()"
                     align="center"
                     color="#ffb703"
-                    width="2.7"
+                    width="2.75"
                     position="0 -0.14 0.02"
                   ></a-text>
+                </a-entity>
+
+                @if (mp.myReaction(); as myRx) {
+                  <a-entity position="0 1.48 -10.1">
+                    <a-plane width="2.4" height="0.34" material="color: #081826; opacity: 0.92; transparent: true"></a-plane>
+                    <a-box width="2.44" height="0.024" depth="0.02" position="0 0.17 0.01" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 1"></a-box>
+                    <a-text [attr.value]="mp.localName() + ': ' + myRx.text" align="center" color="#ffffff" width="2.9" position="0 0 0.02"></a-text>
+                  </a-entity>
+                }
+
+                <!-- Far Holographic Opponent Avatar Behind Opponent Goal (Z = -11.35m) -->
+                <a-entity #vrOpponentAvatar position="0 0.05 -11.35">
+                  <a-octahedron
+                    radius="0.28"
+                    position="0 0.34 0"
+                    [attr.material]="'color: #ff2e97; emissive: #ff2e97; emissiveIntensity: ' + (mp.opponentReaction() ? '1.35' : '0.78') + '; opacity: 0.86; transparent: true'"
+                  ></a-octahedron>
+                  <a-box width="0.38" height="0.1" depth="0.22" position="0 0.36 0.16" material="color: #9bf6ff; emissive: #00f5d4; emissiveIntensity: 1.4"></a-box>
+                  <a-box width="0.68" height="0.22" depth="0.28" position="0 -0.02 0" material="color: #190d30; emissive: #9b5de5; emissiveIntensity: 0.72; opacity: 0.88; transparent: true"></a-box>
+                  <a-ring
+                    position="0 0.72 0"
+                    rotation="-90 0 0"
+                    radius-inner="0.22"
+                    radius-outer="0.28"
+                    material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 1.15; side: double"
+                    [attr.animation]="reducedMotion() ? null : 'property: rotation; to: -90 360 0; loop: true; dur: 5200; easing: linear'"
+                  ></a-ring>
+                  <a-text
+                    [attr.value]="mp.role() ? mp.opponentName() : mode() === 'ai' ? 'CYBER AI' : 'PLAYER 2'"
+                    align="center"
+                    color="#ff85c0"
+                    width="3.6"
+                    position="0 -0.34 0.1"
+                  ></a-text>
+                  @if (mp.opponentReaction(); as oppRx) {
+                    <a-entity position="0 1.24 0.15">
+                      <a-plane width="2.4" height="0.42" material="color: #190721; opacity: 0.94; transparent: true"></a-plane>
+                      <a-box width="2.44" height="0.028" depth="0.02" position="0 0.21 0.01" material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 1.2"></a-box>
+                      <a-text [attr.value]="oppRx.text" align="center" color="#ffffff" width="3.1" position="0 0 0.02"></a-text>
+                    </a-entity>
+                  }
                 </a-entity>
 
                 <!-- Dynamic Z-Tracking Floor & Wall Laser Slice -->
@@ -484,6 +526,25 @@ function ensureResponsiveViewportMeta(): void {
           </div>
         } @else {
           <div class="classic-stage">
+            @if (mp.status() !== 'idle') {
+              <div class="pong-presence-strip mono">
+                <div class="presence-side left">
+                  <span class="p-dot cyan-bg">H</span>
+                  <span>{{ mp.hostName() || 'Host' }}</span>
+                  @if ((mp.role() === 'host' ? mp.myReaction() : mp.opponentReaction()); as leftRx) {
+                    <span class="pong-bubble cyan-b">{{ leftRx.text }}</span>
+                  }
+                </div>
+                <span class="amber">{{ mp.hostWins() }} - {{ mp.guestWins() }}</span>
+                <div class="presence-side right">
+                  @if ((mp.role() === 'guest' ? mp.myReaction() : mp.opponentReaction()); as rightRx) {
+                    <span class="pong-bubble pink-b">{{ rightRx.text }}</span>
+                  }
+                  <span>{{ mp.guestName() || 'Waiting...' }}</span>
+                  <span class="p-dot pink-bg">G</span>
+                </div>
+              </div>
+            }
             <canvas
               #courtCanvas
               [width]="width"
@@ -537,9 +598,14 @@ function ensureResponsiveViewportMeta(): void {
         @if (winner()) {
           <div class="overlay">
             <div class="overlay-box card">
-              <p class="eyebrow mono">MATCH COMPLETE</p>
-              <h2>{{ winner() === 'P1' ? 'Player 1 Wins!' : mode() === 'ai' ? 'AI Wins!' : 'Player 2 Wins!' }}</h2>
-              <p class="final-score mono">{{ p1Score() }} — {{ p2Score() }} · Best Rally {{ bestRally() }}</p>
+              <p class="eyebrow mono">{{ mp.role() ? 'ONLINE SERIES MATCH' : 'MATCH COMPLETE' }}</p>
+              <h2>{{ winnerHeading() }}</h2>
+              <p class="final-score mono">
+                {{ p1Score() }} — {{ p2Score() }} · Best Rally {{ bestRally() }}
+                @if (mp.role()) {
+                  · Series {{ mp.myWins() }} - {{ mp.opponentWins() }}
+                }
+              </p>
               <div class="overlay-actions">
                 <button
                   type="button"
@@ -557,7 +623,24 @@ function ensureResponsiveViewportMeta(): void {
                     Submit P1 Score
                   }
                 </button>
-                <button type="button" class="btn btn-ghost" (click)="restart($event)">Rematch</button>
+                @if (mp.role()) {
+                  <button
+                    type="button"
+                    class="btn btn-primary"
+                    [disabled]="mp.rematchRequestedBy() === mp.role()"
+                    (click)="requestOnlineRematch($event)"
+                  >
+                    @if (mp.rematchRequestedBy() === mp.role()) {
+                      Waiting for Opponent...
+                    } @else if (mp.rematchRequestedBy()) {
+                      Accept Rematch!
+                    } @else {
+                      Request Rematch
+                    }
+                  </button>
+                } @else {
+                  <button type="button" class="btn btn-ghost" (click)="restart($event)">Rematch</button>
+                }
               </div>
             </div>
           </div>
@@ -572,7 +655,10 @@ function ensureResponsiveViewportMeta(): void {
       </vrmg-gameboy-shell>
 
       <div class="bottom-grid">
-        <div class="card panel">
+        @if (mp.status() !== 'idle') {
+          <vrmg-room-social-panel class="social-span" />
+        }
+        <div class="card panel touch-panel">
           <span class="mono label">
             {{ viewMode() === 'vr' ? 'TOUCH / RACKET D-PAD (P1 X & Y)' : 'TOUCH CONTROLS (P1 UP / DOWN)' }}
           </span>
@@ -663,6 +749,14 @@ function ensureResponsiveViewportMeta(): void {
     .court-card { position: relative; padding: 0.8rem; display: flex; justify-content: center; margin-bottom: 0.8rem; }
     .vr-stage, .classic-stage { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 0.45rem; }
     .vr-stage { cursor: crosshair; touch-action: none; user-select: none; }
+    .pong-presence-strip { width: 100%; max-width: 720px; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; font-size: 0.74rem; padding: 0.25rem 0.45rem; background: rgba(9, 13, 28, 0.86); border: 1px solid var(--border-subtle); border-radius: 10px; flex-wrap: wrap; }
+    .presence-side { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+    .p-dot { width: 18px; height: 18px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-size: 0.66rem; font-weight: 700; color: #050811; }
+    .cyan-bg { background: var(--neon-cyan); }
+    .pink-bg { background: var(--neon-pink); }
+    .pong-bubble { padding: 0.14rem 0.48rem; border-radius: 999px; font-size: 0.7rem; color: #fff; background: rgba(7, 18, 32, 0.95); border: 1px solid var(--neon-cyan); }
+    .pink-b { background: rgba(26, 7, 29, 0.95); border-color: var(--neon-pink); }
+    .social-span { grid-column: 1 / -1; }
     a-scene { width: 100%; height: 470px; display: block; border-radius: 12px; overflow: hidden; border: 1px solid rgba(0, 245, 212, 0.32); box-shadow: 0 0 36px rgba(0, 245, 212, 0.1); }
     .vr-tip { margin: 0; font-size: 0.74rem; color: var(--text-muted); text-align: center; }
     .court-canvas { width: 100%; max-width: 720px; height: auto; display: block; background: #060811; border-radius: 10px; border: 1px solid rgba(255, 46, 151, 0.35); box-shadow: 0 0 32px rgba(255, 46, 151, 0.12); cursor: ns-resize; touch-action: none; }
@@ -699,7 +793,7 @@ function ensureResponsiveViewportMeta(): void {
       }
       .gb-lcd strong { color: var(--text-primary); }
       .bottom-grid { grid-template-columns: 1fr; gap: 0.65rem; }
-      .bottom-grid > .panel:first-child { display: none; }
+      .touch-panel { display: none; }
       .panel { padding: 0.65rem 0.8rem; }
     }
   `],
@@ -710,6 +804,7 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
   @ViewChild('vrScene') vrScene?: ElementRef<AFrameEntity>;
   @ViewChild('vrP1') vrP1?: ElementRef<AFrameEntity>;
   @ViewChild('vrP2') vrP2?: ElementRef<AFrameEntity>;
+  @ViewChild('vrOpponentAvatar') vrOpponentAvatar?: ElementRef<AFrameEntity>;
   @ViewChild('vrBall') vrBall?: ElementRef<AFrameEntity>;
   @ViewChild('vrBallShadow') vrBallShadow?: ElementRef<AFrameEntity>;
   @ViewChild('vrDepthFrame') vrDepthFrame?: ElementRef<AFrameEntity>;
@@ -730,6 +825,8 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
   private prevGuestRally = 0;
   private prevGuestP1 = 0;
   private prevGuestP2 = 0;
+  private roundWinRecorded = false;
+  private lastRematchRound = 0;
   private rafId: number | null = null;
   private xrRafId: number | null = null;
   private xrRafSession: XrSessionLike | null = null;
@@ -805,6 +902,32 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
         this.restart();
       }
       this.prevMpStatus = nextStatus;
+    });
+
+    effect(() => {
+      const round = this.mp.rematchRound();
+      if (round > this.lastRematchRound) {
+        this.lastRematchRound = round;
+        this.restart();
+      }
+    });
+
+    effect(() => {
+      const w = this.winner();
+      const myRole = this.mp.role();
+      if (!w || !myRole || this.roundWinRecorded) return;
+      this.roundWinRecorded = true;
+      const winnerRole =
+        this.viewMode() === 'vr'
+          ? w === 'P1'
+            ? myRole
+            : myRole === 'host'
+              ? 'guest'
+              : 'host'
+          : w === 'P1'
+            ? 'host'
+            : 'guest';
+      this.mp.recordRoundWin(winnerRole);
     });
 
     effect(() => {
@@ -1166,6 +1289,7 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
 
   restart(event?: Event): void {
     (event?.currentTarget as HTMLElement | null)?.blur();
+    this.roundWinRecorded = false;
     this.clearAllKeys();
     this.engine3d.reset();
     this.engine2d.reset();
@@ -1491,11 +1615,33 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
     }
   }
 
+  requestOnlineRematch(event?: Event): void {
+    (event?.currentTarget as HTMLElement | null)?.blur();
+    this.mp.requestRematch();
+  }
+
+  winnerHeading(): string {
+    const w = this.winner();
+    if (!w) return '';
+    if (this.mp.role()) {
+      if (this.viewMode() === 'vr') {
+        return (w === 'P1' ? this.mp.localName() : this.mp.opponentName()) + ' Wins!';
+      }
+      const leftName = this.mp.hostName() || 'Host';
+      const rightName = this.mp.guestName() || 'Guest';
+      return (w === 'P1' ? leftName : rightName) + ' Wins!';
+    }
+    if (w === 'P1') return 'Player 1 Wins!';
+    return this.mode() === 'ai' ? 'AI Wins!' : 'Player 2 Wins!';
+  }
+
   private syncVrEntities(now: number): void {
     const st = this.engine3d.getState();
 
     this.vrP1?.nativeElement.object3D?.position.set(st.p1X, st.p1Y, PLAYER_Z);
     this.vrP2?.nativeElement.object3D?.position.set(st.p2X, st.p2Y, OPPONENT_Z);
+    const avatarBobY = this.reducedMotion() ? 0.05 : 0.05 + Math.sin(now * 0.0024) * 0.05;
+    this.vrOpponentAvatar?.nativeElement.object3D?.position.set(st.p2X * 0.65, avatarBobY, -11.35);
     this.vrBall?.nativeElement.object3D?.position.set(st.ballX, st.ballY, st.ballZ);
     this.vrBallShadow?.nativeElement.object3D?.position.set(st.ballX, -TUNNEL_HALF_H + 0.02, st.ballZ);
     this.vrDepthFrame?.nativeElement.object3D?.position.set(0, 0, st.ballZ);

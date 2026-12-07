@@ -118,4 +118,60 @@ describe('MultiplayerRoomService', () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it('delivers chat/emotes with floating reactions and synchronizes rematch rounds across peers', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    vi.stubGlobal('BroadcastChannel', MockBroadcastChannel);
+    try {
+      const hostGw = new GraphqlGateway();
+      hostGw.playerName.set('Alice');
+      const hostService = runInInjectionContext(
+        Injector.create({ providers: [{ provide: GraphqlGateway, useValue: hostGw }] }),
+        () => new MultiplayerRoomService()
+      );
+
+      const guestGw = new GraphqlGateway();
+      guestGw.playerName.set('Bob');
+      const guestService = runInInjectionContext(
+        Injector.create({ providers: [{ provide: GraphqlGateway, useValue: guestGw }] }),
+        () => new MultiplayerRoomService()
+      );
+
+      const room = await hostService.hostMatch('neon-tetris');
+      await guestService.joinMatch(room.id, 'neon-tetris');
+
+      expect(hostService.sendChat('  Ready for a chill round?  ')).toBe(true);
+      expect(hostService.sendChat('   ')).toBe(false);
+      expect(hostService.messages()).toHaveLength(1);
+      expect(guestService.messages()).toHaveLength(1);
+      expect(guestService.opponentReaction()?.text).toBe('Ready for a chill round?');
+      expect(hostService.myReaction()?.text).toBe('Ready for a chill round?');
+
+      expect(guestService.sendEmote('👋 Hi!')).toBe(true);
+      expect(hostService.messages()).toHaveLength(2);
+      expect(hostService.opponentReaction()?.kind).toBe('emote');
+      expect(hostService.opponentReaction()?.text).toBe('👋 Hi!');
+
+      hostService.recordRoundWin('host');
+      expect(hostService.myWins()).toBe(1);
+      expect(hostService.opponentWins()).toBe(0);
+
+      hostService.requestRematch();
+      expect(hostService.rematchRequestedBy()).toBe('host');
+      expect(guestService.rematchRequestedBy()).toBe('host');
+      expect(hostService.rematchRound()).toBe(0);
+
+      guestService.requestRematch();
+      expect(guestService.rematchRound()).toBe(1);
+      expect(hostService.rematchRound()).toBe(1);
+      expect(hostService.rematchRequestedBy()).toBeNull();
+      expect(guestService.rematchRequestedBy()).toBeNull();
+      expect(hostService.status()).toBe('connected');
+
+      guestService.leave();
+      hostService.leave();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
