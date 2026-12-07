@@ -7,13 +7,40 @@ export type MultiplayerRole = 'host' | 'guest';
 export type MultiplayerStatus = 'idle' | 'waiting' | 'connected' | 'finished';
 export type MultiplayerTransport = 'idle' | 'local-tab' | 'webrtc' | 'graphql';
 
+export interface RoomChatMessage {
+  id: string;
+  senderRole: MultiplayerRole;
+  senderName: string;
+  text: string;
+  kind: 'chat' | 'emote' | 'system';
+  createdAt: number;
+}
+
+export interface FloatingReaction {
+  id: string;
+  senderRole: MultiplayerRole;
+  senderName: string;
+  text: string;
+  kind: 'chat' | 'emote';
+  expiresAt: number;
+}
+
+interface SocialEnvelope {
+  chat?: RoomChatMessage[];
+  rematchBy?: MultiplayerRole | null;
+  rematchRound?: number;
+}
+
 interface ChannelPacket {
-  kind: 'join' | 'join-ack' | 'ping' | 'state' | 'leave';
+  kind: 'join' | 'join-ack' | 'ping' | 'state' | 'leave' | 'chat' | 'rematch';
   senderRole: MultiplayerRole;
   name?: string;
   payload?: Record<string, unknown>;
   score?: number;
   finished?: boolean;
+  message?: RoomChatMessage;
+  rematchAccepted?: boolean;
+  rematchRound?: number;
 }
 
 const ICE_CONFIG: RTCConfiguration = {
@@ -33,6 +60,20 @@ export class MultiplayerRoomService {
   readonly guestName = signal<string | null>(null);
   readonly opponentState = signal<Record<string, unknown> | null>(null);
   readonly error = signal<string | null>(null);
+  readonly messages = signal<RoomChatMessage[]>([]);
+  readonly myReaction = signal<FloatingReaction | null>(null);
+  readonly opponentReaction = signal<FloatingReaction | null>(null);
+  readonly hostWins = signal<number>(0);
+  readonly guestWins = signal<number>(0);
+  readonly rematchRequestedBy = signal<MultiplayerRole | null>(null);
+  readonly rematchRound = signal<number>(0);
+
+  readonly localName = computed(() => {
+    if (this.role() === 'host') {
+      return this.hostName() || 'Host';
+    }
+    return this.guestName() || this.gateway.playerName().trim() || 'Guest';
+  });
 
   readonly opponentName = computed(() => {
     if (this.role() === 'host') {
@@ -40,6 +81,9 @@ export class MultiplayerRoomService {
     }
     return this.hostName() || 'Host';
   });
+
+  readonly myWins = computed(() => (this.role() === 'host' ? this.hostWins() : this.guestWins()));
+  readonly opponentWins = computed(() => (this.role() === 'host' ? this.guestWins() : this.hostWins()));
 
   private channel: BroadcastChannel | null = null;
   private peerConnection: RTCPeerConnection | null = null;
@@ -49,6 +93,15 @@ export class MultiplayerRoomService {
   private lastAppliedOpponentStateJson = '';
   private appliedRemoteSignal = '';
   private rtcStarted = false;
+  private lastSentState: Record<string, unknown> = {};
+  private lastSentScore: number | undefined;
+  private lastSentFinished = false;
+  private myRecentChat: RoomChatMessage[] = [];
+  private seenMessageIds = new Set<string>();
+  private myReactionTimer: ReturnType<typeof setTimeout> | null = null;
+  private opponentReactionTimer: ReturnType<typeof setTimeout> | null = null;
+  private messageSeq = 0;
+  private awaitingRematchServerReset = false;
 
   async hostMatch(gameId: MultiplayerGameId): Promise<MatchRoom> {
     this.leave();
@@ -120,6 +173,10 @@ export class MultiplayerRoomService {
       this.status.set('finished');
     }
 
+    this.lastSentState = state;
+    this.lastSentScore = score;
+    this.lastSentFinished = finished;
+
     const packet: ChannelPacket = {
       kind: 'state',
       senderRole: activeRole,
@@ -127,23 +184,7 @@ export class MultiplayerRoomService {
       score,
       finished,
     };
-    const serializedPacket = JSON.stringify(packet);
-
-    if (this.dataChannel && this.dataChannel.readyState === 'open') {
-      try {
-        this.dataChannel.send(serializedPacket);
-      } catch {
-        // fallback below
-      }
-    }
-
-    if (this.channel) {
-      try {
-        this.channel.postMessage(packet);
-      } catch {
-        // ignore channel closed
-      }
-    }
+    this.broadcastPacket(packet);
 
     const now = Date.now();
     const hasFastChannel = this.transport() === 'webrtc' || this.transport() === 'local-tab';
@@ -156,8 +197,58 @@ export class MultiplayerRoomService {
     if (!activeRoom.startsWith('LOCAL-') && (finished || now - this.lastGraphqlSyncAt >= minInterval)) {
       this.lastGraphqlSyncAt = now;
       const roomStatus = finished ? 'FINISHED' : undefined;
-      void this.gateway.syncRoomState(activeRoom, activeRole, JSON.stringify(state), score, roomStatus);
+      const snapshotPayload = this.buildGraphqlStatePayload(state);
+      void this.gateway.syncRoomState(activeRoom, activeRole, JSON.stringify(snapshotPayload), score, roomStatus);
     }
+  }
+
+  sendChat(rawText: string): boolean {
+    return this.dispatchSocialMessage(rawText, 'chat');
+  }
+
+  sendEmote(label: string): boolean {
+    return this.dispatchSocialMessage(label, 'emote');
+  }
+
+  recordRoundWin(winnerRole: MultiplayerRole): void {
+    if (winnerRole === 'host') {
+      this.hostWins.update((w) => w + 1);
+    } else {
+      this.guestWins.update((w) => w + 1);
+    }
+  }
+
+  requestRematch(): void {
+    const activeRoom = this.roomId();
+    const activeRole = this.role();
+    if (!activeRoom || !activeRole) return;
+
+    const pending = this.rematchRequestedBy();
+    if (pending && pending !== activeRole) {
+      const nextRound = this.rematchRound() + 1;
+      this.rematchRequestedBy.set(null);
+      this.rematchRound.set(nextRound);
+      this.lastSentFinished = false;
+      this.awaitingRematchServerReset = true;
+      this.status.set('connected');
+      this.broadcastPacket({
+        kind: 'rematch',
+        senderRole: activeRole,
+        rematchAccepted: true,
+        rematchRound: nextRound,
+      });
+      this.syncSocialSnapshotToGraphql('PLAYING');
+      return;
+    }
+
+    this.rematchRequestedBy.set(activeRole);
+    this.broadcastPacket({
+      kind: 'rematch',
+      senderRole: activeRole,
+      rematchAccepted: false,
+      rematchRound: this.rematchRound(),
+    });
+    this.syncSocialSnapshotToGraphql();
   }
 
   leave(): void {
@@ -172,6 +263,14 @@ export class MultiplayerRoomService {
       }
     }
     this.teardownTransports();
+    if (this.myReactionTimer) {
+      clearTimeout(this.myReactionTimer);
+      this.myReactionTimer = null;
+    }
+    if (this.opponentReactionTimer) {
+      clearTimeout(this.opponentReactionTimer);
+      this.opponentReactionTimer = null;
+    }
     this.roomId.set(null);
     this.gameId.set(null);
     this.role.set(null);
@@ -180,9 +279,22 @@ export class MultiplayerRoomService {
     this.hostName.set('');
     this.guestName.set(null);
     this.opponentState.set(null);
+    this.messages.set([]);
+    this.myReaction.set(null);
+    this.opponentReaction.set(null);
+    this.hostWins.set(0);
+    this.guestWins.set(0);
+    this.rematchRequestedBy.set(null);
+    this.rematchRound.set(0);
     this.lastAppliedOpponentStateJson = '';
     this.appliedRemoteSignal = '';
     this.rtcStarted = false;
+    this.lastSentState = {};
+    this.lastSentScore = undefined;
+    this.lastSentFinished = false;
+    this.myRecentChat = [];
+    this.seenMessageIds.clear();
+    this.awaitingRematchServerReset = false;
   }
 
   private startSession(
@@ -304,6 +416,24 @@ export class MultiplayerRoomService {
       }
       return;
     }
+    if (msg.kind === 'chat' && msg.message) {
+      this.recordChatMessage(msg.message, true);
+      return;
+    }
+    if (msg.kind === 'rematch') {
+      if (msg.rematchAccepted && typeof msg.rematchRound === 'number') {
+        if (msg.rematchRound > this.rematchRound()) {
+          this.rematchRound.set(msg.rematchRound);
+          this.rematchRequestedBy.set(null);
+          this.lastSentFinished = false;
+          this.awaitingRematchServerReset = true;
+          this.status.set('connected');
+        }
+      } else {
+        this.rematchRequestedBy.set(msg.senderRole);
+      }
+      return;
+    }
     if (msg.kind === 'state' && msg.payload) {
       if (this.status() === 'waiting') {
         this.status.set('connected');
@@ -353,7 +483,9 @@ export class MultiplayerRoomService {
         this.status.set('connected');
       }
     }
-    if (room.status === 'FINISHED') {
+    if (room.status !== 'FINISHED') {
+      this.awaitingRematchServerReset = false;
+    } else if (!this.awaitingRematchServerReset) {
       this.status.set('finished');
     }
 
@@ -369,17 +501,143 @@ export class MultiplayerRoomService {
       void this.acceptWebRtcOfferAndAnswer(room.id, room.hostSignal);
     }
 
-    // Apply opponent state from GraphQL when fast P2P/BroadcastChannel is not active
-    if (this.transport() === 'graphql') {
-      const rawOpponentState = myRole === 'host' ? room.guestState : room.hostState;
-      if (rawOpponentState && rawOpponentState !== this.lastAppliedOpponentStateJson) {
-        this.lastAppliedOpponentStateJson = rawOpponentState;
-        try {
-          const parsed = JSON.parse(rawOpponentState) as Record<string, unknown>;
-          this.opponentState.set(parsed);
-        } catch {
-          // ignore malformed remote payload
+    // Apply opponent state and social envelope from GraphQL snapshots
+    const rawOpponentState = myRole === 'host' ? room.guestState : room.hostState;
+    if (rawOpponentState && rawOpponentState !== this.lastAppliedOpponentStateJson) {
+      this.lastAppliedOpponentStateJson = rawOpponentState;
+      try {
+        const parsed = JSON.parse(rawOpponentState) as Record<string, unknown>;
+        const social = parsed['_social'] as SocialEnvelope | undefined;
+        if (social) {
+          this.applyRemoteSocialEnvelope(social, myRole);
         }
+        if (this.transport() === 'graphql') {
+          const cleanState = { ...parsed };
+          delete cleanState['_social'];
+          this.opponentState.set(cleanState);
+        }
+      } catch {
+        // ignore malformed remote payload
+      }
+    }
+  }
+
+  private dispatchSocialMessage(rawText: string, kind: 'chat' | 'emote'): boolean {
+    const activeRoom = this.roomId();
+    const activeRole = this.role();
+    if (!activeRoom || !activeRole) return false;
+
+    const text = rawText.trim().slice(0, 120);
+    if (!text) return false;
+
+    const message: RoomChatMessage = {
+      id: `${activeRole}-${Date.now()}-${++this.messageSeq}`,
+      senderRole: activeRole,
+      senderName: this.localName(),
+      text,
+      kind,
+      createdAt: Date.now(),
+    };
+    this.myRecentChat = [...this.myRecentChat.slice(-14), message];
+    this.recordChatMessage(message, true);
+    this.broadcastPacket({ kind: 'chat', senderRole: activeRole, message });
+    this.syncSocialSnapshotToGraphql();
+    return true;
+  }
+
+  private recordChatMessage(msg: RoomChatMessage, triggerReaction: boolean): void {
+    if (!msg.id || this.seenMessageIds.has(msg.id)) return;
+    this.seenMessageIds.add(msg.id);
+    this.messages.update((prev) => [...prev.slice(-39), msg]);
+
+    if (!triggerReaction || (msg.kind !== 'chat' && msg.kind !== 'emote')) return;
+    const reaction: FloatingReaction = {
+      id: msg.id,
+      senderRole: msg.senderRole,
+      senderName: msg.senderName,
+      text: msg.text,
+      kind: msg.kind,
+      expiresAt: Date.now() + 4200,
+    };
+
+    if (msg.senderRole === this.role()) {
+      this.myReaction.set(reaction);
+      if (this.myReactionTimer) clearTimeout(this.myReactionTimer);
+      this.myReactionTimer = setTimeout(() => {
+        if (this.myReaction()?.id === reaction.id) {
+          this.myReaction.set(null);
+        }
+      }, 4200);
+    } else {
+      this.opponentReaction.set(reaction);
+      if (this.opponentReactionTimer) clearTimeout(this.opponentReactionTimer);
+      this.opponentReactionTimer = setTimeout(() => {
+        if (this.opponentReaction()?.id === reaction.id) {
+          this.opponentReaction.set(null);
+        }
+      }, 4200);
+    }
+  }
+
+  private applyRemoteSocialEnvelope(social: SocialEnvelope, myRole: MultiplayerRole): void {
+    if (Array.isArray(social.chat)) {
+      for (const msg of social.chat) {
+        this.recordChatMessage(msg, true);
+      }
+    }
+    if (typeof social.rematchRound === 'number' && social.rematchRound > this.rematchRound()) {
+      this.rematchRound.set(social.rematchRound);
+      this.rematchRequestedBy.set(null);
+      this.lastSentFinished = false;
+      this.awaitingRematchServerReset = true;
+      this.status.set('connected');
+      return;
+    }
+    if (social.rematchBy && social.rematchBy !== myRole) {
+      this.rematchRequestedBy.set(social.rematchBy);
+    }
+  }
+
+  private buildGraphqlStatePayload(state: Record<string, unknown>): Record<string, unknown> {
+    return {
+      ...state,
+      _social: {
+        chat: this.myRecentChat,
+        rematchBy: this.rematchRequestedBy(),
+        rematchRound: this.rematchRound(),
+      } satisfies SocialEnvelope,
+    };
+  }
+
+  private syncSocialSnapshotToGraphql(explicitStatus?: 'PLAYING' | 'FINISHED'): void {
+    const activeRoom = this.roomId();
+    const activeRole = this.role();
+    if (!activeRoom || !activeRole || activeRoom.startsWith('LOCAL-')) return;
+    this.lastGraphqlSyncAt = Date.now();
+    const payload = this.buildGraphqlStatePayload(this.lastSentState);
+    void this.gateway.syncRoomState(
+      activeRoom,
+      activeRole,
+      JSON.stringify(payload),
+      this.lastSentScore,
+      explicitStatus
+    );
+  }
+
+  private broadcastPacket(packet: ChannelPacket): void {
+    if (this.dataChannel && this.dataChannel.readyState === 'open') {
+      try {
+        this.dataChannel.send(JSON.stringify(packet));
+      } catch {
+        // fallback below
+      }
+    }
+
+    if (this.channel) {
+      try {
+        this.channel.postMessage(packet);
+      } catch {
+        // ignore channel closed
       }
     }
   }

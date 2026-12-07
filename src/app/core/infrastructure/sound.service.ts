@@ -200,6 +200,22 @@ export class SoundService {
     });
   }
 
+  playSocialPing(isEmote = false): void {
+    const seq = isEmote ? [659.25, 880.0] : [587.33, 783.99];
+    seq.forEach((freq, idx) => {
+      this.tone({
+        startFreq: freq,
+        endFreq: freq,
+        duration: 0.085,
+        delay: idx * 0.055,
+        type: 'sine',
+        gain: 0.065,
+        pan: 0,
+        filterCutoff: 2400,
+      });
+    });
+  }
+
   private syncMusicLoop(): void {
     const isHidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
     const shouldPlay =
