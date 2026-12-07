@@ -6,11 +6,14 @@ import {
   HostListener,
   OnDestroy,
   ViewChild,
+  effect,
   inject,
   signal,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { GraphqlGateway } from '../../../core/infrastructure/graphql.gateway';
+import { MultiplayerRoomService } from '../../../core/infrastructure/multiplayer-room.service';
 import { SoundService } from '../../../core/infrastructure/sound.service';
 import { readXrThumbstick } from '../../../core/infrastructure/vr-controller.helper';
 import {
@@ -24,7 +27,10 @@ import {
   BOARD_ROWS,
   PIECE_COLORS,
   TetrisEngine,
+  calculateGarbageToSend,
   createPiece,
+  deserializeBoard,
+  serializeBoard,
 } from '../domain/tetris.engine';
 import {
   TETRIS_GLB_ASSETS,
@@ -521,7 +527,7 @@ function ensureResponsiveViewportMeta(): void {
 @Component({
   selector: 'vrmg-tetris-page',
   standalone: true,
-  imports: [RouterLink, GameboyShellComponent],
+  imports: [RouterLink, FormsModule, GameboyShellComponent],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   template: `
     <div class="game-shell">
@@ -561,6 +567,32 @@ function ensureResponsiveViewportMeta(): void {
         <span>SCORE <strong class="cyan">{{ score() }}</strong></span>
         <span>LINES <strong>{{ lines() }}</strong></span>
         <span>LVL <strong class="pink">{{ level() }}</strong></span>
+      </div>
+
+      <div class="vs-bar card mono">
+        @if (mp.status() === 'idle') {
+          <span class="vs-title">ONLINE VS</span>
+          <button type="button" class="btn btn-primary btn-sm" (click)="hostVsRoom($event)">+ Host VS Room</button>
+          <input
+            type="text"
+            [(ngModel)]="roomCodeInput"
+            placeholder="Room code (ROOM-XXXX)"
+            class="vs-input mono"
+          />
+          <button type="button" class="btn btn-pink btn-sm" (click)="joinVsRoom($event)">Join</button>
+          @if (mp.error()) {
+            <span class="vs-err">{{ mp.error() }}</span>
+          }
+        } @else {
+          <span class="vs-pill cyan">{{ mp.roomId() }}</span>
+          <span>{{ mp.role() === 'host' ? 'HOST' : 'GUEST' }} · {{ mp.transport().toUpperCase() }}</span>
+          @if (mp.status() === 'waiting') {
+            <span class="amber">Waiting for opponent...</span>
+          } @else {
+            <span>VS <strong class="pink">{{ mp.opponentName() }}</strong> · {{ opponentScore() }} pts</span>
+          }
+          <button type="button" class="btn btn-ghost btn-sm" (click)="leaveVsRoom($event)">Leave VS</button>
+        }
       </div>
 
       <div class="game-grid">
@@ -898,6 +930,15 @@ function ensureResponsiveViewportMeta(): void {
                   <a-text [attr.value]="'SCORE: ' + score()" align="center" color="#ffffff" width="2.9" position="0 0.2 0.02"></a-text>
                   <a-text [attr.value]="'LINES: ' + lines()" align="center" color="#98a0b8" width="2.7" position="0 -0.15 0.02"></a-text>
                   <a-text [attr.value]="'LEVEL: ' + level()" align="center" color="#ff2e97" width="2.9" position="0 -0.5 0.02"></a-text>
+                  @if (mp.role()) {
+                    <a-text
+                      [attr.value]="'VS ' + mp.opponentName() + ': ' + opponentScore()"
+                      align="center"
+                      color="#ffb703"
+                      width="2.3"
+                      position="0 -0.84 0.02"
+                    ></a-text>
+                  }
                   @for (bar of telemetryBars; track $index) {
                     <a-box
                       width="0.1"
@@ -1031,7 +1072,21 @@ function ensureResponsiveViewportMeta(): void {
             </div>
           }
 
-          @if (paused() && !gameOver()) {
+          @if (mp.status() === 'waiting') {
+            <div class="overlay">
+              <div class="overlay-box card">
+                <p class="eyebrow mono">ONLINE VS LOBBY</p>
+                <h2>Waiting for Opponent</h2>
+                <p class="final-score mono">{{ mp.roomId() }}</p>
+                <p class="pause-sub mono">Share this room code or open another tab to join</p>
+                <div class="overlay-actions">
+                  <button type="button" class="btn btn-ghost" (click)="leaveVsRoom($event)">Cancel Room</button>
+                </div>
+              </div>
+            </div>
+          }
+
+          @if (paused() && !gameOver() && !vsResult() && mp.status() !== 'waiting') {
             <div class="overlay">
               <div class="overlay-box card">
                 <p class="eyebrow mono">GAME PAUSED</p>
@@ -1047,11 +1102,24 @@ function ensureResponsiveViewportMeta(): void {
             </div>
           }
 
-          @if (gameOver()) {
+          @if (gameOver() || vsResult()) {
             <div class="overlay">
               <div class="overlay-box card">
-                <p class="eyebrow mono">SESSION COMPLETE</p>
-                <h2>Game Over</h2>
+                <p class="eyebrow mono">{{ vsResult() ? 'ONLINE VS COMPLETE' : 'SESSION COMPLETE' }}</p>
+                <h2>
+                  @if (vsResult() === 'win') {
+                    Victory!
+                  } @else if (vsResult() === 'lose') {
+                    Defeat
+                  } @else {
+                    Game Over
+                  }
+                </h2>
+                @if (vsResult()) {
+                  <p class="pause-sub mono">
+                    {{ vsResult() === 'win' ? mp.opponentName() + ' topped out' : mp.opponentName() + ' wins the round' }}
+                  </p>
+                }
                 <p class="final-score mono">{{ score() }} pts · Lvl {{ level() }}</p>
                 <div class="overlay-actions">
                   <button
@@ -1118,6 +1186,20 @@ function ensureResponsiveViewportMeta(): void {
             <canvas #nextCanvas width="120" height="90" class="next-canvas"></canvas>
           </div>
 
+          @if (mp.status() !== 'idle') {
+            <div class="card hud-card opponent-card">
+              <div class="stat-row">
+                <span class="label mono">OPPONENT</span>
+                <strong class="mono pink">{{ mp.opponentName() }}</strong>
+              </div>
+              <div class="stat-row">
+                <span class="label mono">SCORE</span>
+                <strong class="mono cyan">{{ opponentScore() }}</strong>
+              </div>
+              <canvas #opponentCanvas width="110" height="220" class="next-canvas"></canvas>
+            </div>
+          }
+
           <div class="card hud-card">
             <span class="label mono">TOP SCORES</span>
             @if (leaderboard().length === 0) {
@@ -1145,6 +1227,12 @@ function ensureResponsiveViewportMeta(): void {
     .vr-tag { font-size: 0.72rem; padding: 0.25rem 0.55rem; border-radius: 6px; background: rgba(0, 245, 212, 0.14); color: var(--neon-cyan); border: 1px solid rgba(0, 245, 212, 0.35); }
     .header-actions { display: flex; gap: 0.45rem; flex-wrap: wrap; }
     .mobile-stats { display: none; }
+    .vs-bar { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; padding: 0.55rem 0.85rem; margin-bottom: 0.85rem; font-size: 0.78rem; }
+    .vs-title { color: var(--neon-cyan); font-weight: 700; letter-spacing: 0.06em; }
+    .vs-pill { padding: 0.16rem 0.5rem; border-radius: 999px; background: rgba(0, 245, 212, 0.12); border: 1px solid rgba(0, 245, 212, 0.35); }
+    .vs-input { background: #0a0c14; border: 1px solid var(--border-subtle); border-radius: 6px; padding: 0.32rem 0.55rem; color: var(--text-primary); font-size: 0.78rem; width: 150px; }
+    .vs-err { color: var(--neon-pink); }
+    .btn-sm { padding: 0.32rem 0.65rem; font-size: 0.76rem; }
     .game-grid { display: grid; grid-template-columns: 1fr 290px; gap: 1.25rem; align-items: start; }
     .stage-card { position: relative; padding: 0.9rem; overflow: hidden; }
     .vr-stage { display: flex; flex-direction: column; gap: 0.5rem; }
@@ -1215,11 +1303,14 @@ function ensureResponsiveViewportMeta(): void {
 export class TetrisPageComponent implements AfterViewInit, OnDestroy {
   @ViewChild('boardCanvas') boardCanvas?: ElementRef<HTMLCanvasElement>;
   @ViewChild('nextCanvas') nextCanvas!: ElementRef<HTMLCanvasElement>;
+  @ViewChild('opponentCanvas') opponentCanvas?: ElementRef<HTMLCanvasElement>;
   @ViewChild('vrScene') vrScene?: ElementRef<AFrameSceneLike>;
   @ViewChild('vrLaserLeft') vrLaserLeft?: ElementRef<AFrameLaserLike>;
   @ViewChild('vrLaserRight') vrLaserRight?: ElementRef<AFrameLaserLike>;
 
   private readonly gateway = inject(GraphqlGateway);
+  private readonly route = inject(ActivatedRoute);
+  readonly mp = inject(MultiplayerRoomService);
   private readonly sound = inject(SoundService);
   private readonly engine = new TetrisEngine();
   private rafId: number | null = null;
@@ -1233,6 +1324,11 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
   private lastVrSoftDropAt = 0;
   private vrRotateStickHeld = false;
   private readonly vrPrevButtons = new Map<string, boolean[]>();
+  private totalGarbageSent = 0;
+  private processedOpponentGarbage = 0;
+  private prevMpStatus = 'idle';
+  private opponentBoardMatrix: (string | null)[][] = [];
+  private vsHeartbeatTimer: ReturnType<typeof setInterval> | null = null;
 
   readonly boardCols = BOARD_COLS;
   readonly boardRows = BOARD_ROWS;
@@ -1295,14 +1391,71 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
   readonly submitting = signal(false);
   readonly submitted = signal(false);
   readonly leaderboard = signal<ScoreEntry[]>([]);
+  readonly opponentScore = signal(0);
+  readonly opponentLines = signal(0);
+  readonly opponentLevel = signal(1);
+  readonly opponentGameOver = signal(false);
+  readonly vsResult = signal<'win' | 'lose' | null>(null);
+  roomCodeInput = '';
 
   constructor() {
     ensureNeonTintComponent();
+
+    effect(() => {
+      const nextStatus = this.mp.status();
+      if (nextStatus === 'connected' && this.prevMpStatus !== 'connected') {
+        this.resetForVsMatch();
+      }
+      this.prevMpStatus = nextStatus;
+    });
+
+    effect(() => {
+      const opp = this.mp.opponentState();
+      if (!opp) return;
+      if (typeof opp['score'] === 'number') this.opponentScore.set(opp['score']);
+      if (typeof opp['lines'] === 'number') this.opponentLines.set(opp['lines']);
+      if (typeof opp['level'] === 'number') this.opponentLevel.set(opp['level']);
+      if (typeof opp['board'] === 'string') {
+        this.opponentBoardMatrix = deserializeBoard(opp['board']);
+        this.drawOpponentBoard();
+      }
+      if (typeof opp['garbageSent'] === 'number' && opp['garbageSent'] > this.processedOpponentGarbage) {
+        const delta = opp['garbageSent'] - this.processedOpponentGarbage;
+        this.processedOpponentGarbage = opp['garbageSent'];
+        if (!this.gameOver() && !this.vsResult()) {
+          this.engine.addGarbageLines(delta);
+          this.sound.playHardDrop(0);
+          this.syncSignals();
+          this.draw();
+        }
+      }
+      if (opp['gameOver'] === true) {
+        this.opponentGameOver.set(true);
+        if (!this.gameOver() && this.vsResult() === null) {
+          this.vsResult.set('win');
+          if (!this.engine.getState().paused) this.engine.togglePause();
+          this.syncSignals();
+        }
+      }
+    });
   }
 
   async ngAfterViewInit(): Promise<void> {
     ensureNeonTintComponent();
     this.sound.setSceneActive(true);
+
+    const qpRoom = this.route.snapshot.queryParamMap.get('room');
+    const qpRole = this.route.snapshot.queryParamMap.get('role');
+    if (qpRoom && (qpRole === 'host' || qpRole === 'guest')) {
+      await this.mp.attachRoom(qpRoom, 'neon-tetris', qpRole);
+    }
+
+    this.vsHeartbeatTimer = setInterval(() => {
+      if (this.mp.status() === 'connected') {
+        this.pushMultiplayerState();
+      }
+    }, 650);
+
     this.syncSignals();
     this.draw();
     this.lastTick = performance.now();
@@ -1322,8 +1475,10 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
     this.sound.setSceneActive(false);
     ensureResponsiveViewportMeta();
     this.cancelScheduledFrames();
+    this.mp.leave();
     if (this.beamTimeout) clearTimeout(this.beamTimeout);
     if (this.clearTimeout) clearTimeout(this.clearTimeout);
+    if (this.vsHeartbeatTimer) clearInterval(this.vsHeartbeatTimer);
   }
 
   onEnterVr(): void {
@@ -1398,6 +1553,10 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
 
   @HostListener('window:keydown', ['$event'])
   onKeyDown(event: KeyboardEvent): void {
+    const target = event.target as HTMLElement | null;
+    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) {
+      return;
+    }
     if (['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', 'Space', ' ', 'Enter'].includes(event.key)) {
       if (event.cancelable) {
         event.preventDefault();
@@ -1510,6 +1669,86 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
     this.sound.setSceneActive(!this.paused() && !this.gameOver());
   }
 
+  async hostVsRoom(event?: Event): Promise<void> {
+    (event?.currentTarget as HTMLElement | null)?.blur();
+    this.resetVsTracking();
+    await this.mp.hostMatch('neon-tetris');
+  }
+
+  async joinVsRoom(event?: Event): Promise<void> {
+    (event?.currentTarget as HTMLElement | null)?.blur();
+    this.resetVsTracking();
+    const joined = await this.mp.joinMatch(this.roomCodeInput, 'neon-tetris');
+    if (joined) {
+      this.roomCodeInput = '';
+    }
+  }
+
+  leaveVsRoom(event?: Event): void {
+    (event?.currentTarget as HTMLElement | null)?.blur();
+    this.mp.leave();
+    this.resetVsTracking();
+  }
+
+  private resetVsTracking(): void {
+    this.totalGarbageSent = 0;
+    this.processedOpponentGarbage = 0;
+    this.opponentScore.set(0);
+    this.opponentLines.set(0);
+    this.opponentLevel.set(1);
+    this.opponentGameOver.set(false);
+    this.vsResult.set(null);
+    this.opponentBoardMatrix = [];
+  }
+
+  private resetForVsMatch(): void {
+    this.resetVsTracking();
+    this.engine.reset();
+    this.wasGameOver = false;
+    this.submitted.set(false);
+    this.lastTick = performance.now();
+    this.syncSignals();
+    this.draw();
+    this.pushMultiplayerState();
+    this.sound.setSceneActive(true);
+  }
+
+  private pushMultiplayerState(): void {
+    if (!this.mp.role()) return;
+    const st = this.engine.getState();
+    this.mp.sendState(
+      {
+        board: serializeBoard(st.board),
+        score: st.score,
+        lines: st.lines,
+        level: st.level,
+        garbageSent: this.totalGarbageSent,
+        gameOver: st.gameOver,
+      },
+      st.score,
+      st.gameOver
+    );
+  }
+
+  private drawOpponentBoard(): void {
+    const canvas = this.opponentCanvas?.nativeElement;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const cell = 11;
+    ctx.fillStyle = '#060811';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    for (let r = 0; r < this.opponentBoardMatrix.length; r++) {
+      for (let c = 0; c < this.opponentBoardMatrix[r].length; c++) {
+        const color = this.opponentBoardMatrix[r][c];
+        if (color) {
+          ctx.fillStyle = color;
+          ctx.fillRect(c * cell + 1, r * cell + 1, cell - 2, cell - 2);
+        }
+      }
+    }
+  }
+
   restart(event?: Event): void {
     (event?.currentTarget as HTMLElement | null)?.blur();
     this.engine.reset();
@@ -1517,9 +1756,13 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
     this.submitted.set(false);
     this.hardDropBeam.set(null);
     this.clearedRowYs.set([]);
+    this.vsResult.set(null);
+    this.totalGarbageSent = 0;
+    this.processedOpponentGarbage = 0;
     this.lastTick = performance.now();
     this.syncSignals();
     this.draw();
+    this.pushMultiplayerState();
     this.sound.setSceneActive(true);
   }
 
@@ -1543,6 +1786,9 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
     this.scheduleNextFrame();
 
     const clockNow = Number.isFinite(now) ? now : performance.now();
+    if (this.mp.status() === 'waiting' || this.vsResult() !== null) {
+      return;
+    }
     if (this.viewMode() === 'vr') {
       this.pollVrControllersSafely(clockNow);
     }
@@ -1625,6 +1871,7 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
   private afterEngineStep(): void {
     const cleared = this.engine.consumeClearedRows();
     if (cleared.length > 0) {
+      this.totalGarbageSent += calculateGarbageToSend(cleared.length);
       this.sound.playLineClear(cleared.length);
       const vrYs = cleared.map((row) => Number((((BOARD_ROWS - 1) / 2 - row) * VR_CELL).toFixed(3)));
       const avgY = vrYs.reduce((sum, y) => sum + y, 0) / vrYs.length;
@@ -1669,9 +1916,13 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
 
     if (this.gameOver() && !this.wasGameOver) {
       this.wasGameOver = true;
+      if (this.mp.status() === 'connected' && this.vsResult() === null) {
+        this.vsResult.set('lose');
+      }
       this.sound.playGameOver();
       this.sound.setSceneActive(false);
     }
+    this.pushMultiplayerState();
   }
 
   private getActivePan(): number {

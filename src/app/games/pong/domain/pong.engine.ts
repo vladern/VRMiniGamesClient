@@ -91,6 +91,44 @@ export class PongEngine {
     this.state.winner = meta.winner;
   }
 
+  setP2Y(y: number): void {
+    this.state.p2Y = this.clampPaddle(y);
+  }
+
+  applyRemoteSnapshot(
+    snap: Pick<
+      PongState,
+      | 'p1Y'
+      | 'p2Y'
+      | 'ballX'
+      | 'ballY'
+      | 'ballVX'
+      | 'ballVY'
+      | 'p1Score'
+      | 'p2Score'
+      | 'rally'
+      | 'bestRally'
+      | 'paused'
+      | 'winner'
+    >,
+    preserveLocalP2 = true
+  ): void {
+    this.state.p1Y = this.clampPaddle(snap.p1Y);
+    if (!preserveLocalP2) {
+      this.state.p2Y = this.clampPaddle(snap.p2Y);
+    }
+    this.state.ballX = snap.ballX;
+    this.state.ballY = snap.ballY;
+    this.state.ballVX = snap.ballVX;
+    this.state.ballVY = snap.ballVY;
+    this.state.p1Score = snap.p1Score;
+    this.state.p2Score = snap.p2Score;
+    this.state.rally = snap.rally;
+    this.state.bestRally = Math.max(this.state.bestRally, snap.bestRally);
+    this.state.paused = snap.paused;
+    this.state.winner = snap.winner;
+  }
+
   step(dtSeconds: number, input: PongInput): void {
     if (this.state.paused || this.state.winner) return;
 

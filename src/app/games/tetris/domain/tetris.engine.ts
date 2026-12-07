@@ -71,8 +71,49 @@ const SHAPES: Record<PieceType, number[][]> = {
   ],
 };
 
-const ALL_TYPES: PieceType[] = ['I', 'O', 'T', 'S', 'Z', 'J', 'L'];
+export const ALL_TYPES: PieceType[] = ['I', 'O', 'T', 'S', 'Z', 'J', 'L'];
+export const GARBAGE_COLOR = '#64748b';
 const LINE_POINTS = [0, 100, 300, 500, 800];
+
+const COLOR_TO_CODE: Record<string, string> = {
+  [PIECE_COLORS.I]: 'I',
+  [PIECE_COLORS.O]: 'O',
+  [PIECE_COLORS.T]: 'T',
+  [PIECE_COLORS.S]: 'S',
+  [PIECE_COLORS.Z]: 'Z',
+  [PIECE_COLORS.J]: 'J',
+  [PIECE_COLORS.L]: 'L',
+  [GARBAGE_COLOR]: 'G',
+};
+
+const CODE_TO_COLOR: Record<string, string> = Object.fromEntries(
+  Object.entries(COLOR_TO_CODE).map(([color, code]) => [code, color])
+);
+
+export function calculateGarbageToSend(linesCleared: number): number {
+  if (linesCleared <= 1) return 0;
+  if (linesCleared === 2) return 1;
+  if (linesCleared === 3) return 2;
+  return 4;
+}
+
+export function serializeBoard(board: (string | null)[][]): string {
+  return board
+    .map((row) => row.map((cell) => (cell ? COLOR_TO_CODE[cell] ?? 'G' : '.')).join(''))
+    .join('');
+}
+
+export function deserializeBoard(encoded: string): (string | null)[][] {
+  const board = createEmptyBoard();
+  if (typeof encoded !== 'string' || encoded.length === 0) return board;
+  for (let r = 0; r < BOARD_ROWS; r++) {
+    for (let c = 0; c < BOARD_COLS; c++) {
+      const ch = encoded[r * BOARD_COLS + c];
+      board[r][c] = ch && ch !== '.' ? CODE_TO_COLOR[ch] ?? GARBAGE_COLOR : null;
+    }
+  }
+  return board;
+}
 
 export function createEmptyBoard(): (string | null)[][] {
   return Array.from({ length: BOARD_ROWS }, () => Array<string | null>(BOARD_COLS).fill(null));
@@ -215,6 +256,37 @@ export class TetrisEngine {
     }
     this.lockAndSpawn();
     return false;
+  }
+
+  addGarbageLines(count: number, holeCol?: number): boolean {
+    const rowsToAdd = Math.min(BOARD_ROWS, Math.max(0, Math.floor(count)));
+    if (rowsToAdd <= 0 || this.state.gameOver) return false;
+
+    const topOverflow = this.state.board
+      .slice(0, rowsToAdd)
+      .some((row) => row.some((cell) => cell !== null));
+
+    const hole =
+      typeof holeCol === 'number' && Number.isFinite(holeCol)
+        ? Math.max(0, Math.min(BOARD_COLS - 1, Math.floor(holeCol)))
+        : Math.floor(Math.random() * BOARD_COLS);
+
+    const nextBoard = this.state.board.slice(rowsToAdd);
+    for (let i = 0; i < rowsToAdd; i++) {
+      nextBoard.push(
+        Array.from({ length: BOARD_COLS }, (_, col) => (col === hole ? null : GARBAGE_COLOR))
+      );
+    }
+    this.state.board = nextBoard;
+
+    const { active } = this.state;
+    while (active.y > 0 && this.collides(active.matrix, active.x, active.y)) {
+      active.y -= 1;
+    }
+    if (topOverflow || this.collides(active.matrix, active.x, active.y)) {
+      this.state.gameOver = true;
+    }
+    return true;
   }
 
   private lockAndSpawn(): void {

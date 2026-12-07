@@ -45,4 +45,30 @@ describe('PongEngine', () => {
     expect(engine.getState().bestRally).toBe(6);
     expect(engine.getState().paused).toBe(true);
   });
+
+  it('clamps remote P2 paddle updates and applies host snapshots without overwriting local P2', () => {
+    const engine = new PongEngine('2p');
+    engine.setP2Y(9999);
+    expect(engine.getState().p2Y).toBeLessThan(PONG_HEIGHT);
+
+    engine.setP2Y(140);
+    engine.applyRemoteSnapshot({
+      p1Y: 90,
+      p2Y: 10,
+      ballX: 300,
+      ballY: 200,
+      ballVX: -250,
+      ballVY: 80,
+      p1Score: 3,
+      p2Score: 4,
+      rally: 5,
+      bestRally: 7,
+      paused: false,
+      winner: null,
+    });
+    expect(engine.getState().p1Y).toBe(90);
+    expect(engine.getState().p2Y).toBe(140);
+    expect(engine.getState().ballX).toBe(300);
+    expect(engine.getState().p2Score).toBe(4);
+  });
 });

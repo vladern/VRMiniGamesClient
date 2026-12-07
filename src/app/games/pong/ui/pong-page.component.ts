@@ -8,11 +8,14 @@ import {
   QueryList,
   ViewChild,
   ViewChildren,
+  effect,
   inject,
   signal,
 } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { GraphqlGateway } from '../../../core/infrastructure/graphql.gateway';
+import { MultiplayerRoomService } from '../../../core/infrastructure/multiplayer-room.service';
 import { SoundService } from '../../../core/infrastructure/sound.service';
 import { intersectRayWithZPlane, readXrThumbstick } from '../../../core/infrastructure/vr-controller.helper';
 import {
@@ -39,6 +42,7 @@ import {
   Pong3dEngine,
   type Pong3dImpactEvent,
   type Pong3dInput,
+  type Pong3dSnapshot,
   TUNNEL_HALF_H,
   TUNNEL_HALF_W,
 } from '../domain/pong3d.engine';
@@ -101,7 +105,7 @@ function ensureResponsiveViewportMeta(): void {
 @Component({
   selector: 'vrmg-pong-page',
   standalone: true,
-  imports: [RouterLink, GameboyShellComponent],
+  imports: [RouterLink, FormsModule, GameboyShellComponent],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   template: `
     <div class="game-shell">
@@ -154,10 +158,40 @@ function ensureResponsiveViewportMeta(): void {
         </div>
       </div>
 
+      <div class="online-bar card mono">
+        @if (mp.status() === 'idle') {
+          <span class="online-title">ONLINE 2P</span>
+          <button type="button" class="btn btn-primary btn-sm" (click)="hostOnlineRoom($event)">+ Host Online</button>
+          <input
+            type="text"
+            [(ngModel)]="roomCodeInput"
+            placeholder="Room code (ROOM-XXXX)"
+            class="online-input mono"
+          />
+          <button type="button" class="btn btn-pink btn-sm" (click)="joinOnlineRoom($event)">Join</button>
+          @if (mp.error()) {
+            <span class="online-err">{{ mp.error() }}</span>
+          }
+        } @else {
+          <span class="online-pill cyan">{{ mp.roomId() }}</span>
+          <span>{{ mp.role() === 'host' ? 'HOST' : 'GUEST' }} · {{ mp.transport().toUpperCase() }}</span>
+          @if (mp.status() === 'waiting') {
+            <span class="amber">Waiting for opponent...</span>
+          } @else {
+            <span>VS <strong class="pink">{{ mp.opponentName() }}</strong></span>
+          }
+          <button type="button" class="btn btn-ghost btn-sm" (click)="leaveOnlineRoom($event)">Leave Online</button>
+        }
+      </div>
+
       <div class="scoreboard card">
         <div class="score-side">
           <span class="mono label desktop-label">
-            {{ viewMode() === 'vr' ? 'YOU · CYAN PADDLE (MOUSE / WASD)' : 'PLAYER 1 · CYAN (MOUSE / W-S)' }}
+            @if (mp.role()) {
+              {{ mp.role() === 'host' ? (mp.hostName() || 'HOST') + ' · CYAN' : (mp.guestName() || 'YOU') + (viewMode() === 'vr' ? ' · CYAN' : ' (P1 ' + mp.hostName() + ')') }}
+            } @else {
+              {{ viewMode() === 'vr' ? 'YOU · CYAN PADDLE (MOUSE / WASD)' : 'PLAYER 1 · CYAN (MOUSE / W-S)' }}
+            }
           </span>
           <span class="mono label mobile-label">P1 (CYAN)</span>
           <strong class="mono score cyan">{{ p1Score() }}</strong>
@@ -183,7 +217,11 @@ function ensureResponsiveViewportMeta(): void {
         </div>
         <div class="score-side right">
           <span class="mono label desktop-label">
-            {{ mode() === 'ai' ? 'OPPONENT · CYBER AI (PINK)' : 'PLAYER 2 · PINK (ARROWS)' }}
+            @if (mp.role()) {
+              {{ mp.role() === 'host' ? (mp.guestName() || 'GUEST') + ' · PINK' : (mp.hostName() || 'HOST') + ' · PINK' }}
+            } @else {
+              {{ mode() === 'ai' ? 'OPPONENT · CYBER AI (PINK)' : 'PLAYER 2 · PINK (ARROWS)' }}
+            }
           </span>
           <span class="mono label mobile-label">{{ mode() === 'ai' ? 'CYBER AI' : 'P2 (PINK)' }}</span>
           <strong class="mono score pink">{{ p2Score() }}</strong>
@@ -459,7 +497,21 @@ function ensureResponsiveViewportMeta(): void {
           </div>
         }
 
-        @if (paused() && !winner()) {
+        @if (mp.status() === 'waiting') {
+          <div class="overlay">
+            <div class="overlay-box card">
+              <p class="eyebrow mono">ONLINE 2P ARENA</p>
+              <h2>Waiting for Opponent</h2>
+              <p class="final-score mono">{{ mp.roomId() }}</p>
+              <p class="pause-sub mono">Share this room code or open another tab to join</p>
+              <div class="overlay-actions">
+                <button type="button" class="btn btn-ghost" (click)="leaveOnlineRoom($event)">Cancel Room</button>
+              </div>
+            </div>
+          </div>
+        }
+
+        @if (paused() && !winner() && mp.status() !== 'waiting') {
           <div class="overlay">
             <div class="overlay-box card">
               <p class="eyebrow mono">GAME PAUSED</p>
@@ -582,6 +634,12 @@ function ensureResponsiveViewportMeta(): void {
     h1 { margin: 0; font-size: 1.65rem; display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
     .vr-tag { font-size: 0.7rem; padding: 0.22rem 0.5rem; border-radius: 6px; background: rgba(255, 46, 151, 0.14); color: var(--neon-pink); border: 1px solid rgba(255, 46, 151, 0.35); }
     .header-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+    .online-bar { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; padding: 0.55rem 0.85rem; margin-bottom: 0.65rem; font-size: 0.78rem; }
+    .online-title { color: var(--neon-pink); font-weight: 700; letter-spacing: 0.06em; }
+    .online-pill { padding: 0.16rem 0.5rem; border-radius: 999px; background: rgba(0, 245, 212, 0.12); border: 1px solid rgba(0, 245, 212, 0.35); }
+    .online-input { background: #0a0c14; border: 1px solid var(--border-subtle); border-radius: 6px; padding: 0.32rem 0.55rem; color: var(--text-primary); font-size: 0.78rem; width: 150px; }
+    .online-err { color: var(--neon-pink); }
+    .btn-sm { padding: 0.32rem 0.65rem; font-size: 0.76rem; }
     .scoreboard { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0.7rem 1.15rem; margin-bottom: 0.75rem; gap: 0.75rem; }
     .score-side.right { text-align: right; }
     .rally-box { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 0.16rem; }
@@ -656,10 +714,15 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
   @ViewChildren('vrTrail') vrTrails?: QueryList<ElementRef<AFrameEntity>>;
 
   private readonly gateway = inject(GraphqlGateway);
+  readonly mp = inject(MultiplayerRoomService);
   private readonly sound = inject(SoundService);
   private readonly route = inject(ActivatedRoute);
   private readonly engine2d = new PongEngine('ai');
   private readonly engine3d = new Pong3dEngine('ai');
+  private prevMpStatus = 'idle';
+  private prevGuestRally = 0;
+  private prevGuestP1 = 0;
+  private prevGuestP2 = 0;
   private rafId: number | null = null;
   private xrRafId: number | null = null;
   private xrRafSession: XrSessionLike | null = null;
@@ -725,11 +788,73 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
   readonly submitting = signal(false);
   readonly submitted = signal(false);
   readonly leaderboard = signal<ScoreEntry[]>([]);
+  roomCodeInput = '';
+
+  constructor() {
+    effect(() => {
+      const nextStatus = this.mp.status();
+      if (nextStatus === 'connected' && this.prevMpStatus !== 'connected') {
+        this.restart();
+      }
+      this.prevMpStatus = nextStatus;
+    });
+
+    effect(() => {
+      const opp = this.mp.opponentState();
+      const role = this.mp.role();
+      if (!opp || !role) return;
+
+      if (role === 'host') {
+        const gx = opp['guestX'];
+        const gy = opp['guestY'];
+        const gy2d = opp['guestY2d'];
+        if (typeof gx === 'number' && typeof gy === 'number') {
+          this.engine3d.setOpponentPaddle(-gx, gy);
+        }
+        if (typeof gy2d === 'number') {
+          this.engine2d.setP2Y(gy2d);
+        }
+        return;
+      }
+
+      if (role === 'guest') {
+        const snap3d = opp['snap3d'] as Pong3dSnapshot | undefined;
+        const snap2d = opp['snap2d'] as Record<string, unknown> | undefined;
+        if (snap3d) {
+          this.engine3d.applyMirroredHostSnapshot(snap3d);
+          const st3 = this.engine3d.getState();
+          if (st3.rally > this.prevGuestRally) {
+            this.sound.playPaddleHit(st3.rally, 0, st3.ballVz < 0);
+          }
+          if (st3.p1Score > this.prevGuestP1) this.sound.playScore(true);
+          else if (st3.p2Score > this.prevGuestP2) this.sound.playScore(false);
+          this.prevGuestRally = st3.rally;
+          this.prevGuestP1 = st3.p1Score;
+          this.prevGuestP2 = st3.p2Score;
+        }
+        if (snap2d && typeof snap2d['ballX'] === 'number') {
+          this.engine2d.applyRemoteSnapshot(
+            snap2d as unknown as Parameters<PongEngine['applyRemoteSnapshot']>[0],
+            true
+          );
+          if (this.viewMode() === '2d') {
+            this.handle2dAudio();
+          }
+        }
+        this.syncSignals();
+      }
+    });
+  }
 
   async ngAfterViewInit(): Promise<void> {
     const qpMode = this.route.snapshot.queryParamMap.get('mode');
-    if (qpMode === '2p') {
+    const qpRoom = this.route.snapshot.queryParamMap.get('room');
+    const qpRole = this.route.snapshot.queryParamMap.get('role');
+    if (qpMode === '2p' || qpRoom) {
       this.setMode('2p');
+    }
+    if (qpRoom && (qpRole === 'host' || qpRole === 'guest')) {
+      await this.mp.attachRoom(qpRoom, 'cyber-pong', qpRole);
     }
 
     this.updateCameraFrustum();
@@ -753,6 +878,7 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
     this.sound.setSceneActive(false);
     ensureResponsiveViewportMeta();
     this.cancelScheduledFrames();
+    this.mp.leave();
   }
 
   onEnterVr(): void {
@@ -895,12 +1021,21 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
     const relY = ((event.clientY - rect.top) / rect.height) * PONG_HEIGHT;
     const st = this.engine2d.getState();
     if (!st.paused && !st.winner) {
-      st.p1Y = Math.max(0, Math.min(PONG_HEIGHT - PADDLE_HEIGHT, relY - PADDLE_HEIGHT / 2));
+      const nextY = Math.max(0, Math.min(PONG_HEIGHT - PADDLE_HEIGHT, relY - PADDLE_HEIGHT / 2));
+      if (this.mp.role() === 'guest') {
+        st.p2Y = nextY;
+      } else {
+        st.p1Y = nextY;
+      }
     }
   }
 
   @HostListener('window:keydown', ['$event'])
   onKeyDown(event: KeyboardEvent): void {
+    const target = event.target as HTMLElement | null;
+    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) {
+      return;
+    }
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'Enter'].includes(event.key)) {
       if (event.cancelable) {
         event.preventDefault();
@@ -911,20 +1046,21 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
     if (event.key === 'a' || event.key === 'A') this.input3d.p1Left = true;
     if (event.key === 'd' || event.key === 'D') this.input3d.p1Right = true;
 
+    const localArrows = this.mode() === 'ai' || Boolean(this.mp.role());
     if (event.key === 'ArrowUp') {
-      if (this.mode() === 'ai') this.input3d.p1Up = true;
+      if (localArrows) this.input3d.p1Up = true;
       else this.input3d.p2Up = true;
     }
     if (event.key === 'ArrowDown') {
-      if (this.mode() === 'ai') this.input3d.p1Down = true;
+      if (localArrows) this.input3d.p1Down = true;
       else this.input3d.p2Down = true;
     }
     if (event.key === 'ArrowLeft') {
-      if (this.mode() === 'ai') this.input3d.p1Left = true;
+      if (localArrows) this.input3d.p1Left = true;
       else this.input3d.p2Left = true;
     }
     if (event.key === 'ArrowRight') {
-      if (this.mode() === 'ai') this.input3d.p1Right = true;
+      if (localArrows) this.input3d.p1Right = true;
       else this.input3d.p2Right = true;
     }
     if (event.key === ' ' && !event.repeat) {
@@ -983,6 +1119,26 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
     this.sound.setSceneActive(!this.paused() && !this.winner());
   }
 
+  async hostOnlineRoom(event?: Event): Promise<void> {
+    (event?.currentTarget as HTMLElement | null)?.blur();
+    this.setMode('2p');
+    await this.mp.hostMatch('cyber-pong');
+  }
+
+  async joinOnlineRoom(event?: Event): Promise<void> {
+    (event?.currentTarget as HTMLElement | null)?.blur();
+    this.setMode('2p');
+    const joined = await this.mp.joinMatch(this.roomCodeInput, 'cyber-pong');
+    if (joined) {
+      this.roomCodeInput = '';
+    }
+  }
+
+  leaveOnlineRoom(event?: Event): void {
+    (event?.currentTarget as HTMLElement | null)?.blur();
+    this.mp.leave();
+  }
+
   restart(event?: Event): void {
     (event?.currentTarget as HTMLElement | null)?.blur();
     this.clearAllKeys();
@@ -990,6 +1146,9 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
     this.engine2d.reset();
     this.trail2d = [];
     this.reset2dAudioTrackers();
+    this.prevGuestRally = 0;
+    this.prevGuestP1 = 0;
+    this.prevGuestP2 = 0;
     this.submitted.set(false);
     this.syncSignals();
     this.sound.setSceneActive(true);
@@ -1047,6 +1206,42 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
     this.lastFrame = clockNow;
 
     try {
+      if (this.mp.status() === 'waiting') {
+        if (this.viewMode() === 'vr') this.syncVrEntities(clockNow);
+        else this.draw2d();
+        return;
+      }
+
+      const role = this.mp.role();
+      const onlineConnected = this.mp.status() === 'connected';
+
+      if (role === 'guest' && onlineConnected) {
+        if (this.viewMode() === 'vr') {
+          this.pollVrLaserControllersSafely();
+          this.engine3d.stepLocalPaddle(dt, this.input3d);
+          this.syncSignals();
+          this.syncVrEntities(clockNow);
+        } else {
+          const st2 = this.engine2d.getState();
+          const up = Boolean(this.input3d.p1Up || this.input3d.p2Up);
+          const down = Boolean(this.input3d.p1Down || this.input3d.p2Down);
+          const dy = (down ? 1 : 0) - (up ? 1 : 0);
+          if (dy !== 0) {
+            this.engine2d.setP2Y(st2.p2Y + dy * 380 * dt);
+          }
+          this.syncSignals();
+          this.draw2d();
+        }
+        const st3 = this.engine3d.getState();
+        const st2 = this.engine2d.getState();
+        this.mp.sendState({
+          guestX: Number(st3.p1X.toFixed(3)),
+          guestY: Number(st3.p1Y.toFixed(3)),
+          guestY2d: Math.round(st2.p2Y),
+        });
+        return;
+      }
+
       if (this.viewMode() === 'vr') {
         this.pollVrLaserControllersSafely();
         const events = this.engine3d.step(dt, this.input3d);
@@ -1063,6 +1258,14 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
         this.handle2dAudio();
         this.syncSignals();
         this.draw2d();
+      }
+
+      if (role === 'host' && onlineConnected) {
+        const snap3d = this.engine3d.getSnapshot();
+        const snap2d = this.engine2d.getState();
+        const activeScore = this.viewMode() === 'vr' ? snap3d.p1Score : snap2d.p1Score;
+        const finished = Boolean(snap3d.winner || snap2d.winner);
+        this.mp.sendState({ snap3d, snap2d }, activeScore, finished);
       }
     } catch {
       // Never allow transient A-Frame WebXR DOM readiness states to abort the game loop

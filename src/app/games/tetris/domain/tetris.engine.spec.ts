@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { BOARD_COLS, BOARD_ROWS, TetrisEngine, rotateMatrixCW } from './tetris.engine';
+import {
+  BOARD_COLS,
+  BOARD_ROWS,
+  GARBAGE_COLOR,
+  PIECE_COLORS,
+  TetrisEngine,
+  calculateGarbageToSend,
+  deserializeBoard,
+  rotateMatrixCW,
+  serializeBoard,
+} from './tetris.engine';
 
 describe('TetrisEngine', () => {
   it('initializes an empty 10x20 board with an active piece', () => {
@@ -73,5 +83,25 @@ describe('TetrisEngine', () => {
     engine.togglePause();
     expect(engine.softDrop()).toBe(false);
     expect(engine.getState().score).toBe(1);
+  });
+
+  it('calculates garbage attacks and serializes/deserializes board state', () => {
+    expect(calculateGarbageToSend(1)).toBe(0);
+    expect(calculateGarbageToSend(2)).toBe(1);
+    expect(calculateGarbageToSend(3)).toBe(2);
+    expect(calculateGarbageToSend(4)).toBe(4);
+
+    const engine = new TetrisEngine('I', 'O');
+    engine.getState().board[BOARD_ROWS - 1][0] = PIECE_COLORS.I;
+    expect(engine.addGarbageLines(2, 4)).toBe(true);
+
+    const board = engine.getState().board;
+    expect(board[BOARD_ROWS - 3][0]).toBe(PIECE_COLORS.I);
+    expect(board[BOARD_ROWS - 1][4]).toBeNull();
+    expect(board[BOARD_ROWS - 1][0]).toBe(GARBAGE_COLOR);
+
+    const encoded = serializeBoard(board);
+    expect(encoded).toHaveLength(BOARD_ROWS * BOARD_COLS);
+    expect(deserializeBoard(encoded)).toEqual(board);
   });
 });

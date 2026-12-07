@@ -39,7 +39,7 @@ import type { MatchRoom, ScoreEntry } from '../../core/domain/models';
           @if (gateway.currentUser(); as user) {
             <div class="signed-in">
               <strong>{{ user.username }}</strong>
-              <span class="muted">{{ user.email }}</span>
+              <span class="muted">Signed in</span>
               <button type="button" class="btn btn-ghost" (click)="gateway.logout()">Sign Out</button>
             </div>
           } @else {
@@ -48,18 +48,25 @@ import type { MatchRoom, ScoreEntry } from '../../core/domain/models';
                 type="text"
                 [ngModel]="gateway.playerName()"
                 (ngModelChange)="gateway.playerName.set($event)"
-                placeholder="Your handle"
+                placeholder="Guest handle"
                 class="input"
               />
               <button type="button" class="btn btn-ghost" (click)="showLogin.set(!showLogin())">
-                {{ showLogin() ? 'Hide Login' : 'Demo Login' }}
+                {{ showLogin() ? 'Hide Auth' : 'Login / Register' }}
               </button>
             </div>
             @if (showLogin()) {
               <div class="login-box">
-                <input type="email" [(ngModel)]="email" placeholder="demo&#64;vrmg.dev" class="input" />
-                <input type="password" [(ngModel)]="password" placeholder="demo1234" class="input" />
-                <button type="button" class="btn btn-primary" (click)="doLogin()">Sign In (demo&#64;vrmg.dev / demo1234)</button>
+                <input type="text" [(ngModel)]="username" placeholder="Username" class="input" />
+                <input type="password" [(ngModel)]="password" placeholder="Password" class="input" />
+                <div class="auth-actions">
+                  <button type="button" class="btn btn-primary" [disabled]="authBusy()" (click)="doLogin()">
+                    Sign In
+                  </button>
+                  <button type="button" class="btn btn-pink" [disabled]="authBusy()" (click)="doRegister()">
+                    Create User
+                  </button>
+                </div>
                 @if (loginError()) {
                   <p class="err">{{ loginError() }}</p>
                 }
@@ -183,8 +190,21 @@ import type { MatchRoom, ScoreEntry } from '../../core/domain/models';
                 <option value="neon-tetris">Neon Tetris</option>
               </select>
               <button type="button" class="btn btn-primary" (click)="createRoom()">+ Host Room</button>
+              <button type="button" class="btn btn-ghost btn-sm" (click)="gateway.syncOverview()">Refresh</button>
             </div>
           </div>
+          <div class="join-code-row">
+            <input
+              type="text"
+              [(ngModel)]="joinCode"
+              placeholder="Room code (e.g. ROOM-AB12)"
+              class="input mono"
+            />
+            <button type="button" class="btn btn-pink btn-sm" (click)="joinByCode()">Join Code</button>
+          </div>
+          @if (roomError()) {
+            <p class="err" style="margin-bottom: 0.6rem">{{ roomError() }}</p>
+          }
           @if (gateway.rooms().length === 0) {
             <p class="muted">No active rooms yet. Choose a game above and click + Host Room!</p>
           } @else {
@@ -207,6 +227,14 @@ import type { MatchRoom, ScoreEntry } from '../../core/domain/models';
                       <button type="button" class="btn btn-pink btn-sm" (click)="joinAndLaunch(room)">
                         Join & Play →
                       </button>
+                    } @else if (isOwnRoom(room)) {
+                      <a
+                        class="btn btn-primary btn-sm"
+                        [routerLink]="room.gameId === 'neon-tetris' ? '/play/tetris' : '/play/pong'"
+                        [queryParams]="room.gameId === 'cyber-pong' ? { room: room.id, role: 'host', mode: '2p' } : { room: room.id, role: 'host' }"
+                      >
+                        Enter Room →
+                      </a>
                     } @else {
                       <a
                         class="btn btn-primary btn-sm"
@@ -248,6 +276,9 @@ import type { MatchRoom, ScoreEntry } from '../../core/domain/models';
     .label { font-size: 0.72rem; color: var(--text-muted); letter-spacing: 0.1em; }
     .guest-row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
     .login-box { display: flex; flex-direction: column; gap: 0.5rem; padding-top: 0.5rem; border-top: 1px solid var(--border-subtle); }
+    .auth-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    .auth-actions .btn { flex: 1; }
+    .join-code-row { display: flex; gap: 0.5rem; margin-bottom: 0.85rem; }
     .signed-in { display: flex; flex-direction: column; gap: 0.4rem; }
     .input { flex: 1; min-width: 140px; background: #0a0c14; border: 1px solid var(--border-subtle); border-radius: 8px; padding: 0.55rem 0.75rem; color: var(--text-primary); font-size: 0.9rem; }
     .err { color: var(--neon-pink); font-size: 0.82rem; margin: 0; }
@@ -304,12 +335,15 @@ export class HubComponent implements OnInit {
   readonly roomGame = signal<'cyber-pong' | 'neon-tetris'>('cyber-pong');
   readonly leaderboard = signal<ScoreEntry[]>([]);
   readonly boardLoading = signal(false);
-  readonly showLogin = signal(false);
+  readonly showLogin = signal(true);
+  readonly authBusy = signal(false);
   readonly loginError = signal<string | null>(null);
+  readonly roomError = signal<string | null>(null);
   readonly activeHandle = computed(() => this.gateway.playerName().trim() || 'GuestPlayer');
 
-  email = 'demo@vrmg.dev';
-  password = 'demo1234';
+  username = '';
+  password = '';
+  joinCode = '';
 
   async ngOnInit(): Promise<void> {
     await Promise.all([this.gateway.syncOverview(), this.loadBoard('neon-tetris')]);
@@ -337,23 +371,65 @@ export class HubComponent implements OnInit {
   }
 
   async doLogin(): Promise<void> {
-    const err = await this.gateway.login(this.email, this.password);
-    this.loginError.set(err);
-    if (!err) {
-      this.showLogin.set(false);
+    this.authBusy.set(true);
+    try {
+      const err = await this.gateway.login(this.username, this.password);
+      this.loginError.set(err);
+    } finally {
+      this.authBusy.set(false);
+    }
+  }
+
+  async doRegister(): Promise<void> {
+    this.authBusy.set(true);
+    try {
+      const err = await this.gateway.register(this.username, this.password);
+      this.loginError.set(err);
+    } finally {
+      this.authBusy.set(false);
     }
   }
 
   async createRoom(): Promise<void> {
-    await this.gateway.createRoom(this.roomGame());
+    this.roomError.set(null);
+    const room = await this.gateway.createRoom(this.roomGame());
+    if (room.gameId === 'neon-tetris') {
+      await this.router.navigate(['/play/tetris'], { queryParams: { room: room.id, role: 'host' } });
+    } else {
+      await this.router.navigate(['/play/pong'], { queryParams: { room: room.id, role: 'host', mode: '2p' } });
+    }
+  }
+
+  async joinByCode(): Promise<void> {
+    const code = this.joinCode.trim().toUpperCase();
+    if (!code) {
+      this.roomError.set('Enter a room code.');
+      return;
+    }
+    this.roomError.set(null);
+    const joined = await this.gateway.joinRoom(code);
+    if (!joined) {
+      this.roomError.set(`Room ${code} not found or full.`);
+      return;
+    }
+    if (joined.gameId === 'neon-tetris') {
+      await this.router.navigate(['/play/tetris'], { queryParams: { room: joined.id, role: 'guest' } });
+    } else {
+      await this.router.navigate(['/play/pong'], { queryParams: { room: joined.id, role: 'guest', mode: '2p' } });
+    }
   }
 
   async joinAndLaunch(room: MatchRoom): Promise<void> {
-    await this.gateway.joinRoom(room.id);
-    if (room.gameId === 'neon-tetris') {
-      await this.router.navigate(['/play/tetris']);
+    this.roomError.set(null);
+    const joined = await this.gateway.joinRoom(room.id);
+    if (!joined) {
+      this.roomError.set(`Could not join ${room.id}.`);
+      return;
+    }
+    if (joined.gameId === 'neon-tetris') {
+      await this.router.navigate(['/play/tetris'], { queryParams: { room: joined.id, role: 'guest' } });
     } else {
-      await this.router.navigate(['/play/pong'], { queryParams: { mode: '2p' } });
+      await this.router.navigate(['/play/pong'], { queryParams: { room: joined.id, role: 'guest', mode: '2p' } });
     }
   }
 }

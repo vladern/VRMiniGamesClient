@@ -1,0 +1,428 @@
+import { Injectable, computed, inject, signal } from '@angular/core';
+import type { MatchRoom } from '../domain/models';
+import { GraphqlGateway } from './graphql.gateway';
+
+export type MultiplayerGameId = 'neon-tetris' | 'cyber-pong';
+export type MultiplayerRole = 'host' | 'guest';
+export type MultiplayerStatus = 'idle' | 'waiting' | 'connected' | 'finished';
+export type MultiplayerTransport = 'idle' | 'local-tab' | 'webrtc' | 'graphql';
+
+interface ChannelPacket {
+  kind: 'join' | 'state' | 'leave';
+  senderRole: MultiplayerRole;
+  name?: string;
+  payload?: Record<string, unknown>;
+  score?: number;
+  finished?: boolean;
+}
+
+const ICE_CONFIG: RTCConfiguration = {
+  iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
+};
+
+@Injectable({ providedIn: 'root' })
+export class MultiplayerRoomService {
+  private readonly gateway = inject(GraphqlGateway);
+
+  readonly roomId = signal<string | null>(null);
+  readonly gameId = signal<MultiplayerGameId | null>(null);
+  readonly role = signal<MultiplayerRole | null>(null);
+  readonly status = signal<MultiplayerStatus>('idle');
+  readonly transport = signal<MultiplayerTransport>('idle');
+  readonly hostName = signal<string>('');
+  readonly guestName = signal<string | null>(null);
+  readonly opponentState = signal<Record<string, unknown> | null>(null);
+  readonly error = signal<string | null>(null);
+
+  readonly opponentName = computed(() => {
+    if (this.role() === 'host') {
+      return this.guestName() || 'Waiting...';
+    }
+    return this.hostName() || 'Host';
+  });
+
+  private channel: BroadcastChannel | null = null;
+  private peerConnection: RTCPeerConnection | null = null;
+  private dataChannel: RTCDataChannel | null = null;
+  private pollTimer: ReturnType<typeof setInterval> | null = null;
+  private lastGraphqlSyncAt = 0;
+  private lastAppliedOpponentStateJson = '';
+  private appliedRemoteSignal = '';
+  private rtcStarted = false;
+
+  async hostMatch(gameId: MultiplayerGameId): Promise<MatchRoom> {
+    this.leave();
+    this.error.set(null);
+    const room = await this.gateway.createRoom(gameId);
+    this.startSession(room.id, gameId, 'host', room.hostName, room.guestName);
+    return room;
+  }
+
+  async joinMatch(roomId: string, gameId: MultiplayerGameId): Promise<MatchRoom | null> {
+    const cleanId = roomId.trim().toUpperCase();
+    if (!cleanId) {
+      this.error.set('Enter a room code.');
+      return null;
+    }
+    this.leave();
+    this.error.set(null);
+    const room = await this.gateway.joinRoom(cleanId);
+    if (!room) {
+      this.error.set(`Could not join room ${cleanId}.`);
+      return null;
+    }
+    this.startSession(room.id, gameId, 'guest', room.hostName, room.guestName);
+    return room;
+  }
+
+  async attachRoom(roomId: string, gameId: MultiplayerGameId, role: MultiplayerRole): Promise<void> {
+    const cleanId = roomId.trim().toUpperCase();
+    if (!cleanId) return;
+    if (this.roomId() === cleanId && this.role() === role && this.status() !== 'idle') {
+      return;
+    }
+    this.leave();
+    this.error.set(null);
+    const fetched = await this.gateway.getRoom(cleanId);
+    const fallbackName = this.gateway.playerName().trim() || 'GuestPlayer';
+    const hostName = fetched?.hostName ?? (role === 'host' ? fallbackName : 'Host');
+    const guestName = fetched?.guestName ?? (role === 'guest' ? fallbackName : null);
+    this.startSession(cleanId, gameId, role, hostName, guestName);
+    if (fetched) {
+      this.ingestRoomSnapshot(fetched);
+    }
+  }
+
+  sendState(state: Record<string, unknown>, score?: number, finished = false): void {
+    const activeRoom = this.roomId();
+    const activeRole = this.role();
+    if (!activeRoom || !activeRole) return;
+
+    if (finished) {
+      this.status.set('finished');
+    }
+
+    const packet: ChannelPacket = {
+      kind: 'state',
+      senderRole: activeRole,
+      payload: state,
+      score,
+      finished,
+    };
+    const serializedPacket = JSON.stringify(packet);
+
+    if (this.dataChannel && this.dataChannel.readyState === 'open') {
+      try {
+        this.dataChannel.send(serializedPacket);
+      } catch {
+        // fallback below
+      }
+    }
+
+    if (this.channel) {
+      try {
+        this.channel.postMessage(packet);
+      } catch {
+        // ignore channel closed
+      }
+    }
+
+    const now = Date.now();
+    const hasFastChannel = this.transport() === 'webrtc' || this.transport() === 'local-tab';
+    const minInterval = hasFastChannel
+      ? 2000
+      : this.gameId() === 'cyber-pong'
+        ? 140
+        : 250;
+
+    if (!activeRoom.startsWith('LOCAL-') && (finished || now - this.lastGraphqlSyncAt >= minInterval)) {
+      this.lastGraphqlSyncAt = now;
+      const roomStatus = finished ? 'FINISHED' : undefined;
+      void this.gateway.syncRoomState(activeRoom, activeRole, JSON.stringify(state), score, roomStatus);
+    }
+  }
+
+  leave(): void {
+    const activeRoom = this.roomId();
+    const activeRole = this.role();
+    if (this.channel && activeRoom && activeRole) {
+      try {
+        const bye: ChannelPacket = { kind: 'leave', senderRole: activeRole };
+        this.channel.postMessage(bye);
+      } catch {
+        // ignore
+      }
+    }
+    this.teardownTransports();
+    this.roomId.set(null);
+    this.gameId.set(null);
+    this.role.set(null);
+    this.status.set('idle');
+    this.transport.set('idle');
+    this.hostName.set('');
+    this.guestName.set(null);
+    this.opponentState.set(null);
+    this.lastAppliedOpponentStateJson = '';
+    this.appliedRemoteSignal = '';
+    this.rtcStarted = false;
+  }
+
+  private startSession(
+    roomId: string,
+    gameId: MultiplayerGameId,
+    role: MultiplayerRole,
+    hostName: string,
+    guestName: string | null
+  ): void {
+    this.roomId.set(roomId);
+    this.gameId.set(gameId);
+    this.role.set(role);
+    this.hostName.set(hostName);
+    this.guestName.set(guestName);
+    this.status.set(role === 'guest' || Boolean(guestName) ? 'connected' : 'waiting');
+    this.transport.set(roomId.startsWith('LOCAL-') ? 'local-tab' : 'graphql');
+
+    this.openBroadcastChannel(roomId, role);
+
+    if (!roomId.startsWith('LOCAL-')) {
+      this.startPolling(roomId, gameId);
+      if (role === 'host') {
+        void this.initiateWebRtcOffer(roomId);
+      }
+    }
+  }
+
+  private openBroadcastChannel(roomId: string, role: MultiplayerRole): void {
+    if (typeof BroadcastChannel === 'undefined') return;
+    try {
+      const ch = new BroadcastChannel(`vrmg-room-${roomId}`);
+      this.channel = ch;
+      ch.onmessage = (ev: MessageEvent<ChannelPacket>) => {
+        const msg = ev.data;
+        if (!msg || msg.senderRole === role) return;
+        this.handlePeerPacket(msg);
+      };
+      const hello: ChannelPacket = {
+        kind: 'join',
+        senderRole: role,
+        name: this.gateway.playerName().trim() || (role === 'host' ? 'Host' : 'Guest'),
+      };
+      ch.postMessage(hello);
+    } catch {
+      this.channel = null;
+    }
+  }
+
+  private handlePeerPacket(msg: ChannelPacket): void {
+    if (this.transport() !== 'webrtc') {
+      this.transport.set('local-tab');
+    }
+    if (msg.kind === 'join') {
+      if (msg.senderRole === 'guest' && msg.name) {
+        this.guestName.set(msg.name);
+      } else if (msg.senderRole === 'host' && msg.name) {
+        this.hostName.set(msg.name);
+      }
+      if (this.status() === 'waiting') {
+        this.status.set('connected');
+      }
+      return;
+    }
+    if (msg.kind === 'state' && msg.payload) {
+      if (this.status() === 'waiting') {
+        this.status.set('connected');
+      }
+      this.opponentState.set(msg.payload);
+      if (msg.finished) {
+        this.status.set('finished');
+      }
+      return;
+    }
+    if (msg.kind === 'leave') {
+      if (this.role() === 'host') {
+        this.guestName.set(null);
+      }
+      this.status.set('waiting');
+    }
+  }
+
+  private startPolling(roomId: string, gameId: MultiplayerGameId): void {
+    const intervalMs = gameId === 'cyber-pong' ? 140 : 260;
+    let lastSlowPollAt = 0;
+
+    this.pollTimer = setInterval(() => {
+      const now = Date.now();
+      const fastChannelActive = this.transport() === 'webrtc' || this.transport() === 'local-tab';
+      if (fastChannelActive && now - lastSlowPollAt < 2000) {
+        return;
+      }
+      lastSlowPollAt = now;
+      void this.pollOnce(roomId);
+    }, intervalMs);
+
+    void this.pollOnce(roomId);
+  }
+
+  private async pollOnce(roomId: string): Promise<void> {
+    const room = await this.gateway.getRoom(roomId);
+    if (!room || this.roomId() !== roomId) return;
+    this.ingestRoomSnapshot(room);
+  }
+
+  private ingestRoomSnapshot(room: MatchRoom): void {
+    this.hostName.set(room.hostName);
+    if (room.guestName) {
+      this.guestName.set(room.guestName);
+      if (this.status() === 'waiting') {
+        this.status.set('connected');
+      }
+    }
+    if (room.status === 'FINISHED') {
+      this.status.set('finished');
+    }
+
+    const myRole = this.role();
+    if (!myRole) return;
+
+    // Handle WebRTC signaling exchange
+    if (myRole === 'host' && room.guestSignal && room.guestSignal !== this.appliedRemoteSignal) {
+      this.appliedRemoteSignal = room.guestSignal;
+      void this.acceptWebRtcAnswer(room.guestSignal);
+    } else if (myRole === 'guest' && room.hostSignal && !this.rtcStarted && room.hostSignal !== this.appliedRemoteSignal) {
+      this.appliedRemoteSignal = room.hostSignal;
+      void this.acceptWebRtcOfferAndAnswer(room.id, room.hostSignal);
+    }
+
+    // Apply opponent state from GraphQL when fast P2P/BroadcastChannel is not active
+    if (this.transport() === 'graphql') {
+      const rawOpponentState = myRole === 'host' ? room.guestState : room.hostState;
+      if (rawOpponentState && rawOpponentState !== this.lastAppliedOpponentStateJson) {
+        this.lastAppliedOpponentStateJson = rawOpponentState;
+        try {
+          const parsed = JSON.parse(rawOpponentState) as Record<string, unknown>;
+          this.opponentState.set(parsed);
+        } catch {
+          // ignore malformed remote payload
+        }
+      }
+    }
+  }
+
+  private async initiateWebRtcOffer(roomId: string): Promise<void> {
+    if (typeof RTCPeerConnection === 'undefined' || this.rtcStarted) return;
+    this.rtcStarted = true;
+    try {
+      const pc = new RTCPeerConnection(ICE_CONFIG);
+      this.peerConnection = pc;
+      const dc = pc.createDataChannel('vrmg-sync', { ordered: false, maxRetransmits: 0 });
+      this.bindDataChannel(dc);
+
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      await this.waitForIceComplete(pc);
+
+      if (this.roomId() !== roomId || !pc.localDescription) return;
+      await this.gateway.postRoomSignal(roomId, 'host', JSON.stringify(pc.localDescription));
+    } catch {
+      // GraphQL polling fallback stays active
+    }
+  }
+
+  private async acceptWebRtcOfferAndAnswer(roomId: string, hostSignalJson: string): Promise<void> {
+    if (typeof RTCPeerConnection === 'undefined' || this.rtcStarted) return;
+    this.rtcStarted = true;
+    try {
+      const pc = new RTCPeerConnection(ICE_CONFIG);
+      this.peerConnection = pc;
+      pc.ondatachannel = (ev) => {
+        this.bindDataChannel(ev.channel);
+      };
+
+      const remoteDesc = JSON.parse(hostSignalJson) as RTCSessionDescriptionInit;
+      await pc.setRemoteDescription(remoteDesc);
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      await this.waitForIceComplete(pc);
+
+      if (this.roomId() !== roomId || !pc.localDescription) return;
+      await this.gateway.postRoomSignal(roomId, 'guest', JSON.stringify(pc.localDescription));
+    } catch {
+      // GraphQL polling fallback stays active
+    }
+  }
+
+  private async acceptWebRtcAnswer(guestSignalJson: string): Promise<void> {
+    if (!this.peerConnection) return;
+    try {
+      const remoteDesc = JSON.parse(guestSignalJson) as RTCSessionDescriptionInit;
+      if (this.peerConnection.signalingState === 'have-local-offer') {
+        await this.peerConnection.setRemoteDescription(remoteDesc);
+      }
+    } catch {
+      // ignore invalid/duplicate answer
+    }
+  }
+
+  private bindDataChannel(dc: RTCDataChannel): void {
+    this.dataChannel = dc;
+    dc.onopen = () => {
+      this.transport.set('webrtc');
+      if (this.status() === 'waiting') {
+        this.status.set('connected');
+      }
+    };
+    dc.onmessage = (ev: MessageEvent<string>) => {
+      try {
+        const msg = JSON.parse(ev.data) as ChannelPacket;
+        if (msg.senderRole !== this.role()) {
+          this.transport.set('webrtc');
+          this.handlePeerPacket(msg);
+        }
+      } catch {
+        // ignore bad packet
+      }
+    };
+    dc.onclose = () => {
+      if (this.transport() === 'webrtc' && this.roomId()) {
+        this.transport.set('graphql');
+      }
+    };
+  }
+
+  private waitForIceComplete(pc: RTCPeerConnection): Promise<void> {
+    if (pc.iceGatheringState === 'complete') return Promise.resolve();
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        pc.removeEventListener('icegatheringstatechange', onChange);
+        resolve();
+      }, 1200);
+      const onChange = () => {
+        if (pc.iceGatheringState === 'complete') {
+          clearTimeout(timer);
+          pc.removeEventListener('icegatheringstatechange', onChange);
+          resolve();
+        }
+      };
+      pc.addEventListener('icegatheringstatechange', onChange);
+    });
+  }
+
+  private teardownTransports(): void {
+    if (this.pollTimer !== null) {
+      clearInterval(this.pollTimer);
+      this.pollTimer = null;
+    }
+    if (this.channel) {
+      this.channel.close();
+      this.channel = null;
+    }
+    if (this.dataChannel) {
+      this.dataChannel.close();
+      this.dataChannel = null;
+    }
+    if (this.peerConnection) {
+      this.peerConnection.close();
+      this.peerConnection = null;
+    }
+  }
+}

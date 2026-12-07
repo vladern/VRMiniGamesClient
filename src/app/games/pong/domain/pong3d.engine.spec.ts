@@ -102,4 +102,44 @@ describe('Pong3dEngine (Stereoscopic Z-Corridor)', () => {
     expect(st.bestRally).toBe(8);
     expect(st.paused).toBe(true);
   });
+
+  it('mirrors host 3D snapshots into guest first-person coordinates without overwriting guest paddle', () => {
+    const guest = new Pong3dEngine('2p');
+    guest.setPointerTarget(0.8, -0.4);
+    guest.stepLocalPaddle(0.1, {});
+    const savedGuestX = guest.getState().p1X;
+    const savedGuestY = guest.getState().p1Y;
+
+    guest.applyMirroredHostSnapshot({
+      p1X: 0.5,
+      p1Y: 0.3,
+      p2X: 0,
+      p2Y: 0,
+      ballX: 0.4,
+      ballY: 0.2,
+      ballZ: OPPONENT_Z + 1.0,
+      ballVx: 1.0,
+      ballVy: 0.5,
+      ballVz: -4.0,
+      p1Score: 2,
+      p2Score: 5,
+      rally: 6,
+      bestRally: 9,
+      paused: false,
+      winner: 'P2',
+    });
+
+    const st = guest.getState();
+    expect(st.p1X).toBe(savedGuestX);
+    expect(st.p1Y).toBe(savedGuestY);
+    expect(st.p2X).toBe(-0.5);
+    expect(st.p2Y).toBe(0.3);
+    expect(st.ballX).toBe(-0.4);
+    expect(st.ballZ).toBeCloseTo(PLAYER_Z - 1.0, 5);
+    expect(st.ballVz).toBe(4.0);
+    expect(st.approachingPlayer).toBe(true);
+    expect(st.p1Score).toBe(5);
+    expect(st.p2Score).toBe(2);
+    expect(st.winner).toBe('P1');
+  });
 });

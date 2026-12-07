@@ -40,6 +40,25 @@ export interface Pong3dImpactEvent {
   rally: number;
 }
 
+export interface Pong3dSnapshot {
+  p1X: number;
+  p1Y: number;
+  p2X: number;
+  p2Y: number;
+  ballX: number;
+  ballY: number;
+  ballZ: number;
+  ballVx: number;
+  ballVy: number;
+  ballVz: number;
+  p1Score: number;
+  p2Score: number;
+  rally: number;
+  bestRally: number;
+  paused: boolean;
+  winner: 'P1' | 'P2' | null;
+}
+
 export interface Pong3dState {
   mode: PongMode;
   p1X: number;
@@ -105,6 +124,101 @@ export class Pong3dEngine {
     this.state.bestRally = Math.max(this.state.bestRally, meta.bestRally);
     this.state.paused = meta.paused;
     this.state.winner = meta.winner;
+  }
+
+  getSnapshot(): Pong3dSnapshot {
+    const st = this.state;
+    return {
+      p1X: st.p1X,
+      p1Y: st.p1Y,
+      p2X: st.p2X,
+      p2Y: st.p2Y,
+      ballX: st.ballX,
+      ballY: st.ballY,
+      ballZ: st.ballZ,
+      ballVx: st.ballVx,
+      ballVy: st.ballVy,
+      ballVz: st.ballVz,
+      p1Score: st.p1Score,
+      p2Score: st.p2Score,
+      rally: st.rally,
+      bestRally: st.bestRally,
+      paused: st.paused,
+      winner: st.winner,
+    };
+  }
+
+  setOpponentPaddle(x: number, y: number): void {
+    const maxPaddleX = TUNNEL_HALF_W - PADDLE_3D_W / 2;
+    const maxPaddleY = TUNNEL_HALF_H - PADDLE_3D_H / 2;
+    this.state.p2X = Math.max(-maxPaddleX, Math.min(maxPaddleX, x));
+    this.state.p2Y = Math.max(-maxPaddleY, Math.min(maxPaddleY, y));
+  }
+
+  stepLocalPaddle(dtSeconds: number, input: Pong3dInput): void {
+    if (this.state.paused || this.state.winner) return;
+    const dt = Math.min(Math.max(0, dtSeconds), 0.05);
+    const maxPaddleX = TUNNEL_HALF_W - PADDLE_3D_W / 2;
+    const maxPaddleY = TUNNEL_HALF_H - PADDLE_3D_H / 2;
+    const hasKeyP1 = Boolean(input.p1Left || input.p1Right || input.p1Up || input.p1Down);
+    if (hasKeyP1) {
+      this.pointerTarget = null;
+      if (input.p1Left) this.state.p1X -= PADDLE_SPEED_3D * dt;
+      if (input.p1Right) this.state.p1X += PADDLE_SPEED_3D * dt;
+      if (input.p1Up) this.state.p1Y += PADDLE_SPEED_3D * dt;
+      if (input.p1Down) this.state.p1Y -= PADDLE_SPEED_3D * dt;
+    } else if (this.pointerTarget) {
+      const blend = Math.min(1, dt * 18);
+      this.state.p1X += (this.pointerTarget.x - this.state.p1X) * blend;
+      this.state.p1Y += (this.pointerTarget.y - this.state.p1Y) * blend;
+    }
+    this.state.p1X = Math.max(-maxPaddleX, Math.min(maxPaddleX, this.state.p1X));
+    this.state.p1Y = Math.max(-maxPaddleY, Math.min(maxPaddleY, this.state.p1Y));
+  }
+
+  applyMirroredHostSnapshot(hostSnap: Pong3dSnapshot): void {
+    const wallLimitX = TUNNEL_HALF_W - BALL_3D_RADIUS;
+    const wallLimitY = TUNNEL_HALF_H - BALL_3D_RADIUS;
+    const hitHalfW = PADDLE_3D_W / 2 + BALL_3D_RADIUS * 0.85;
+    const hitHalfH = PADDLE_3D_H / 2 + BALL_3D_RADIUS * 0.85;
+
+    this.state.p2X = -hostSnap.p1X;
+    this.state.p2Y = hostSnap.p1Y;
+    this.state.ballX = -hostSnap.ballX;
+    this.state.ballY = hostSnap.ballY;
+    this.state.ballZ = PLAYER_Z + OPPONENT_Z - hostSnap.ballZ;
+    this.state.ballVx = -hostSnap.ballVx;
+    this.state.ballVy = hostSnap.ballVy;
+    this.state.ballVz = -hostSnap.ballVz;
+    this.state.p1Score = hostSnap.p2Score;
+    this.state.p2Score = hostSnap.p1Score;
+    this.state.rally = hostSnap.rally;
+    this.state.bestRally = Math.max(this.state.bestRally, hostSnap.bestRally);
+    this.state.paused = hostSnap.paused;
+    this.state.winner = hostSnap.winner === 'P1' ? 'P2' : hostSnap.winner === 'P2' ? 'P1' : null;
+
+    this.state.approachingPlayer = this.state.ballVz > 0;
+    if (this.state.ballVz > 0.01) {
+      const timeToPlane = Math.max(0, (PLAYER_Z - BALL_3D_RADIUS - this.state.ballZ) / this.state.ballVz);
+      this.state.predictedX = reflectAxis(this.state.ballX, this.state.ballVx, timeToPlane, wallLimitX);
+      this.state.predictedY = reflectAxis(this.state.ballY, this.state.ballVy, timeToPlane, wallLimitY);
+      this.state.lockedOnTarget =
+        Math.abs(this.state.predictedX - this.state.p1X) <= hitHalfW * 0.9 &&
+        Math.abs(this.state.predictedY - this.state.p1Y) <= hitHalfH * 0.9;
+    } else {
+      this.state.predictedX = this.state.ballX;
+      this.state.predictedY = this.state.ballY;
+      this.state.lockedOnTarget = false;
+    }
+
+    this.state.trail.unshift({
+      x: this.state.ballX,
+      y: this.state.ballY,
+      z: this.state.ballZ,
+    });
+    if (this.state.trail.length > TRAIL_LEN) {
+      this.state.trail.length = TRAIL_LEN;
+    }
   }
 
   togglePause(): void {
