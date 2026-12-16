@@ -71,4 +71,26 @@ describe('PongEngine', () => {
     expect(engine.getState().ballX).toBe(300);
     expect(engine.getState().p2Score).toBe(4);
   });
+
+  it('respects AI difficulty reaction zones and applies serveDelay after a point', () => {
+    const chill = new PongEngine('ai');
+    chill.setDifficulty('chill');
+    const st = chill.getState();
+    st.ballX = PONG_WIDTH * 0.25;
+    st.ballY = 30;
+    st.ballVX = 280;
+    st.ballVY = 0;
+    chill.step(0.05, IDLE);
+    // Before reactX (0.48 * 720), chill AI holds near center instead of locking onto extreme edge
+    expect(st.p2Y).toBeCloseTo((PONG_HEIGHT - 84) / 2, 1);
+
+    // Scoring triggers a serveDelay pause before ball launches
+    st.ballX = PONG_WIDTH + 2;
+    chill.step(0.02, IDLE);
+    expect(st.p1Score).toBe(1);
+    expect(st.serveDelay).toBeGreaterThan(0);
+    const frozenX = st.ballX;
+    chill.step(0.05, IDLE);
+    expect(st.ballX).toBe(frozenX);
+  });
 });

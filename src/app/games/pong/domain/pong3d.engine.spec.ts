@@ -142,4 +142,61 @@ describe('Pong3dEngine (Stereoscopic Z-Corridor)', () => {
     expect(st.p2Score).toBe(2);
     expect(st.winner).toBe('P1');
   });
+
+  it('makes 3D AI beatable on wide corner shots under chill/arcade difficulties', () => {
+    for (const diff of ['chill', 'arcade'] as const) {
+      const engine = new Pong3dEngine('ai');
+      engine.setDifficulty(diff);
+      const st = engine.getState();
+      // Place AI centered on the court, ball heading from P1's center toward the far bottom-left corner
+      st.p2X = 0;
+      st.p2Y = 0;
+      st.ballX = 0;
+      st.ballY = 0;
+      st.ballZ = PLAYER_Z - 0.5;
+      st.ballVx = -1.65;
+      st.ballVy = -0.95;
+      st.ballVz = -7.2;
+
+      for (let i = 0; i < 60; i++) {
+        engine.step(0.025, {});
+        if (st.p1Score > 0) break;
+      }
+      expect(st.p1Score).toBe(1);
+    }
+  });
+
+  it('imparts curveball spin from paddle swipe and pauses briefly on post-point serveDelay', () => {
+    const engine = new Pong3dEngine('2p');
+    const st = engine.getState();
+    st.ballX = 0.2;
+    st.ballY = 0;
+    st.ballZ = PLAYER_Z - 0.16;
+    st.ballVx = 0;
+    st.ballVy = 0;
+    st.ballVz = 6.0;
+
+    // Step 1-2 with strong rightward key movement to build paddle velocity before contact
+    st.ballZ = PLAYER_Z - 0.36;
+    engine.step(0.025, { p1Right: true });
+    engine.step(0.025, { p1Right: true });
+    expect(st.shotTag).toBe('curve');
+    expect(st.spinX).toBeGreaterThan(0);
+
+    const vxAtImpact = st.ballVx;
+    engine.step(0.05, {});
+    expect(st.ballVx).toBeGreaterThan(vxAtImpact);
+
+    // Trigger P1 point and verify serveDelay freezes ball briefly before launching
+    st.p2X = -1.5;
+    st.ballX = 1.4;
+    st.ballZ = OPPONENT_Z + 0.05;
+    st.ballVz = -8.0;
+    engine.step(0.05, {});
+    expect(st.p1Score).toBe(1);
+    expect(st.serveDelay).toBeGreaterThan(0);
+    const frozenZ = st.ballZ;
+    engine.step(0.04, {});
+    expect(st.ballZ).toBe(frozenZ);
+  });
 });

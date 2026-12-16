@@ -32,6 +32,7 @@ import {
   PONG_HEIGHT,
   PONG_WIDTH,
   PongEngine,
+  type PongAiDifficulty,
   type PongMode,
   WIN_SCORE,
 } from '../domain/pong.engine';
@@ -152,6 +153,13 @@ function ensureResponsiveViewportMeta(): void {
           >
             2P Local
           </button>
+          @if (mode() === 'ai' && !mp.role()) {
+            <span class="diff-group mono" role="group" aria-label="AI Difficulty">
+              <button type="button" class="btn btn-sm" [class.btn-primary]="aiDifficulty() === 'chill'" [class.btn-ghost]="aiDifficulty() !== 'chill'" (click)="setDifficulty('chill', $event)">Chill</button>
+              <button type="button" class="btn btn-sm" [class.btn-primary]="aiDifficulty() === 'arcade'" [class.btn-ghost]="aiDifficulty() !== 'arcade'" (click)="setDifficulty('arcade', $event)">Arcade</button>
+              <button type="button" class="btn btn-sm" [class.btn-primary]="aiDifficulty() === 'pro'" [class.btn-ghost]="aiDifficulty() !== 'pro'" (click)="setDifficulty('pro', $event)">Pro</button>
+            </span>
+          }
           <button type="button" class="btn btn-ghost" (click)="togglePause($event)">
             {{ paused() ? 'Resume' : 'Pause' }}
           </button>
@@ -209,6 +217,12 @@ function ensureResponsiveViewportMeta(): void {
               MATCH COMPLETE
             } @else if (paused()) {
               PAUSED
+            } @else if (serving()) {
+              GET READY...
+            } @else if (shotTag() === 'curve') {
+              CURVE SHOT ⚡
+            } @else if (shotTag() === 'smash') {
+              POWER SMASH 🔥
             } @else if (viewMode() === 'vr') {
               @if (approaching()) {
                 {{ lockedOn() ? 'SHIELD LOCKED ON ✓' : 'INCOMING BALL →' }}
@@ -378,7 +392,7 @@ function ensureResponsiveViewportMeta(): void {
                   <a-octahedron
                     radius="0.28"
                     position="0 0.34 0"
-                    [attr.material]="'color: #ff2e97; emissive: #ff2e97; emissiveIntensity: ' + (mp.opponentReaction() ? '1.35' : '0.78') + '; opacity: 0.86; transparent: true'"
+                    [attr.material]="'color: #ff2e97; emissive: #ff2e97; emissiveIntensity: ' + ((mp.opponentReaction() || aiQuip()) ? '1.35' : '0.78') + '; opacity: 0.86; transparent: true'"
                   ></a-octahedron>
                   <a-box width="0.38" height="0.1" depth="0.22" position="0 0.36 0.16" material="color: #9bf6ff; emissive: #00f5d4; emissiveIntensity: 1.4"></a-box>
                   <a-box width="0.68" height="0.22" depth="0.28" position="0 -0.02 0" material="color: #190d30; emissive: #9b5de5; emissiveIntensity: 0.72; opacity: 0.88; transparent: true"></a-box>
@@ -391,20 +405,29 @@ function ensureResponsiveViewportMeta(): void {
                     [attr.animation]="reducedMotion() ? null : 'property: rotation; to: -90 360 0; loop: true; dur: 5200; easing: linear'"
                   ></a-ring>
                   <a-text
-                    [attr.value]="mp.role() ? mp.opponentName() : mode() === 'ai' ? 'CYBER AI' : 'PLAYER 2'"
+                    [attr.value]="mp.role() ? mp.opponentName() : mode() === 'ai' ? ('CYBER AI · ' + aiDifficulty().toUpperCase()) : 'PLAYER 2'"
                     align="center"
                     color="#ff85c0"
                     width="3.6"
                     position="0 -0.34 0.1"
                   ></a-text>
-                  @if (mp.opponentReaction(); as oppRx) {
+                  @if (mp.opponentReaction()?.text || aiQuip(); as bubbleText) {
                     <a-entity position="0 1.24 0.15">
                       <a-plane width="2.4" height="0.42" material="color: #190721; opacity: 0.94; transparent: true"></a-plane>
                       <a-box width="2.44" height="0.028" depth="0.02" position="0 0.21 0.01" material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 1.2"></a-box>
-                      <a-text [attr.value]="oppRx.text" align="center" color="#ffffff" width="3.1" position="0 0 0.02"></a-text>
+                      <a-text [attr.value]="bubbleText" align="center" color="#ffffff" width="3.1" position="0 0 0.02"></a-text>
                     </a-entity>
                   }
                 </a-entity>
+
+                <!-- Floating 3D Shot / Point Callout Banner -->
+                @if (calloutBanner(); as cb) {
+                  <a-entity position="0 0.74 -6.2">
+                    <a-plane width="2.4" height="0.38" material="color: #070b1a; opacity: 0.88; transparent: true"></a-plane>
+                    <a-box width="2.44" height="0.026" depth="0.02" position="0 0.19 0.01" [attr.material]="'color: ' + cb.color + '; emissive: ' + cb.color + '; emissiveIntensity: 1.2'"></a-box>
+                    <a-text [attr.value]="cb.text" align="center" [attr.color]="cb.color" width="3.9" position="0 0 0.02"></a-text>
+                  </a-entity>
+                }
 
                 <!-- Dynamic Z-Tracking Floor & Wall Laser Slice -->
                 <a-entity #vrDepthFrame position="0 0 -6.2">
@@ -440,7 +463,7 @@ function ensureResponsiveViewportMeta(): void {
                     [attr.width]="paddle3dW"
                     [attr.height]="paddle3dH"
                     depth="0.1"
-                    material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 0.78; opacity: 0.72; transparent: true"
+                    [attr.material]="'color: ' + (p2Flash() ? '#ffffff' : '#ff2e97') + '; emissive: #ff2e97; emissiveIntensity: ' + (p2Flash() ? '1.6' : '0.78') + '; opacity: 0.72; transparent: true'"
                   ></a-box>
                   <a-box [attr.width]="paddle3dW + 0.06" height="0.06" depth="0.12" [attr.position]="'0 ' + (paddle3dH / 2) + ' 0'" material="color: #ffffff; emissive: #ff2e97; emissiveIntensity: 1"></a-box>
                   <a-box [attr.width]="paddle3dW + 0.06" height="0.06" depth="0.12" [attr.position]="'0 ' + (-paddle3dH / 2) + ' 0'" material="color: #ffffff; emissive: #ff2e97; emissiveIntensity: 1"></a-box>
@@ -452,7 +475,7 @@ function ensureResponsiveViewportMeta(): void {
                     [attr.width]="paddle3dW"
                     [attr.height]="paddle3dH"
                     depth="0.03"
-                    [attr.material]="'color: ' + (lockedOn() ? '#06d6a0' : '#00f5d4') + '; emissive: ' + (lockedOn() ? '#06d6a0' : '#00f5d4') + '; emissiveIntensity: ' + (lockedOn() ? '0.65' : '0.3') + '; opacity: ' + (lockedOn() ? '0.32' : '0.16') + '; transparent: true'"
+                    [attr.material]="'color: ' + (p1Flash() ? '#ffffff' : lockedOn() ? '#06d6a0' : '#00f5d4') + '; emissive: ' + (lockedOn() ? '#06d6a0' : '#00f5d4') + '; emissiveIntensity: ' + (p1Flash() ? '1.5' : lockedOn() ? '0.65' : '0.3') + '; opacity: ' + (p1Flash() ? '0.58' : lockedOn() ? '0.32' : '0.16') + '; transparent: true'"
                   ></a-box>
                   <a-box [attr.width]="paddle3dW + 0.05" height="0.045" depth="0.06" [attr.position]="'0 ' + (paddle3dH / 2) + ' 0'" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 1"></a-box>
                   <a-box [attr.width]="paddle3dW + 0.05" height="0.045" depth="0.06" [attr.position]="'0 ' + (-paddle3dH / 2) + ' 0'" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 1"></a-box>
@@ -467,7 +490,7 @@ function ensureResponsiveViewportMeta(): void {
                     #vrTrail
                     [attr.radius]="item.radius"
                     position="0 0.1 -6.2"
-                    [attr.material]="'color: #00f5d4; emissive: #ffb703; emissiveIntensity: 0.85; opacity: ' + item.opacity + '; transparent: true'"
+                    [attr.material]="'color: ' + (shotTag() === 'curve' ? '#00f5d4' : shotTag() === 'smash' ? '#ff2e97' : '#00f5d4') + '; emissive: ' + (shotTag() === 'curve' ? '#00f5d4' : shotTag() === 'smash' ? '#ff2e97' : '#ffb703') + '; emissiveIntensity: 0.9; opacity: ' + item.opacity + '; transparent: true'"
                   ></a-sphere>
                 }
 
@@ -475,13 +498,13 @@ function ensureResponsiveViewportMeta(): void {
                 <a-entity #vrBall position="0 0.1 -6.2">
                   <a-sphere
                     radius="0.18"
-                    material="color: #ffffff; emissive: #ffb703; emissiveIntensity: 1.0"
+                    [attr.material]="'color: #ffffff; emissive: ' + (shotTag() === 'curve' ? '#00f5d4' : shotTag() === 'smash' ? '#ff2e97' : '#ffb703') + '; emissiveIntensity: ' + (shotTag() ? '1.35' : '1.0')"
                   ></a-sphere>
                   <a-sphere
                     radius="0.26"
-                    material="color: #ffb703; emissive: #ff2e97; emissiveIntensity: 0.75; opacity: 0.36; transparent: true"
+                    [attr.material]="'color: ' + (shotTag() === 'curve' ? '#00f5d4' : '#ffb703') + '; emissive: ' + (shotTag() === 'curve' ? '#00f5d4' : '#ff2e97') + '; emissiveIntensity: 0.85; opacity: 0.4; transparent: true'"
                   ></a-sphere>
-                  <a-light type="point" color="#ffb703" intensity="1.6" distance="5.5"></a-light>
+                  <a-light type="point" [attr.color]="shotTag() === 'curve' ? '#00f5d4' : shotTag() === 'smash' ? '#ff2e97' : '#ffb703'" intensity="1.6" distance="5.5"></a-light>
                 </a-entity>
 
                 <!-- 3D Expanding Impact Shockwave Ring -->
@@ -518,7 +541,7 @@ function ensureResponsiveViewportMeta(): void {
             </a-scene>
             <p class="vr-tip mono">
               @if (mode() === 'ai') {
-                Mouse/WASD/Arrows · VR Headset: Aim Laser or Thumbstick to steer · A/X Pause · B/Y Reset
+                Mouse/WASD/Arrows (swipe paddle on hit for Curve/Smash) · VR: Laser or Thumbstick · A/X Pause · B/Y Reset
               } @else {
                 2P Local: Player 1 steers cyan front racket with Mouse or W/A/S/D · Player 2 steers pink far racket with Arrow Keys!
               }
@@ -726,7 +749,8 @@ function ensureResponsiveViewportMeta(): void {
     .back-link { font-size: 0.8rem; color: var(--neon-pink); display: inline-block; margin-bottom: 0.25rem; }
     h1 { margin: 0; font-size: 1.65rem; display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
     .vr-tag { font-size: 0.7rem; padding: 0.22rem 0.5rem; border-radius: 6px; background: rgba(255, 46, 151, 0.14); color: var(--neon-pink); border: 1px solid rgba(255, 46, 151, 0.35); }
-    .header-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+    .header-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: center; }
+    .diff-group { display: inline-flex; gap: 0.2rem; padding: 0.14rem; border-radius: 8px; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border-subtle); }
     .online-bar { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; padding: 0.55rem 0.85rem; margin-bottom: 0.65rem; font-size: 0.78rem; }
     .online-title { color: var(--neon-pink); font-weight: 700; letter-spacing: 0.06em; }
     .online-pill { padding: 0.16rem 0.5rem; border-radius: 999px; background: rgba(0, 245, 212, 0.12); border: 1px solid rgba(0, 245, 212, 0.35); }
@@ -827,6 +851,10 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
   private prevGuestP2 = 0;
   private roundWinRecorded = false;
   private lastRematchRound = 0;
+  private calloutTimer: ReturnType<typeof setTimeout> | null = null;
+  private aiQuipTimer: ReturnType<typeof setTimeout> | null = null;
+  private p1FlashTimer: ReturnType<typeof setTimeout> | null = null;
+  private p2FlashTimer: ReturnType<typeof setTimeout> | null = null;
   private rafId: number | null = null;
   private xrRafId: number | null = null;
   private xrRafSession: XrSessionLike | null = null;
@@ -893,6 +921,13 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
   readonly submitted = signal(false);
   readonly leaderboard = signal<ScoreEntry[]>([]);
   readonly copiedInvite = signal(false);
+  readonly aiDifficulty = signal<PongAiDifficulty>('arcade');
+  readonly shotTag = signal<'curve' | 'smash' | null>(null);
+  readonly serving = signal(false);
+  readonly calloutBanner = signal<{ text: string; color: string } | null>(null);
+  readonly aiQuip = signal<string | null>(null);
+  readonly p1Flash = signal(false);
+  readonly p2Flash = signal(false);
   roomCodeInput = '';
 
   constructor() {
@@ -1011,6 +1046,7 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
     this.sound.setSceneActive(false);
     ensureResponsiveViewportMeta();
     this.cancelScheduledFrames();
+    this.clearEffectTimers();
     this.mp.leave();
   }
 
@@ -1229,6 +1265,7 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
     (event?.currentTarget as HTMLElement | null)?.blur();
     this.mode.set(mode);
     this.clearAllKeys();
+    this.clearEffectTimers();
     this.engine3d.setMode(mode);
     this.engine2d.setMode(mode);
     this.trail2d = [];
@@ -1236,6 +1273,15 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
     this.submitted.set(false);
     this.syncSignals();
     this.sound.setSceneActive(true);
+  }
+
+  setDifficulty(diff: PongAiDifficulty, event?: Event): void {
+    (event?.currentTarget as HTMLElement | null)?.blur();
+    this.aiDifficulty.set(diff);
+    this.engine3d.setDifficulty(diff);
+    this.engine2d.setDifficulty(diff);
+    this.restart();
+    this.triggerCallout(`AI: ${diff.toUpperCase()}`, '#00f5d4');
   }
 
   togglePause(event?: Event): void {
@@ -1532,17 +1578,37 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
       const pan = ev.x / TUNNEL_HALF_W;
       if (ev.type === 'paddle-p1') {
         this.sound.playPaddleHit(ev.rally, pan, true);
-        this.triggerShockwave(ev.x, ev.y, ev.z, '#00f5d4', now);
+        this.flashPaddle('p1');
+        if (ev.shotTag === 'curve') {
+          this.triggerShockwave(ev.x, ev.y, ev.z, '#00f5d4', now);
+          this.triggerCallout('CURVE SHOT!', '#00f5d4');
+        } else if (ev.shotTag === 'smash') {
+          this.triggerShockwave(ev.x, ev.y, ev.z, '#ff2e97', now);
+          this.triggerCallout('POWER SMASH!', '#ff2e97');
+        } else {
+          this.triggerShockwave(ev.x, ev.y, ev.z, '#00f5d4', now);
+        }
       } else if (ev.type === 'paddle-p2') {
         this.sound.playPaddleHit(ev.rally, pan, false);
+        this.flashPaddle('p2');
         this.triggerShockwave(ev.x, ev.y, ev.z, '#ff2e97', now);
       } else if (ev.type === 'wall') {
         this.sound.playWallBounce(pan);
         this.triggerShockwave(ev.x, ev.y, ev.z, '#ffb703', now);
       } else if (ev.type === 'score-p1') {
         this.sound.playScore(true);
+        const st = this.engine3d.getState();
+        const isMatchPt = st.p1Score === WIN_SCORE - 1;
+        this.triggerCallout(isMatchPt ? 'MATCH POINT!' : 'POINT!', '#00f5d4');
+        if (this.mode() === 'ai' && !this.mp.role()) {
+          this.triggerAiQuip(ev.x < -1.1 || ev.x > 1.1 ? 'NICE CORNER!' : 'TOO FAST!');
+        }
       } else if (ev.type === 'score-p2') {
         this.sound.playScore(false);
+        this.triggerCallout('RIVAL POINT', '#ff2e97');
+        if (this.mode() === 'ai' && !this.mp.role()) {
+          this.triggerAiQuip('GOTCHA!');
+        }
       }
     }
     if (this.engine3d.getState().winner) {
@@ -1598,6 +1664,8 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
       this.winner.set(st.winner);
       this.approaching.set(st.approachingPlayer);
       this.lockedOn.set(st.lockedOnTarget);
+      this.shotTag.set(st.shotTag);
+      this.serving.set(st.serveDelay > 0);
       const nextColor = st.approachingPlayer ? '#00f5d4' : '#ff2e97';
       if (this.trackerColor() !== nextColor) {
         this.trackerColor.set(nextColor);
@@ -1612,6 +1680,8 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
       this.winner.set(st.winner);
       this.approaching.set(false);
       this.lockedOn.set(false);
+      this.shotTag.set(st.shotTag);
+      this.serving.set(st.serveDelay > 0);
     }
   }
 
@@ -1633,6 +1703,45 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
     }
     if (w === 'P1') return 'Player 1 Wins!';
     return this.mode() === 'ai' ? 'AI Wins!' : 'Player 2 Wins!';
+  }
+
+  private triggerCallout(text: string, color: string): void {
+    this.calloutBanner.set({ text, color });
+    if (this.calloutTimer) clearTimeout(this.calloutTimer);
+    this.calloutTimer = setTimeout(() => this.calloutBanner.set(null), 1100);
+  }
+
+  private triggerAiQuip(text: string): void {
+    this.aiQuip.set(text);
+    if (this.aiQuipTimer) clearTimeout(this.aiQuipTimer);
+    this.aiQuipTimer = setTimeout(() => this.aiQuip.set(null), 2200);
+  }
+
+  private flashPaddle(side: 'p1' | 'p2'): void {
+    if (side === 'p1') {
+      this.p1Flash.set(true);
+      if (this.p1FlashTimer) clearTimeout(this.p1FlashTimer);
+      this.p1FlashTimer = setTimeout(() => this.p1Flash.set(false), 150);
+    } else {
+      this.p2Flash.set(true);
+      if (this.p2FlashTimer) clearTimeout(this.p2FlashTimer);
+      this.p2FlashTimer = setTimeout(() => this.p2Flash.set(false), 150);
+    }
+  }
+
+  private clearEffectTimers(): void {
+    if (this.calloutTimer) clearTimeout(this.calloutTimer);
+    if (this.aiQuipTimer) clearTimeout(this.aiQuipTimer);
+    if (this.p1FlashTimer) clearTimeout(this.p1FlashTimer);
+    if (this.p2FlashTimer) clearTimeout(this.p2FlashTimer);
+    this.calloutTimer = null;
+    this.aiQuipTimer = null;
+    this.p1FlashTimer = null;
+    this.p2FlashTimer = null;
+    this.calloutBanner.set(null);
+    this.aiQuip.set(null);
+    this.p1Flash.set(false);
+    this.p2Flash.set(false);
   }
 
   private syncVrEntities(now: number): void {
@@ -1711,12 +1820,13 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
     ctx.stroke();
     ctx.restore();
 
+    const ballTint = st.shotTag === 'curve' ? '#00f5d4' : st.shotTag === 'smash' ? '#ff2e97' : '#ffb703';
     for (let i = this.trail2d.length - 1; i >= 0; i--) {
       const pt = this.trail2d[i];
       const ratio = 1 - i / this.trail2d.length;
       ctx.save();
-      ctx.globalAlpha = ratio * 0.38;
-      ctx.fillStyle = '#ffb703';
+      ctx.globalAlpha = ratio * 0.42;
+      ctx.fillStyle = ballTint;
       ctx.beginPath();
       ctx.arc(pt.x, pt.y, (BALL_SIZE / 2) * ratio, 0, Math.PI * 2);
       ctx.fill();
@@ -1737,12 +1847,13 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
     ctx.fillRect(PONG_WIDTH - 24 - PADDLE_WIDTH, st.p2Y, PADDLE_WIDTH, PADDLE_HEIGHT);
     ctx.restore();
 
+    const servePulse = st.serveDelay > 0 ? 3 + Math.sin(performance.now() * 0.02) * 2 : 1;
     ctx.save();
     ctx.fillStyle = '#ffffff';
-    ctx.shadowColor = '#ffb703';
+    ctx.shadowColor = ballTint;
     ctx.shadowBlur = 18;
     ctx.beginPath();
-    ctx.arc(st.ballX, st.ballY, BALL_SIZE / 2 + 1, 0, Math.PI * 2);
+    ctx.arc(st.ballX, st.ballY, BALL_SIZE / 2 + servePulse, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
