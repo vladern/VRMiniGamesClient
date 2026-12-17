@@ -17,6 +17,7 @@ import { SoundService } from './core/infrastructure/sound.service';
           <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Hub</a>
           <a routerLink="/play/tetris" routerLinkActive="active">Neon Tetris</a>
           <a routerLink="/play/pong" routerLinkActive="active">Cyber Pong</a>
+          <a routerLink="/play/a-blast" routerLinkActive="active">A-Blast</a>
           <div class="audio-controls">
             <button
               type="button"

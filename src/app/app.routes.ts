@@ -16,5 +16,10 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./games/pong/ui/pong-page.component').then((m) => m.PongPageComponent),
   },
+  {
+    path: 'play/a-blast',
+    loadComponent: () =>
+      import('./games/ablast/ui/ablast-page.component').then((m) => m.AblastPageComponent),
+  },
   { path: '**', redirectTo: '' },
 ];

@@ -17,39 +17,54 @@ const DEFAULT_GAMES: GameInfo[] = [
     id: 'neon-tetris',
     slug: 'neon-tetris',
     title: 'Neon Tetris',
-    description:
-      'Step inside a recessed stereoscopic 3D voxel cockpit or switch anytime to 2D Classic. Stack 7-bag tetrominoes with a spinning 3D next-piece hologram, laser hard-drop beams, procedural synthwave audio, and a pocket GameBoy deck on mobile.',
+    description: '3D VR and 2D classic block stacker with live 1v1 multiplayer.',
     category: 'Puzzle & Spatial VR',
     players: '1P · 2P Online VS',
-    controls: 'Arrow keys / WASD to move & rotate, Space to hard drop, or GameBoy D-Pad on mobile',
+    controls: 'Arrows / WASD · Space hard drop · VR & mobile D-Pad',
     accentColor: '#00f5d4',
     coverImage: '/games/neon-tetris-vr.jpg',
-    coverAlt: 'Neon Tetris stereoscopic 3D voxel well with glowing cyan, magenta, and amber tetrominoes and floating hologram',
+    coverAlt: 'Neon Tetris stereoscopic 3D voxel well with glowing cyan, magenta, and amber tetrominoes',
     modeBadge: 'WEBXR 3D · PC · GAMEBOY',
-    highlights: ['Stereoscopic 3D Well', 'Spinning 3D Hologram', 'Web Audio Synthwave'],
+    highlights: ['3D VR & 2D', '1v1 Online VS', 'Synthwave SFX'],
   },
   {
     id: 'cyber-pong',
     slug: 'cyber-pong',
     title: 'Cyber Pong',
-    description:
-      'Defend your holographic shield down a 10m stereoscopic 3D cyber court—or toggle to 2D Classic arcade view. Features 1:1 mouse and WebXR laser tracking, Adaptive Cyber AI, 2P local duels, and responsive GameBoy handheld controls on phones.',
+    description: 'Fast 3D VR and 2D neon paddle duel against AI or online rivals.',
     category: 'Arcade Multiplayer VR',
     players: '1P vs AI · 2P Local & Online',
-    controls: 'Mouse / VR Laser / WASD (P1) · Arrow keys (P2) · GameBoy D-Pad on mobile',
+    controls: 'Mouse / VR Laser / WASD · Arrows (P2) · Mobile D-Pad',
     accentColor: '#ff2e97',
     coverImage: '/games/cyber-pong-vr.jpg',
-    coverAlt: 'Cyber Pong stereoscopic 3D corridor viewed behind a cyan energy racket toward a pink AI paddle and golden plasma ball',
+    coverAlt: 'Cyber Pong stereoscopic 3D corridor viewed behind a cyan energy racket toward a pink paddle and plasma ball',
     modeBadge: 'WEBXR 3D · PC · GAMEBOY',
-    highlights: ['10m 3D Cyber Court', '1:1 Laser & Mouse Aim', '1P Adaptive AI & 2P'],
+    highlights: ['10m 3D Court', 'Curve & Smash', 'AI & 2P Online'],
+  },
+  {
+    id: 'a-blast',
+    slug: 'a-blast',
+    title: 'A-Blast',
+    description: '3D WebXR wave shooter—dual-wield blasters and dodge incoming drone fire.',
+    category: 'WebXR Shooter',
+    players: '1P Arcade · WebXR Dual Blasters',
+    controls: 'Mouse Aim + Click · WASD dodge · Dual VR Triggers',
+    accentColor: '#ff9f1c',
+    coverImage: '/games/a-blast-vr.jpg',
+    coverAlt: 'A-Blast first-person WebXR arena with dual glowing cyan blasters firing at hovering cyber drones',
+    modeBadge: 'WEBXR 3D · PC · GAMEBOY',
+    highlights: ['5 Drone Waves', 'Bullet Intercept', 'Dual VR Blasters'],
   },
 ];
 
 function mergeGameMetadata(remoteGames: GameInfo[]): GameInfo[] {
   const localBySlug = new Map(DEFAULT_GAMES.map((game) => [game.slug, game]));
   const localById = new Map(DEFAULT_GAMES.map((game) => [game.id, game]));
+  const seenIds = new Set<string>();
 
-  return remoteGames.map((remote) => {
+  const merged = remoteGames.map((remote) => {
+    seenIds.add(remote.id);
+    seenIds.add(remote.slug);
     const local = localBySlug.get(remote.slug) ?? localById.get(remote.id);
     if (!local) {
       return remote;
@@ -63,6 +78,14 @@ function mergeGameMetadata(remoteGames: GameInfo[]): GameInfo[] {
       highlights: remote.highlights?.length ? remote.highlights : local.highlights,
     };
   });
+
+  for (const local of DEFAULT_GAMES) {
+    if (!seenIds.has(local.id) && !seenIds.has(local.slug)) {
+      merged.push(local);
+    }
+  }
+
+  return merged;
 }
 
 const DEFAULT_SCORES: ScoreEntry[] = [
@@ -70,6 +93,7 @@ const DEFAULT_SCORES: ScoreEntry[] = [
   { id: 'seed-2', gameId: 'neon-tetris', playerName: 'NeoArchitect', score: 2850, level: 4, createdAt: new Date().toISOString() },
   { id: 'seed-3', gameId: 'cyber-pong', playerName: 'VladPlayer', score: 7, level: 3, createdAt: new Date().toISOString() },
   { id: 'seed-4', gameId: 'cyber-pong', playerName: 'ArcadeBot', score: 5, level: 2, createdAt: new Date().toISOString() },
+  { id: 'seed-5', gameId: 'a-blast', playerName: 'VladPlayer', score: 3400, level: 4, createdAt: new Date().toISOString() },
 ];
 
 function safeGetStorage(key: string): string | null {

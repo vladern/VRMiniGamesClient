@@ -78,18 +78,22 @@ describe('GraphqlGateway regressions', () => {
 
       const tetris = gw.games().find((g) => g.slug === 'neon-tetris');
       const pong = gw.games().find((g) => g.slug === 'cyber-pong');
+      const ablast = gw.games().find((g) => g.slug === 'a-blast');
 
       expect(tetris?.coverImage).toBe('/games/neon-tetris-vr.jpg');
       expect(tetris?.coverAlt).toBeTruthy();
       expect(tetris?.modeBadge).toBe('WEBXR 3D · PC · GAMEBOY');
       expect(tetris?.highlights?.length).toBeGreaterThanOrEqual(3);
-      expect(tetris?.description.length).toBeGreaterThan(80);
+      expect(tetris?.description).toContain('3D VR and 2D');
 
       expect(pong?.coverImage).toBe('/games/cyber-pong-vr.jpg');
       expect(pong?.coverAlt).toBeTruthy();
       expect(pong?.modeBadge).toBe('WEBXR 3D · PC · GAMEBOY');
       expect(pong?.highlights?.length).toBeGreaterThanOrEqual(3);
-      expect(pong?.description.length).toBeGreaterThan(80);
+      expect(pong?.description).toContain('3D VR and 2D');
+
+      expect(ablast?.coverImage).toBe('/games/a-blast-vr.jpg');
+      expect(ablast?.description).toContain('WebXR wave shooter');
     } finally {
       vi.unstubAllGlobals();
     }

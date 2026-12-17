@@ -121,10 +121,11 @@ import type { MatchRoom, ScoreEntry } from '../../core/domain/models';
               <p class="controls mono">{{ game.controls }}</p>
               <div class="card-actions">
                 <a
-                  [routerLink]="game.slug === 'neon-tetris' ? '/play/tetris' : '/play/pong'"
+                  [routerLink]="game.slug === 'neon-tetris' ? '/play/tetris' : game.slug === 'cyber-pong' ? '/play/pong' : '/play/a-blast'"
                   class="btn play-cta"
                   [class.btn-primary]="game.slug === 'neon-tetris'"
                   [class.btn-pink]="game.slug === 'cyber-pong'"
+                  [class.btn-amber]="game.slug === 'a-blast'"
                 >
                   Play {{ game.title }} →
                 </a>
@@ -155,6 +156,14 @@ import type { MatchRoom, ScoreEntry } from '../../core/domain/models';
               >
                 Cyber Pong
               </button>
+              <button
+                type="button"
+                class="btn btn-ghost"
+                [class.active-tab]="selectedGame() === 'a-blast'"
+                (click)="loadBoard('a-blast')"
+              >
+                A-Blast
+              </button>
             </div>
           </div>
 
@@ -168,7 +177,7 @@ import type { MatchRoom, ScoreEntry } from '../../core/domain/models';
                 <li>
                   <span class="player">{{ row.playerName }}</span>
                   <span class="mono score">
-                    {{ row.score }} pts · {{ selectedGame() === 'cyber-pong' ? 'Rally ' + row.level : 'Lvl ' + row.level }}
+                    {{ row.score }} pts · {{ selectedGame() === 'cyber-pong' ? 'Rally ' + row.level : selectedGame() === 'a-blast' ? 'Wave ' + row.level : 'Lvl ' + row.level }}
                   </span>
                 </li>
               }
@@ -292,7 +301,8 @@ import type { MatchRoom, ScoreEntry } from '../../core/domain/models';
     .signed-in { display: flex; flex-direction: column; gap: 0.4rem; }
     .input { flex: 1; min-width: 140px; background: #0a0c14; border: 1px solid var(--border-subtle); border-radius: 8px; padding: 0.55rem 0.75rem; color: var(--text-primary); font-size: 0.9rem; }
     .err { color: var(--neon-pink); font-size: 0.82rem; margin: 0; }
-    .games-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.25rem; margin-bottom: 1.75rem; }
+    .games-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.25rem; margin-bottom: 1.75rem; }
+    .btn-amber { background: linear-gradient(135deg, #ff9f1c, #ff5400); color: #090b12; font-weight: 700; }
     @media (max-width: 720px) { .games-grid { grid-template-columns: 1fr; } }
     .game-card { padding: 0; border-top: 3px solid var(--neon-cyan); display: flex; flex-direction: column; overflow: hidden; }
     .game-cover { position: relative; aspect-ratio: 16 / 9; background: #070a14; overflow: hidden; border-bottom: 1px solid var(--border-subtle); }
