@@ -30,6 +30,8 @@ import {
   type Vec3,
 } from '../domain/ablast.engine';
 import { AblastWeaponAnimator, type BlasterSlot } from '../domain/ablast-weapon-anim.helper';
+import { createStarfield, drawAblastFrame, type CanvasStar } from '../domain/ablast-canvas-renderer';
+import { enemyHaloMaterial, enemyLook, explosionRings } from '../domain/ablast-visuals';
 
 interface XrSessionLike {
   requestAnimationFrame?: (callback: (time: number, frame?: unknown) => void) => number;
@@ -89,20 +91,11 @@ interface AframeEntityLike extends HTMLElement {
         <div class="left-group">
           <a routerLink="/" class="btn btn-ghost">← Hub</a>
           <div>
-            <h1 class="mono title">A-BLAST <span class="badge">WEBXR FORK</span></h1>
+            <h1 class="mono title"><span class="title-glow">A-BLAST</span> <span class="badge">NEON ORBIT</span></h1>
             <p class="sub">
               Aim &amp; Hold/Click (or Space) to blast · WASD to dodge · Dual VR blasters in WebXR
             </p>
           </div>
-        </div>
-
-        <div class="hud-pills mono">
-          <span class="pill">WAVE {{ snapshot().wave || 1 }}/{{ snapshot().maxWaves }}</span>
-          <span class="pill">SCORE {{ snapshot().score }}</span>
-          <span class="pill">COMBO x{{ Math.max(1, snapshot().combo) }}</span>
-          <span class="pill hp-pill" [class.danger]="snapshot().health <= 2">
-            HP {{ snapshot().health }}/{{ snapshot().maxHealth }}
-          </span>
         </div>
 
         <div class="actions">
@@ -115,11 +108,34 @@ interface AframeEntityLike extends HTMLElement {
           <button type="button" class="btn btn-ghost" (click)="toggleViewMode()">
             {{ viewMode() === '3d' ? '2D Arcade' : '3D WebXR' }}
           </button>
-          <button type="button" class="btn btn-amber" (click)="startOrRestart()">
+          <button type="button" class="btn btn-primary" (click)="startOrRestart()">
             {{ snapshot().status === 'playing' ? 'Restart' : 'Start Wave' }}
           </button>
         </div>
       </header>
+
+      <div class="hud-strip mono" aria-label="Game status">
+        <div class="hud-cell">
+          <span class="hud-lbl">WAVE</span>
+          <strong>{{ snapshot().wave || 1 }}<small>/{{ snapshot().maxWaves }}</small></strong>
+        </div>
+        <div class="hud-cell">
+          <span class="hud-lbl">SCORE</span>
+          <strong class="hud-score">{{ snapshot().score }}</strong>
+        </div>
+        <div class="hud-cell">
+          <span class="hud-lbl">COMBO</span>
+          <strong [class.hot]="snapshot().combo > 1">x{{ Math.max(1, snapshot().combo) }}</strong>
+        </div>
+        <div class="hud-cell hp-cell" [class.danger]="snapshot().health <= 2">
+          <span class="hud-lbl">SHIELD {{ snapshot().health }}/{{ snapshot().maxHealth }}</span>
+          <span class="hp-bar" aria-hidden="true">
+            @for (on of hpSegments(); track $index) {
+              <i [class.on]="on"></i>
+            }
+          </span>
+        </div>
+      </div>
 
       <div class="arena-grid">
         <section class="card stage-card">
@@ -140,27 +156,20 @@ interface AframeEntityLike extends HTMLElement {
                 (enter-vr)="onEnterVr()"
                 (exit-vr)="onExitVr()"
               >
-                <a-sky src="url(/ablast/sky.jpg)" rotation="0 90 0"></a-sky>
-                <a-light type="ambient" color="#d8e6ff" intensity="0.95"></a-light>
-                <a-light type="directional" color="#ffffff" intensity="0.85" position="2 8 6"></a-light>
-                <a-entity light="type: hemisphere; color: #ffffff; groundColor: #79a8bb; intensity: 0.85"></a-entity>
+                <!-- Neon Orbit: ComfyUI space panorama, seam placed behind the player -->
+                <a-sky src="url(/ablast/sky-orbit.jpg)" [attr.rotation]="'0 ' + SKY_YAW + ' 0'"></a-sky>
+                <a-light type="ambient" color="#4a5a86" intensity="0.6"></a-light>
+                <a-entity light="type: hemisphere; color: #9fe8ff; groundColor: #1b1030; intensity: 0.85"></a-entity>
+                <a-light type="directional" color="#ffffff" intensity="1.15" position="1 6 5"></a-light>
+                <a-light type="directional" color="#00f5d4" intensity="0.9" position="0 4 -9"></a-light>
+                <a-light type="point" color="#ff2e97" intensity="0.7" distance="16" position="-7 3 -8"></a-light>
 
-                <!-- Original A-Blast Arena Border & Giant Rotating Rings -->
-                <a-entity gltf-model="url(/models/ablast/border.glb)" position="0 0 0"></a-entity>
-                <a-entity
-                  gltf-model="url(/models/ablast/ring.glb)"
-                  vrmg-model-tint="color: #1c3352; emissive: #00f5d4; emissiveIntensity: 0.25"
-                  position="0 0 0"
-                  scale="1.3 1.3 1.3"
-                  animation="property: rotation; to: 0 360 180; loop: true; dur: 50000; easing: linear"
-                ></a-entity>
-                <a-entity
-                  gltf-model="url(/models/ablast/ring.glb)"
-                  vrmg-model-tint="color: #1c3352; emissive: #ff9f1c; emissiveIntensity: 0.2"
-                  position="0 0 0"
-                  rotation="90 0 0"
-                  animation="property: rotation; to: 90 360 180; loop: true; dur: 30000; easing: linear"
-                ></a-entity>
+                <!-- Orbital deck, railing and background arches (scripts/generate_ablast_arena.py) -->
+                <a-entity gltf-model="url(/models/ablast/arena-deck.glb)"></a-entity>
+                <a-entity gltf-model="url(/models/ablast/arena-rail.glb)"></a-entity>
+                <a-entity gltf-model="url(/models/ablast/arena-arch.glb)" position="0 -3 -26" scale="1.7 1.7 1.7"></a-entity>
+                <a-entity gltf-model="url(/models/ablast/arena-arch.glb)" position="-18 -3 -15" rotation="0 50 0" scale="1.25 1.25 1.25"></a-entity>
+                <a-entity gltf-model="url(/models/ablast/arena-arch.glb)" position="18 -3 -15" rotation="0 -50 0" scale="1.25 1.25 1.25"></a-entity>
 
                 <!-- Player Rig + Camera + Dual VR Guns -->
                 <a-entity #playerRig [attr.position]="playerRigPos()">
@@ -219,10 +228,10 @@ interface AframeEntityLike extends HTMLElement {
                       <a-entity gltf-model="url(/models/ablast/gun.glb)" position="0 0.015 0.03" rotation="0 0 0" scale="1 1 1"></a-entity>
                       <a-entity #rightMuzzle position="0 -0.18 -0.12"></a-entity>
                       <a-entity #rightAim position="0 -1.9688 -1.0144"></a-entity>
-                      <a-entity line="start: 0 -0.18 -0.12; end: 0 -16.28 -8.17; color: #ff9f1c; opacity: 0.82"></a-entity>
+                      <a-entity line="start: 0 -0.18 -0.12; end: 0 -16.28 -8.17; color: #00f5d4; opacity: 0.82"></a-entity>
                       <a-entity #rightFlash position="0 -0.18 -0.12" rotation="-63.4 0 0" visible="false">
-                        <a-cone radius-bottom="0.075" radius-top="0.005" height="0.28" rotation="-90 0 0" material="color: #ff9f1c; emissive: #ff9f1c; shader: flat; transparent: true; opacity: 0.92; depthWrite: false"></a-cone>
-                        <a-ring radius-inner="0.025" radius-outer="0.11" material="color: #ffffff; emissive: #ff9f1c; shader: flat; side: double; transparent: true; opacity: 0.95; depthWrite: false"></a-ring>
+                        <a-cone radius-bottom="0.075" radius-top="0.005" height="0.28" rotation="-90 0 0" material="color: #00f5d4; emissive: #00f5d4; shader: flat; transparent: true; opacity: 0.92; depthWrite: false"></a-cone>
+                        <a-ring radius-inner="0.025" radius-outer="0.11" material="color: #ffffff; emissive: #00f5d4; shader: flat; side: double; transparent: true; opacity: 0.95; depthWrite: false"></a-ring>
                       </a-entity>
                     </a-entity>
                   </a-entity>
@@ -230,20 +239,23 @@ interface AframeEntityLike extends HTMLElement {
 
                 <!-- 3D In-VR HUD & Shoot-to-Start Target -->
                 <a-entity position="0 3.35 -5.5">
-                  <a-text [attr.value]="vrHudText()" align="center" color="#24caff" width="7"></a-text>
+                  <a-plane width="6.4" height="0.46" position="0 0 -0.02" material="shader: flat; color: #05070f; transparent: true; opacity: 0.62; depthWrite: false"></a-plane>
+                  <a-plane width="6.4" height="0.018" position="0 0.23 -0.01" material="shader: flat; color: #00f5d4"></a-plane>
+                  <a-plane width="6.4" height="0.018" position="0 -0.23 -0.01" material="shader: flat; color: #00f5d4"></a-plane>
+                  <a-text [attr.value]="vrHudText()" align="center" color="#00f5d4" width="7"></a-text>
                   @if (snapshot().status !== 'playing') {
                     <a-text
-                      position="0 -0.55 0"
+                      position="0 -0.6 0"
                       [attr.value]="vrPromptText()"
                       align="center"
-                      color="#ffb911"
+                      color="#ffb703"
                       width="6.5"
                     ></a-text>
                     <a-entity
-                      gltf-model="url(/models/ablast/enemy0.glb)"
-                      position="0 -1.65 -1.0"
-                      rotation="0 180 0"
-                      scale="1.25 1.25 1.25"
+                      gltf-model="url(/models/ablast/drone.glb)"
+                      position="0 -1.7 -1.0"
+                      [attr.rotation]="'0 ' + DRONE_YAW + ' 0'"
+                      scale="1.3 1.3 1.3"
                     ></a-entity>
                   }
                 </a-entity>
@@ -253,21 +265,15 @@ interface AframeEntityLike extends HTMLElement {
                   <a-entity [attr.data-eid]="enemy.id" [attr.position]="enemy.x + ' ' + enemy.y + ' ' + enemy.z">
                     <a-entity
                       [attr.gltf-model]="enemyModelUrl(enemy.type)"
-                      rotation="0 180 0"
+                      [attr.rotation]="'0 ' + DRONE_YAW + ' 0'"
                       [attr.scale]="enemyScale(enemy)"
                     ></a-entity>
-                    @if (enemy.hitFlash > 0) {
+                    @if (enemy.hitFlash > 0 || enemy.isCharging) {
                       <a-ring
-                        radius-inner="0.52"
-                        radius-outer="0.68"
-                        material="color: #ffffff; emissive: #ffffff; emissiveIntensity: 1; side: double; transparent: true; opacity: 0.9; depthWrite: false"
-                      ></a-ring>
-                    }
-                    @if (enemy.isCharging) {
-                      <a-ring
-                        radius-inner="0.48"
-                        radius-outer="0.6"
-                        material="color: #ff4d6d; emissive: #ff4d6d; emissiveIntensity: 0.95; side: double; transparent: true; opacity: 0.9; depthWrite: false"
+                        radius-inner="0.62"
+                        radius-outer="0.74"
+                        segments-theta="40"
+                        [attr.material]="enemyHalo(enemy)"
                       ></a-ring>
                     }
                   </a-entity>
@@ -275,23 +281,43 @@ interface AframeEntityLike extends HTMLElement {
 
                 <!-- Bullets (updated via object3D in tick) -->
                 @for (b of snapshot().bullets; track b.id) {
-                  <a-entity
-                    [attr.data-bid]="b.id"
-                    [attr.position]="b.x + ' ' + b.y + ' ' + b.z"
-                    [attr.rotation]="bulletRotationAttr(b)"
-                    [attr.gltf-model]="b.fromPlayer ? 'url(/models/ablast/player-bullet.glb)' : 'url(/models/ablast/enemy-bullet.glb)'"
-                    [attr.scale]="b.fromPlayer ? '0.15 0.15 0.12' : '0.25 0.25 0.15'"
-                  ></a-entity>
+                  @if (b.fromPlayer) {
+                    <!-- Cyan laser bolt: long axis on +Z, aimed along velocity by lookAt in syncThreeObjects -->
+                    <a-entity
+                      [attr.data-bid]="b.id"
+                      [attr.position]="b.x + ' ' + b.y + ' ' + b.z"
+                      [attr.rotation]="bulletRotationAttr(b)"
+                    >
+                      <a-entity geometry="primitive: cylinder; radius: 0.03; height: 0.9; segmentsRadial: 6" rotation="90 0 0" material="shader: flat; color: #e9feff"></a-entity>
+                      <a-entity geometry="primitive: cylinder; radius: 0.1; height: 1.05; segmentsRadial: 8; openEnded: true" rotation="90 0 0" material="shader: flat; color: #38e8ff; transparent: true; opacity: 0.5; depthWrite: false; blending: additive"></a-entity>
+                    </a-entity>
+                  } @else {
+                    <a-entity
+                      [attr.data-bid]="b.id"
+                      [attr.position]="b.x + ' ' + b.y + ' ' + b.z"
+                      [attr.rotation]="bulletRotationAttr(b)"
+                      gltf-model="url(/models/ablast/enemy-bullet.glb)"
+                      scale="0.25 0.25 0.15"
+                    ></a-entity>
+                  }
                 }
 
-                <!-- Explosions -->
+                <!-- Explosions: hot core ring + faster cyan shock ring -->
                 @for (exp of snapshot().explosions; track exp.id) {
-                  <a-ring
-                    [attr.position]="exp.x + ' ' + exp.y + ' ' + exp.z"
-                    [attr.radius-inner]="0.15 + (exp.age / exp.maxAge) * exp.scale * 0.6"
-                    [attr.radius-outer]="0.35 + (exp.age / exp.maxAge) * exp.scale * 1.1"
-                    [attr.material]="'color: ' + exp.color + '; emissive: ' + exp.color + '; transparent: true; opacity: ' + (1 - exp.age / exp.maxAge).toFixed(2) + '; side: double; depthWrite: false'"
-                  ></a-ring>
+                  @let rings = explosionRings(exp.age, exp.maxAge, exp.scale);
+                  <a-entity [attr.position]="exp.x + ' ' + exp.y + ' ' + exp.z">
+                    <a-ring
+                      [attr.radius-inner]="rings.core.radiusInner"
+                      [attr.radius-outer]="rings.core.radiusOuter"
+                      [attr.material]="'shader: flat; color: ' + exp.color + '; transparent: true; opacity: ' + rings.core.opacity + '; side: double; depthWrite: false; blending: additive'"
+                    ></a-ring>
+                    <a-ring
+                      [attr.radius-inner]="rings.shock.radiusInner"
+                      [attr.radius-outer]="rings.shock.radiusOuter"
+                      segments-theta="48"
+                      [attr.material]="'shader: flat; color: #00f5d4; transparent: true; opacity: ' + rings.shock.opacity + '; side: double; depthWrite: false; blending: additive'"
+                    ></a-ring>
+                  </a-entity>
                 }
               </a-scene>
 
@@ -300,8 +326,9 @@ interface AframeEntityLike extends HTMLElement {
                 [class.locked]="targetLocked()"
                 [style.left.%]="reticleX()"
                 [style.top.%]="reticleY()"
+                aria-hidden="true"
               >
-                +
+                <span class="reticle-dot"></span>
               </div>
             </div>
           } @else {
@@ -322,13 +349,16 @@ interface AframeEntityLike extends HTMLElement {
           @if (snapshot().status !== 'playing') {
             <div class="overlay">
               <div class="overlay-card">
+                @if (snapshot().status === 'menu') {
+                  <img class="overlay-cover" src="/games/a-blast-vr.jpg" alt="" width="1280" height="720" />
+                }
                 <h2 class="mono">
                   @if (snapshot().status === 'victory') {
                     SECTOR CLEARED!
                   } @else if (snapshot().status === 'gameover') {
                     SHIELDS DEPLETED
                   } @else {
-                    A-BLAST WEBXR
+                    A-BLAST · NEON ORBIT
                   }
                 </h2>
                 <p class="muted">
@@ -338,7 +368,7 @@ interface AframeEntityLike extends HTMLElement {
                     Final Score: <strong>{{ snapshot().score }}</strong> · Wave {{ snapshot().wave }} · Accuracy {{ accuracyPct() }}%
                   }
                 </p>
-                <button type="button" class="btn btn-amber" (click)="startOrRestart()">
+                <button type="button" class="btn btn-primary launch" (click)="startOrRestart()">
                   {{ snapshot().status === 'menu' ? 'Launch Wave 1' : 'Play Again' }}
                 </button>
               </div>
@@ -376,7 +406,7 @@ interface AframeEntityLike extends HTMLElement {
               @for (row of leaderboard(); track row.id) {
                 <li>
                   <span>{{ row.playerName }}</span>
-                  <span class="mono amber">{{ row.score }} pts · W{{ row.level }}</span>
+                  <span class="mono score">{{ row.score }} pts · W{{ row.level }}</span>
                 </li>
               }
             </ol>
@@ -386,41 +416,76 @@ interface AframeEntityLike extends HTMLElement {
     </div>
   `,
   styles: [`
+    :host { --ab-cyan: #00f5d4; --ab-laser: #38e8ff; --ab-amber: #ffb703; --ab-orange: #ff7a1a; --ab-magenta: #ff2e97; --ab-danger: #ff4d6d; --ab-glass: rgba(8, 12, 24, 0.78); --ab-line: rgba(0, 245, 212, 0.28); }
     .game-shell { max-width: 1280px; margin: 0 auto; padding: 1rem 1.25rem 2rem; }
-    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 0.85rem; }
     .left-group { display: flex; align-items: center; gap: 0.9rem; }
-    .title { margin: 0; font-size: 1.35rem; letter-spacing: 0.06em; }
-    .badge { font-size: 0.68rem; color: #090b12; background: #ff9f1c; padding: 0.16rem 0.45rem; border-radius: 6px; vertical-align: middle; }
-    .sub { margin: 0.2rem 0 0; color: var(--text-muted); font-size: 0.82rem; }
-    .hud-pills, .actions { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
-    .pill { background: rgba(255,255,255,0.05); border: 1px solid var(--border-subtle); border-radius: 999px; padding: 0.3rem 0.7rem; font-size: 0.78rem; }
-    .hp-pill.danger { border-color: #ff4d6d; color: #ff4d6d; }
-    .btn-amber { background: linear-gradient(135deg, #ff9f1c, #ff5400); color: #090b12; font-weight: 700; }
+    .title { margin: 0; font-size: 1.5rem; letter-spacing: 0.12em; display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+    .title-glow { background: linear-gradient(90deg, #e9feff 0%, var(--ab-cyan) 55%, var(--ab-laser) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 10px rgba(0, 245, 212, 0.45)); }
+    .badge { font-size: 0.64rem; letter-spacing: 0.14em; color: var(--ab-cyan); border: 1px solid var(--ab-line); background: rgba(0, 245, 212, 0.08); padding: 0.18rem 0.5rem; border-radius: 6px; }
+    .sub { margin: 0.25rem 0 0; color: var(--text-muted); font-size: 0.82rem; }
+    .actions { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+    .hud-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.6rem; margin-bottom: 0.9rem; }
+    @media (max-width: 680px) { .hud-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .hud-cell { position: relative; display: flex; flex-direction: column; gap: 0.2rem; padding: 0.55rem 0.85rem; background: var(--ab-glass); border: 1px solid var(--ab-line); border-radius: 12px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 0 18px rgba(0, 245, 212, 0.06); overflow: hidden; }
+    .hud-cell::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--ab-cyan); box-shadow: 0 0 10px var(--ab-cyan); }
+    .hud-lbl { font-size: 0.64rem; letter-spacing: 0.14em; color: var(--text-muted); }
+    .hud-cell strong { font-size: 1.2rem; color: #e9feff; font-variant-numeric: tabular-nums; }
+    .hud-cell strong small { font-size: 0.75rem; color: var(--text-muted); }
+    .hud-score { color: var(--ab-cyan) !important; text-shadow: 0 0 12px rgba(0, 245, 212, 0.55); }
+    .hud-cell strong.hot { color: var(--ab-amber); text-shadow: 0 0 12px rgba(255, 183, 3, 0.55); }
+    .hp-bar { display: flex; gap: 4px; margin-top: 0.3rem; }
+    .hp-bar i { flex: 1; height: 8px; border-radius: 2px; background: rgba(255, 255, 255, 0.07); transform: skewX(-18deg); }
+    .hp-bar i.on { background: linear-gradient(90deg, var(--ab-cyan), var(--ab-laser)); box-shadow: 0 0 8px rgba(0, 245, 212, 0.6); }
+    .hp-cell.danger { border-color: rgba(255, 77, 109, 0.55); }
+    .hp-cell.danger::before { background: var(--ab-danger); box-shadow: 0 0 10px var(--ab-danger); }
+    .hp-cell.danger .hp-bar i.on { background: var(--ab-danger); box-shadow: 0 0 8px rgba(255, 77, 109, 0.7); }
     .arena-grid { display: grid; grid-template-columns: 1fr 290px; gap: 1.1rem; align-items: start; }
     @media (max-width: 960px) { .arena-grid { grid-template-columns: 1fr; } }
-    .stage-card { position: relative; padding: 0; overflow: hidden; min-height: 500px; }
-    .vr-wrap, .canvas-wrap { position: relative; width: 100%; height: 520px; background: #070914; cursor: crosshair; overflow: hidden; }
+    .stage-card { position: relative; padding: 0; overflow: hidden; min-height: 500px; border-color: var(--ab-line); box-shadow: 0 0 0 1px rgba(0, 245, 212, 0.08), 0 0 42px rgba(0, 245, 212, 0.12), 0 24px 60px rgba(0, 0, 0, 0.45); }
+    .stage-card::before, .stage-card::after { content: ''; position: absolute; width: 26px; height: 26px; border: 2px solid var(--ab-cyan); z-index: 5; pointer-events: none; filter: drop-shadow(0 0 6px var(--ab-cyan)); }
+    .stage-card::before { top: 10px; left: 10px; border-right: none; border-bottom: none; border-top-left-radius: 6px; }
+    .stage-card::after { bottom: 10px; right: 10px; border-left: none; border-top: none; border-bottom-right-radius: 6px; }
+    .vr-wrap, .canvas-wrap { position: relative; width: 100%; height: 520px; background: #05070f; cursor: crosshair; overflow: hidden; }
     a-scene, .vr-scene, .arcade-canvas { position: relative; width: 100%; height: 520px; display: block; overflow: hidden; }
-    .crosshair { position: absolute; transform: translate(-50%, -50%); color: #24caff; font-size: 1.5rem; font-weight: 700; pointer-events: none; text-shadow: 0 0 8px #24caff; user-select: none; transition: transform 0.08s ease, color 0.08s ease; }
-    .crosshair.locked { color: #ff4d6d; text-shadow: 0 0 10px #ff4d6d; transform: translate(-50%, -50%) scale(1.25); }
-    .overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(7, 9, 20, 0.76); backdrop-filter: blur(6px); z-index: 4; }
-    .overlay-card { text-align: center; padding: 1.5rem 2rem; background: rgba(15, 19, 36, 0.94); border: 1px solid rgba(255, 159, 28, 0.4); border-radius: 14px; max-width: 420px; }
-    .overlay-card h2 { margin: 0 0 0.5rem; color: #ff9f1c; }
-    .wave-banner { position: absolute; top: 1rem; left: 50%; transform: translateX(-50%); background: rgba(9, 12, 24, 0.85); border: 1px solid #ff9f1c; color: #ff9f1c; padding: 0.4rem 1.1rem; border-radius: 999px; font-size: 0.95rem; pointer-events: none; z-index: 3; }
-    .side-panel { padding: 1.1rem; }
-    .side-panel h3 { margin: 0 0 0.75rem; font-size: 0.85rem; letter-spacing: 0.08em; }
+    .crosshair { position: absolute; width: 30px; height: 30px; transform: translate(-50%, -50%); border: 2px solid var(--ab-cyan); border-radius: 50%; pointer-events: none; box-shadow: 0 0 10px rgba(0, 245, 212, 0.7), inset 0 0 6px rgba(0, 245, 212, 0.5); transition: transform 0.08s ease, border-color 0.08s ease, box-shadow 0.08s ease; }
+    .crosshair::before, .crosshair::after { content: ''; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); --tick: var(--ab-cyan); }
+    .crosshair::before { width: 46px; height: 2px; background: linear-gradient(90deg, var(--tick) 0 20%, transparent 20% 80%, var(--tick) 80% 100%); }
+    .crosshair::after { width: 2px; height: 46px; background: linear-gradient(180deg, var(--tick) 0 20%, transparent 20% 80%, var(--tick) 80% 100%); }
+    .reticle-dot { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; border-radius: 50%; background: #e9feff; transform: translate(-50%, -50%); }
+    .crosshair.locked { border-color: var(--ab-danger); box-shadow: 0 0 12px rgba(255, 77, 109, 0.8), inset 0 0 6px rgba(255, 77, 109, 0.5); transform: translate(-50%, -50%) scale(0.82); }
+    .crosshair.locked::before, .crosshair.locked::after { --tick: var(--ab-danger); }
+    .overlay { position: absolute; inset: 0; display: grid; place-items: center; background: radial-gradient(ellipse at center, rgba(5, 7, 15, 0.35) 0%, rgba(5, 7, 15, 0.82) 75%); backdrop-filter: blur(3px); z-index: 4; padding: 1rem; }
+    .overlay-card { text-align: center; padding: 0 0 1.4rem; background: rgba(8, 12, 24, 0.9); border: 1px solid var(--ab-line); border-radius: 16px; max-width: 440px; width: 100%; overflow: hidden; box-shadow: 0 0 40px rgba(0, 245, 212, 0.18); }
+    .overlay-card > :not(.overlay-cover) { margin-left: 1.6rem; margin-right: 1.6rem; }
+    .overlay-cover { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-bottom: 1px solid var(--ab-line); margin-bottom: 1rem; }
+    .overlay-card h2 { margin: 1.2rem 1.6rem 0.5rem; letter-spacing: 0.1em; color: var(--ab-cyan); text-shadow: 0 0 14px rgba(0, 245, 212, 0.55); }
+    .overlay-cover + h2 { margin-top: 0; }
+    .launch { min-width: 200px; min-height: 44px; letter-spacing: 0.06em; }
+    .wave-banner { position: absolute; top: 1rem; left: 50%; transform: translateX(-50%); background: rgba(5, 7, 15, 0.85); border: 1px solid var(--ab-cyan); color: var(--ab-cyan); padding: 0.45rem 1.4rem; border-radius: 999px; font-size: 1rem; letter-spacing: 0.2em; pointer-events: none; z-index: 3; box-shadow: 0 0 22px rgba(0, 245, 212, 0.4); text-shadow: 0 0 10px rgba(0, 245, 212, 0.7); animation: banner-in 0.35s ease-out; }
+    @keyframes banner-in { from { opacity: 0; transform: translate(-50%, -8px) scale(0.92); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
+    @media (prefers-reduced-motion: reduce) { .wave-banner { animation: none; } .crosshair { transition: none; } }
+    .side-panel { padding: 1.1rem; border-color: var(--ab-line); }
+    .side-panel h3 { margin: 0 0 0.75rem; font-size: 0.8rem; letter-spacing: 0.16em; color: var(--ab-cyan); padding-bottom: 0.45rem; border-bottom: 1px solid var(--ab-line); }
     .board-title { margin-top: 1.25rem !important; }
-    .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem; }
-    .stat-grid div { background: rgba(255,255,255,0.03); border-radius: 8px; padding: 0.55rem; display: flex; flex-direction: column; gap: 0.2rem; }
-    .lbl { font-size: 0.68rem; color: var(--text-muted); }
-    .board-list { margin: 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: 0.5rem; font-size: 0.88rem; }
+    .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.55rem; }
+    .stat-grid div { background: rgba(0, 245, 212, 0.04); border: 1px solid rgba(0, 245, 212, 0.12); border-radius: 10px; padding: 0.55rem 0.65rem; display: flex; flex-direction: column; gap: 0.2rem; }
+    .stat-grid strong { color: #e9feff; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+    .lbl { font-size: 0.64rem; letter-spacing: 0.12em; color: var(--text-muted); }
+    .board-list { margin: 0; padding-left: 1.3rem; display: flex; flex-direction: column; gap: 0.5rem; font-size: 0.88rem; }
     .board-list li { display: flex; justify-content: space-between; gap: 0.5rem; }
-    .amber { color: #ff9f1c; }
+    .board-list li::marker { color: var(--ab-cyan); }
+    .score { color: var(--ab-cyan); }
     .muted { color: var(--text-muted); font-size: 0.85rem; }
   `],
 })
 export class AblastPageComponent implements AfterViewInit, OnDestroy {
   readonly Math = Math;
+  readonly explosionRings = explosionRings;
+  /** Yaw of the sky sphere: puts the galaxy + planet rim ahead and the panorama seam behind the player. */
+  readonly SKY_YAW = -90;
+  /** Yaw applied to the image-to-3D drone meshes so their face points down the parent's +Z (lookAt) axis. */
+  readonly DRONE_YAW = 0;
   readonly sound = inject(SoundService);
   private readonly gateway = inject(GraphqlGateway);
   private readonly engine = new AblastEngine();
@@ -451,6 +516,10 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
   readonly reticleY = signal(50);
   readonly leaderboard = signal<ScoreEntry[]>([]);
   readonly showHandheldDeck = signal(prefersHandheldLayout());
+  readonly hpSegments = computed(() => {
+    const s = this.snapshot();
+    return Array.from({ length: s.maxHealth }, (_, i) => i < s.health);
+  });
 
   readonly playerRigPos = computed(() => {
     const s = this.snapshot();
@@ -487,6 +556,7 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
   private submittedResult = false;
   private bgMusic: HTMLAudioElement | null = null;
   private lastRenderKey = '';
+  private stars: CanvasStar[] = [];
 
   private readonly loop = (ts: number): void => {
     const dt = Math.min(0.05, Math.max(0.001, (ts - this.lastTs) / 1000));
@@ -821,19 +891,15 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
   }
 
   enemyModelUrl(type: AblastEnemyType): string {
-    if (type === 'striker') return 'url(/models/ablast/enemy1.glb)';
-    if (type === 'heavy') return 'url(/models/ablast/enemy2.glb)';
-    if (type === 'boss') return 'url(/models/ablast/enemy3.glb)';
-    return 'url(/models/ablast/enemy0.glb)';
+    return enemyLook(type).model;
   }
 
-  enemyTint(enemy: AblastEnemy): string {
-    const color = enemy.hitFlash > 0 ? '#ffffff' : enemy.isCharging ? '#ff4d6d' : enemy.color;
-    return `color: ${color}; emissive: ${color}; emissiveIntensity: ${enemy.hitFlash > 0 ? 0.95 : 0.65}`;
+  enemyHalo(enemy: AblastEnemy): string {
+    return enemyHaloMaterial(enemy);
   }
 
   enemyScale(enemy: AblastEnemy): string {
-    const s = enemy.type === 'boss' ? 1.25 : enemy.type === 'heavy' ? 1.05 : 0.9;
+    const s = enemyLook(enemy.type).scale;
     return `${s} ${s} ${s}`;
   }
 
@@ -1050,58 +1116,14 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
 
   private draw2d(state: AblastState): void {
     const canvas = this.arcadeCanvas?.nativeElement;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    const w = canvas.width;
-    const h = canvas.height;
-    ctx.fillStyle = state.hurtFlash > 0 ? '#2b0916' : '#070914';
-    ctx.fillRect(0, 0, w, h);
-
-    ctx.strokeStyle = 'rgba(0, 245, 212, 0.14)';
-    ctx.lineWidth = 1;
-    for (let i = -5; i <= 5; i++) {
-      ctx.beginPath();
-      ctx.moveTo(w / 2 + i * 28, h * 0.45);
-      ctx.lineTo(w / 2 + i * 110, h);
-      ctx.stroke();
-    }
-
-    const project = (x: number, y: number, z: number) => {
-      const dz = Math.max(0.8, state.playerZ - z + 0.5);
-      const scale = 360 / dz;
-      return { sx: w / 2 + (x - state.playerX) * scale, sy: h * 0.56 - (y - 1.55) * scale, scale };
-    };
-
-    for (const e of state.enemies) {
-      const p = project(e.x, e.y, e.z);
-      const r = Math.max(8, e.radius * p.scale * 0.9);
-      ctx.fillStyle = e.hitFlash > 0 ? '#ffffff' : e.color;
-      ctx.beginPath();
-      ctx.arc(p.sx, p.sy, r, 0, Math.PI * 2);
-      ctx.fill();
-      if (e.isCharging) {
-        ctx.strokeStyle = '#ff4d6d';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-      }
-    }
-
-    for (const b of state.bullets) {
-      const p = project(b.x, b.y, b.z);
-      ctx.fillStyle = b.color;
-      ctx.beginPath();
-      ctx.arc(p.sx, p.sy, Math.max(3, b.radius * p.scale * 0.6), 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    const rx = (this.reticleX() / 100) * w;
-    const ry = (this.reticleY() / 100) * h;
-    ctx.strokeStyle = this.targetLocked() ? '#ff4d6d' : '#24caff';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(rx, ry, 14, 0, Math.PI * 2);
-    ctx.stroke();
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) return;
+    if (this.stars.length === 0) this.stars = createStarfield(140, canvas.width, canvas.height);
+    drawAblastFrame(ctx, state, this.stars, {
+      x: (this.reticleX() / 100) * canvas.width,
+      y: (this.reticleY() / 100) * canvas.height,
+      locked: this.targetLocked(),
+    });
   }
 
   private async refreshLeaderboard(): Promise<void> {
