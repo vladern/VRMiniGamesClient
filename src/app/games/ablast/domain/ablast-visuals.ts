@@ -25,10 +25,10 @@ const DRONE = 'url(/models/ablast/drone.glb)';
 const BRUTE = 'url(/models/ablast/brute.glb)';
 
 const LOOKS: Record<AblastEnemyType, EnemyLook> = {
-  scout: { model: DRONE, scale: 1.15, accent: ABLAST_NEON.amber },
-  striker: { model: DRONE, scale: 0.95, accent: ABLAST_NEON.magenta },
-  heavy: { model: BRUTE, scale: 1.35, accent: ABLAST_NEON.orange },
-  boss: { model: BRUTE, scale: 1.9, accent: ABLAST_NEON.violet },
+  scout: { model: DRONE, scale: 1.35, accent: ABLAST_NEON.amber },
+  striker: { model: DRONE, scale: 1.15, accent: ABLAST_NEON.magenta },
+  heavy: { model: BRUTE, scale: 1.55, accent: ABLAST_NEON.orange },
+  boss: { model: BRUTE, scale: 2.2, accent: ABLAST_NEON.violet },
 };
 
 export function enemyLook(type: AblastEnemyType): EnemyLook {

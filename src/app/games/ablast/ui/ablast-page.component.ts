@@ -32,6 +32,7 @@ import {
 import { AblastWeaponAnimator, type BlasterSlot } from '../domain/ablast-weapon-anim.helper';
 import { createStarfield, drawAblastFrame, type CanvasStar } from '../domain/ablast-canvas-renderer';
 import { enemyHaloMaterial, enemyLook, explosionRings } from '../domain/ablast-visuals';
+import { droneMotion, explosionSparks, popScale } from '../domain/ablast-motion';
 
 interface XrSessionLike {
   requestAnimationFrame?: (callback: (time: number, frame?: unknown) => void) => number;
@@ -121,7 +122,7 @@ interface AframeEntityLike extends HTMLElement {
         </div>
         <div class="hud-cell">
           <span class="hud-lbl">SCORE</span>
-          <strong class="hud-score">{{ snapshot().score }}</strong>
+          <strong class="hud-score" [style.transform]="'scale(' + scorePop() + ')'">{{ snapshot().score }}</strong>
         </div>
         <div class="hud-cell">
           <span class="hud-lbl">COMBO</span>
@@ -166,6 +167,8 @@ interface AframeEntityLike extends HTMLElement {
 
                 <!-- Orbital deck, railing and background arches (scripts/generate_ablast_arena.py) -->
                 <a-entity gltf-model="url(/models/ablast/arena-deck.glb)"></a-entity>
+                <a-entity position="0 -1.2 0" rotation="-90 0 0" geometry="primitive: ring; radiusInner: 0.95; radiusOuter: 1.15; segmentsTheta: 32" material="shader: flat; color: #00f5d4; side: double"></a-entity>
+                <a-entity position="0 -2.2 0" geometry="primitive: cone; radiusTop: 0.7; radiusBottom: 0.05; height: 1.9; segmentsRadial: 16; openEnded: true" material="shader: flat; color: #38e8ff; transparent: true; opacity: 0.35; depthWrite: false; blending: additive; side: double"></a-entity>
                 <a-entity gltf-model="url(/models/ablast/arena-rail.glb)"></a-entity>
                 <a-entity gltf-model="url(/models/ablast/arena-arch.glb)" position="0 -3 -26" scale="1.7 1.7 1.7"></a-entity>
                 <a-entity gltf-model="url(/models/ablast/arena-arch.glb)" position="-18 -3 -15" rotation="0 50 0" scale="1.25 1.25 1.25"></a-entity>
@@ -263,11 +266,17 @@ interface AframeEntityLike extends HTMLElement {
                 <!-- Enemies (updated via object3D in tick) -->
                 @for (enemy of snapshot().enemies; track enemy.id) {
                   <a-entity [attr.data-eid]="enemy.id" [attr.position]="enemy.x + ' ' + enemy.y + ' ' + enemy.z">
-                    <a-entity
-                      [attr.gltf-model]="enemyModelUrl(enemy.type)"
-                      [attr.rotation]="'0 ' + DRONE_YAW + ' 0'"
-                      [attr.scale]="enemyScale(enemy)"
-                    ></a-entity>
+                    <a-entity [attr.data-epivot]="enemy.id">
+                      <a-entity
+                        [attr.gltf-model]="enemyModelUrl(enemy.type)"
+                        [attr.rotation]="'0 ' + DRONE_YAW + ' 0'"
+                        [attr.scale]="enemyScale(enemy)"
+                      ></a-entity>
+                      <a-entity [attr.data-eflame]="enemy.id" position="0 -0.42 -0.12">
+                        <a-entity rotation="180 0 0" geometry="primitive: cone; radiusBottom: 0.13; radiusTop: 0.01; height: 0.5; segmentsRadial: 10; openEnded: true" position="0 -0.25 0" [attr.material]="'shader: flat; color: ' + enemyAccent(enemy.type) + '; transparent: true; opacity: 0.75; depthWrite: false; blending: additive; side: double'"></a-entity>
+                        <a-entity geometry="primitive: sphere; radius: 0.1; segmentsWidth: 8; segmentsHeight: 6" material="shader: flat; color: #ffffff; transparent: true; opacity: 0.9; depthWrite: false; blending: additive"></a-entity>
+                      </a-entity>
+                    </a-entity>
                     @if (enemy.hitFlash > 0 || enemy.isCharging) {
                       <a-ring
                         radius-inner="0.62"
@@ -296,9 +305,11 @@ interface AframeEntityLike extends HTMLElement {
                       [attr.data-bid]="b.id"
                       [attr.position]="b.x + ' ' + b.y + ' ' + b.z"
                       [attr.rotation]="bulletRotationAttr(b)"
-                      gltf-model="url(/models/ablast/enemy-bullet.glb)"
-                      scale="0.25 0.25 0.15"
-                    ></a-entity>
+                    >
+                      <a-entity geometry="primitive: sphere; radius: 0.09; segmentsWidth: 10; segmentsHeight: 8" material="shader: flat; color: #fff1e0"></a-entity>
+                      <a-entity geometry="primitive: sphere; radius: 0.22; segmentsWidth: 12; segmentsHeight: 8" material="shader: flat; color: #ff2e97; transparent: true; opacity: 0.55; depthWrite: false; blending: additive"></a-entity>
+                      <a-entity position="0 0 -0.45" rotation="-90 0 0" geometry="primitive: cone; radiusBottom: 0.11; radiusTop: 0.005; height: 0.8; segmentsRadial: 10; openEnded: true" material="shader: flat; color: #ff7a1a; transparent: true; opacity: 0.32; depthWrite: false; blending: additive; side: double"></a-entity>
+                    </a-entity>
                   }
                 }
 
@@ -317,6 +328,13 @@ interface AframeEntityLike extends HTMLElement {
                       segments-theta="48"
                       [attr.material]="'shader: flat; color: #00f5d4; transparent: true; opacity: ' + rings.shock.opacity + '; side: double; depthWrite: false; blending: additive'"
                     ></a-ring>
+                    @for (sp of explosionSparks(exp.age, exp.maxAge, exp.scale, exp.id, reducedMotion ? 0 : 10); track $index) {
+                      <a-entity
+                        [attr.position]="sp.x + ' ' + sp.y + ' ' + sp.z"
+                        [attr.geometry]="'primitive: sphere; radius: ' + sp.size + '; segmentsWidth: 6; segmentsHeight: 4'"
+                        [attr.material]="'shader: flat; color: ' + ($index % 3 === 0 ? '#ffffff' : exp.color) + '; transparent: true; opacity: ' + sp.opacity + '; depthWrite: false; blending: additive'"
+                      ></a-entity>
+                    }
                   </a-entity>
                 }
               </a-scene>
@@ -486,6 +504,14 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
   readonly SKY_YAW = -90;
   /** Yaw applied to the image-to-3D drone meshes so their face points down the parent's +Z (lookAt) axis. */
   readonly DRONE_YAW = 0;
+  readonly explosionSparks = explosionSparks;
+  readonly reducedMotion =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  private readonly droneSpawnS = new Map<number, number>();
+  private lastScore = 0;
+  private scoreChangedS = -1;
   readonly sound = inject(SoundService);
   private readonly gateway = inject(GraphqlGateway);
   private readonly engine = new AblastEngine();
@@ -1007,12 +1033,17 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
     if (!scene || this.viewMode() !== '3d') return;
     // Player movement is not part of the render key, so move the rig directly every frame.
     this.playerRigEl?.nativeElement?.object3D?.position.set(state.playerX, 0, state.playerZ);
+    const nowS = performance.now() / 1000;
     for (const e of state.enemies) {
       const el = scene.querySelector(`[data-eid="${e.id}"]`) as AframeEntityLike | null;
       if (el?.object3D) {
         el.object3D.position.set(e.x, e.y, e.z);
         el.object3D.lookAt(state.playerX, 1.55, state.playerZ);
       }
+      this.animateDrone(scene, e, nowS);
+    }
+    for (const id of [...this.droneSpawnS.keys()]) {
+      if (!state.enemies.some((e) => e.id === id)) this.droneSpawnS.delete(id);
     }
     for (const b of state.bullets) {
       const el = scene.querySelector(`[data-bid="${b.id}"]`) as AframeEntityLike | null;
@@ -1025,6 +1056,43 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
     this.applyBlasterPose('desktop', this.desktopGunEl?.nativeElement, this.desktopFlashEl?.nativeElement, 0.26, -0.24, -0.46);
     this.applyBlasterPose('left', this.leftGunEl?.nativeElement, this.leftFlashEl?.nativeElement, 0, 0, 0);
     this.applyBlasterPose('right', this.rightGunEl?.nativeElement, this.rightFlashEl?.nativeElement, 0, 0, 0);
+  }
+
+  scorePop(): number {
+    const nowS = performance.now() / 1000;
+    const score = this.snapshot().score;
+    if (score !== this.lastScore) {
+      this.lastScore = score;
+      this.scoreChangedS = nowS;
+    }
+    return popScale(this.scoreChangedS < 0 ? -1 : nowS - this.scoreChangedS, this.reducedMotion);
+  }
+
+  enemyAccent(type: AblastEnemy['type']): string {
+    return enemyLook(type).accent;
+  }
+
+  private animateDrone(scene: HTMLElement, e: AblastEnemy, nowS: number): void {
+    if (!this.droneSpawnS.has(e.id)) this.droneSpawnS.set(e.id, nowS);
+    const pivot = scene.querySelector(`[data-epivot="${e.id}"]`) as AframeEntityLike | null;
+    if (!pivot?.object3D) return;
+    const m = droneMotion({
+      id: e.id,
+      timeS: nowS,
+      spawnAgeS: nowS - (this.droneSpawnS.get(e.id) ?? nowS),
+      vx: e.vx,
+      vy: e.vy,
+      hitFlash: e.hitFlash,
+      isCharging: e.isCharging,
+      reducedMotion: this.reducedMotion,
+    });
+    const deg = Math.PI / 180;
+    pivot.object3D.position.set(m.shakeX, m.bobY, 0);
+    pivot.object3D.rotation.set(m.pitchDeg * deg, 0, m.rollDeg * deg);
+    const s = Math.max(0.001, m.scale);
+    pivot.object3D.scale.set(s, s, s);
+    const flame = scene.querySelector(`[data-eflame="${e.id}"]`) as AframeEntityLike | null;
+    flame?.object3D?.scale.set(1, m.flameScale, 1);
   }
 
   private applyBlasterPose(
