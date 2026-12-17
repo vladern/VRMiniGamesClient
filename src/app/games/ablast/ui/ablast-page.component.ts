@@ -170,9 +170,9 @@ interface AframeEntityLike extends HTMLElement {
                 <a-entity position="0 -1.2 0" rotation="-90 0 0" geometry="primitive: ring; radiusInner: 0.95; radiusOuter: 1.15; segmentsTheta: 32" material="shader: flat; color: #00f5d4; side: double"></a-entity>
                 <a-entity position="0 -2.2 0" geometry="primitive: cone; radiusTop: 0.7; radiusBottom: 0.05; height: 1.9; segmentsRadial: 16; openEnded: true" material="shader: flat; color: #38e8ff; transparent: true; opacity: 0.35; depthWrite: false; blending: additive; side: double"></a-entity>
                 <a-entity gltf-model="url(/models/ablast/arena-rail.glb)"></a-entity>
-                <a-entity gltf-model="url(/models/ablast/arena-arch.glb)" position="0 -3 -26" scale="1.7 1.7 1.7"></a-entity>
-                <a-entity gltf-model="url(/models/ablast/arena-arch.glb)" position="-18 -3 -15" rotation="0 50 0" scale="1.25 1.25 1.25"></a-entity>
-                <a-entity gltf-model="url(/models/ablast/arena-arch.glb)" position="18 -3 -15" rotation="0 -50 0" scale="1.25 1.25 1.25"></a-entity>
+                <!-- Canopy arches: feet land on the railing pillars at 202.5/337.5 deg and 22.5/157.5 deg -->
+                <a-entity gltf-model="url(/models/ablast/arena-arch.glb)" position="0 0 -1.82" scale="0.488 0.488 0.488"></a-entity>
+                <a-entity gltf-model="url(/models/ablast/arena-arch.glb)" position="0 0 1.82" scale="0.488 0.488 0.488"></a-entity>
 
                 <!-- Player Rig + Camera + Dual VR Guns -->
                 <a-entity #playerRig [attr.position]="playerRigPos()">
