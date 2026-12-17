@@ -157,4 +157,28 @@ describe('AblastEngine', () => {
     engine.step(0.016);
     expect(state.health).toBe(5);
   });
+
+  it('reports where the shot that hit the player came from', () => {
+    const engine = new AblastEngine();
+    engine.startGame();
+    const state = engine.getState();
+    state.enemies.length = 0;
+    state.bullets.push({
+      id: 3000,
+      fromPlayer: false,
+      x: 0.2,
+      y: 1.55,
+      z: 0,
+      vx: 8,
+      vy: 0,
+      vz: 0,
+      radius: 0.2,
+      color: '#ff4d6d',
+      ttl: 1,
+    });
+    const hit = engine.step(0.016).find((e) => e.type === 'player-hit');
+    expect(hit?.from).toBeDefined();
+    // The shot travels +X, so it came from the player's -X side.
+    expect(hit!.from!.x).toBeLessThan(0);
+  });
 });

@@ -66,6 +66,8 @@ export interface AblastEvent {
     | 'gameover'
     | 'victory';
   enemyType?: AblastEnemyType;
+  /** For 'player-hit' / 'gameover': where the shot that hit the player came from (one step back along its path). */
+  from?: Vec3;
 }
 
 export interface AblastState {
@@ -361,14 +363,15 @@ export class AblastEngine {
       const dist = Math.hypot(bullet.x - head.x, bullet.y - head.y, bullet.z - head.z);
       if (dist <= bullet.radius + 0.45) {
         this.state.bullets.splice(i, 1);
+        const from = { x: bullet.x - bullet.vx * 0.25, y: bullet.y - bullet.vy * 0.25, z: bullet.z - bullet.vz * 0.25 };
         this.state.combo = 0;
         this.state.health = Math.max(0, this.state.health - 1);
         this.state.hurtFlash = 0.45;
         if (this.state.health <= 0) {
           this.state.status = 'gameover';
-          events.push({ type: 'gameover' });
+          events.push({ type: 'gameover', from });
         } else {
-          events.push({ type: 'player-hit' });
+          events.push({ type: 'player-hit', from });
         }
       }
     }

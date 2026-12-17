@@ -33,6 +33,7 @@ import { AblastWeaponAnimator, type BlasterSlot } from '../domain/ablast-weapon-
 import { createStarfield, drawAblastFrame, type CanvasStar } from '../domain/ablast-canvas-renderer';
 import { enemyHaloMaterial, enemyLook, explosionRings } from '../domain/ablast-visuals';
 import { droneMotion, explosionSparks, popScale } from '../domain/ablast-motion';
+import { edgeCue, findThreats, hitCueOpacity } from '../domain/ablast-threat';
 
 interface XrSessionLike {
   requestAnimationFrame?: (callback: (time: number, frame?: unknown) => void) => number;
@@ -76,8 +77,19 @@ interface AframeEntityLike extends HTMLElement {
     updateMatrixWorld?(force?: boolean): void;
     getWorldPosition(target: ThreeVector3): ThreeVector3;
     getWorldQuaternion(target: unknown): unknown;
+    worldToLocal?(v: ThreeVector3): ThreeVector3;
   };
-  components?: Record<string, { controller?: { gamepad?: { axes?: readonly number[] } } }>;
+  components?: Record<
+    string,
+    {
+      controller?: {
+        gamepad?: {
+          axes?: readonly number[];
+          hapticActuators?: readonly { pulse?: (intensity: number, durationMs: number) => unknown }[];
+        };
+      };
+    }
+  >;
   getObject3D?(name: string): unknown;
 }
 
@@ -201,6 +213,29 @@ interface AframeEntityLike extends HTMLElement {
                       position="0 0 -0.15"
                       [attr.material]="hurtSphereMaterial()"
                     ></a-sphere>
+                    <!-- Spider sense: edge arrows for incoming shots outside the view, red arc towards the last hit -->
+                    <a-entity #threatCues>
+                      @for (slot of THREAT_SLOTS; track slot) {
+                        <a-entity [attr.data-threat]="slot" visible="false">
+                          <a-entity
+                            geometry="primitive: cone; radiusBottom: 0.022; radiusTop: 0.001; height: 0.05; segmentsRadial: 3"
+                            material="shader: flat; color: #ff2e97; transparent: true; opacity: 0.9; depthTest: false; depthWrite: false"
+                          ></a-entity>
+                          <a-entity
+                            position="0 -0.032 0"
+                            geometry="primitive: plane; width: 0.03; height: 0.012"
+                            material="shader: flat; color: #ffb703; transparent: true; opacity: 0.9; depthTest: false; depthWrite: false"
+                          ></a-entity>
+                        </a-entity>
+                      }
+                      <a-entity
+                        #hitArc
+                        position="0 0 -0.5"
+                        visible="false"
+                        geometry="primitive: ring; radiusInner: 0.19; radiusOuter: 0.23; thetaLength: 70; segmentsTheta: 16"
+                        material="shader: flat; color: #ff4d6d; transparent: true; opacity: 0; side: double; depthTest: false; depthWrite: false"
+                      ></a-entity>
+                    </a-entity>
                   </a-camera>
 
                   <a-entity
@@ -510,6 +545,10 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   private readonly droneSpawnS = new Map<number, number>();
+  readonly THREAT_SLOTS = [0, 1, 2, 3];
+  private readonly warnedThreats = new Set<number>();
+  private lastHitFrom: { x: number; y: number; z: number } | null = null;
+  private lastHitS = -10;
   private lastScore = 0;
   private scoreChangedS = -1;
   readonly sound = inject(SoundService);
@@ -519,6 +558,8 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
 
   @ViewChild('sceneEl') sceneEl?: ElementRef<AframeEntityLike>;
   @ViewChild('cameraEl') cameraEl?: ElementRef<AframeEntityLike>;
+  @ViewChild('threatCues') threatCuesEl?: ElementRef<AframeEntityLike>;
+  @ViewChild('hitArc') hitArcEl?: ElementRef<AframeEntityLike>;
   @ViewChild('playerRig') playerRigEl?: ElementRef<AframeEntityLike>;
   @ViewChild('leftHand') leftHandEl?: ElementRef<AframeEntityLike>;
   @ViewChild('rightHand') rightHandEl?: ElementRef<AframeEntityLike>;
@@ -992,6 +1033,7 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
 
     const state = this.engine.getState();
     this.syncThreeObjects(state);
+    this.updateSpiderSense(state);
 
     const renderKey = [
       state.status,
@@ -1072,6 +1114,83 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
     return enemyLook(type).accent;
   }
 
+  /**
+   * Spider sense: warn about enemy shots that will pass near the head, especially those
+   * coming from outside the view, and show where the last hit came from.
+   */
+  private updateSpiderSense(state: AblastState): void {
+    const THREE = (window as unknown as { THREE?: ThreeLike }).THREE;
+    const cam = this.cameraEl?.nativeElement?.object3D;
+    const cues = this.threatCuesEl?.nativeElement;
+    if (!THREE || !cam?.worldToLocal || !cues || this.viewMode() !== '3d') return;
+    const head = cam.getWorldPosition(new THREE.Vector3());
+    const playing = state.status === 'playing';
+    const threats = playing ? findThreats(state.bullets, { x: head.x, y: head.y, z: head.z }) : [];
+    // Keep arrows for anything outside a ~70 deg cone, so near-edge shots still get a cue.
+    const tanHalf = Math.tan((35 * Math.PI) / 180);
+    const nowS = performance.now() / 1000;
+    let slot = 0;
+    for (const t of threats) {
+      const b = state.bullets.find((x) => x.id === t.id);
+      if (!b) continue;
+      const local = cam.worldToLocal(new THREE.Vector3(b.x, b.y, b.z));
+      const cue = edgeCue({ x: local.x, y: local.y, z: local.z }, tanHalf * 1.25, tanHalf);
+      if (!this.warnedThreats.has(t.id)) {
+        this.warnedThreats.add(t.id);
+        if (!cue.inView || t.urgency > 0.75) {
+          this.sound.playThreatWarning(cue.side, t.urgency);
+          this.pulseHand(cue.side < 0 ? 'left' : 'right', 0.25 + 0.55 * t.urgency, 45 + 60 * t.urgency);
+        }
+      }
+      if (cue.inView || slot >= this.THREAT_SLOTS.length) continue;
+      const el = cues.querySelector(`[data-threat="${slot}"]`) as AframeEntityLike | null;
+      slot++;
+      if (!el?.object3D) continue;
+      const r = 0.2;
+      el.object3D.visible = true;
+      el.object3D.position.set(Math.cos(cue.angle) * r, Math.sin(cue.angle) * r, -0.5);
+      el.object3D.rotation.set(0, 0, cue.angle - Math.PI / 2);
+      const pulse = this.reducedMotion ? 1 : 1 + 0.25 * Math.sin(nowS * (10 + 14 * t.urgency));
+      const sc = (0.8 + 0.7 * t.urgency) * pulse;
+      el.object3D.scale.set(sc, sc, sc);
+    }
+    for (let i = slot; i < this.THREAT_SLOTS.length; i++) {
+      const el = cues.querySelector(`[data-threat="${i}"]`) as AframeEntityLike | null;
+      if (el?.object3D) el.object3D.visible = false;
+    }
+    for (const id of [...this.warnedThreats]) {
+      if (!state.bullets.some((b) => b.id === id)) this.warnedThreats.delete(id);
+    }
+
+    const arc = this.hitArcEl?.nativeElement;
+    const opacity = playing || state.status === 'gameover' ? hitCueOpacity(nowS - this.lastHitS) : 0;
+    if (arc?.object3D) {
+      arc.object3D.visible = opacity > 0 && !!this.lastHitFrom;
+      if (arc.object3D.visible && this.lastHitFrom) {
+        const from = this.lastHitFrom;
+        const local = cam.worldToLocal(new THREE.Vector3(from.x, from.y, from.z));
+        const cue = edgeCue({ x: local.x, y: local.y, z: local.z }, 0, 0);
+        // Ring thetaLength is 70 deg starting at +X; centre it on the hit direction.
+        arc.object3D.rotation.set(0, 0, cue.angle - (35 * Math.PI) / 180);
+        arc.setAttribute(
+          'material',
+          `shader: flat; color: #ff4d6d; transparent: true; opacity: ${opacity}; side: double; depthTest: false; depthWrite: false`,
+        );
+      }
+    }
+  }
+
+  private pulseHand(hand: 'left' | 'right', intensity: number, durationMs: number): void {
+    if (!this.inVr()) return;
+    const el = (hand === 'left' ? this.leftHandEl : this.rightHandEl)?.nativeElement;
+    const actuator = el?.components?.['meta-touch-controls']?.controller?.gamepad?.hapticActuators?.[0];
+    try {
+      void actuator?.pulse?.(Math.min(1, intensity), durationMs);
+    } catch {
+      // Haptics are a nice-to-have; some runtimes reject pulses while the page is not focused.
+    }
+  }
+
   private animateDrone(scene: HTMLElement, e: AblastEnemy, nowS: number): void {
     if (!this.droneSpawnS.has(e.id)) this.droneSpawnS.set(e.id, nowS);
     const pivot = scene.querySelector(`[data-epivot="${e.id}"]`) as AframeEntityLike | null;
@@ -1150,6 +1269,10 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
         this.sound.playLineClear(2);
       } else if (ev.type === 'player-hit' || ev.type === 'gameover') {
         this.playClip('/ablast/sounds/hurt.ogg', 0.8);
+        if (ev.from) {
+          this.lastHitFrom = ev.from;
+          this.lastHitS = performance.now() / 1000;
+        }
       }
     }
   }

@@ -81,6 +81,24 @@ export class SoundService {
     this.syncMusicLoop();
   }
 
+  /** Short rising double chirp, panned towards an incoming threat; urgency 0..1 raises pitch and volume. */
+  playThreatWarning(pan = 0, urgency = 0.5): void {
+    const u = Math.max(0, Math.min(1, urgency));
+    const base = 880 + 520 * u;
+    for (let i = 0; i < 2; i++) {
+      this.tone({
+        startFreq: base,
+        endFreq: base * 1.35,
+        duration: 0.05,
+        delay: i * 0.075,
+        type: 'square',
+        gain: 0.035 + 0.04 * u,
+        pan,
+        filterCutoff: 3200,
+      });
+    }
+  }
+
   playMove(pan = 0): void {
     this.tone({
       startFreq: 520,
