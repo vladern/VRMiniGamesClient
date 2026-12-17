@@ -8,12 +8,14 @@ import {
   QueryList,
   ViewChild,
   ViewChildren,
+  computed,
   effect,
   inject,
   signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ensureArcadeModelTintComponent } from '../../../core/infrastructure/aframe-model-tint.helper';
 import { GraphqlGateway } from '../../../core/infrastructure/graphql.gateway';
 import { MultiplayerRoomService } from '../../../core/infrastructure/multiplayer-room.service';
 import { SoundService } from '../../../core/infrastructure/sound.service';
@@ -48,6 +50,11 @@ import {
   TUNNEL_HALF_H,
   TUNNEL_HALF_W,
 } from '../domain/pong3d.engine';
+import {
+  PONG_GLB_ASSETS,
+  buildPongPylonLayout,
+  resolvePongBallPalette,
+} from '../domain/pong-vr-model.helper';
 
 interface ThreeVector3 {
   x: number;
@@ -82,6 +89,7 @@ interface AFrameEntity extends HTMLElement {
   };
   object3D?: {
     position: ThreeVector3;
+    rotation?: ThreeVector3;
     scale: ThreeVector3;
     visible: boolean;
     getWorldPosition?: (target: ThreeVector3) => ThreeVector3;
@@ -277,7 +285,7 @@ function ensureResponsiveViewportMeta(): void {
             <a-scene
               #vrScene
               embedded
-              renderer="antialias: true; colorManagement: true"
+              renderer="antialias: true; colorManagement: true; powerPreference: high-performance"
               vr-mode-ui="enabled: true"
               background="color: #050816"
               (enter-vr)="onEnterVr()"
@@ -387,23 +395,24 @@ function ensureResponsiveViewportMeta(): void {
                   </a-entity>
                 }
 
+                <!-- 4 Low-Poly Cyber Corner Pylons Flanking the 3D Court (reuses 1 cached GLB) -->
+                @for (pylon of pongPylons; track pylon.id) {
+                  <a-entity
+                    gltf-model="url(/models/pong/court-pylon.glb)"
+                    [attr.position]="pylon.position"
+                    [attr.vrmg-model-tint]="'color: ' + pylon.color + '; emissive: ' + pylon.color + '; intensity: 0.72; metalness: 0.6; roughness: 0.28'"
+                  ></a-entity>
+                }
+
                 <!-- Far Holographic Opponent Avatar Behind Opponent Goal (Z = -11.35m) -->
                 <a-entity #vrOpponentAvatar position="0 0.05 -11.35">
-                  <a-octahedron
-                    radius="0.28"
-                    position="0 0.34 0"
-                    [attr.material]="'color: #ff2e97; emissive: #ff2e97; emissiveIntensity: ' + ((mp.opponentReaction() || aiQuip()) ? '1.35' : '0.78') + '; opacity: 0.86; transparent: true'"
-                  ></a-octahedron>
-                  <a-box width="0.38" height="0.1" depth="0.22" position="0 0.36 0.16" material="color: #9bf6ff; emissive: #00f5d4; emissiveIntensity: 1.4"></a-box>
-                  <a-box width="0.68" height="0.22" depth="0.28" position="0 -0.02 0" material="color: #190d30; emissive: #9b5de5; emissiveIntensity: 0.72; opacity: 0.88; transparent: true"></a-box>
-                  <a-ring
-                    position="0 0.72 0"
-                    rotation="-90 0 0"
-                    radius-inner="0.22"
-                    radius-outer="0.28"
-                    material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 1.15; side: double"
-                    [attr.animation]="reducedMotion() ? null : 'property: rotation; to: -90 360 0; loop: true; dur: 5200; easing: linear'"
-                  ></a-ring>
+                  <a-entity
+                    gltf-model="url(/models/shared/cyber-avatar.glb)"
+                    position="0 0.14 0"
+                    scale="1.15 1.15 1.15"
+                    [attr.vrmg-model-tint]="'color: #ff2e97; emissive: #ff2e97; intensity: ' + ((mp.opponentReaction() || aiQuip()) ? '1.3' : '0.78') + '; opacity: 0.92; metalness: 0.55; roughness: 0.3'"
+                  ></a-entity>
+                  <a-box width="0.38" height="0.09" depth="0.04" position="0 0.49 0.27" material="color: #9bf6ff; emissive: #00f5d4; emissiveIntensity: 1.45"></a-box>
                   <a-text
                     [attr.value]="mp.role() ? mp.opponentName() : mode() === 'ai' ? ('CYBER AI · ' + aiDifficulty().toUpperCase()) : 'PLAYER 2'"
                     align="center"
@@ -457,31 +466,31 @@ function ensureResponsiveViewportMeta(): void {
                   <a-box width="0.02" height="0.36" depth="0.01" material="color: #ffb703; emissive: #ffb703; emissiveIntensity: 1.0"></a-box>
                 </a-entity>
 
-                <!-- Far Opponent / AI Holographic Magenta Racket at Z = -10.2m -->
+                <!-- Far Opponent / AI 3D Cyber Racket at Z = -10.2m -->
                 <a-entity #vrP2 [attr.position]="'0 0 ' + opponentZ">
-                  <a-box
-                    [attr.width]="paddle3dW"
-                    [attr.height]="paddle3dH"
-                    depth="0.1"
-                    [attr.material]="'color: ' + (p2Flash() ? '#ffffff' : '#ff2e97') + '; emissive: #ff2e97; emissiveIntensity: ' + (p2Flash() ? '1.6' : '0.78') + '; opacity: 0.72; transparent: true'"
-                  ></a-box>
-                  <a-box [attr.width]="paddle3dW + 0.06" height="0.06" depth="0.12" [attr.position]="'0 ' + (paddle3dH / 2) + ' 0'" material="color: #ffffff; emissive: #ff2e97; emissiveIntensity: 1"></a-box>
-                  <a-box [attr.width]="paddle3dW + 0.06" height="0.06" depth="0.12" [attr.position]="'0 ' + (-paddle3dH / 2) + ' 0'" material="color: #ffffff; emissive: #ff2e97; emissiveIntensity: 1"></a-box>
+                  <a-entity
+                    gltf-model="url(/models/pong/cyber-racket.glb)"
+                    [attr.vrmg-model-tint]="'color: ' + (p2Flash() ? '#ffffff' : '#ff2e97') + '; emissive: #ff2e97; intensity: ' + (p2Flash() ? '1.5' : '0.88') + '; metalness: 0.55; roughness: 0.28'"
+                  ></a-entity>
+                  <a-plane
+                    [attr.width]="paddle3dW - 0.14"
+                    [attr.height]="paddle3dH - 0.14"
+                    material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 0.65; opacity: 0.45; transparent: true; depthWrite: false; side: double"
+                  ></a-plane>
                 </a-entity>
 
-                <!-- Foreground Player 1 See-Through Cyan Energy Racket at Z = -2.2m -->
+                <!-- Foreground Player 1 See-Through 3D Cyan Energy Racket at Z = -2.2m -->
                 <a-entity #vrP1 [attr.position]="'0 0 ' + playerZ">
-                  <a-box
-                    [attr.width]="paddle3dW"
-                    [attr.height]="paddle3dH"
-                    depth="0.03"
-                    [attr.material]="'color: ' + (p1Flash() ? '#ffffff' : lockedOn() ? '#06d6a0' : '#00f5d4') + '; emissive: ' + (lockedOn() ? '#06d6a0' : '#00f5d4') + '; emissiveIntensity: ' + (p1Flash() ? '1.5' : lockedOn() ? '0.65' : '0.3') + '; opacity: ' + (p1Flash() ? '0.58' : lockedOn() ? '0.32' : '0.16') + '; transparent: true'"
-                  ></a-box>
-                  <a-box [attr.width]="paddle3dW + 0.05" height="0.045" depth="0.06" [attr.position]="'0 ' + (paddle3dH / 2) + ' 0'" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 1"></a-box>
-                  <a-box [attr.width]="paddle3dW + 0.05" height="0.045" depth="0.06" [attr.position]="'0 ' + (-paddle3dH / 2) + ' 0'" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 1"></a-box>
-                  <a-box width="0.045" [attr.height]="paddle3dH + 0.05" depth="0.06" [attr.position]="(-paddle3dW / 2) + ' 0 0'" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 1"></a-box>
-                  <a-box width="0.045" [attr.height]="paddle3dH + 0.05" depth="0.06" [attr.position]="(paddle3dW / 2) + ' 0 0'" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 1"></a-box>
-                  <a-box width="0.14" height="0.02" depth="0.07" position="0 0 0.01" material="color: #ffffff; emissive: #00f5d4; emissiveIntensity: 0.9"></a-box>
+                  <a-entity
+                    gltf-model="url(/models/pong/cyber-racket.glb)"
+                    [attr.vrmg-model-tint]="'color: ' + (p1Flash() ? '#ffffff' : lockedOn() ? '#06d6a0' : '#00f5d4') + '; emissive: ' + (lockedOn() ? '#06d6a0' : '#00f5d4') + '; intensity: ' + (p1Flash() ? '1.45' : '0.92') + '; metalness: 0.55; roughness: 0.25'"
+                  ></a-entity>
+                  <a-plane
+                    [attr.width]="paddle3dW - 0.14"
+                    [attr.height]="paddle3dH - 0.14"
+                    [attr.material]="'color: ' + (p1Flash() ? '#ffffff' : lockedOn() ? '#06d6a0' : '#00f5d4') + '; emissive: ' + (lockedOn() ? '#06d6a0' : '#00f5d4') + '; emissiveIntensity: ' + (p1Flash() ? '1.2' : lockedOn() ? '0.6' : '0.28') + '; opacity: ' + (p1Flash() ? '0.45' : lockedOn() ? '0.26' : '0.14') + '; transparent: true; depthWrite: false; side: double'"
+                  ></a-plane>
+                  <a-box width="0.14" height="0.02" depth="0.04" position="0 0 0.01" material="color: #ffffff; emissive: #00f5d4; emissiveIntensity: 0.9"></a-box>
                 </a-entity>
 
                 <!-- 6-Sphere Stereoscopic 3D Comet Trail -->
@@ -490,21 +499,23 @@ function ensureResponsiveViewportMeta(): void {
                     #vrTrail
                     [attr.radius]="item.radius"
                     position="0 0.1 -6.2"
-                    [attr.material]="'color: ' + (shotTag() === 'curve' ? '#00f5d4' : shotTag() === 'smash' ? '#ff2e97' : '#00f5d4') + '; emissive: ' + (shotTag() === 'curve' ? '#00f5d4' : shotTag() === 'smash' ? '#ff2e97' : '#ffb703') + '; emissiveIntensity: 0.9; opacity: ' + item.opacity + '; transparent: true'"
+                    [attr.material]="'color: ' + ballPalette().trailColor + '; emissive: ' + ballPalette().trailEmissive + '; emissiveIntensity: 0.9; opacity: ' + item.opacity + '; transparent: true; depthWrite: false'"
                   ></a-sphere>
                 }
 
-                <!-- Bright Plasma Energy Ball + Dynamic Point Light -->
+                <!-- Bright 3D Gyro Plasma Energy Ball + Dynamic Point Light -->
                 <a-entity #vrBall position="0 0.1 -6.2">
-                  <a-sphere
-                    radius="0.18"
-                    [attr.material]="'color: #ffffff; emissive: ' + (shotTag() === 'curve' ? '#00f5d4' : shotTag() === 'smash' ? '#ff2e97' : '#ffb703') + '; emissiveIntensity: ' + (shotTag() ? '1.35' : '1.0')"
-                  ></a-sphere>
+                  <a-entity
+                    #vrBallModel
+                    gltf-model="url(/models/pong/plasma-ball.glb)"
+                    scale="1.0 1.0 1.0"
+                    [attr.vrmg-model-tint]="'color: #ffffff; emissive: ' + ballPalette().coreEmissive + '; intensity: ' + (ballPalette().intensity + 0.25) + '; opacity: 1; metalness: 0.35; roughness: 0.2'"
+                  ></a-entity>
                   <a-sphere
                     radius="0.26"
-                    [attr.material]="'color: ' + (shotTag() === 'curve' ? '#00f5d4' : '#ffb703') + '; emissive: ' + (shotTag() === 'curve' ? '#00f5d4' : '#ff2e97') + '; emissiveIntensity: 0.85; opacity: 0.4; transparent: true'"
+                    [attr.material]="'color: ' + ballPalette().haloColor + '; emissive: ' + ballPalette().haloEmissive + '; emissiveIntensity: 0.6; opacity: 0.16; transparent: true; depthWrite: false'"
                   ></a-sphere>
-                  <a-light type="point" [attr.color]="shotTag() === 'curve' ? '#00f5d4' : shotTag() === 'smash' ? '#ff2e97' : '#ffb703'" intensity="1.6" distance="5.5"></a-light>
+                  <a-light type="point" [attr.color]="ballPalette().lightColor" intensity="1.6" distance="5.5"></a-light>
                 </a-entity>
 
                 <!-- 3D Expanding Impact Shockwave Ring -->
@@ -754,7 +765,7 @@ function ensureResponsiveViewportMeta(): void {
     .online-bar { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; padding: 0.55rem 0.85rem; margin-bottom: 0.65rem; font-size: 0.78rem; }
     .online-title { color: var(--neon-pink); font-weight: 700; letter-spacing: 0.06em; }
     .online-pill { padding: 0.16rem 0.5rem; border-radius: 999px; background: rgba(0, 245, 212, 0.12); border: 1px solid rgba(0, 245, 212, 0.35); }
-    .online-input { background: #0a0c14; border: 1px solid var(--border-subtle); border-radius: 6px; padding: 0.32rem 0.55rem; color: var(--text-primary); font-size: 0.78rem; width: 150px; }
+    .online-input { background: #0a0c14; border: 1px solid var(--border-subtle); border-radius: 6px; padding: 0.32rem 0.55rem; color: var(--text-primary); font-size: 0.78rem; width: 178px; }
     .online-err { color: var(--neon-pink); }
     .btn-sm { padding: 0.32rem 0.65rem; font-size: 0.76rem; }
     .scoreboard { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0.7rem 1.15rem; margin-bottom: 0.75rem; gap: 0.75rem; }
@@ -817,6 +828,10 @@ function ensureResponsiveViewportMeta(): void {
       }
       .gb-lcd strong { color: var(--text-primary); }
       .bottom-grid { grid-template-columns: 1fr; gap: 0.65rem; }
+      .overlay-box { padding: 0.65rem; }
+      .overlay-box h2 { margin: 0.15rem 0; font-size: 1.05rem; }
+      .final-score { margin: 0.25rem 0 0.45rem; font-size: 0.85rem; }
+      .overlay-actions { gap: 0.35rem; }
       .touch-panel { display: none; }
       .panel { padding: 0.65rem 0.8rem; }
     }
@@ -830,6 +845,7 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
   @ViewChild('vrP2') vrP2?: ElementRef<AFrameEntity>;
   @ViewChild('vrOpponentAvatar') vrOpponentAvatar?: ElementRef<AFrameEntity>;
   @ViewChild('vrBall') vrBall?: ElementRef<AFrameEntity>;
+  @ViewChild('vrBallModel') vrBallModel?: ElementRef<AFrameEntity>;
   @ViewChild('vrBallShadow') vrBallShadow?: ElementRef<AFrameEntity>;
   @ViewChild('vrDepthFrame') vrDepthFrame?: ElementRef<AFrameEntity>;
   @ViewChild('vrReticle') vrReticle?: ElementRef<AFrameEntity>;
@@ -877,6 +893,8 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
   readonly opponentZ = OPPONENT_Z;
   readonly paddle3dW = PADDLE_3D_W;
   readonly paddle3dH = PADDLE_3D_H;
+  readonly pongGlbAssets = PONG_GLB_ASSETS;
+  readonly pongPylons = buildPongPylonLayout();
 
   readonly trailSpecs = [
     { idx: 0, radius: 0.13, opacity: 0.52 },
@@ -923,6 +941,7 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
   readonly copiedInvite = signal(false);
   readonly aiDifficulty = signal<PongAiDifficulty>('arcade');
   readonly shotTag = signal<'curve' | 'smash' | null>(null);
+  readonly ballPalette = computed(() => resolvePongBallPalette(this.shotTag()));
   readonly serving = signal(false);
   readonly calloutBanner = signal<{ text: string; color: string } | null>(null);
   readonly aiQuip = signal<string | null>(null);
@@ -931,6 +950,8 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
   roomCodeInput = '';
 
   constructor() {
+    ensureArcadeModelTintComponent();
+
     effect(() => {
       const nextStatus = this.mp.status();
       if (nextStatus === 'connected' && this.prevMpStatus !== 'connected') {
@@ -1013,6 +1034,7 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
   }
 
   async ngAfterViewInit(): Promise<void> {
+    ensureArcadeModelTintComponent();
     const qpMode = this.route.snapshot.queryParamMap.get('mode');
     const qpRoom = this.route.snapshot.queryParamMap.get('room');
     const qpRole = this.route.snapshot.queryParamMap.get('role');
@@ -1752,6 +1774,11 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
     const avatarBobY = this.reducedMotion() ? 0.05 : 0.05 + Math.sin(now * 0.0024) * 0.05;
     this.vrOpponentAvatar?.nativeElement.object3D?.position.set(st.p2X * 0.65, avatarBobY, -11.35);
     this.vrBall?.nativeElement.object3D?.position.set(st.ballX, st.ballY, st.ballZ);
+    const ballRot = this.vrBallModel?.nativeElement.object3D?.rotation;
+    if (ballRot && !this.reducedMotion()) {
+      const spinBoost = st.shotTag ? 2.4 : 1.0;
+      ballRot.set(now * 0.0022 * spinBoost, now * 0.0031 * spinBoost, now * 0.0014 * spinBoost);
+    }
     this.vrBallShadow?.nativeElement.object3D?.position.set(st.ballX, -TUNNEL_HALF_H + 0.02, st.ballZ);
     this.vrDepthFrame?.nativeElement.object3D?.position.set(0, 0, st.ballZ);
 

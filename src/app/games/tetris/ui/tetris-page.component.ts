@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ensureArcadeModelTintComponent } from '../../../core/infrastructure/aframe-model-tint.helper';
 import { GraphqlGateway } from '../../../core/infrastructure/graphql.gateway';
 import { MultiplayerRoomService } from '../../../core/infrastructure/multiplayer-room.service';
 import { SoundService } from '../../../core/infrastructure/sound.service';
@@ -632,9 +633,13 @@ function ensureResponsiveViewportMeta(): void {
                 (exit-vr)="onExitVr()"
               >
                 <a-assets timeout="10000">
-                  @for (asset of tetrisGlbAssets; track asset.id) {
-                    <a-asset-item [attr.id]="asset.id" [attr.src]="asset.src"></a-asset-item>
-                  }
+                  <a-asset-item id="tetris-model-I" src="/models/tetris/pieza-I.glb"></a-asset-item>
+                  <a-asset-item id="tetris-model-O" src="/models/tetris/pieza-o.glb"></a-asset-item>
+                  <a-asset-item id="tetris-model-T" src="/models/tetris/pieza-t.glb"></a-asset-item>
+                  <a-asset-item id="tetris-model-S" src="/models/tetris/pieza-s.glb"></a-asset-item>
+                  <a-asset-item id="tetris-model-Z" src="/models/tetris/pieza-z.glb"></a-asset-item>
+                  <a-asset-item id="tetris-model-J" src="/models/tetris/pieza-j.glb"></a-asset-item>
+                  <a-asset-item id="tetris-model-L" src="/models/tetris/pieza-L.glb"></a-asset-item>
                   <a-asset-item id="tetris-next-pedestal" src="/models/tetris/next-hologram.glb"></a-asset-item>
                 </a-assets>
                 <a-sky color="#070514"></a-sky>
@@ -965,12 +970,17 @@ function ensureResponsiveViewportMeta(): void {
                 <!-- Left Cockpit Slot: Telemetry Monolith in Solo, Live 3D Rival Well + Avatar in VS -->
                 @if (mp.status() === 'idle') {
                   <a-entity position="-2.25 2.55 -3.8" rotation="0 28 0">
+                    <a-entity
+                      gltf-model="url(/models/tetris/telemetry-monolith.glb)"
+                      vrmg-model-tint="color: #00f5d4; emissive: #00f5d4; intensity: 0.72; metalness: 0.6; roughness: 0.28"
+                      position="0 0 -0.02"
+                    ></a-entity>
                     <a-plane width="1.45" height="1.65" material="color: #091024; opacity: 0.82; transparent: true"></a-plane>
                     <a-box width="1.48" height="0.035" depth="0.04" position="0 0.83 0.01" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.8"></a-box>
                     <a-box width="1.48" height="0.035" depth="0.04" position="0 -0.83 0.01" material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 0.8"></a-box>
                     <a-text value="TELEMETRY" align="center" color="#00f5d4" width="2.8" position="0 0.58 0.02"></a-text>
                     <a-text [attr.value]="'SCORE: ' + score()" align="center" color="#ffffff" width="2.9" position="0 0.2 0.02"></a-text>
-                    <a-text [attr.value]="'LINES: ' + lines()" align="center" color="#98a0b8" width="2.7" position="0 -0.15 0.02"></a-text>
+                    <a-text [attr.value]="'LINES: ' + lines()" align="center" color="#d8e8ff" width="2.7" position="0 -0.15 0.02"></a-text>
                     <a-text [attr.value]="'LEVEL: ' + level()" align="center" color="#ff2e97" width="2.9" position="0 -0.5 0.02"></a-text>
                     @for (bar of telemetryBars; track $index) {
                       <a-box
@@ -986,25 +996,17 @@ function ensureResponsiveViewportMeta(): void {
                   </a-entity>
                 } @else {
                   <a-entity position="-2.48 2.38 -4.25" rotation="0 26 0">
-                    <!-- Floating 3D Rival Hologram Avatar -->
+                    <!-- Floating 3D Rival Hologram Avatar (Shared Low-Poly GLB) -->
                     <a-entity
-                      position="0 1.62 0.14"
-                      [attr.animation]="reducedMotion() ? null : 'property: position; from: 0 1.58 0.14; to: 0 1.68 0.14; dir: alternate; loop: true; dur: 2100; easing: easeInOutSine'"
+                      position="0 1.66 0.14"
+                      [attr.animation]="reducedMotion() ? null : 'property: position; from: 0 1.62 0.14; to: 0 1.72 0.14; dir: alternate; loop: true; dur: 2100; easing: easeInOutSine'"
                     >
-                      <a-octahedron
-                        radius="0.21"
-                        position="0 0.16 0"
-                        [attr.material]="'color: #ff2e97; emissive: #ff2e97; emissiveIntensity: ' + (mp.opponentReaction() ? '1.3' : '0.75') + '; opacity: 0.85; transparent: true'"
-                      ></a-octahedron>
-                      <a-box width="0.28" height="0.075" depth="0.18" position="0 0.18 0.12" material="color: #9bf6ff; emissive: #00f5d4; emissiveIntensity: 1.35"></a-box>
-                      <a-box width="0.46" height="0.16" depth="0.22" position="0 -0.11 0" material="color: #1c1033; emissive: #9b5de5; emissiveIntensity: 0.72; opacity: 0.88; transparent: true"></a-box>
-                      <a-ring
-                        position="0 0.44 0"
-                        rotation="-90 0 0"
-                        radius-inner="0.16"
-                        radius-outer="0.21"
-                        material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 1.1; side: double"
-                      ></a-ring>
+                      <a-entity
+                        gltf-model="url(/models/shared/cyber-avatar.glb)"
+                        scale="0.88 0.88 0.88"
+                        [attr.vrmg-model-tint]="'color: #ff2e97; emissive: #ff2e97; intensity: ' + (mp.opponentReaction() ? '1.3' : '0.78') + '; opacity: 0.92; metalness: 0.55; roughness: 0.3'"
+                      ></a-entity>
+                      <a-box width="0.28" height="0.07" depth="0.04" position="0 0.27 0.21" material="color: #9bf6ff; emissive: #00f5d4; emissiveIntensity: 1.4"></a-box>
                     </a-entity>
 
                     <!-- Opponent Floating 3D Speech / Emote Bubble -->
@@ -1592,6 +1594,7 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
 
   constructor() {
     ensureNeonTintComponent();
+    ensureArcadeModelTintComponent();
 
     effect(() => {
       const nextStatus = this.mp.status();
@@ -1644,6 +1647,7 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
 
   async ngAfterViewInit(): Promise<void> {
     ensureNeonTintComponent();
+    ensureArcadeModelTintComponent();
     this.sound.setSceneActive(true);
 
     const qpRoom = this.route.snapshot.queryParamMap.get('room');
