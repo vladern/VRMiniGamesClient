@@ -149,11 +149,18 @@ def finish_drone(src: Path, dst: Path, max_faces: int = 8000) -> dict:
     return {"out": str(dst), "faces": faces, "emissive_px": lit, "bytes": dst.stat().st_size}
 
 
-def build_sky(src: Path, dst: Path, blend_px: int) -> dict:
+def build_sky(src: Path, dst: Path, blend_px: int, target_w: int = 4096) -> dict:
     img = Image.open(src).convert("RGB")
     w, h = img.size
     if w != 2 * h:
-        raise AssetError(f"{src}: sky must be 2:1 equirect, got {w}x{h}")
+        # Image models only offer fixed ratios (e.g. 21:9); squeeze mild mismatches to 2:1 equirect.
+        if not 1.8 <= w / h <= 2.6:
+            raise AssetError(f"{src}: sky must be ~2:1 equirect, got {w}x{h}")
+        img = img.resize((target_w, target_w // 2), Image.LANCZOS)
+        w, h = img.size
+    elif w > target_w:
+        img = img.resize((target_w, target_w // 2), Image.LANCZOS)
+        w, h = img.size
     arr = np.asarray(img, dtype=np.float32)
     out = arr.copy()
     for k in range(blend_px):
