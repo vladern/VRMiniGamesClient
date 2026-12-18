@@ -149,7 +149,58 @@ def finish_drone(src: Path, dst: Path, max_faces: int = 8000) -> dict:
     return {"out": str(dst), "faces": faces, "emissive_px": lit, "bytes": dst.stat().st_size}
 
 
-def build_sky(src: Path, dst: Path, blend_px: int, target_w: int = 4096) -> dict:
+# Barrel and up axes of gun.glb in controller grip space: every weapon is mapped onto them.
+BARREL = np.array([0, -0.8944, -0.4472])
+UP = np.array([0, 0.4472, -0.8944])
+# Where gun.glb has its grip along the barrel axis, and how high its barrel runs.
+GRIP_D, BARREL_U = -0.027, 0.047
+
+
+def gun_matrix(scale: float, grip_x: float, barrel_y: float) -> list[float]:
+    """Column-major glTF matrix for a image-to-3D gun whose muzzle points to -X and whose top is +Y."""
+    rot = np.stack([-BARREL, UP, np.array([-1.0, 0, 0])], axis=1)
+    if abs(np.linalg.det(rot) - 1) > 1e-3:
+        raise AssetError("gun basis is not a rotation")
+    # -X is forward, so a grip at grip_x sits at distance -grip_x along the barrel.
+    offset = BARREL * (GRIP_D + grip_x * scale) + UP * (BARREL_U - barrel_y * scale)
+    m = np.eye(4)
+    m[:3, :3] = rot * scale
+    m[:3, 3] = offset
+    return [float(round(v, 6)) for v in m.T.flatten()]
+
+
+def place(dst: Path, matrix: list[float]) -> None:
+    """Wrap the scene in one node that carries `matrix`."""
+    gltf, binc = read_glb(dst)
+    scene = gltf["scenes"][gltf.get("scene", 0)]
+    gltf["nodes"].append({"name": "grip-space", "children": scene["nodes"], "matrix": matrix})
+    scene["nodes"] = [len(gltf["nodes"]) - 1]
+    write_glb(dst, gltf, split_views(gltf, binc))
+
+
+def add_stars(arr: np.ndarray, count: int) -> np.ndarray:
+    """Sprinkle small sharp stars over the black part of a sky (image models render it almost empty)."""
+    rng = np.random.default_rng(11)
+    h, w, _ = arr.shape
+    out = arr.copy()
+    placed = 0
+    while placed < count:
+        # Uniform on the sphere, so they do not crowd at the zenith.
+        y = int(np.arccos(rng.uniform(-0.1, 1)) / np.pi * h)
+        x = int(rng.integers(2, w - 2))
+        placed += 1
+        if y < 2 or y >= h - 2 or arr[max(0, y - 6):y + 7, max(0, x - 6):x + 7].max() > 70:
+            continue
+        power = 60 + 195 * rng.random() ** 4
+        tint = np.array([1, 1, 1]) - rng.random() * np.array([0.25, 0.1, 0] if rng.random() < 0.6 else [0, 0.12, 0.3])
+        stretch = max(1, int(round(1 / max(0.25, np.sin(np.pi * y / h)))))
+        out[y, x:x + stretch] = np.maximum(out[y, x:x + stretch], power * tint)
+        if power > 150:
+            out[y + 1, x:x + stretch] = np.maximum(out[y + 1, x:x + stretch], power * 0.6 * tint)
+    return out
+
+
+def build_sky(src: Path, dst: Path, blend_px: int, target_w: int = 4096, stars: int = 0) -> dict:
     img = Image.open(src).convert("RGB")
     w, h = img.size
     if w != 2 * h:
@@ -158,10 +209,12 @@ def build_sky(src: Path, dst: Path, blend_px: int, target_w: int = 4096) -> dict
             raise AssetError(f"{src}: sky must be ~2:1 equirect, got {w}x{h}")
         img = img.resize((target_w, target_w // 2), Image.LANCZOS)
         w, h = img.size
-    elif w > target_w:
+    elif w != target_w:
         img = img.resize((target_w, target_w // 2), Image.LANCZOS)
         w, h = img.size
     arr = np.asarray(img, dtype=np.float32)
+    if stars:
+        arr = add_stars(arr, stars)
     out = arr.copy()
     for k in range(blend_px):
         x = w - blend_px + k
@@ -180,17 +233,25 @@ def main() -> int:
     repo = Path(__file__).resolve().parents[1]
     ap = argparse.ArgumentParser()
     ap.add_argument("--sky-src", type=Path, help="2:1 ComfyUI render to turn into public/ablast/sky-orbit.jpg")
+    ap.add_argument("--sky-name", default="sky-orbit.jpg", help="output file in public/ablast")
+    ap.add_argument("--stars", type=int, default=0, help="add this many stars to the dark part of the sky")
     ap.add_argument("--blend-px", type=int, default=220)
     ap.add_argument("--drone", type=Path, nargs=2, action="append", metavar=("SRC_GLB", "OUT_NAME"),
                     help="Finish a simplified image-to-3D drone into public/models/ablast/OUT_NAME (repeatable)")
+    ap.add_argument("--gun", nargs=5, action="append", metavar=("SRC_GLB", "OUT_NAME", "SCALE", "GRIP_X", "BARREL_Y"),
+                    help="Finish a image-to-3D gun and place it on gun.glb's grip and barrel axis (mesh units)")
     args = ap.parse_args()
 
     report: dict[str, object] = {}
     if args.sky_src:
-        report["sky"] = build_sky(args.sky_src, repo / "public/ablast/sky-orbit.jpg", args.blend_px)
+        report["sky"] = build_sky(args.sky_src, repo / "public/ablast" / Path(args.sky_name).name, args.blend_px, stars=args.stars)
     models = repo / "public/models/ablast"
     if args.drone:
         report["drones"] = [finish_drone(src, models / name.name) for src, name in args.drone]
+    for src, name, scale, grip_x, barrel_y in args.gun or []:
+        dst = models / Path(name).name
+        report[name] = finish_drone(Path(src), dst, max_faces=4000)
+        place(dst, gun_matrix(float(scale), float(grip_x), float(barrel_y)))
     print(json.dumps(report, indent=2))
     return 0
 
