@@ -1,0 +1,82 @@
+# Third-party notices
+
+Every third-party or generated resource shipped with this client, with its license and source.
+Update this file whenever an asset, font or library is added or replaced.
+
+Last review: 2026-12-18.
+
+## Fonts (self-hosted in `public/fonts/`)
+
+The woff2 files are unmodified copies from the Fontsource npm packages (subsets `latin` and `latin-ext`).
+Each folder includes the license text, `OFL.txt`, taken from [google/fonts](https://github.com/google/fonts/tree/main/ofl).
+
+| Font | Weights | License | Package | Upstream |
+| --- | --- | --- | --- | --- |
+| Chakra Petch | 600, 700 | SIL OFL 1.1 | `@fontsource/chakra-petch` 5.3.1 | https://github.com/m4rc1e/Chakra-Petch |
+| Inter | 400, 600, 700 | SIL OFL 1.1 | `@fontsource/inter` 5.3.2 | https://github.com/rsms/inter |
+| JetBrains Mono | 600, 700 | SIL OFL 1.1 | `@fontsource/jetbrains-mono` 5.3.1 | https://github.com/JetBrains/JetBrainsMono |
+
+`<a-text>` labels inside the 3D scenes use Roboto (Apache-2.0, https://github.com/googlefonts/roboto-2), which A-Frame downloads from its own CDN.
+
+## A-Blast
+
+- Source: https://github.com/aframevr/a-blast
+- License: MIT, Copyright © 2015-2016 A-Frame authors. Full text: [`public/ablast/LICENSE`](public/ablast/LICENSE)
+- Soundtrack by José Manuel Pérez Paredes AKA [JosSs](https://soundcloud.com/josss-1/tracks)
+
+The game in `src/app/games/ablast/` is based on A-Blast. These files come from it (models converted to `.glb`
+with `scripts/convert_ablast_assets.py`):
+
+- `public/ablast/sky.jpg`
+- `public/ablast/sounds/*.ogg`
+- `public/models/ablast/`: `enemy0.glb`, `enemy1.glb`, `enemy2.glb`, `enemy3.glb`, `gun.glb`, `border.glb`, `ring.glb`, `player-bullet.glb`, `enemy-bullet.glb`
+
+## Libraries
+
+Loaded at runtime from a CDN:
+
+| Library | Version | License | Source |
+| --- | --- | --- | --- |
+| A-Frame (bundles three.js, also MIT) | 1.7.0 | MIT, Copyright © 2015-2024 A-Frame authors | https://github.com/aframevr/aframe |
+
+Bundled in the build (the build writes their full license texts to `dist/vr-mini-games-client/3rdpartylicenses.txt`):
+
+| Library | Version | License | Source |
+| --- | --- | --- | --- |
+| Angular (`@angular/*`) | 19.2 | MIT | https://github.com/angular/angular |
+| RxJS | 7.8 | Apache-2.0 | https://github.com/ReactiveX/rxjs |
+| tslib | 2.9 | 0BSD | https://github.com/microsoft/tslib |
+| zone.js | 0.15 | MIT | https://github.com/angular/angular |
+
+Development only, not shipped: Angular CLI and `@angular/build` (MIT), TypeScript (Apache-2.0), Vitest (MIT), `@types/node` (MIT).
+
+## Made for this project
+
+No third-party samples, meshes or textures.
+
+| Files | How |
+| --- | --- |
+| `public/ablast/music/*.ogg` | Composed and synthesized by `scripts/generate_ablast_music.py` |
+| `public/models/ablast/arena-{deck,rail,arch}.glb` | `scripts/generate_ablast_arena.py` |
+| `public/models/pong/*.glb`, `public/models/shared/cyber-avatar.glb`, `public/models/tetris/telemetry-monolith.glb` | `scripts/generate_arcade_models.py` |
+
+## AI-generated images
+
+Generated with FLUX.1-schnell (Apache-2.0, https://huggingface.co/black-forest-labs/FLUX.1-schnell) in a local ComfyUI
+through `scripts/comfy_txt2img.py` (4 steps, 2048x1024), then finished with `scripts/build_ablast_neon_assets.py`:
+
+| File | Seed | Prompt |
+| --- | --- | --- |
+| `public/ablast/sky-foundry.jpg` | 2 | 360 degree equirectangular panorama, view from low orbit above a dark volcanic planet, horizon exactly at the middle of the image, the lower half is black rock surface crossed by rivers of glowing orange lava and distant industrial forge lights, thin orange atmosphere glow along the horizon, the upper half is deep black space with small sharp stars and faint dark red dust, photorealistic, extremely detailed, no moon, no galaxy, no spaceship, no text |
+| `public/ablast/sky-hive.jpg` | 2 | 360 degree equirectangular panorama, view from low orbit above an alien ocean planet at night, horizon exactly at the middle of the image, the lower half is a dark violet surface covered by a huge network of glowing magenta bioluminescent hexagonal reefs, thin bright magenta atmosphere glow along the horizon, the upper half is deep black space with small sharp stars and faint violet aurora curtains near the horizon, photorealistic, extremely detailed, no moon, no galaxy, no spaceship, no text |
+
+## Pending replacement
+
+These do not meet the project's rule of using only open source or freely licensed resources yet.
+
+| Files | Origin | Plan |
+| --- | --- | --- |
+| `public/games/neon-tetris-vr.jpg`, `cyber-pong-vr.jpg`, `a-blast-vr.jpg`, `public/og-image.jpg` | Google image generation tools | Regenerate with FLUX.1-schnell |
+| `public/ablast/sky-orbit.jpg` | Nano Banana in Google AI Studio | To be decided |
+| `public/models/tetris/pieza-*.glb`, `next-hologram.glb`; `public/models/ablast/{drone,brute,warden,hive,hive-pod,asteroid,gun-rail,gun-rapid,gun-spread}.glb` | image-to-3D, whose license excludes the EU | Replace with models made by an open tool |
+| `public/favicon.ico`, `src/favicon.ico` | Angular shield logo, a Google trademark | Replace with an icon of our own |
