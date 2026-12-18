@@ -1,6 +1,6 @@
 """Compose and render the original A-Blast soundtrack (no samples, no external material).
 
-Run with any Python that has numpy (image-to-3D's works) and point it to ffmpeg:
+Run with any Python that has numpy and point it to ffmpeg:
     python scripts/generate_ablast_music.py --ffmpeg path/to/ffmpeg.exe [--only boss] [--wav-dir DIR]
 
 Every track is two seamless loops of the same length, public/ablast/music/<track>-base.ogg and

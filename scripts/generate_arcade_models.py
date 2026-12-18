@@ -1,7 +1,7 @@
 """Generate performance-budgeted low-poly sci-fi GLB models for VR MiniGames.
 
-Run with image-to-3D's Python environment (has trimesh, numpy):
-    D:\pinokio\api\image-to-3d.git\app\env\Scripts\python.exe scripts/generate_arcade_models.py
+Run with any Python that has trimesh and numpy:
+    python scripts/generate_arcade_models.py
 """
 from __future__ import annotations
 

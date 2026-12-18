@@ -1,7 +1,7 @@
 """Derive the "Neon Orbit" A-Blast assets from the converted originals + a ComfyUI sky render.
 
-Run with image-to-3D's Python environment (has numpy + Pillow):
-    D:\\pinokio\\api\\image-to-3d.git\\app\\env\\Scripts\\python.exe scripts/build_ablast_neon_assets.py \
+Run with any Python that has numpy and Pillow:
+    python scripts/build_ablast_neon_assets.py \
         --sky-src path/to/comfy_sky.png --drone drone_r.glb drone.glb --drone brute_r.glb brute.glb
 
 What it does (and fails loudly if any step looks wrong):
@@ -97,7 +97,7 @@ def jpeg_bytes(img: Image.Image, quality: int = 85) -> bytes:
 
 
 def finish_drone(src: Path, dst: Path, max_faces: int = 8000) -> dict:
-    """Finish a image-to-3D drone (already welded/simplified/resized with gltf-transform):
+    """Finish a generated drone (already welded/simplified/resized with gltf-transform):
     JPEG base color + a new emissive map from its saturated bright pixels (eyes, horns, rings, flames)."""
     gltf, binc = read_glb(src)
     views = split_views(gltf, binc)
@@ -157,7 +157,7 @@ GRIP_D, BARREL_U = -0.027, 0.047
 
 
 def gun_matrix(scale: float, grip_x: float, barrel_y: float) -> list[float]:
-    """Column-major glTF matrix for a image-to-3D gun whose muzzle points to -X and whose top is +Y."""
+    """Column-major glTF matrix for a generated gun whose muzzle points to -X and whose top is +Y."""
     rot = np.stack([-BARREL, UP, np.array([-1.0, 0, 0])], axis=1)
     if abs(np.linalg.det(rot) - 1) > 1e-3:
         raise AssetError("gun basis is not a rotation")
@@ -237,9 +237,9 @@ def main() -> int:
     ap.add_argument("--stars", type=int, default=0, help="add this many stars to the dark part of the sky")
     ap.add_argument("--blend-px", type=int, default=220)
     ap.add_argument("--drone", type=Path, nargs=2, action="append", metavar=("SRC_GLB", "OUT_NAME"),
-                    help="Finish a simplified image-to-3D drone into public/models/ablast/OUT_NAME (repeatable)")
+                    help="Finish a simplified generated drone into public/models/ablast/OUT_NAME (repeatable)")
     ap.add_argument("--gun", nargs=5, action="append", metavar=("SRC_GLB", "OUT_NAME", "SCALE", "GRIP_X", "BARREL_Y"),
-                    help="Finish a image-to-3D gun and place it on gun.glb's grip and barrel axis (mesh units)")
+                    help="Finish a generated gun and place it on gun.glb's grip and barrel axis (mesh units)")
     args = ap.parse_args()
 
     report: dict[str, object] = {}

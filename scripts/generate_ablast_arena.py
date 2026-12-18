@@ -1,7 +1,7 @@
 """Generate the low-poly "Neon Orbit" arena for A-Blast (deck, railing, background arches).
 
-Run with image-to-3D's Python environment (has trimesh, numpy):
-    D:\\pinokio\\api\\image-to-3d.git\\app\\env\\Scripts\\python.exe scripts/generate_ablast_arena.py
+Run with any Python that has trimesh and numpy:
+    python scripts/generate_ablast_arena.py
 
 Conventions: Y-up, the player faces -Z, metres. The deck top sits at y = 0 and the player can
 move inside radius 3.2 (AblastEngine.arenaRadius), which is marked by a neon ring.
