@@ -53,6 +53,7 @@ import {
 import {
   PONG_GLB_ASSETS,
   buildPongPylonLayout,
+  projectPointerToCourt,
   resolvePongBallPalette,
 } from '../domain/pong-vr-model.helper';
 
@@ -81,6 +82,7 @@ interface XrSessionLike {
 
 interface AFrameEntity extends HTMLElement {
   is?: (state: string) => boolean;
+  canvas?: HTMLCanvasElement;
   renderer?: {
     xr?: {
       isPresenting?: boolean;
@@ -98,7 +100,7 @@ interface AFrameEntity extends HTMLElement {
   components?: {
     raycaster?: {
       intersections?: unknown[];
-      ray?: { origin: ThreeVector3; direction: ThreeVector3 };
+      raycaster?: { ray?: { origin: ThreeVector3; direction: ThreeVector3 } };
       getIntersection?: (el: HTMLElement) => { point: { x: number; y: number; z: number } } | null;
     };
   };
@@ -529,6 +531,16 @@ function ensureResponsiveViewportMeta(): void {
                   ></a-ring>
                 </a-entity>
 
+                <!-- In-scene status panel: HTML overlays are not visible in a headset or a fullscreen canvas -->
+                @if (immersive() && (paused() || winner() || mp.status() === 'waiting' || mp.roomExpired())) {
+                  <a-entity position="0 0.35 -4.6">
+                    <a-plane width="2.9" height="0.95" material="color: #070b1a; opacity: 0.92; transparent: true; depthWrite: false"></a-plane>
+                    <a-box width="2.94" height="0.03" depth="0.02" position="0 0.475 0.01" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 1"></a-box>
+                    <a-text [attr.value]="immersiveHeading()" align="center" color="#ffffff" width="5" position="0 0.17 0.02"></a-text>
+                    <a-text [attr.value]="immersiveHint()" align="center" color="#ffb703" width="2.7" position="0 -0.2 0.02"></a-text>
+                  </a-entity>
+                }
+
                 <!-- Invisible Raycast Plane for VR Headset Laser Controller Aiming -->
                 <a-plane
                   #vrHitPlane
@@ -548,8 +560,22 @@ function ensureResponsiveViewportMeta(): void {
                   look-controls="mouseEnabled: false; touchEnabled: false"
                   wasd-controls="enabled: false"
                 ></a-camera>
-                <a-entity #vrLaserLeft laser-controls="hand: left" raycaster="objects: .vr-hit-plane; far: 25" line="color: #00f5d4; opacity: 0.85"></a-entity>
-                <a-entity #vrLaserRight laser-controls="hand: right" raycaster="objects: .vr-hit-plane; far: 25" line="color: #ff2e97; opacity: 0.85"></a-entity>
+                <a-entity
+                  #vrLaserLeft
+                  laser-controls="hand: left"
+                  raycaster="objects: .vr-hit-plane; far: 25"
+                  line="color: #00f5d4; opacity: 0.85"
+                  (controllerconnected)="onControllerConnection('left', true)"
+                  (controllerdisconnected)="onControllerConnection('left', false)"
+                ></a-entity>
+                <a-entity
+                  #vrLaserRight
+                  laser-controls="hand: right"
+                  raycaster="objects: .vr-hit-plane; far: 25"
+                  line="color: #ff2e97; opacity: 0.85"
+                  (controllerconnected)="onControllerConnection('right', true)"
+                  (controllerdisconnected)="onControllerConnection('right', false)"
+                ></a-entity>
               </a-entity>
             </a-scene>
             <p class="vr-tip mono">
@@ -898,6 +924,7 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
   private prev2dP2 = 0;
   private lastVrRayHit: { x: number; y: number } | null = null;
   private vrStickActive = false;
+  private readonly connectedHands = new Set<'left' | 'right'>();
   private readonly vrPrevButtons = new Map<string, boolean[]>();
 
   readonly width = PONG_WIDTH;
@@ -961,6 +988,10 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
   readonly aiQuip = signal<string | null>(null);
   readonly p1Flash = signal(false);
   readonly p2Flash = signal(false);
+  /** True while A-Frame is in vr-mode: a real XR session or the desktop fullscreen fallback. */
+  readonly immersive = signal(false);
+  /** True only while a real WebXR session is presenting (headset). */
+  readonly xrPresenting = signal(false);
   roomCodeInput = '';
 
   constructor() {
@@ -1087,6 +1118,10 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
   }
 
   onEnterVr(): void {
+    this.immersive.set(true);
+    this.xrPresenting.set(this.isXrPresenting());
+    this.engine3d.clearPointerTarget();
+    this.lastVrRayHit = null;
     this.vrPrevButtons.clear();
     this.lastFrame = performance.now();
     this.cancelScheduledFrames();
@@ -1094,10 +1129,41 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
   }
 
   onExitVr(): void {
+    this.immersive.set(false);
+    this.xrPresenting.set(false);
+    this.engine3d.clearPointerTarget();
+    this.lastVrRayHit = null;
     this.vrPrevButtons.clear();
     this.lastFrame = performance.now();
     this.cancelScheduledFrames();
     this.scheduleNextFrame();
+  }
+
+  onControllerConnection(hand: 'left' | 'right', connected: boolean): void {
+    if (connected) this.connectedHands.add(hand);
+    else this.connectedHands.delete(hand);
+  }
+
+  immersiveHeading(): string {
+    if (this.mp.roomExpired()) return 'ROOM EXPIRED';
+    if (this.mp.status() === 'waiting') return 'WAITING FOR OPPONENT';
+    if (this.winner()) return this.winnerHeading().toUpperCase();
+    return 'PAUSED';
+  }
+
+  immersiveHint(): string {
+    const headset = this.xrPresenting();
+    if (this.mp.roomExpired()) return headset ? 'Exit VR to create a new room' : 'Press Esc to create a new room';
+    if (this.mp.status() === 'waiting') return 'Room ' + (this.mp.roomId() ?? '') + ' · share the code to play';
+    if (this.winner()) {
+      const score = this.p1Score() + ' - ' + this.p2Score();
+      return headset ? score + '  ·  Trigger or A / X: play again' : score + '  ·  R: play again';
+    }
+    return headset ? 'A / X: resume  ·  B / Y: reset' : 'Space: resume  ·  R: reset';
+  }
+
+  private isXrPresenting(): boolean {
+    return Boolean(this.vrScene?.nativeElement?.renderer?.xr?.isPresenting);
   }
 
   private cancelScheduledFrames(): void {
@@ -1199,19 +1265,19 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
   }
 
   onStagePointerMove(event: PointerEvent): void {
-    if (this.viewMode() !== 'vr' || this.paused() || this.winner()) return;
-    const el = this.vrStage?.nativeElement;
+    if (this.viewMode() !== 'vr' || this.paused() || this.winner() || this.isXrPresenting()) return;
+    // Measure the canvas, not the stage: in A-Frame's desktop fullscreen the canvas fills the
+    // screen while the stage keeps its embedded size.
+    const el = this.vrScene?.nativeElement?.canvas ?? this.vrStage?.nativeElement;
     if (!el) return;
-    const rect = el.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
-
-    const normX = ((event.clientX - rect.left) / rect.width) * 2 - 1;
-    const normY = 1 - ((event.clientY - rect.top) / rect.height) * 2;
-    const distToPlane = this.cameraZ() - PLAYER_Z;
-    const halfFovRad = ((this.cameraFov() / 2) * Math.PI) / 180;
-    const halfViewH = distToPlane * Math.tan(halfFovRad);
-    const halfViewW = halfViewH * (rect.width / rect.height);
-    this.engine3d.setPointerTarget(normX * halfViewW, normY * halfViewH);
+    const target = projectPointerToCourt(
+      event.clientX,
+      event.clientY,
+      el.getBoundingClientRect(),
+      this.cameraFov(),
+      this.cameraZ() - PLAYER_Z
+    );
+    if (target) this.engine3d.setPointerTarget(target.x, target.y);
   }
 
   onStagePointerLeave(): void {
@@ -1270,6 +1336,9 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
     }
     if (event.key === ' ' && !event.repeat) {
       this.togglePause();
+    }
+    if ((event.key === 'r' || event.key === 'R') && !event.repeat) {
+      this.restart();
     }
   }
 
@@ -1402,8 +1471,9 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
   private updateCameraFrustum(): void {
     if (typeof window === 'undefined') return;
     const stageEl = this.vrStage?.nativeElement;
-    const w = stageEl?.clientWidth || window.innerWidth;
-    const h = stageEl?.clientHeight || (window.innerWidth <= 680 ? 230 : 470);
+    const canvasEl = this.vrScene?.nativeElement?.canvas;
+    const w = canvasEl?.clientWidth || stageEl?.clientWidth || window.innerWidth;
+    const h = canvasEl?.clientHeight || stageEl?.clientHeight || (window.innerWidth <= 680 ? 230 : 470);
     const aspect = h > 0 ? w / h : 1.8;
 
     if (aspect < 1.35) {
@@ -1505,7 +1575,9 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
 
   private pollVrLaserControllersSafely(): void {
     const sceneEl = this.vrScene?.nativeElement;
-    const inVr = Boolean(sceneEl?.is?.('vr-mode') || sceneEl?.renderer?.xr?.isPresenting);
+    // Only a real XR session has controllers. A-Frame's desktop fullscreen fallback also sets
+    // the vr-mode state, and treating it as VR made the idle laser entities pin the paddle.
+    const inVr = Boolean(sceneEl?.renderer?.xr?.isPresenting);
     if (!sceneEl || !inVr) {
       if (this.vrStickActive) {
         this.vrStickActive = false;
@@ -1564,8 +1636,8 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
     // 2. Raycast or mathematically project VR controller beam onto Z = PLAYER_Z plane
     const plane = this.vrHitPlane?.nativeElement;
     const hit =
-      this.resolveControllerHit(this.vrLaserRight?.nativeElement, plane) ??
-      this.resolveControllerHit(this.vrLaserLeft?.nativeElement, plane);
+      this.resolveControllerHit('right', this.vrLaserRight?.nativeElement, plane) ??
+      this.resolveControllerHit('left', this.vrLaserLeft?.nativeElement, plane);
 
     if (hit) {
       const moved =
@@ -1580,10 +1652,13 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
   }
 
   private resolveControllerHit(
+    hand: 'left' | 'right',
     controllerEl: AFrameEntity | undefined,
     plane: AFrameEntity | undefined
   ): { x: number; y: number } | null {
-    if (!controllerEl) return null;
+    // An unconnected controller entity sits at the rig origin pointing forward; projecting it
+    // would pin the paddle to the court center and hide the other hand's laser.
+    if (!controllerEl || !this.connectedHands.has(hand)) return null;
     const rayComp = controllerEl.components?.raycaster;
 
     if (plane && Array.isArray(rayComp?.intersections)) {
@@ -1593,18 +1668,10 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
       }
     }
 
-    if (rayComp?.ray) {
-      return intersectRayWithZPlane(rayComp.ray.origin, rayComp.ray.direction, PLAYER_Z);
-    }
-
-    const obj = controllerEl.object3D;
-    if (obj?.getWorldPosition && obj.getWorldDirection) {
-      const origin = { x: 0, y: 0, z: 0, set() {} };
-      const dir = { x: 0, y: 0, z: 0, set() {} };
-      obj.getWorldPosition(origin);
-      obj.getWorldDirection(dir);
-      // Three.js Object3D.getWorldDirection points along +Z; VR beams project along -Z
-      return intersectRayWithZPlane(origin, { x: -dir.x, y: -dir.y, z: -dir.z }, PLAYER_Z);
+    // Fall back to the laser's own world-space ray (same origin/direction as the visible line).
+    const ray = rayComp?.raycaster?.ray;
+    if (ray) {
+      return intersectRayWithZPlane(ray.origin, ray.direction, PLAYER_Z);
     }
     return null;
   }

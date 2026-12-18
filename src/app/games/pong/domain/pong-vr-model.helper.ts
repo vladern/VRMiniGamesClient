@@ -77,3 +77,30 @@ export function resolvePongBallPalette(shotTag: Pong3dShotTag): PongBallPalette 
     intensity: 1.0,
   };
 }
+
+export interface PointerRect {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * Maps a screen pointer position inside the rendered canvas to a point on the
+ * player's paddle plane, using the camera's vertical FOV and its distance to that plane.
+ * Returns null when the rect has no area.
+ */
+export function projectPointerToCourt(
+  clientX: number,
+  clientY: number,
+  rect: PointerRect,
+  verticalFovDeg: number,
+  distanceToPlane: number
+): { x: number; y: number } | null {
+  if (rect.width <= 0 || rect.height <= 0) return null;
+  const normX = ((clientX - rect.left) / rect.width) * 2 - 1;
+  const normY = 1 - ((clientY - rect.top) / rect.height) * 2;
+  const halfViewH = distanceToPlane * Math.tan(((verticalFovDeg / 2) * Math.PI) / 180);
+  const halfViewW = halfViewH * (rect.width / rect.height);
+  return { x: normX * halfViewW, y: normY * halfViewH };
+}
