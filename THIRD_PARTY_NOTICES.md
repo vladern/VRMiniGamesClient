@@ -77,12 +77,20 @@ On 2026-12-18 the two games whose names used third-party trademarks were renamed
 The old words remain only in internal identifiers (game ids, folders, class and asset names) and in the redirects
 from the old `/play/...` paths. This project is not affiliated with the owners of any similar game.
 
+## Kept by owner decision
+
+Not openly licensed. The owner reviewed FLUX.1-schnell replacements on 2026-12-18, rejected them and kept these images.
+Google's terms allow using the generated output and claim no ownership of it.
+
+| Files | Origin |
+| --- | --- |
+| `public/games/cyber-blocks.jpg`, `cyber-volley.jpg`, `a-blast-vr.jpg`, `public/og-image.jpg` | Google image generation tools |
+| `public/ablast/sky-orbit.jpg` | Nano Banana in Google AI Studio |
+
 ## Pending replacement
 
 These do not meet the project's rule of using only open source or freely licensed resources yet.
 
 | Files | Origin | Plan |
 | --- | --- | --- |
-| `public/games/cyber-blocks.jpg`, `cyber-volley.jpg`, `a-blast-vr.jpg`, `public/og-image.jpg` | Google image generation tools | Regenerate with FLUX.1-schnell |
-| `public/ablast/sky-orbit.jpg` | Nano Banana in Google AI Studio | Regenerate with FLUX.1-schnell |
 | `public/models/tetris/pieza-*.glb`, `next-hologram.glb`; `public/models/ablast/{drone,brute,warden,hive,hive-pod,asteroid,gun-rail,gun-rapid,gun-spread}.glb` | image-to-3D, whose license excludes the EU | Replace with models made by an open tool |
