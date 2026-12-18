@@ -1,3 +1,5 @@
+import { type AblastWaveSpec, waveSpecFor } from './ablast-waves';
+
 export interface Vec3 {
   x: number;
   y: number;
@@ -85,6 +87,8 @@ export interface AblastState {
   playerZ: number;
   hurtFlash: number;
   waveBannerTimer: number;
+  /** Enemies of the current wave not yet destroyed (alive + still to spawn). */
+  waveEnemiesLeft: number;
   enemies: AblastEnemy[];
   bullets: AblastBullet[];
   explosions: AblastExplosion[];
@@ -95,6 +99,11 @@ export class AblastEngine {
   private readonly arenaRadius: number;
   private nextId = 1;
   private head: Vec3 | null = null;
+  private wave: AblastWaveSpec = waveSpecFor(1, 10);
+  private spawnQueue: AblastEnemyType[] = [];
+  private spawnTimer = 0;
+  private spawnIndex = 0;
+  private waveKills = 0;
 
   /** Overrides the player hit/aim point (e.g. real VR headset position). Pass null to use the rig default. */
   setHeadPosition(head: Vec3 | null): void {
@@ -110,7 +119,7 @@ export class AblastEngine {
     this.state = {
       status: 'menu',
       wave: 0,
-      maxWaves: options?.maxWaves ?? 5,
+      maxWaves: options?.maxWaves ?? 10,
       score: 0,
       combo: 0,
       health: 5,
@@ -122,6 +131,7 @@ export class AblastEngine {
       playerZ: 0,
       hurtFlash: 0,
       waveBannerTimer: 0,
+      waveEnemiesLeft: 0,
       enemies: [],
       bullets: [],
       explosions: [],
@@ -148,11 +158,12 @@ export class AblastEngine {
       playerZ: 0,
       hurtFlash: 0,
       waveBannerTimer: 2.0,
+      waveEnemiesLeft: 0,
       enemies: [],
       bullets: [],
       explosions: [],
     };
-    this.spawnWave(1);
+    this.setupWave(1, 0);
   }
 
   movePlayer(dx: number, dz: number, dt: number): void {
@@ -212,6 +223,13 @@ export class AblastEngine {
 
     if (this.state.status !== 'playing') return events;
 
+    this.spawnTimer -= stepDt;
+    if (this.spawnQueue.length > 0 && this.spawnTimer <= 0 && this.state.enemies.length < this.wave.field) {
+      this.spawnEnemy(this.spawnQueue.shift()!);
+      this.spawnTimer = this.wave.spawnGap;
+    }
+    let enemyShots = this.state.bullets.reduce((n, b) => n + (b.fromPlayer ? 0 : 1), 0);
+
     for (const enemy of this.state.enemies) {
       enemy.phase += stepDt * 1.4;
       let targetX = enemy.baseX;
@@ -241,20 +259,26 @@ export class AblastEngine {
       }
       enemy.shootTimer -= stepDt;
       enemy.isCharging = enemy.shootTimer <= 0.65 && enemy.shootTimer > 0;
-      if (enemy.shootTimer <= 0) {
+      if (enemy.shootTimer <= 0 && enemyShots >= this.wave.maxShots) {
+        // Fire budget full: keep charging and retry shortly, so the tell stays honest.
+        enemy.shootTimer = 0.4;
+        enemy.isCharging = true;
+      } else if (enemy.shootTimer <= 0) {
+        enemyShots++;
         const target = this.headPoint();
         const dx = target.x - enemy.x;
         const dy = target.y - enemy.y;
         const dz = target.z - enemy.z;
         const dist = Math.hypot(dx, dy, dz) || 1;
         const speed =
-          enemy.type === 'scout'
+          this.wave.shotSpeed *
+          (enemy.type === 'scout'
             ? 4.4
             : enemy.type === 'striker'
               ? 5.6
               : enemy.type === 'heavy'
                 ? 6.5
-                : 7.2;
+                : 7.2);
 
         this.state.bullets.push({
           id: this.nextId++,
@@ -269,7 +293,7 @@ export class AblastEngine {
           color: enemy.type === 'boss' ? '#7b61ff' : '#ff4d6d',
           ttl: 3.2,
         });
-        enemy.shootTimer = enemy.shootInterval;
+        enemy.shootTimer = enemy.shootInterval / this.wave.fireRate;
         enemy.isCharging = false;
         events.push({ type: 'enemy-shoot', enemyType: enemy.type });
       }
@@ -333,6 +357,8 @@ export class AblastEngine {
           if (enemy.hp <= 0) {
             this.state.enemies.splice(eIdx, 1);
             this.state.enemiesKilled++;
+            this.state.waveEnemiesLeft = Math.max(0, this.state.waveEnemiesLeft - 1);
+            this.waveKills++;
             this.state.combo++;
             const mult = 1 + Math.min(this.state.combo - 1, 4) * 0.25;
             this.state.score += Math.round(enemy.points * mult);
@@ -376,14 +402,15 @@ export class AblastEngine {
       }
     }
 
-    if (this.state.enemies.length === 0 && this.state.status === 'playing') {
+    if (this.state.enemies.length === 0 && this.spawnQueue.length === 0 && this.state.status === 'playing') {
       if (this.state.wave >= this.state.maxWaves) {
         this.state.status = 'victory';
         events.push({ type: 'victory' });
       } else {
+        this.state.health = Math.min(this.state.maxHealth, this.state.health + this.wave.shieldRestore);
         this.state.wave++;
-        this.state.waveBannerTimer = 2.0;
-        this.spawnWave(this.state.wave);
+        this.state.waveBannerTimer = BREATHER_S;
+        this.setupWave(this.state.wave, BREATHER_S);
         events.push({ type: 'wave-clear' });
       }
     }
@@ -391,57 +418,65 @@ export class AblastEngine {
     return events;
   }
 
-  private spawnWave(wave: number): void {
-    const count = 3 + wave * 2;
-    const isBossWave = wave === this.state.maxWaves;
-    for (let i = 0; i < count; i++) {
-      const type: AblastEnemyType =
-        isBossWave && i === 0
-          ? 'boss'
-          : wave >= 3 && i % 3 === 0
-            ? 'heavy'
-            : wave >= 2 && i % 2 === 1
-              ? 'striker'
-              : 'scout';
-
-      const spread = Math.PI * 0.85;
-      const frac = count === 1 ? 0.5 : i / (count - 1);
-      const angle = -Math.PI / 2 - spread / 2 + frac * spread;
-      const dist = 7.5 + (i % 3) * 1.8;
-      const x = Math.cos(angle) * dist;
-      const z = Math.sin(angle) * dist;
-      const y = 1.7 + (i % 3) * 0.75;
-
-      const cfg =
-        type === 'boss'
-          ? { hp: 8, points: 1000, interval: 2.6, radius: 0.85, color: '#7b61ff' }
-          : type === 'heavy'
-            ? { hp: 4, points: 400, interval: 3.1, radius: 0.7, color: '#ff5400' }
-            : type === 'striker'
-              ? { hp: 2, points: 200, interval: 3.5, radius: 0.62, color: '#ff2e97' }
-              : { hp: 1, points: 100, interval: 4.2, radius: 0.58, color: '#ffb911' };
-
-      this.state.enemies.push({
-        id: this.nextId++,
-        type,
-        x,
-        y: -2.5,
-        z,
-        vx: 0,
-        vy: 0,
-        hp: cfg.hp,
-        maxHp: cfg.hp,
-        radius: cfg.radius,
-        points: cfg.points,
-        color: cfg.color,
-        shootTimer: cfg.interval * (0.75 + (i % 4) * 0.35),
-        shootInterval: cfg.interval,
-        isCharging: false,
-        hitFlash: 0,
-        phase: i * 1.1,
-        baseX: x,
-        baseY: y,
-      });
+  private setupWave(wave: number, delay: number): void {
+    this.wave = waveSpecFor(wave, this.state.maxWaves);
+    this.spawnQueue = [...this.wave.roster];
+    this.spawnIndex = 0;
+    this.waveKills = 0;
+    this.state.waveEnemiesLeft = this.spawnQueue.length;
+    this.spawnTimer = delay;
+    if (delay <= 0) {
+      this.spawnEnemy(this.spawnQueue.shift()!);
+      this.spawnTimer = this.wave.spawnGap;
     }
   }
+
+  private spawnEnemy(type: AblastEnemyType): void {
+    const i = this.spawnIndex++;
+    const count = this.wave.roster.length;
+    // Fan the lanes across the front arc in spawn order, alternating sides so trickled enemies spread out.
+    const lane = count <= 1 ? 0.5 : (i % 2 === 0 ? 0.5 + i / (2 * count) : 0.5 - (i + 1) / (2 * count));
+    const spread = Math.PI * 0.85;
+    const angle = -Math.PI / 2 - spread / 2 + Math.min(1, Math.max(0, lane)) * spread;
+    const dist = type === 'boss' ? 9 : 7.5 + (i % 3) * 1.8;
+    const x = Math.cos(angle) * dist;
+    const z = Math.sin(angle) * dist;
+    const y = type === 'boss' ? 2.6 : 1.7 + (i % 3) * 0.75;
+
+    const cfg =
+      type === 'boss'
+        ? { hp: 8, points: 1000, interval: 2.6, radius: 0.85, color: '#7b61ff' }
+        : type === 'heavy'
+          ? { hp: 4, points: 400, interval: 3.1, radius: 0.7, color: '#ff5400' }
+          : type === 'striker'
+            ? { hp: 2, points: 200, interval: 3.5, radius: 0.62, color: '#ff2e97' }
+            : { hp: 1, points: 100, interval: 4.2, radius: 0.58, color: '#ffb911' };
+
+    // First shot comes a little later than the steady interval, staggered per spawn.
+    const interval = cfg.interval / this.wave.fireRate;
+    this.state.enemies.push({
+      id: this.nextId++,
+      type,
+      x,
+      y: -2.5,
+      z,
+      vx: 0,
+      vy: 0,
+      hp: cfg.hp,
+      maxHp: cfg.hp,
+      radius: cfg.radius,
+      points: cfg.points,
+      color: cfg.color,
+      shootTimer: interval * (0.9 + (i % 4) * 0.2),
+      shootInterval: cfg.interval,
+      isCharging: false,
+      hitFlash: 0,
+      phase: i * 1.1,
+      baseX: x,
+      baseY: y,
+    });
+  }
 }
+
+/** Pause between waves: banner shows, nothing spawns. */
+const BREATHER_S = 2.5;

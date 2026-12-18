@@ -1,5 +1,19 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { AblastEngine } from './ablast.engine';
+import { ABLAST_WAVES } from './ablast-waves';
+
+/** Kills every enemy (alive and queued) of the current wave by stepping until the wave changes. */
+function clearWave(engine: AblastEngine): ReturnType<AblastEngine['step']> {
+  const state = engine.getState();
+  const startWave = state.wave;
+  const events: ReturnType<AblastEngine['step']> = [];
+  for (let i = 0; i < 2000 && state.wave === startWave && state.status === 'playing'; i++) {
+    state.enemies.length = 0;
+    state.bullets.length = 0;
+    events.push(...engine.step(0.05));
+  }
+  return events;
+}
 
 describe('AblastEngine', () => {
   let engine: AblastEngine;
@@ -15,12 +29,17 @@ describe('AblastEngine', () => {
     expect(state.score).toBe(0);
   });
 
-  it('startGame enters playing, spawns wave 1 enemies, and sets wave=1', () => {
+  it('startGame enters playing, spawns the first enemy at once and trickles the rest', () => {
     engine.startGame();
     const state = engine.getState();
     expect(state.status).toBe('playing');
     expect(state.wave).toBe(1);
-    expect(state.enemies.length).toBe(5);
+    expect(state.maxWaves).toBe(10);
+    expect(state.enemies.length).toBe(1);
+    expect(state.waveEnemiesLeft).toBe(ABLAST_WAVES[0].roster.length);
+    for (let i = 0; i < 100; i++) engine.step(0.05);
+    // Never more than the wave's field limit alive at once.
+    expect(state.enemies.length).toBe(ABLAST_WAVES[0].field);
   });
 
   it('movePlayer moves player and clamps inside arenaRadius', () => {
@@ -113,14 +132,15 @@ describe('AblastEngine', () => {
     shortGame.startGame();
     const state = shortGame.getState();
 
-    state.enemies.length = 0;
-    const waveEvents = shortGame.step(0.016);
+    const waveEvents = clearWave(shortGame);
     expect(waveEvents.some((e) => e.type === 'wave-clear')).toBe(true);
     expect(state.wave).toBe(2);
+    // Breather: nothing spawns right away, then the next wave trickles in.
+    expect(state.enemies.length).toBe(0);
+    for (let i = 0; i < 60; i++) shortGame.step(0.05);
     expect(state.enemies.length).toBeGreaterThan(0);
 
-    state.enemies.length = 0;
-    const winEvents = shortGame.step(0.016);
+    const winEvents = clearWave(shortGame);
     expect(winEvents.some((e) => e.type === 'victory')).toBe(true);
     expect(state.status).toBe('victory');
   });
@@ -180,5 +200,53 @@ describe('AblastEngine', () => {
     expect(hit?.from).toBeDefined();
     // The shot travels +X, so it came from the player's -X side.
     expect(hit!.from!.x).toBeLessThan(0);
+  });
+
+  it('restores one shield segment after a cleared wave, capped at max', () => {
+    engine.startGame();
+    const state = engine.getState();
+    state.health = 3;
+    clearWave(engine);
+    expect(state.health).toBe(4);
+    state.health = 5;
+    clearWave(engine);
+    expect(state.health).toBe(5);
+  });
+
+  it('caps enemy fire with the wave budget and keeps waiting enemies charging', () => {
+    engine.startGame();
+    const state = engine.getState();
+    for (let i = 0; i < 100; i++) engine.step(0.05);
+    state.bullets.length = 0;
+    for (const e of state.enemies) {
+      e.y = e.baseY;
+      e.shootTimer = 0.01;
+    }
+    const events = engine.step(0.02);
+    const shots = events.filter((e) => e.type === 'enemy-shoot').length;
+    expect(shots).toBe(ABLAST_WAVES[0].maxShots);
+    const waiting = state.enemies.filter((e) => e.shootTimer > 0.3 && e.shootTimer <= 0.4);
+    expect(waiting.length).toBe(state.enemies.length - shots);
+    expect(waiting.every((e) => e.isCharging)).toBe(true);
+  });
+
+  it('ramps enemy shot speed gently across waves', () => {
+    engine.startGame();
+    const state = engine.getState();
+    const speedOf = () => {
+      state.bullets.length = 0;
+      const e = state.enemies[0];
+      e.y = e.baseY;
+      e.shootTimer = 0.001;
+      engine.step(0.002);
+      const b = state.bullets.find((x) => !x.fromPlayer)!;
+      return Math.hypot(b.vx, b.vy, b.vz);
+    };
+    const w1 = speedOf();
+    clearWave(engine);
+    for (let i = 0; i < 80; i++) engine.step(0.05);
+    const w2 = speedOf();
+    expect(w2).toBeGreaterThan(w1);
+    expect(w2 / w1).toBeLessThan(1.2);
   });
 });

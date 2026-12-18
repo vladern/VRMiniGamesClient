@@ -130,7 +130,7 @@ interface AframeEntityLike extends HTMLElement {
       <div class="hud-strip mono" aria-label="Game status">
         <div class="hud-cell">
           <span class="hud-lbl">WAVE</span>
-          <strong>{{ snapshot().wave || 1 }}<small>/{{ snapshot().maxWaves }}</small></strong>
+          <strong>{{ snapshot().wave || 1 }}<small>/{{ snapshot().maxWaves }}@if (snapshot().status === 'playing') { · {{ snapshot().waveEnemiesLeft }} left }</small></strong>
         </div>
         <div class="hud-cell">
           <span class="hud-lbl">SCORE</span>
@@ -595,7 +595,7 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
 
   readonly vrHudText = computed(() => {
     const s = this.snapshot();
-    return `WAVE ${s.wave || 1}/${s.maxWaves}  |  SCORE ${s.score}  |  HP ${s.health}/${s.maxHealth}`;
+    return `WAVE ${s.wave || 1}/${s.maxWaves}  |  LEFT ${s.waveEnemiesLeft}  |  SCORE ${s.score}  |  HP ${s.health}/${s.maxHealth}`;
   });
 
   readonly vrPromptText = computed(() => {

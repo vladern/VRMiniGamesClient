@@ -37,13 +37,17 @@ Rules the engine enforces (pure data in `domain/ablast-waves.ts`):
 | 1    | 4     | 3     | 4 scouts                       | 0.75     | 0.80      | 2         | –              |
 | 2    | 6     | 4     | 6 scouts                       | 0.80     | 0.85      | 3         | SPREAD drop    |
 | 3    | 7     | 4     | 5 scouts, 2 strikers           | 0.85     | 0.90      | 3         | strikers       |
-| 4    | 8     | 5     | 4 scouts, 4 strikers           | 0.90     | 0.92      | 4         | RAPID drop     |
-| 5    | 1+escort | –  | **WARDEN** + 3 shield nodes    | 0.90     | 0.95      | 5         | boss 1         |
+| 4    | 8     | 5     | 4 scouts, 4 strikers           | 0.90     | 0.92      | 3         | RAPID drop     |
+| 5    | boss  | –     | **WARDEN** + 3 shield nodes    | 0.90     | 0.95      | 5         | boss 1         |
 | 6    | 8     | 5     | 4 scouts, 3 strikers, 1 heavy  | 0.95     | 1.00      | 4         | heavies        |
-| 7    | 9     | 5     | 3 scouts, 4 strikers, 2 heavy  | 1.00     | 1.03      | 5         | RAIL drop      |
-| 8    | 10    | 6     | 2 scouts, 5 strikers, 3 heavy  | 1.05     | 1.06      | 5         | –              |
-| 9    | 11    | 6     | 2 scouts, 5 strikers, 4 heavy  | 1.10     | 1.10      | 6         | –              |
-| 10   | 1+minions | – | **HIVE MOTHER** (summons scouts) | 1.15   | 1.15      | 6         | boss 2         |
+| 7    | 9     | 5     | 3 scouts, 4 strikers, 2 heavy  | 0.98     | 1.03      | 4         | RAIL drop      |
+| 8    | 9     | 5     | 3 scouts, 4 strikers, 2 heavy  | 1.00     | 1.05      | 5         | –              |
+| 9    | 10    | 5     | 3 scouts, 4 strikers, 3 heavy  | 1.03     | 1.07      | 4         | –              |
+| 10   | boss  | –     | **HIVE MOTHER** (summons scouts) | 1.08   | 1.10      | 6         | boss 2         |
+
+Numbers were tuned with `ablast-balance.spec.ts`: a mediocre stationary bot (one shot every 0.7 s,
+half of them miss) faces ~0.1 → 0.2 → 0.3 → 0.4 → 0.7 → 0.7 → 0.9 enemy shots/s over the normal
+waves, i.e. a steady ramp with no wall. The spec fails if two consecutive waves jump by > 0.3 shots/s.
 
 Peak fire pressure is capped by `Max shots`, so wave 9 is harder than wave 5 but never a wall.
 `maxWaves` stays configurable for tests; waves past the table repeat the last normal wave.
