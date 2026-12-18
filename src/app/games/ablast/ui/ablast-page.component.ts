@@ -25,6 +25,7 @@ import {
   type AblastEnemy,
   type AblastEnemyType,
   AblastEngine,
+  isBossType,
   type AblastEvent,
   type AblastState,
   type Vec3,
@@ -33,6 +34,7 @@ import { AblastWeaponAnimator, type BlasterSlot } from '../domain/ablast-weapon-
 import { createStarfield, drawAblastFrame, type CanvasStar } from '../domain/ablast-canvas-renderer';
 import { enemyHaloMaterial, enemyLook, explosionRings } from '../domain/ablast-visuals';
 import { droneMotion, explosionSparks, popScale } from '../domain/ablast-motion';
+import { bossSpec } from '../domain/ablast-bosses';
 import { edgeCue, findThreats, hitCueOpacity } from '../domain/ablast-threat';
 import { type AblastWeaponId, weaponSpec } from '../domain/ablast-weapons';
 
@@ -641,10 +643,10 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
   });
 
   readonly bossInfo = computed(() => {
-    const boss = this.snapshot().enemies.find((e) => e.type === 'warden' || e.type === 'hive');
+    const boss = this.snapshot().enemies.find((e) => isBossType(e.type));
     if (!boss) return null;
     return {
-      name: boss.type === 'warden' ? 'WARDEN' : 'HIVE MOTHER',
+      name: bossSpec(boss.type)!.name,
       pct: Math.max(0, (boss.hp / boss.maxHp) * 100),
       shielded: !!boss.invulnerable,
     };
@@ -1114,7 +1116,7 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
       state.enemies.map((e) => `${e.id}:${e.isCharging ? 1 : 0}:${e.hitFlash > 0 ? 1 : 0}`).join(','),
       state.bullets.map((b) => b.id).join(','),
       state.pickups.map((p) => p.id).join(','),
-      state.enemies.filter((e) => e.type === 'warden' || e.type === 'hive').map((e) => `${e.hp}:${e.invulnerable ? 1 : 0}`).join(','),
+      state.enemies.filter((e) => isBossType(e.type)).map((e) => `${e.hp}:${e.invulnerable ? 1 : 0}`).join(','),
       state.weapon,
       Math.ceil(state.weaponTimer),
       state.explosions.length,
@@ -1354,7 +1356,7 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
         this.playClip('/ablast/sounds/gun.ogg', 0.45);
       } else if (ev.type === 'enemy-shoot') {
         const sfx =
-          ev.enemyType === 'warden' || ev.enemyType === 'hive'
+          ev.enemyType && isBossType(ev.enemyType)
             ? '/ablast/sounds/enemy3shoot.ogg'
             : ev.enemyType === 'heavy'
               ? '/ablast/sounds/enemy2shoot.ogg'

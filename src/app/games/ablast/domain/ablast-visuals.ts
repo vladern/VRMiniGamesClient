@@ -31,6 +31,8 @@ const LOOKS: Record<AblastEnemyType, EnemyLook> = {
   striker: { model: DRONE, scale: 1.15, accent: ABLAST_NEON.magenta },
   heavy: { model: BRUTE, scale: 1.55, accent: ABLAST_NEON.orange },
   node: { model: DRONE, scale: 0.85, accent: ABLAST_NEON.violet },
+  diver: { model: DRONE, scale: 1, accent: ABLAST_NEON.danger },
+  brute: { model: BRUTE, scale: 2.5, accent: ABLAST_NEON.orange },
   warden: { model: WARDEN, scale: 2.8, accent: ABLAST_NEON.violet },
   hive: { model: HIVE, scale: 3.1, accent: ABLAST_NEON.magenta },
 };

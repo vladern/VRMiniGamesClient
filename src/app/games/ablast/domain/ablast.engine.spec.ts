@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { AblastEngine } from './ablast.engine';
+import { bossSpec } from './ablast-bosses';
+import { AblastEngine, isBossType } from './ablast.engine';
 import { ABLAST_WAVES } from './ablast-waves';
 
 /** Kills every enemy (alive and queued) of the current wave by stepping until the wave changes. */
@@ -25,21 +26,25 @@ describe('AblastEngine', () => {
   it('starts in menu with full health and zero score', () => {
     const state = engine.getState();
     expect(state.status).toBe('menu');
-    expect(state.health).toBe(5);
+    expect(state.health).toBe(8);
     expect(state.score).toBe(0);
   });
 
-  it('startGame enters playing, spawns the first enemy at once and trickles the rest', () => {
+  it('startGame enters playing, spawns the first squad at once and never exceeds the field limit', () => {
     engine.startGame();
     const state = engine.getState();
     expect(state.status).toBe('playing');
     expect(state.wave).toBe(1);
-    expect(state.maxWaves).toBe(10);
-    expect(state.enemies.length).toBe(1);
+    expect(state.maxWaves).toBe(9);
+    expect(state.enemies.length).toBe(ABLAST_WAVES[0].squad);
     expect(state.waveEnemiesLeft).toBe(ABLAST_WAVES[0].roster.length);
-    for (let i = 0; i < 100; i++) engine.step(0.05);
-    // Never more than the wave's field limit alive at once.
-    expect(state.enemies.length).toBe(ABLAST_WAVES[0].field);
+    let most = 0;
+    for (let i = 0; i < 100; i++) {
+      state.health = 8;
+      engine.step(0.05);
+      most = Math.max(most, state.enemies.length);
+    }
+    expect(most).toBe(ABLAST_WAVES[0].field);
   });
 
   it('movePlayer moves player and clamps inside arenaRadius', () => {
@@ -100,31 +105,25 @@ describe('AblastEngine', () => {
     expect(state.score).toBe(25);
   });
 
-  it('enemy bullet hitting player reduces health, resets combo, sets hurtFlash, and triggers gameover at 0', () => {
+  const shotAtHead = (id: number) => ({
+    id, fromPlayer: false, x: 0, y: 1.55, z: 0, vx: 0, vy: 0, vz: 0, radius: 0.2, color: '#ff4d6d', ttl: 1,
+  });
+
+  it('a burst hurts once thanks to the grace period, and the last hit is game over', () => {
     engine.startGame();
     const state = engine.getState();
     state.combo = 3;
-    for (let i = 0; i < 5; i++) {
-      state.bullets.push({
-        id: 1000 + i,
-        fromPlayer: false,
-        x: 0,
-        y: 1.55,
-        z: 0,
-        vx: 0,
-        vy: 0,
-        vz: 0,
-        radius: 0.2,
-        color: '#ff4d6d',
-        ttl: 1,
-      });
-    }
-    const events = engine.step(0.016);
+    for (let i = 0; i < 5; i++) state.bullets.push(shotAtHead(1000 + i));
+    expect(engine.step(0.016).filter((e) => e.type === 'player-hit')).toHaveLength(1);
     expect(state.combo).toBe(0);
     expect(state.hurtFlash).toBeGreaterThan(0);
-    expect(state.health).toBe(0);
+    expect(state.health).toBe(7);
+    expect(state.hitsTaken).toBe(1);
+    for (let i = 0; i < 20; i++) engine.step(0.05);
+    state.health = 1;
+    state.bullets.push(shotAtHead(2000));
+    expect(engine.step(0.016).some((e) => e.type === 'gameover')).toBe(true);
     expect(state.status).toBe('gameover');
-    expect(events.some((e) => e.type === 'gameover')).toBe(true);
   });
 
   it('clearing all enemies advances waves and transitions to victory after maxWaves', () => {
@@ -175,7 +174,7 @@ describe('AblastEngine', () => {
       ttl: 1,
     });
     engine.step(0.016);
-    expect(state.health).toBe(5);
+    expect(state.health).toBe(8);
   });
 
   it('reports where the shot that hit the player came from', () => {
@@ -202,15 +201,15 @@ describe('AblastEngine', () => {
     expect(hit!.from!.x).toBeLessThan(0);
   });
 
-  it('restores one shield segment after a cleared wave, capped at max', () => {
+  it('restores shield after a cleared wave, capped at max', () => {
     engine.startGame();
     const state = engine.getState();
     state.health = 3;
     clearWave(engine);
-    expect(state.health).toBe(4);
-    state.health = 5;
+    expect(state.health).toBe(3 + ABLAST_WAVES[0].shieldRestore);
+    state.health = 8;
     clearWave(engine);
-    expect(state.health).toBe(5);
+    expect(state.health).toBe(8);
   });
 
   it('caps enemy fire with the wave budget and keeps waiting enemies charging', () => {
@@ -292,22 +291,23 @@ describe('AblastEngine', () => {
     it('drops a weapon core on the wave drop kill, and shooting it equips the weapon', () => {
       engine.startGame();
       const state = engine.getState();
-      clearWave(engine); // wave 2 drops SPREAD every 3rd kill
-      for (let i = 0; i < 80; i++) engine.step(0.05);
-      for (let k = 0; k < 3; k++) {
+      const wave = ABLAST_WAVES[0];
+      for (let k = 0; k < wave.dropEvery; k++) {
+        for (let i = 0; i < 100 && state.enemies.length === 0; i++) engine.step(0.05);
+        expect(state.pickups).toHaveLength(0);
         const e = state.enemies[0];
         e.hp = 1;
+        state.bullets.length = 0;
         engine.firePlayerShot({ x: e.x, y: e.y, z: e.z + 0.3 }, { x: 0, y: 0, z: -1 });
         engine.step(0.01);
-        if (k < 2) expect(state.pickups).toHaveLength(0);
-        for (let i = 0; i < 30; i++) engine.step(0.05);
       }
       expect(state.pickups).toHaveLength(1);
       const p = state.pickups[0];
-      expect(p.weapon).toBe('spread');
+      expect(p.weapon).toBe(wave.drops[0]);
+      state.bullets.length = 0;
+      state.enemies.length = 0;
       engine.firePlayerShot({ x: p.x, y: p.y, z: p.z + 0.4 }, { x: 0, y: 0, z: -1 });
-      const events = engine.step(0.01);
-      expect(events).toContainEqual({ type: 'pickup', weapon: 'spread' });
+      expect(engine.step(0.01)).toContainEqual({ type: 'pickup', weapon: 'spread' });
       expect(state.weapon).toBe('spread');
       expect(state.weaponTimer).toBeGreaterThan(11);
     });
@@ -348,87 +348,147 @@ describe('AblastEngine', () => {
   });
 
   describe('bosses', () => {
-    const toWave = (e: AblastEngine, wave: number) => {
-      e.startGame();
-      for (let i = 1; i < wave; i++) clearWave(e);
-      expect(e.getState().wave).toBe(wave);
-    };
-    const toBossWave = (e: AblastEngine) => {
-      toWave(e, 5);
-      for (let i = 0; i < 80; i++) e.step(0.05);
-    };
-
-    it('the Warden is shielded until its three nodes die, then takes damage', () => {
-      toBossWave(engine);
+    /** Starts boss wave `wave` and waits until the boss is in its lane, with its nodes removed. */
+    const toBoss = (wave: number, keepNodes = false) => {
+      engine.startGame();
+      for (let i = 1; i < wave; i++) clearWave(engine);
       const state = engine.getState();
-      const warden = state.enemies.find((e) => e.type === 'warden')!;
-      expect(state.enemies.filter((e) => e.type === 'node')).toHaveLength(3);
-      engine.firePlayerShot({ x: warden.x, y: warden.y, z: warden.z + 1.3 }, { x: 0, y: 0, z: -1 });
-      expect(engine.step(0.01).some((e) => e.type === 'boss-deflect')).toBe(true);
-      expect(warden.hp).toBe(warden.maxHp);
-      state.enemies = state.enemies.filter((e) => e.type !== 'node');
-      engine.step(0.01);
-      engine.firePlayerShot({ x: warden.x, y: warden.y, z: warden.z + 1.3 }, { x: 0, y: 0, z: -1 });
-      engine.step(0.01);
-      expect(warden.hp).toBe(warden.maxHp - 1);
-    });
-
-    it('the Warden enrages at half HP, respawns nodes and dies with a boss-kill', () => {
-      toBossWave(engine);
-      const state = engine.getState();
-      const warden = state.enemies.find((e) => e.type === 'warden')!;
-      state.enemies = state.enemies.filter((e) => e.type !== 'node');
-      engine.step(0.01);
-      warden.hp = 13;
-      engine.firePlayerShot({ x: warden.x, y: warden.y, z: warden.z + 1.3 }, { x: 0, y: 0, z: -1 });
-      expect(engine.step(0.01).some((e) => e.type === 'boss-phase')).toBe(true);
-      expect(state.enemies.filter((e) => e.type === 'node')).toHaveLength(3);
-      state.enemies = state.enemies.filter((e) => e.type !== 'node');
-      engine.step(0.01);
-      warden.hp = 1;
-      engine.firePlayerShot({ x: warden.x, y: warden.y, z: warden.z + 1.3 }, { x: 0, y: 0, z: -1 });
-      expect(engine.step(0.01).some((e) => e.type === 'boss-kill')).toBe(true);
-    });
-
-    it('the Warden fan hits a player who neither moves nor shoots', () => {
-      toBossWave(engine);
-      const state = engine.getState();
-      let fans = 0;
-      let hits = 0;
-      for (let i = 0; i < 400; i++) {
-        state.health = 5;
-        state.enemies = state.enemies.filter((e) => e.type !== 'scout');
-        for (const ev of engine.step(0.05)) {
-          if (ev.type === 'enemy-shoot') fans++;
-          if (ev.type === 'player-hit') hits++;
-        }
+      expect(state.wave).toBe(wave);
+      const boss = () => state.enemies.find((e) => isBossType(e.type))!;
+      for (let i = 0; i < 200 && (!boss() || boss().y < boss().baseY - 0.6); i++) engine.step(0.05);
+      if (!keepNodes) {
+        state.enemies = state.enemies.filter((e) => e.type !== 'node');
+        engine.step(0.01);
       }
-      expect(fans).toBeGreaterThanOrEqual(5);
-      expect(hits).toBeGreaterThanOrEqual(fans - 1);
+      state.health = 8;
+      return { state, boss: boss() };
+    };
+    const shoot = (b: { x: number; y: number; z: number }) => {
+      engine.firePlayerShot({ x: b.x, y: b.y, z: b.z + 1.3 }, { x: 0, y: 0, z: -1 });
+      return engine.step(0.01);
+    };
+    /** Plays one attack `n` against a player that stays still; returns hits taken. */
+    const attackHits = (wave: number, attack: string, move = 0) => {
+      const { state, boss } = toBoss(wave);
+      state.bullets.length = 0;
+      const spec = bossSpec(boss.type)!;
+      boss.bossPhase = spec.phases.findIndex((p) => p.some((a) => a.attack === attack));
+      const cycle = spec.phases[boss.bossPhase];
+      boss.attackIndex = cycle.findIndex((a) => a.attack === attack);
+      boss.shootTimer = 0.01;
+      const before = state.hitsTaken;
+      let side = 0;
+      for (let i = 0; i < 70; i++) {
+        const fired = engine.step(0.04).some((e) => e.type === 'boss-attack');
+        if (fired && move) {
+          // Walk toward the gap in the wall: the side with no shot about 1.3 m away.
+          const at = (s: number) => state.bullets.some((b) => {
+            const t = (0 - b.z) / b.vz;
+            return Math.abs(b.x + b.vx * t - s * 1.3) < 0.35;
+          });
+          side = at(1) ? -1 : 1;
+        }
+        if (side && Math.abs(state.playerX) < move) engine.movePlayer(side, 0, 0.04);
+        boss.shootTimer = 5;
+      }
+      return state.hitsTaken - before;
+    };
+
+    it('announces every boss and they come in order', () => {
+      expect(toBoss(3).boss.type).toBe('brute');
+      engine = new AblastEngine();
+      expect(toBoss(6).boss.type).toBe('warden');
+      engine = new AblastEngine();
+      expect(toBoss(9).boss.type).toBe('hive');
     });
 
-    it('the Hive Mother summons scouts and fires rings that miss a player holding still', () => {
-      const e2 = new AblastEngine();
-      toWave(e2, 10);
-      const state = e2.getState();
-      let hits = 0;
-      let rings = 0;
-      let closest = Infinity;
-      for (let i = 0; i < 200; i++) {
-        state.health = 5;
-        // Remove aimed shots so only ring shots remain.
-        state.bullets = state.bullets.filter((b) => b.pattern);
-        for (const b of state.bullets) closest = Math.min(closest, Math.hypot(b.x, b.y - 1.55, b.z));
-        for (const ev of e2.step(0.05)) {
-          if (ev.type === 'player-hit') hits++;
-          if (ev.type === 'enemy-shoot' && ev.enemyType === 'hive') rings++;
-        }
-      }
-      expect(state.enemies.some((e) => e.type === 'scout' && e.orbitOf !== undefined)).toBe(true);
-      expect(rings).toBeGreaterThan(0);
-      expect(hits).toBe(0);
-      // The rings really reach the player and pass close enough to punish a careless sidestep.
-      expect(closest).toBeLessThan(2.2);
+    it('the Warden is shielded until its nodes die, then takes damage', () => {
+      const { state, boss } = toBoss(6, true);
+      expect(state.enemies.filter((e) => e.type === 'node')).toHaveLength(3);
+      expect(shoot(boss).some((e) => e.type === 'boss-deflect')).toBe(true);
+      expect(boss.hp).toBe(boss.maxHp);
+      state.enemies = state.enemies.filter((e) => e.type !== 'node');
+      engine.step(0.01);
+      shoot(boss);
+      expect(boss.hp).toBe(boss.maxHp - 1);
     });
+
+    it('bosses change phase at their HP thresholds and the Warden raises its shield again', () => {
+      const { state, boss } = toBoss(6);
+      boss.hp = Math.floor(boss.maxHp * 0.66) + 1;
+      expect(shoot(boss).some((e) => e.type === 'boss-phase')).toBe(true);
+      expect(boss.bossPhase).toBe(1);
+      expect(state.enemies.filter((e) => e.type === 'node')).toHaveLength(3);
+    });
+
+    it('bursts punish standing still', () => {
+      expect(attackHits(3, 'burst')).toBeGreaterThan(0);
+    });
+
+    it('rings spare a player holding still', () => {
+      expect(attackHits(9, 'ring')).toBe(0);
+    });
+
+    it('walls hit a player who stays, and the gap is reachable', () => {
+      expect(attackHits(6, 'wall')).toBeGreaterThan(0);
+      engine = new AblastEngine();
+      expect(attackHits(6, 'wall', 1.3)).toBe(0);
+    });
+
+    it('the Hive Mother summons, but never more than four minions', () => {
+      const { state, boss } = toBoss(9);
+      for (let i = 0; i < 600; i++) {
+        state.health = 8;
+        boss.hp = boss.maxHp;
+        engine.step(0.05);
+        expect(state.enemies.filter((e) => e.orbitOf === boss.id).length).toBeLessThanOrEqual(4);
+      }
+      expect(state.enemies.some((e) => e.orbitOf === boss.id)).toBe(true);
+    });
+
+    it('killing a mid boss clears the field and jumps to the next sector', () => {
+      const { state, boss } = toBoss(3);
+      boss.hp = 1;
+      expect(shoot(boss).some((e) => e.type === 'boss-kill')).toBe(true);
+      expect(state.enemies).toHaveLength(0);
+      expect(state.bullets).toHaveLength(0);
+      const events = [];
+      for (let i = 0; i < 5; i++) events.push(...engine.step(0.05));
+      expect(state.sector).toBe(1);
+      expect(state.wave).toBe(4);
+    });
+
+    it('the last boss dies in a finale before the victory screen', () => {
+      const { state, boss } = toBoss(9);
+      boss.hp = 1;
+      expect(shoot(boss).some((e) => e.type === 'finale')).toBe(true);
+      expect(state.status).toBe('playing');
+      let t = 0;
+      let won = false;
+      while (!won && t < 10) {
+        won = engine.step(0.05).some((e) => e.type === 'victory');
+        t += 0.05;
+      }
+      expect(state.status).toBe('victory');
+      expect(t).toBeGreaterThan(3);
+      // Fireworks keep going on the victory screen.
+      for (let i = 0; i < 40; i++) engine.step(0.05);
+      expect(state.explosions.length).toBeGreaterThan(0);
+    });
+  });
+
+  it('divers fly at the head and hurt, or can be shot down first', () => {
+    engine.startGame();
+    const state = engine.getState();
+    state.enemies.length = 1;
+    const d = state.enemies[0];
+    d.type = 'diver';
+    d.y = d.baseY;
+    d.shootTimer = 0.01;
+    expect(engine.step(0.02).some((e) => e.type === 'dive')).toBe(true);
+    let hit = false;
+    for (let i = 0; i < 80 && !hit; i++) hit = engine.step(0.04).some((e) => e.type === 'player-hit');
+    expect(hit).toBe(true);
+    expect(state.enemies).not.toContain(d);
   });
 });

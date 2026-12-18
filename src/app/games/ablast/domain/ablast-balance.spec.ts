@@ -41,17 +41,16 @@ function firePressure(startSeed: number): number[] {
 }
 
 describe('ablast balance', () => {
-  it('ramps incoming fire smoothly across the normal waves', () => {
+  it('keeps the fire between the frantic first version and the sleepy second one', () => {
     const runs = [7, 11, 23, 42, 99, 1234].map(firePressure);
     const avg = runs[0].map((_, w) => runs.reduce((sum, r) => sum + (r[w] ?? 0), 0) / runs.length);
-    expect(avg).toHaveLength(10);
-    const normal = avg.filter((_, i) => i !== 4 && i !== 9);
-    for (let i = 1; i < normal.length; i++) {
-      // No wall between consecutive waves.
-      expect(normal[i] - normal[i - 1]).toBeLessThanOrEqual(0.3);
-    }
-    // It does get harder (wave 9 at least twice wave 3), but stays well under one shot per second.
-    expect(normal[normal.length - 1]).toBeGreaterThan(normal[2] * 2);
-    expect(normal[normal.length - 1]).toBeLessThan(1.2);
+    expect(avg).toHaveLength(9);
+    const normal = avg.filter((_, i) => i % 3 !== 2);
+    // Something is shooting at you from the first wave, and the last crowd is clearly harder.
+    expect(normal[0]).toBeGreaterThan(0.15);
+    expect(normal[normal.length - 1]).toBeGreaterThan(normal[0] * 1.8);
+    // With this same bot the first version peaked above 4 shots/s and the second stayed under 1.
+    for (const p of avg) expect(p).toBeLessThan(2.8);
+    for (let i = 1; i < normal.length; i++) expect(normal[i] - normal[i - 1]).toBeLessThanOrEqual(0.7);
   });
 });

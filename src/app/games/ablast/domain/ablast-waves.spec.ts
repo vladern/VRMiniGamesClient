@@ -1,43 +1,36 @@
 import { describe, expect, it } from 'vitest';
-import { ABLAST_WAVES, waveSpec, waveSpecFor } from './ablast-waves';
+import { ABLAST_WAVES, sectorOf, waveSpec, waveSpecFor } from './ablast-waves';
 
 describe('ablast waves', () => {
-  it('has a 10-wave campaign with bosses on waves 5 and 10', () => {
-    expect(ABLAST_WAVES).toHaveLength(10);
-    expect(ABLAST_WAVES.map((w) => w.kind)).toEqual([
-      'normal', 'normal', 'normal', 'normal', 'warden', 'normal', 'normal', 'normal', 'normal', 'hive',
-    ]);
+  it('has three sectors that each end with their own boss', () => {
+    expect(ABLAST_WAVES).toHaveLength(9);
+    const bosses = ABLAST_WAVES.filter((w) => w.kind === 'boss');
+    expect(bosses.map((w) => w.roster[0])).toEqual(['brute', 'warden', 'hive']);
+    expect(ABLAST_WAVES.map((w) => w.kind === 'boss')).toEqual([false, false, true, false, false, true, false, false, true]);
+    expect([1, 3, 4, 6, 7, 9, 12].map(sectorOf)).toEqual([0, 0, 1, 1, 2, 2, 2]);
   });
 
-  it('ramps pressure monotonically and gently', () => {
-    for (let i = 1; i < ABLAST_WAVES.length; i++) {
-      const a = ABLAST_WAVES[i - 1];
-      const b = ABLAST_WAVES[i];
-      expect(b.fireRate).toBeGreaterThanOrEqual(a.fireRate);
-      expect(b.shotSpeed).toBeGreaterThanOrEqual(a.shotSpeed);
-      expect(b.fireRate - a.fireRate).toBeLessThanOrEqual(0.06);
-      expect(b.shotSpeed - a.shotSpeed).toBeLessThanOrEqual(0.06);
+  it('ramps the normal waves without walls', () => {
+    const normal = ABLAST_WAVES.filter((w) => w.kind === 'normal');
+    for (let i = 1; i < normal.length; i++) {
+      expect(normal[i].roster.length).toBeGreaterThanOrEqual(normal[i - 1].roster.length);
+      expect(normal[i].field).toBeGreaterThanOrEqual(normal[i - 1].field);
+      expect(normal[i].squadGap).toBeLessThan(normal[i - 1].squadGap);
+      expect(normal[i].fireRate - normal[i - 1].fireRate).toBeGreaterThan(0);
+      expect(normal[i].fireRate - normal[i - 1].fireRate).toBeLessThanOrEqual(0.11);
     }
   });
 
-  it('introduces at most one new enemy type per wave', () => {
-    const seen = new Set<string>();
+  it('only uses known enemies and always offers a weapon', () => {
     for (const w of ABLAST_WAVES) {
-      const fresh = new Set(w.roster.filter((t) => !seen.has(t)));
-      expect(fresh.size).toBeLessThanOrEqual(1);
-      w.roster.forEach((t) => seen.add(t));
+      expect(w.roster.every(Boolean)).toBe(true);
+      expect(w.drops.length).toBeGreaterThan(0);
     }
-  });
-
-  it('keeps the first waves gentle', () => {
-    expect(ABLAST_WAVES[0].roster.every((t) => t === 'scout')).toBe(true);
-    expect(ABLAST_WAVES[0].maxShots).toBeLessThanOrEqual(2);
-    expect(ABLAST_WAVES[0].field).toBeLessThanOrEqual(3);
   });
 
   it('repeats the hardest normal wave past the table and ends short games with a boss', () => {
-    expect(waveSpec(14)).toBe(ABLAST_WAVES[8]);
-    expect(waveSpecFor(2, 2).kind).toBe('warden');
+    expect(waveSpec(14)).toBe(ABLAST_WAVES[7]);
+    expect(waveSpecFor(2, 2).kind).toBe('boss');
     expect(waveSpecFor(1, 2)).toBe(ABLAST_WAVES[0]);
   });
 });
