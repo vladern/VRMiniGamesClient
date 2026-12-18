@@ -34,9 +34,16 @@ import { AblastWeaponAnimator, type BlasterSlot } from '../domain/ablast-weapon-
 import { createStarfield, drawAblastFrame, type CanvasStar } from '../domain/ablast-canvas-renderer';
 import { enemyHaloMaterial, enemyLook, explosionRings } from '../domain/ablast-visuals';
 import { droneMotion, explosionSparks, popScale } from '../domain/ablast-motion';
-import { bossSpec } from '../domain/ablast-bosses';
+import { ATTACK_HINT, bossSpec } from '../domain/ablast-bosses';
 import { edgeCue, findThreats, hitCueOpacity } from '../domain/ablast-threat';
-import { type AblastWeaponId, weaponSpec } from '../domain/ablast-weapons';
+import { accuracy, runRank, runReport } from '../domain/ablast-report';
+import { PROP_SPOTS, SECTORS, bossTrack, musicIntensity } from '../domain/ablast-sectors';
+import type { VisorModel } from '../domain/ablast-visor';
+import { waveSpecFor } from '../domain/ablast-waves';
+import { type AblastWeaponId, WEAPON_DURATION_S, weaponSpec } from '../domain/ablast-weapons';
+import { AblastMusicPlayer } from './ablast-music.player';
+import { AblastVisorScreen } from './ablast-visor.screen';
+import { AblastWarpFx } from './ablast-warp.fx';
 
 interface XrSessionLike {
   requestAnimationFrame?: (callback: (time: number, frame?: unknown) => void) => number;
@@ -61,6 +68,16 @@ interface ThreeLike {
   Vector3: new (x?: number, y?: number, z?: number) => ThreeVector3;
   Quaternion: new () => unknown;
   Raycaster: new () => ThreeRaycaster;
+}
+
+/** The bit of a loaded GLTF scene graph that the neon repaint needs. */
+interface TrimNode {
+  material?: {
+    color?: { set(c: string): void };
+    emissive?: { set(c: string): void; getHex(): number };
+    userData: Record<string, unknown>;
+  };
+  traverse(fn: (node: TrimNode) => void): void;
 }
 
 interface AframeEntityLike extends HTMLElement {
@@ -95,6 +112,9 @@ interface AframeEntityLike extends HTMLElement {
   >;
   getObject3D?(name: string): unknown;
 }
+
+/** Each weapon fires the same clip at its own pitch. */
+const GUN_PITCH: Record<AblastWeaponId, number> = { pulse: 1, spread: 0.72, rapid: 1.4, rail: 0.5 };
 
 @Component({
   selector: 'vrmg-ablast-page',
@@ -176,22 +196,31 @@ interface AframeEntityLike extends HTMLElement {
                 (enter-vr)="onEnterVr()"
                 (exit-vr)="onExitVr()"
               >
-                <!-- Neon Orbit: ComfyUI space panorama, seam placed behind the player -->
-                <a-sky src="url(/ablast/sky-orbit.jpg)" [attr.rotation]="'0 ' + SKY_YAW + ' 0'"></a-sky>
+                <!-- One sky and one set of distant props per sector; the warp hides the swap -->
+                @for (sec of SECTORS; track $index) {
+                  <a-sky [attr.src]="'url(' + sec.sky + ')'" [attr.rotation]="'0 ' + sec.skyYaw + ' 0'" [attr.visible]="scenery() === $index"></a-sky>
+                  @if (sec.prop) {
+                    <a-entity [attr.data-props]="$index" [attr.visible]="scenery() === $index">
+                      @for (at of PROP_SPOTS; track $index) {
+                        <a-entity [attr.gltf-model]="'url(' + sec.prop + ')'" [attr.position]="at[0] + ' ' + at[1] + ' ' + at[2]" [attr.scale]="at[3] + ' ' + at[3] + ' ' + at[3]"></a-entity>
+                      }
+                    </a-entity>
+                  }
+                }
                 <a-light type="ambient" color="#4a5a86" intensity="0.6"></a-light>
-                <a-entity light="type: hemisphere; color: #9fe8ff; groundColor: #1b1030; intensity: 0.85"></a-entity>
+                <a-entity [attr.light]="'type: hemisphere; color: ' + SECTORS[scenery()].fill + '; groundColor: #1b1030; intensity: 0.85'"></a-entity>
                 <a-light type="directional" color="#ffffff" intensity="1.15" position="1 6 5"></a-light>
-                <a-light type="directional" color="#00f5d4" intensity="0.9" position="0 4 -9"></a-light>
+                <a-light type="directional" [attr.color]="SECTORS[scenery()].accent" intensity="0.9" position="0 4 -9"></a-light>
                 <a-light type="point" color="#ff2e97" intensity="0.7" distance="16" position="-7 3 -8"></a-light>
 
                 <!-- Orbital deck, railing and background arches (scripts/generate_ablast_arena.py) -->
-                <a-entity gltf-model="url(/models/ablast/arena-deck.glb)"></a-entity>
+                <a-entity data-trim gltf-model="url(/models/ablast/arena-deck.glb)"></a-entity>
                 <a-entity position="0 -1.2 0" rotation="-90 0 0" geometry="primitive: ring; radiusInner: 0.95; radiusOuter: 1.15; segmentsTheta: 32" material="shader: flat; color: #00f5d4; side: double"></a-entity>
                 <a-entity position="0 -2.2 0" geometry="primitive: cone; radiusTop: 0.7; radiusBottom: 0.05; height: 1.9; segmentsRadial: 16; openEnded: true" material="shader: flat; color: #38e8ff; transparent: true; opacity: 0.35; depthWrite: false; blending: additive; side: double"></a-entity>
-                <a-entity gltf-model="url(/models/ablast/arena-rail.glb)"></a-entity>
+                <a-entity data-trim gltf-model="url(/models/ablast/arena-rail.glb)"></a-entity>
                 <!-- Canopy arches: feet land on the railing pillars at 202.5/337.5 deg and 22.5/157.5 deg -->
-                <a-entity gltf-model="url(/models/ablast/arena-arch.glb)" position="0 0 -1.82" scale="0.488 0.488 0.488"></a-entity>
-                <a-entity gltf-model="url(/models/ablast/arena-arch.glb)" position="0 0 1.82" scale="0.488 0.488 0.488"></a-entity>
+                <a-entity data-trim gltf-model="url(/models/ablast/arena-arch.glb)" position="0 0 -1.82" scale="0.488 0.488 0.488"></a-entity>
+                <a-entity data-trim gltf-model="url(/models/ablast/arena-arch.glb)" position="0 0 1.82" scale="0.488 0.488 0.488"></a-entity>
 
                 <!-- Player Rig + Camera + Dual VR Guns -->
                 <a-entity #playerRig [attr.position]="playerRigPos()">
@@ -204,12 +233,15 @@ interface AframeEntityLike extends HTMLElement {
                   >
                     @if (!inVr()) {
                       <a-entity #desktopGun position="0.26 -0.24 -0.46">
-                        <a-entity
-                          gltf-model="url(/models/ablast/gun.glb)"
-                          rotation="46 0 0"
-                          scale="0.85 0.85 0.85"
-                        ></a-entity>
-                        <a-entity #desktopFlash position="0 -0.04 -0.28" visible="false">
+                        @for (g of GUNS; track g.weapon) {
+                          <a-entity
+                            [attr.gltf-model]="g.model"
+                            [attr.visible]="snapshot().weapon === g.weapon"
+                            rotation="46 0 0"
+                            scale="0.85 0.85 0.85"
+                          ></a-entity>
+                        }
+                        <a-entity #desktopFlash [attr.position]="'0 -0.04 ' + (-0.28 - gun().reach * 0.85)" visible="false">
                           <a-cone radius-bottom="0.065" radius-top="0.005" height="0.24" rotation="-90 0 0" material="color: #24caff; emissive: #24caff; shader: flat; transparent: true; opacity: 0.9; depthWrite: false"></a-cone>
                           <a-ring radius-inner="0.02" radius-outer="0.095" material="color: #ffffff; emissive: #24caff; shader: flat; side: double; transparent: true; opacity: 0.92; depthWrite: false"></a-ring>
                         </a-entity>
@@ -252,13 +284,18 @@ interface AframeEntityLike extends HTMLElement {
                     (triggerup)="onHandTriggerUp('left')"
                   >
                     <a-entity #leftGun>
-                      <a-entity gltf-model="url(/models/ablast/gun.glb)" position="0 0.015 0.03" rotation="0 0 0" scale="1 1 1"></a-entity>
-                      <a-entity #leftMuzzle position="0 -0.18 -0.12"></a-entity>
-                      <a-entity #leftAim position="0 -1.9688 -1.0144"></a-entity>
-                      <a-entity line="start: 0 -0.18 -0.12; end: 0 -16.28 -8.17; color: #24caff; opacity: 0.82"></a-entity>
-                      <a-entity #leftFlash position="0 -0.18 -0.12" rotation="-63.4 0 0" visible="false">
-                        <a-cone radius-bottom="0.075" radius-top="0.005" height="0.28" rotation="-90 0 0" material="color: #24caff; emissive: #24caff; shader: flat; transparent: true; opacity: 0.92; depthWrite: false"></a-cone>
-                        <a-ring radius-inner="0.025" radius-outer="0.11" material="color: #ffffff; emissive: #24caff; shader: flat; side: double; transparent: true; opacity: 0.95; depthWrite: false"></a-ring>
+                      @for (g of GUNS; track g.weapon) {
+                        <a-entity [attr.gltf-model]="g.model" [attr.visible]="snapshot().weapon === g.weapon" position="0 0.015 0.03"></a-entity>
+                      }
+                      <!-- Longer guns push the muzzle forward along the same barrel axis -->
+                      <a-entity [attr.position]="muzzleShift()">
+                        <a-entity #leftMuzzle position="0 -0.18 -0.12"></a-entity>
+                        <a-entity #leftAim position="0 -1.9688 -1.0144"></a-entity>
+                        <a-entity line="start: 0 -0.18 -0.12; end: 0 -16.28 -8.17; color: #24caff; opacity: 0.82"></a-entity>
+                        <a-entity #leftFlash position="0 -0.18 -0.12" rotation="-63.4 0 0" visible="false">
+                          <a-cone radius-bottom="0.075" radius-top="0.005" height="0.28" rotation="-90 0 0" material="color: #24caff; emissive: #24caff; shader: flat; transparent: true; opacity: 0.92; depthWrite: false"></a-cone>
+                          <a-ring radius-inner="0.025" radius-outer="0.11" material="color: #ffffff; emissive: #24caff; shader: flat; side: double; transparent: true; opacity: 0.95; depthWrite: false"></a-ring>
+                        </a-entity>
                       </a-entity>
                     </a-entity>
                   </a-entity>
@@ -270,40 +307,31 @@ interface AframeEntityLike extends HTMLElement {
                     (triggerup)="onHandTriggerUp('right')"
                   >
                     <a-entity #rightGun>
-                      <a-entity gltf-model="url(/models/ablast/gun.glb)" position="0 0.015 0.03" rotation="0 0 0" scale="1 1 1"></a-entity>
-                      <a-entity #rightMuzzle position="0 -0.18 -0.12"></a-entity>
-                      <a-entity #rightAim position="0 -1.9688 -1.0144"></a-entity>
-                      <a-entity line="start: 0 -0.18 -0.12; end: 0 -16.28 -8.17; color: #00f5d4; opacity: 0.82"></a-entity>
-                      <a-entity #rightFlash position="0 -0.18 -0.12" rotation="-63.4 0 0" visible="false">
-                        <a-cone radius-bottom="0.075" radius-top="0.005" height="0.28" rotation="-90 0 0" material="color: #00f5d4; emissive: #00f5d4; shader: flat; transparent: true; opacity: 0.92; depthWrite: false"></a-cone>
-                        <a-ring radius-inner="0.025" radius-outer="0.11" material="color: #ffffff; emissive: #00f5d4; shader: flat; side: double; transparent: true; opacity: 0.95; depthWrite: false"></a-ring>
+                      @for (g of GUNS; track g.weapon) {
+                        <a-entity [attr.gltf-model]="g.model" [attr.visible]="snapshot().weapon === g.weapon" position="0 0.015 0.03"></a-entity>
+                      }
+                      <!-- Longer guns push the muzzle forward along the same barrel axis -->
+                      <a-entity [attr.position]="muzzleShift()">
+                        <a-entity #rightMuzzle position="0 -0.18 -0.12"></a-entity>
+                        <a-entity #rightAim position="0 -1.9688 -1.0144"></a-entity>
+                        <a-entity line="start: 0 -0.18 -0.12; end: 0 -16.28 -8.17; color: #00f5d4; opacity: 0.82"></a-entity>
+                        <a-entity #rightFlash position="0 -0.18 -0.12" rotation="-63.4 0 0" visible="false">
+                          <a-cone radius-bottom="0.075" radius-top="0.005" height="0.28" rotation="-90 0 0" material="color: #00f5d4; emissive: #00f5d4; shader: flat; transparent: true; opacity: 0.92; depthWrite: false"></a-cone>
+                          <a-ring radius-inner="0.025" radius-outer="0.11" material="color: #ffffff; emissive: #00f5d4; shader: flat; side: double; transparent: true; opacity: 0.95; depthWrite: false"></a-ring>
+                        </a-entity>
                       </a-entity>
                     </a-entity>
                   </a-entity>
                 </a-entity>
 
-                <!-- 3D In-VR HUD & Shoot-to-Start Target -->
-                <a-entity [attr.position]="bossInfo() ? '0 3.7 -5.5' : '0 3.35 -5.5'">
-                  <a-plane width="6.4" height="0.46" position="0 0 -0.02" material="shader: flat; color: #05070f; transparent: true; opacity: 0.62; depthWrite: false"></a-plane>
-                  <a-plane width="6.4" height="0.018" position="0 0.23 -0.01" material="shader: flat; color: #00f5d4"></a-plane>
-                  <a-plane width="6.4" height="0.018" position="0 -0.23 -0.01" material="shader: flat; color: #00f5d4"></a-plane>
-                  <a-text [attr.value]="vrHudText()" align="center" color="#00f5d4" width="7"></a-text>
-                  @if (snapshot().status !== 'playing') {
-                    <a-text
-                      position="0 -0.6 0"
-                      [attr.value]="vrPromptText()"
-                      align="center"
-                      color="#ffb703"
-                      width="6.5"
-                    ></a-text>
-                    <a-entity
-                      gltf-model="url(/models/ablast/drone.glb)"
-                      position="0 -1.7 -1.0"
-                      [attr.rotation]="'0 ' + DRONE_YAW + ' 0'"
-                      scale="1.3 1.3 1.3"
-                    ></a-entity>
-                  }
-                </a-entity>
+                @if (snapshot().status === 'menu') {
+                  <a-entity
+                    gltf-model="url(/models/ablast/drone.glb)"
+                    position="0 1.65 -6.5"
+                    [attr.rotation]="'0 ' + DRONE_YAW + ' 0'"
+                    scale="1.3 1.3 1.3"
+                  ></a-entity>
+                }
 
                 <!-- Enemies (updated via object3D in tick) -->
                 @for (enemy of snapshot().enemies; track enemy.id) {
@@ -423,36 +451,50 @@ interface AframeEntityLike extends HTMLElement {
           }
 
           @if (snapshot().status !== 'playing') {
-            <div class="overlay">
+            <div class="overlay" [class.won]="snapshot().status === 'victory'">
               <div class="overlay-card">
                 @if (snapshot().status === 'menu') {
                   <img class="overlay-cover" src="/games/a-blast-vr.jpg" alt="" width="1280" height="720" />
                 }
                 <h2 class="mono">
                   @if (snapshot().status === 'victory') {
-                    SECTOR CLEARED!
+                    MISSION COMPLETE
                   } @else if (snapshot().status === 'gameover') {
                     SHIELDS DEPLETED
                   } @else {
                     A-BLAST · NEON ORBIT
                   }
                 </h2>
-                <p class="muted">
-                  @if (snapshot().status === 'menu') {
-                    Blast incoming cyber drone waves, shoot down enemy plasma fire, and dodge with WASD or VR thumbsticks.
-                  } @else {
-                    Final Score: <strong>{{ snapshot().score }}</strong> · Wave {{ snapshot().wave }} · Accuracy {{ accuracyPct() }}%
-                  }
-                </p>
+                @if (snapshot().status === 'menu') {
+                  <p class="muted">
+                    Three sectors, three bosses. Blast the swarm, shoot down plasma fire, and dodge with WASD or VR thumbsticks.
+                  </p>
+                } @else {
+                  <p class="muted">
+                    @if (snapshot().status === 'victory') {
+                      The Hive Mother is destroyed and the three sectors are safe.
+                    } @else {
+                      You fell in {{ SECTORS[snapshot().sector].name }}, wave {{ snapshot().wave }} of {{ snapshot().maxWaves }}.
+                    }
+                  </p>
+                  <div class="report mono">
+                    @for (row of report(); track row[0]) {
+                      <span>{{ row[0] }}</span><strong>{{ row[1] }}</strong>
+                    }
+                    @if (snapshot().status === 'victory') {
+                      <span>RANK</span><strong class="rank">{{ rank() }}</strong>
+                    }
+                  </div>
+                }
                 <button type="button" class="btn btn-primary launch" (click)="startOrRestart()">
                   {{ snapshot().status === 'menu' ? 'Launch Wave 1' : 'Play Again' }}
                 </button>
               </div>
             </div>
-          } @else if (snapshot().waveBannerTimer > 0) {
+          } @else if (viewMode() === '2d' && snapshot().waveBannerTimer > 0) {
             <div class="wave-banner mono">WAVE {{ snapshot().wave }}</div>
           }
-          @if (bossInfo(); as boss) {
+          @if (viewMode() === '2d' ? bossInfo() : null; as boss) {
             <div class="boss-bar mono" [class.shielded]="boss.shielded">
               <span>{{ boss.name }}@if (boss.shielded) { · SHIELDED }</span>
               <i [style.width.%]="boss.pct"></i>
@@ -548,6 +590,13 @@ interface AframeEntityLike extends HTMLElement {
     .overlay-cover { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-bottom: 1px solid var(--ab-line); margin-bottom: 1rem; }
     .overlay-card h2 { margin: 1.2rem 1.6rem 0.5rem; letter-spacing: 0.1em; color: var(--ab-cyan); text-shadow: 0 0 14px rgba(0, 245, 212, 0.55); }
     .overlay-cover + h2 { margin-top: 0; }
+    .overlay.won { background: radial-gradient(ellipse at center, rgba(5, 7, 15, 0.2) 0%, rgba(5, 7, 15, 0.55) 80%); backdrop-filter: none; }
+    .overlay.won .overlay-card { border-color: var(--ab-amber); box-shadow: 0 0 60px rgba(255, 183, 3, 0.4); }
+    .overlay.won h2 { color: var(--ab-amber); text-shadow: 0 0 18px rgba(255, 183, 3, 0.7); font-size: 1.9rem; }
+    .report { display: grid; grid-template-columns: 1fr auto; gap: 0.35rem 1rem; text-align: left; margin-bottom: 1.2rem; font-size: 0.9rem; align-items: baseline; }
+    .report span { color: var(--text-muted); }
+    .report strong { text-align: right; color: #e9feff; }
+    .report .rank { font-size: 2rem; color: var(--ab-amber); }
     .launch { min-width: 200px; min-height: 44px; letter-spacing: 0.06em; }
     .wave-banner { position: absolute; top: 1rem; left: 50%; transform: translateX(-50%); background: rgba(5, 7, 15, 0.85); border: 1px solid var(--ab-cyan); color: var(--ab-cyan); padding: 0.45rem 1.4rem; border-radius: 999px; font-size: 1rem; letter-spacing: 0.2em; pointer-events: none; z-index: 3; box-shadow: 0 0 22px rgba(0, 245, 212, 0.4); text-shadow: 0 0 10px rgba(0, 245, 212, 0.7); animation: banner-in 0.35s ease-out; }
     @keyframes banner-in { from { opacity: 0; transform: translate(-50%, -8px) scale(0.92); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
@@ -569,8 +618,17 @@ interface AframeEntityLike extends HTMLElement {
 export class AblastPageComponent implements AfterViewInit, OnDestroy {
   readonly Math = Math;
   readonly explosionRings = explosionRings;
-  /** Yaw of the sky sphere: puts the galaxy + planet rim ahead and the panorama seam behind the player. */
-  readonly SKY_YAW = -90;
+  readonly SECTORS = SECTORS;
+  readonly PROP_SPOTS = PROP_SPOTS;
+  /** `reach`: metres the muzzle sticks out past the pulse gun's. */
+  readonly GUNS: readonly { weapon: AblastWeaponId; model: string; reach: number }[] = [
+    { weapon: 'pulse', model: 'url(/models/ablast/gun.glb)', reach: 0 },
+    { weapon: 'spread', model: 'url(/models/ablast/gun-spread.glb)', reach: 0.14 },
+    { weapon: 'rapid', model: 'url(/models/ablast/gun-rapid.glb)', reach: 0.09 },
+    { weapon: 'rail', model: 'url(/models/ablast/gun-rail.glb)', reach: 0.172 },
+  ];
+  /** Sector whose scenery is on screen; it changes halfway through the warp. */
+  readonly scenery = signal(0);
   /** Yaw applied to the image-to-3D drone meshes so their face points down the parent's +Z (lookAt) axis. */
   readonly DRONE_YAW = 0;
   readonly explosionSparks = explosionSparks;
@@ -585,6 +643,8 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
   private lastHitS = -10;
   private lastScore = 0;
   private scoreChangedS = -1;
+  /** Clock of the current frame, so template reads agree within one change detection. */
+  private frameS = 0;
   readonly sound = inject(SoundService);
   private readonly gateway = inject(GraphqlGateway);
   private readonly engine = new AblastEngine();
@@ -627,27 +687,13 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
     return `${s.playerX.toFixed(3)} 0 ${s.playerZ.toFixed(3)}`;
   });
 
-  readonly vrHudText = computed(() => {
-    const s = this.snapshot();
-    const weapon = s.weaponTimer > 0 ? `  |  ${weaponSpec(s.weapon).label} ${Math.ceil(s.weaponTimer)}s` : '';
-    const boss = this.bossInfo();
-    if (boss) return `${boss.name} ${Math.ceil(boss.pct)}%${boss.shielded ? ' SHIELDED' : ''}  |  SCORE ${s.score}  |  HP ${s.health}/${s.maxHealth}${weapon}`;
-    return `WAVE ${s.wave || 1}/${s.maxWaves}  |  LEFT ${s.waveEnemiesLeft}  |  SCORE ${s.score}  |  HP ${s.health}/${s.maxHealth}${weapon}`;
-  });
-
-  readonly vrPromptText = computed(() => {
-    const st = this.snapshot().status;
-    if (st === 'victory') return 'SECTOR CLEARED! PULL TRIGGER TO PLAY AGAIN';
-    if (st === 'gameover') return 'SHIELDS DEPLETED! PULL TRIGGER TO RETRY';
-    return 'PULL TRIGGER TO LAUNCH WAVE 1';
-  });
-
   readonly bossInfo = computed(() => {
     const boss = this.snapshot().enemies.find((e) => isBossType(e.type));
     if (!boss) return null;
     return {
       name: bossSpec(boss.type)!.name,
       pct: Math.max(0, (boss.hp / boss.maxHp) * 100),
+      marks: bossSpec(boss.type)!.thresholds,
       shielded: !!boss.invulnerable,
     };
   });
@@ -655,10 +701,11 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
   readonly weaponLabel = computed(() => weaponSpec(this.snapshot().weapon).label);
   readonly weaponColor = computed(() => weaponSpec(this.snapshot().weapon).color);
 
-  readonly accuracyPct = computed(() => {
-    const s = this.snapshot();
-    return s.shotsFired === 0 ? 100 : Math.round((s.shotsHit / s.shotsFired) * 100);
-  });
+  readonly accuracyPct = computed(() => accuracy(this.snapshot()));
+  readonly gun = computed(() => this.GUNS.find((g) => g.weapon === this.snapshot().weapon) ?? this.GUNS[0]);
+  readonly muzzleShift = computed(() => `0 ${(-0.8944 * this.gun().reach).toFixed(4)} ${(-0.4472 * this.gun().reach).toFixed(4)}`);
+  readonly report = computed(() => runReport(this.snapshot()));
+  readonly rank = computed(() => runRank(this.snapshot()));
 
   private readonly keysDown = new Set<string>();
   private readonly dpadHeld = { up: false, down: false, left: false, right: false };
@@ -671,7 +718,15 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
   private xrRafSession: XrSessionLike | null = null;
   private lastTs = 0;
   private submittedResult = false;
-  private bgMusic: HTMLAudioElement | null = null;
+  private readonly music = new AblastMusicPlayer();
+  private visor: AblastVisorScreen | null = null;
+  private warp: AblastWarpFx | null = null;
+  /** Seconds since the visor was switched on (start of the run). */
+  private visorOnS = 0;
+  private message: { title: string; sub: string; color: string; left: number } | null = null;
+  private hint: { text: string; left: number } | null = null;
+  /** Blocks the trigger after the run ends, so shots still being fired cannot skip the result. */
+  private restartLockS = 0;
   private lastRenderKey = '';
   private stars: CanvasStar[] = [];
 
@@ -701,7 +756,9 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.cancelScheduledFrames();
-    this.stopMusic();
+    this.music.dispose();
+    this.visor?.dispose();
+    this.warp?.dispose();
     if (typeof document !== 'undefined') {
       document.documentElement.classList.remove('a-fullscreen');
     }
@@ -805,11 +862,7 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
 
   toggleMusic(): void {
     this.sound.toggleMusic();
-    if (this.sound.musicEnabled() && this.snapshot().status === 'playing') {
-      this.startMusic();
-    } else {
-      this.stopMusic();
-    }
+    this.syncMusic(this.engine.getState());
   }
 
   startOrRestart(): void {
@@ -820,9 +873,13 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
     this.engine.startGame();
     this.tintMuzzleFlashes('pulse');
     this.snapshot.set(this.cloneState(this.engine.getState()));
-    if (this.sound.musicEnabled()) {
-      this.startMusic();
-    }
+    this.warp?.cancel();
+    this.showSector(0);
+    this.visorOnS = 0;
+    this.hint = null;
+    this.restartLockS = 0;
+    this.announce(SECTORS[0].name, 'SECTOR 1', SECTORS[0].accent, 3);
+    this.syncMusic(this.engine.getState());
   }
 
   onHandheldDpad(ev: GameboyDpadEvent): void {
@@ -894,6 +951,7 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
 
   private fireFromHand(handEl?: AframeEntityLike, slot: BlasterSlot = 'right'): void {
     if (this.snapshot().status !== 'playing') {
+      if (this.restartLockS > 0) return;
       this.weaponAnim.triggerFire(slot);
       this.startOrRestart();
       return;
@@ -1052,6 +1110,7 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
   }
 
   private tick(dt: number): void {
+    this.frameS = performance.now() / 1000;
     let dx = (this.dpadHeld.right ? 1 : 0) - (this.dpadHeld.left ? 1 : 0);
     let dz = (this.dpadHeld.down ? 1 : 0) - (this.dpadHeld.up ? 1 : 0);
     if (this.keysDown.has('a') || this.keysDown.has('arrowleft')) dx -= 1;
@@ -1103,6 +1162,7 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
     const state = this.engine.getState();
     this.syncThreeObjects(state);
     this.updateSpiderSense(state);
+    this.updatePresentation(state, dt);
 
     const renderKey = [
       state.status,
@@ -1122,6 +1182,7 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
       state.explosions.length,
       state.hurtFlash > 0 ? state.hurtFlash.toFixed(1) : '0',
       state.waveBannerTimer > 0 ? 1 : 0,
+      state.sector,
     ].join('|');
 
     // Explosions animate by age, so keep re-rendering while any are alive.
@@ -1132,7 +1193,7 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
 
     if ((state.status === 'gameover' || state.status === 'victory') && !this.submittedResult) {
       this.submittedResult = true;
-      this.stopMusic();
+      this.restartLockS = state.status === 'victory' ? 6 : 1.5;
       if (state.score > 0) {
         void this.gateway.submitScore('a-blast', state.score, state.wave).then(() => this.refreshLeaderboard());
       }
@@ -1180,7 +1241,7 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
   }
 
   scorePop(): number {
-    const nowS = performance.now() / 1000;
+    const nowS = this.frameS;
     const score = this.snapshot().score;
     if (score !== this.lastScore) {
       this.lastScore = score;
@@ -1353,7 +1414,7 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
   private handleEvents(events: AblastEvent[]): void {
     for (const ev of events) {
       if (ev.type === 'shoot') {
-        this.playClip('/ablast/sounds/gun.ogg', 0.45);
+        this.playClip('/ablast/sounds/gun.ogg', 0.45, GUN_PITCH[ev.weapon ?? 'pulse']);
       } else if (ev.type === 'enemy-shoot') {
         const sfx =
           ev.enemyType && isBossType(ev.enemyType)
@@ -1373,7 +1434,31 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
         this.playClip(`/ablast/sounds/explosion${idx}.ogg`, 0.7);
       } else if (ev.type === 'boss-deflect') {
         this.playClip('/ablast/sounds/hitbullet.ogg', 0.3);
-      } else if (ev.type === 'boss-phase') {
+      } else if (ev.type === 'boss-intro' && ev.enemyType) {
+        this.announce(bossSpec(ev.enemyType)!.name, 'WARNING: BOSS INCOMING', '#ff4d6d', 2.6);
+        this.playClip('/ablast/sounds/explosion3.ogg', 0.8, 0.5);
+        this.pulseHand('left', 0.8, 400);
+        this.pulseHand('right', 0.8, 400);
+      } else if (ev.type === 'boss-attack' && ev.attack) {
+        const text = ATTACK_HINT[ev.attack];
+        if (text) this.hint = { text, left: 1.3 };
+      } else if (ev.type === 'dive') {
+        this.playClip('/ablast/sounds/enemy2shoot.ogg', 0.5, 1.6);
+        this.hint ??= { text: 'DIVER!', left: 0.8 };
+      } else if (ev.type === 'sector-change') {
+        const sector = this.engine.getState().sector;
+        this.announce(SECTORS[sector].name, `JUMPING TO SECTOR ${sector + 1}`, SECTORS[sector].accent, 4.5);
+        if (this.warp && this.viewMode() === '3d') this.warp.start(SECTORS[sector].accent, () => this.showSector(sector));
+        else this.showSector(sector);
+      } else if (ev.type === 'finale') {
+        this.announce('HIVE MOTHER DESTROYED', 'THE SWARM IS FALLING', '#ffb703', 4);
+        this.playClip('/ablast/sounds/explosion3.ogg', 1, 0.45);
+      } else if (ev.type === 'victory') {
+        this.playClip('/ablast/sounds/explosion1.ogg', 0.8, 0.7);
+        this.pulseHand('left', 1, 600);
+        this.pulseHand('right', 1, 600);
+      } else if (ev.type === 'boss-phase' && ev.enemyType) {
+        this.announce(`${bossSpec(ev.enemyType)!.name} IS ANGRY`, ev.enemyType === 'warden' ? 'SHIELD UP: BREAK THE NODES' : 'FASTER ATTACKS', '#ff4d6d', 1.6);
         this.sound.playLineClear(4);
       } else if (ev.type === 'boss-kill') {
         this.playClip('/ablast/sounds/explosion0.ogg', 0.9);
@@ -1381,6 +1466,7 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
         this.pulseHand('left', 1, 300);
         this.pulseHand('right', 1, 300);
       } else if (ev.type === 'pickup' && ev.weapon) {
+        this.announce(weaponSpec(ev.weapon).label, 'WEAPON ONLINE', weaponSpec(ev.weapon).color, 1.1);
         this.sound.playLineClear(3);
         this.tintMuzzleFlashes(ev.weapon);
         this.pulseHand('left', 0.5, 80);
@@ -1390,6 +1476,11 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
         this.tintMuzzleFlashes('pulse');
       } else if (ev.type === 'wave-clear') {
         this.sound.playLineClear(2);
+        const st = this.engine.getState();
+        // Sector jumps and bosses have their own announcements.
+        if (!events.some((e) => e.type === 'sector-change') && waveSpecFor(st.wave, st.maxWaves).kind === 'normal') {
+          this.announce(`WAVE ${st.wave}`, 'SHIELD RECHARGED', SECTORS[st.sector].accent, 1.4);
+        }
       } else if (ev.type === 'player-hit' || ev.type === 'gameover') {
         this.playClip('/ablast/sounds/hurt.ogg', 0.8);
         if (ev.from) {
@@ -1400,32 +1491,139 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
     }
   }
 
-  private playClip(src: string, volume: number): void {
+  private playClip(src: string, volume: number, rate = 1): void {
     if (!this.sound.sfxEnabled() || typeof Audio === 'undefined') return;
     try {
       const audio = new Audio(src);
       audio.volume = volume;
+      audio.preservesPitch = false;
+      audio.playbackRate = rate;
       void audio.play().catch(() => undefined);
     } catch {
       // ignore audio decode errors
     }
   }
 
-  private startMusic(): void {
-    if (typeof Audio === 'undefined') return;
-    if (!this.bgMusic) {
-      this.bgMusic = new Audio('/ablast/sounds/music.ogg');
-      this.bgMusic.loop = true;
-      this.bgMusic.volume = 0.25;
+  /** Visor, warp, music and timers: everything that presents the state without changing it. */
+  private updatePresentation(state: AblastState, dt: number): void {
+    this.visorOnS += dt;
+    if (this.restartLockS > 0) this.restartLockS = Math.max(0, this.restartLockS - dt);
+    if (this.message && (this.message.left -= dt) <= 0) this.message = null;
+    if (this.hint && (this.hint.left -= dt) <= 0) this.hint = null;
+    this.syncMusic(state);
+
+    const three = (window as unknown as { THREE?: unknown }).THREE;
+    const camera = this.cameraEl?.nativeElement?.object3D;
+    const scene = (this.sceneEl?.nativeElement as { object3D?: unknown } | undefined)?.object3D;
+    if (this.viewMode() !== '3d' || !three || !camera || !scene) return;
+    // The scene is rebuilt when the view mode is toggled, so follow its current camera.
+    if (this.visor?.camera !== camera) {
+      this.visor?.dispose();
+      this.warp?.dispose();
+      this.visor = new AblastVisorScreen(three, camera, !this.reducedMotion);
+      this.warp = new AblastWarpFx(three, scene, this.reducedMotion);
+      this.tintTrim();
     }
-    void this.bgMusic.play().catch(() => undefined);
+    this.warp?.update(dt);
+    this.visor?.update(this.visorModel(state), dt, this.inVr() ? 1 : 1.5);
+    if (!this.reducedMotion) {
+      const props = this.sceneEl?.nativeElement.querySelectorAll(`[data-props="${this.scenery()}"] > a-entity`) ?? [];
+      const t = performance.now() / 1000;
+      props.forEach((el, i) => (el as AframeEntityLike).object3D?.rotation.set(t * 0.03 * (i % 2 ? 1 : -1), i * 1.7 + t * 0.05, i * 0.6));
+    }
   }
 
-  private stopMusic(): void {
-    if (this.bgMusic) {
-      this.bgMusic.pause();
-      this.bgMusic.currentTime = 0;
+  private visorModel(s: AblastState): VisorModel {
+    const w = weaponSpec(s.weapon);
+    const boss = s.enemies.find((e) => isBossType(e.type));
+    const ready = this.restartLockS <= 0;
+    let panel: VisorModel['panel'] = null;
+    // On a flat screen the page overlay already shows these.
+    if (this.inVr() && s.status === 'menu') {
+      panel = {
+        title: 'A-BLAST', color: SECTORS[0].accent, rank: null,
+        rows: [['SECTORS', '3'], ['BOSSES', '3'], ['SHOOT CORES', 'NEW WEAPONS'], ['DODGE', 'MOVE OR STICK']],
+        prompt: 'PULL TRIGGER TO LAUNCH',
+      };
+    } else if (this.inVr() && s.status === 'gameover') {
+      panel = { title: 'SHIELDS DEPLETED', color: '#ff4d6d', rank: null, rows: runReport(s), prompt: ready ? 'PULL TRIGGER TO RETRY' : '' };
+    } else if (this.inVr() && s.status === 'victory') {
+      panel = { title: 'MISSION COMPLETE', color: '#ffb703', rank: runRank(s), rows: runReport(s), prompt: ready ? 'PULL TRIGGER TO PLAY AGAIN' : '' };
     }
+    return {
+      boot: s.status !== 'playing' && !panel ? 0 : panel || this.reducedMotion ? 1 : Math.round(Math.min(1, this.visorOnS / 0.9) * 20) / 20,
+      accent: SECTORS[this.scenery()].accent,
+      playing: s.status === 'playing',
+      shield: s.health,
+      maxShield: s.maxHealth,
+      score: s.score,
+      combo: s.combo,
+      sector: SECTORS[s.sector].name,
+      wave: s.wave,
+      maxWaves: s.maxWaves,
+      left: s.waveEnemiesLeft,
+      weapon: {
+        label: w.label,
+        color: s.weapon === 'pulse' ? SECTORS[this.scenery()].accent : w.color,
+        frac: s.weaponTimer > 0 ? s.weaponTimer / WEAPON_DURATION_S : 1,
+        secs: Math.ceil(s.weaponTimer),
+      },
+      boss: boss
+        ? { name: bossSpec(boss.type)!.name, pct: boss.hp / boss.maxHp, marks: bossSpec(boss.type)!.thresholds, shielded: !!boss.invulnerable }
+        : null,
+      message: this.message ? { title: this.message.title, sub: this.message.sub, color: this.message.color } : null,
+      hint: this.hint?.text ?? null,
+      panel,
+    };
+  }
+
+  private announce(title: string, sub: string, color: string, seconds: number): void {
+    this.message = { title, sub, color, left: seconds };
+  }
+
+  private showSector(index: number): void {
+    this.scenery.set(index);
+    this.tintTrim();
+  }
+
+  /** Repaints the neon trim of the platform with the sector colour. */
+  private tintTrim(): void {
+    const color = SECTORS[this.scenery()].accent;
+    const parts = this.sceneEl?.nativeElement.querySelectorAll('[data-trim]') ?? [];
+    for (const el of Array.from(parts) as AframeEntityLike[]) {
+      const paint = (): void => {
+        (el.getObject3D?.('mesh') as TrimNode | undefined)?.traverse((node) => {
+          const m = node.material;
+          if (!m?.emissive || (m.userData['trim'] !== true && m.emissive.getHex() === 0)) return;
+          m.userData['trim'] = true;
+          m.emissive.set(color);
+          m.color?.set(color);
+        });
+      };
+      if (el.getObject3D?.('mesh')) paint();
+      else el.addEventListener('model-loaded', () => this.tintTrim(), { once: true });
+    }
+  }
+
+  private syncMusic(s: AblastState): void {
+    if (!this.sound.musicEnabled() || s.status === 'menu' || s.status === 'gameover') {
+      this.music.stop(s.status === 'gameover' ? 1.5 : 0.4);
+      return;
+    }
+    if (s.status === 'victory') {
+      this.music.setIntensity(1);
+      this.music.play('victory');
+      return;
+    }
+    const boss = waveSpecFor(s.wave, s.maxWaves).kind === 'boss' ? waveSpecFor(s.wave, s.maxWaves).roster[0] : null;
+    // The finale is left to the explosions.
+    if (boss && s.enemies.length === 0 && s.waveEnemiesLeft === 0) {
+      this.music.stop(0.8);
+      return;
+    }
+    this.music.setIntensity(musicIntensity(s));
+    if (boss) this.music.play(bossTrack(boss), s.wave >= s.maxWaves ? 'victory' : SECTORS[s.sector + 1]?.track);
+    else this.music.play(SECTORS[s.sector].track, bossTrack(s.sector === SECTORS.length - 1 ? 'hive' : 'brute'));
   }
 
   private draw2d(state: AblastState): void {

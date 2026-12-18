@@ -561,6 +561,7 @@ export class AblastEngine {
               events.push({ type: 'boss-kill', enemyType: enemy.type });
               if (this.state.wave >= this.state.maxWaves) {
                 this.finaleTimer = FINALE_S;
+                this.state.pickups = [];
                 events.push({ type: 'finale' });
                 return events;
               }
