@@ -2,7 +2,7 @@
 
 Modern **Angular 19 (Standalone + Signals)** + **A-Frame 1.7.0 (WebXR)** arcade client paired with [VRMiniGameServer](https://github.com/vladern/VRMiniGameServer) — featuring **2 real playable 3D VR + PC minigames** (**Neon Tetris VR** and **Cyber Pong VR**), Hexagonal separation of pure TypeScript game engines, live GraphQL leaderboards/rooms, and automatic offline fallback.
 
-- **Live Demo (VR + PC):** https://vr-mini-games-client.vercel.app/
+- **Live Demo (VR + PC):** https://vr-mini-games.vercel.app/
 - **GraphQL API:** https://vr-mini-game-server.vercel.app/graphql
 
 ## Client–Server Communication Architecture
