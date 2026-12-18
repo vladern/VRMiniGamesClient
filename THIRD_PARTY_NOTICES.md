@@ -64,10 +64,17 @@ No third-party samples, meshes or textures.
 ## AI-generated images
 
 Generated with FLUX.1-schnell (Apache-2.0, https://huggingface.co/black-forest-labs/FLUX.1-schnell) in a local ComfyUI
-through `scripts/comfy_txt2img.py` (4 steps, 2048x1024), then finished with `scripts/build_ablast_neon_assets.py`:
+through `scripts/comfy_txt2img.py` (4 steps unless noted), then finished with `scripts/build_ablast_neon_assets.py`
+(skies, 2048x1024) or `scripts/build_covers.py` (covers, 1280x720, and the social image, 1376x768). The covers, the
+social image and `sky-orbit.jpg` replaced earlier images made with Google tools on 2026-12-18.
 
 | File | Seed | Prompt |
 | --- | --- | --- |
+| `public/games/cyber-blocks.jpg` | 21 (8 steps, img2img at denoise 0.85 over our own drawing from `scripts/build_covers.py layout`) | Neon arcade puzzle game scene, a tall rectangular glass well with a fine grid, framed by glowing cyan and magenta neon tubes, glossy translucent glass cubes glowing cyan, magenta, violet, blue and amber falling inside and stacked at the bottom, a cyan light beam, violet neon columns, reflective black grid floor, volumetric light, glossy 3D render, sharp details, no text, no letters, no logos, no people |
+| `public/games/cyber-volley.jpg` | 13 | First person view down a long dark neon court, cyan glowing floor on the left side and magenta glowing floor on the right side, thin neon lines along the edges, one round golden plasma ball with a long fiery tail flying at the center of the image, one large transparent glowing cyan oval paddle in the foreground at the bottom center, a glowing violet arch at the far end, black background with a dark city skyline, glossy 3D render, sharp details, no text, no letters, no logos, no people |
+| `public/games/a-blast-vr.jpg` | 14 | First person view from an open round space station deck with cyan neon railing, two futuristic dark metal blaster pistols at the bottom left and bottom right shooting thin cyan laser beams toward the center, seven floating spherical black robot drones, each one a round ball with two short curved orange horns and two glowing amber eyes and small orange thruster flames, the middle drone bursting in a ring of orange sparks, starry black space and the cyan glowing edge of a planet behind, glossy 3D render, sharp details, no text, no letters, no logos, no people |
+| `public/og-image.jpg` | 12 (title added with Chakra Petch by `scripts/build_covers.py og`) | A dark neon arcade scene, on the left a futuristic black VR headset with cyan neon edges floating above a glowing round platform, colorful glass cubes in cyan, magenta, violet and amber and one golden fireball with a tail orbiting around it, the right side of the image is plain dark navy background, faint perspective grid floor, glossy 3D render, sharp details, no text, no letters, no logos, no people |
+| `public/ablast/sky-orbit.jpg` | 11 (`--stars 5200 --gain 1.6 --level-horizon`) | 360 degree equirectangular panorama, view from low orbit above an alien ocean planet at night, horizon exactly at the middle of the image, the lower half is dark teal ocean with brown desert islands covered by golden networks of city lights and faint clouds, thin bright cyan atmosphere glow along the horizon, the upper half is deep black space with small sharp stars, photorealistic, extremely detailed, no moon, no galaxy, no spaceship, no text |
 | `public/ablast/sky-foundry.jpg` | 2 | 360 degree equirectangular panorama, view from low orbit above a dark volcanic planet, horizon exactly at the middle of the image, the lower half is black rock surface crossed by rivers of glowing orange lava and distant industrial forge lights, thin orange atmosphere glow along the horizon, the upper half is deep black space with small sharp stars and faint dark red dust, photorealistic, extremely detailed, no moon, no galaxy, no spaceship, no text |
 | `public/ablast/sky-hive.jpg` | 2 | 360 degree equirectangular panorama, view from low orbit above an alien ocean planet at night, horizon exactly at the middle of the image, the lower half is a dark violet surface covered by a huge network of glowing magenta bioluminescent hexagonal reefs, thin bright magenta atmosphere glow along the horizon, the upper half is deep black space with small sharp stars and faint violet aurora curtains near the horizon, photorealistic, extremely detailed, no moon, no galaxy, no spaceship, no text |
 
@@ -83,6 +90,4 @@ These do not meet the project's rule of using only open source or freely license
 
 | Files | Origin | Plan |
 | --- | --- | --- |
-| `public/games/cyber-blocks.jpg`, `cyber-volley.jpg`, `a-blast-vr.jpg`, `public/og-image.jpg` | Google image generation tools | Regenerate with FLUX.1-schnell |
-| `public/ablast/sky-orbit.jpg` | Nano Banana in Google AI Studio | Regenerate with FLUX.1-schnell |
 | `public/models/tetris/pieza-*.glb`, `next-hologram.glb`; `public/models/ablast/{drone,brute,warden,hive,hive-pod,asteroid,gun-rail,gun-rapid,gun-spread}.glb` | image-to-3D, whose license excludes the EU | Replace with models made by an open tool |
