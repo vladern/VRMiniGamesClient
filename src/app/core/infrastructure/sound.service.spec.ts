@@ -49,4 +49,62 @@ describe('SoundService', () => {
       service.playGameOver();
     }).not.toThrow();
   });
+
+  it('plays a crowd cheer through Web Audio, louder and busier for a bigger cheer', () => {
+    const param = () => ({
+      value: 0,
+      setValueAtTime: vi.fn(),
+      linearRampToValueAtTime: vi.fn(),
+      exponentialRampToValueAtTime: vi.fn(),
+    });
+    let started = 0;
+    const node = () => ({
+      connect: vi.fn(),
+      start: vi.fn(() => started++),
+      stop: vi.fn(),
+      frequency: param(),
+      Q: param(),
+      gain: param(),
+      pan: param(),
+      type: '',
+      buffer: null,
+      loop: false,
+    });
+    class FakeAudioContext {
+      state = 'running';
+      currentTime = 0;
+      sampleRate = 8000;
+      destination = {};
+      resume = vi.fn();
+      createOscillator = node;
+      createGain = node;
+      createBiquadFilter = node;
+      createStereoPanner = node;
+      createBufferSource = node;
+      createBuffer(_channels: number, length: number) {
+        const data = new Float32Array(length);
+        return { sampleRate: this.sampleRate, getChannelData: () => data };
+      }
+    }
+    const g = globalThis as unknown as { AudioContext?: unknown };
+    const previous = g.AudioContext;
+    g.AudioContext = FakeAudioContext;
+    try {
+      const service = new SoundService();
+      service.sfxEnabled.set(true);
+      service.playCrowdCheer(0.2);
+      const small = started;
+      started = 0;
+      service.playCrowdCheer(1);
+      expect(small).toBeGreaterThan(5);
+      expect(started).toBeGreaterThan(small);
+
+      started = 0;
+      service.sfxEnabled.set(false);
+      service.playCrowdCheer(1);
+      expect(started).toBe(0);
+    } finally {
+      g.AudioContext = previous;
+    }
+  });
 });

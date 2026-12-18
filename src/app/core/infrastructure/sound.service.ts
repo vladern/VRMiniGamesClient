@@ -202,6 +202,100 @@ export class SoundService {
     });
   }
 
+  /**
+   * Synthesized stadium cheer: a swell of band-passed noise (crowd roar), a few
+   * rising "woo" voices and scattered claps. intensity 0..1 scales loudness and length.
+   */
+  playCrowdCheer(intensity = 1): void {
+    if (!this.sfxEnabled()) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    if (ctx.state === 'suspended') {
+      void ctx.resume();
+    }
+    const k = Math.max(0.2, Math.min(1, intensity));
+    try {
+      const start = ctx.currentTime + 0.02;
+      const duration = 1.4 + 1.1 * k;
+      const noise = this.noiseBuffer(ctx);
+
+      // Crowd roar: two band-passed noise layers swelling in and fading out
+      const roarBands: [number, number, number][] = [
+        [520, 0.9, 0.16],
+        [1500, 1.4, 0.09],
+      ];
+      for (const [freq, q, level] of roarBands) {
+        const src = ctx.createBufferSource();
+        src.buffer = noise;
+        src.loop = true;
+        const band = ctx.createBiquadFilter();
+        band.type = 'bandpass';
+        band.frequency.setValueAtTime(freq * 0.85, start);
+        band.frequency.linearRampToValueAtTime(freq * 1.15, start + duration * 0.35);
+        band.frequency.linearRampToValueAtTime(freq, start + duration);
+        band.Q.value = q;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, start);
+        g.gain.linearRampToValueAtTime(level * k, start + 0.25);
+        g.gain.setValueAtTime(level * k, start + duration * 0.45);
+        g.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+        src.connect(band);
+        band.connect(g);
+        g.connect(ctx.destination);
+        src.start(start, Math.random() * 1.5);
+        src.stop(start + duration + 0.05);
+      }
+
+      // "Woo" voices: soft sawtooth glides through a vowel-like filter, spread across the stereo field
+      const voices = Math.round(4 + 5 * k);
+      for (let i = 0; i < voices; i++) {
+        const delay = Math.random() * 0.35;
+        const len = 0.6 + Math.random() * 0.7 * k;
+        const base = 260 + Math.random() * 320;
+        this.scheduleNote(ctx, {
+          startFreq: base,
+          endFreq: base * (1.3 + Math.random() * 0.35),
+          duration: len,
+          delay: delay + 0.02,
+          type: 'sawtooth',
+          gain: 0.012 + 0.012 * k,
+          pan: Math.random() * 1.6 - 0.8,
+          filterCutoff: 1100 + Math.random() * 700,
+        });
+      }
+
+      // Claps: short high-passed noise bursts at random times
+      const claps = Math.round(10 + 22 * k);
+      for (let i = 0; i < claps; i++) {
+        const t = start + 0.1 + Math.random() * duration * 0.75;
+        const src = ctx.createBufferSource();
+        src.buffer = noise;
+        const hp = ctx.createBiquadFilter();
+        hp.type = 'bandpass';
+        hp.frequency.value = 1800 + Math.random() * 1400;
+        hp.Q.value = 1.2;
+        const g = ctx.createGain();
+        const level = (0.05 + Math.random() * 0.05) * k;
+        g.gain.setValueAtTime(level, t);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+        let last: AudioNode = g;
+        src.connect(hp);
+        hp.connect(g);
+        if (typeof ctx.createStereoPanner === 'function') {
+          const panner = ctx.createStereoPanner();
+          panner.pan.value = Math.random() * 1.8 - 0.9;
+          g.connect(panner);
+          last = panner;
+        }
+        last.connect(ctx.destination);
+        src.start(t, Math.random() * 1.5);
+        src.stop(t + 0.06);
+      }
+    } catch {
+      // Ignore Web Audio scheduling errors on restricted browsers
+    }
+  }
+
   playGameOver(): void {
     const seq = [440, 369.99, 311.13, 220];
     seq.forEach((freq, idx) => {
@@ -370,6 +464,19 @@ export class SoundService {
     } catch {
       // Ignore Web Audio scheduling errors on restricted browsers
     }
+  }
+
+  private noise: AudioBuffer | null = null;
+
+  /** Two seconds of white noise, created once and reused. */
+  private noiseBuffer(ctx: AudioContext): AudioBuffer {
+    if (this.noise && this.noise.sampleRate === ctx.sampleRate) return this.noise;
+    const length = Math.floor(ctx.sampleRate * 2);
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
+    this.noise = buffer;
+    return buffer;
   }
 
   private ensureContext(): AudioContext | null {

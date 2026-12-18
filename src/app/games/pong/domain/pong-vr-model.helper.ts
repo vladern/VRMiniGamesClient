@@ -1,16 +1,15 @@
-import type { Pong3dShotTag } from './pong3d.engine';
-import { OPPONENT_Z, TUNNEL_HALF_W } from './pong3d.engine';
+import type { TablePongShotTag } from './table-pong.engine';
+import { P1_Z_MAX, P1_Z_MIN, TABLE_HALF_L, TABLE_HALF_W } from './table-pong.engine';
 
-export interface PongModelAsset {
-  id: string;
-  src: string;
-}
-
-export interface PongPylonPlacement {
-  id: string;
-  position: string;
-  color: string;
-}
+/** Gap between the player (rig origin) and the near edge of the table, in meters. */
+export const TABLE_NEAR_GAP = 0.32;
+/** World z of the table center. Table space z = world z - TABLE_CENTER_Z. */
+export const TABLE_CENTER_Z = -(TABLE_NEAR_GAP + TABLE_HALF_L);
+export const DEFAULT_TABLE_TOP_Y = 0.8;
+export const MIN_TABLE_TOP_Y = 0.5;
+export const MAX_TABLE_TOP_Y = 1.3;
+/** The paddle sits this far below the controller grip when the table height is recalibrated. */
+export const HAND_ABOVE_TABLE = 0.05;
 
 export interface PongBallPalette {
   coreEmissive: string;
@@ -22,27 +21,25 @@ export interface PongBallPalette {
   intensity: number;
 }
 
-export const PONG_GLB_ASSETS: readonly PongModelAsset[] = [
-  { id: 'pong-model-racket', src: '/models/pong/cyber-racket.glb' },
-  { id: 'pong-model-ball', src: '/models/pong/plasma-ball.glb' },
-  { id: 'pong-model-pylon', src: '/models/pong/court-pylon.glb' },
-  { id: 'shared-model-avatar', src: '/models/shared/cyber-avatar.glb' },
-];
-
-export function buildPongPylonLayout(): PongPylonPlacement[] {
-  const xFront = TUNNEL_HALF_W + 0.34;
-  const zFront = -4.2;
-  const zFar = OPPONENT_Z - 0.1;
-
-  return [
-    { id: 'pylon-fl', position: `${(-xFront).toFixed(2)} 0 ${zFront.toFixed(2)}`, color: '#00f5d4' },
-    { id: 'pylon-fr', position: `${xFront.toFixed(2)} 0 ${zFront.toFixed(2)}`, color: '#00f5d4' },
-    { id: 'pylon-bl', position: `${(-xFront).toFixed(2)} 0 ${zFar.toFixed(2)}`, color: '#ff2e97' },
-    { id: 'pylon-br', position: `${xFront.toFixed(2)} 0 ${zFar.toFixed(2)}`, color: '#ff2e97' },
-  ];
+export interface PointerRect {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
 }
 
-export function resolvePongBallPalette(shotTag: Pong3dShotTag): PongBallPalette {
+export interface TableCameraPose {
+  /** Camera world height (m). */
+  y: number;
+  /** Camera world z (m). */
+  z: number;
+  /** Pitch around x in degrees; negative looks down. */
+  pitchDeg: number;
+  /** Vertical field of view in degrees. */
+  fovDeg: number;
+}
+
+export function resolvePongBallPalette(shotTag: TablePongShotTag): PongBallPalette {
   if (shotTag === 'curve') {
     return {
       coreEmissive: '#00f5d4',
@@ -68,39 +65,69 @@ export function resolvePongBallPalette(shotTag: Pong3dShotTag): PongBallPalette 
   }
 
   return {
-    coreEmissive: '#ffb703',
-    haloColor: '#ffb703',
-    haloEmissive: '#ff2e97',
-    lightColor: '#ffb703',
-    trailColor: '#00f5d4',
-    trailEmissive: '#ffb703',
+    coreEmissive: '#ffffff',
+    haloColor: '#ffffff',
+    haloEmissive: '#9bf6ff',
+    lightColor: '#e0fbff',
+    trailColor: '#ffffff',
+    trailEmissive: '#9bf6ff',
     intensity: 1.0,
   };
 }
 
-export interface PointerRect {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
+/** Table height after a grip recalibration: just under the hand, within sane limits. */
+export function tableTopFromHand(handY: number): number {
+  return Math.max(MIN_TABLE_TOP_Y, Math.min(MAX_TABLE_TOP_Y, handY - HAND_ABOVE_TABLE));
+}
+
+/** A controller position in world (rig) space projected onto the table, in table space. */
+export function handToTable(hand: { x: number; z: number }): { x: number; z: number } {
+  return { x: hand.x, z: hand.z - TABLE_CENTER_Z };
 }
 
 /**
- * Maps a screen pointer position inside the rendered canvas to a point on the
- * player's paddle plane, using the camera's vertical FOV and its distance to that plane.
- * Returns null when the rect has no area.
+ * Keeps forward and backward hand movement alive wherever the player stands. While the hand is
+ * inside the paddle zone the offset does not change; past either end it slides along, so the
+ * paddle answers as soon as the hand turns around instead of staying stuck at the edge.
  */
-export function projectPointerToCourt(
+export function slideHandIntoZone(handZ: number, offset: number): { z: number; offset: number } {
+  const z = Math.max(P1_Z_MIN, Math.min(P1_Z_MAX, handZ + offset));
+  return { z, offset: z - handZ };
+}
+
+/**
+ * Casts a ray from the (non-XR) camera through a pointer position and returns where it meets
+ * the table top, in table space. Returns null when the rect is empty or the ray misses downwards.
+ */
+export function projectPointerToTable(
   clientX: number,
   clientY: number,
   rect: PointerRect,
-  verticalFovDeg: number,
-  distanceToPlane: number
-): { x: number; y: number } | null {
+  camera: TableCameraPose,
+  tableTopY: number
+): { x: number; z: number } | null {
   if (rect.width <= 0 || rect.height <= 0) return null;
-  const normX = ((clientX - rect.left) / rect.width) * 2 - 1;
-  const normY = 1 - ((clientY - rect.top) / rect.height) * 2;
-  const halfViewH = distanceToPlane * Math.tan(((verticalFovDeg / 2) * Math.PI) / 180);
-  const halfViewW = halfViewH * (rect.width / rect.height);
-  return { x: normX * halfViewW, y: normY * halfViewH };
+  const nx = ((clientX - rect.left) / rect.width) * 2 - 1;
+  const ny = 1 - ((clientY - rect.top) / rect.height) * 2;
+  const tanHalf = Math.tan(((camera.fovDeg / 2) * Math.PI) / 180);
+  const dx = nx * tanHalf * (rect.width / rect.height);
+  const dyCam = ny * tanHalf;
+  const dzCam = -1;
+  const p = (camera.pitchDeg * Math.PI) / 180;
+  const dy = dyCam * Math.cos(p) - dzCam * Math.sin(p);
+  const dz = dyCam * Math.sin(p) + dzCam * Math.cos(p);
+  if (dy >= -1e-6) return null;
+  const t = (tableTopY - camera.y) / dy;
+  if (t <= 0) return null;
+  return { x: dx * t, z: camera.z + dz * t - TABLE_CENTER_Z };
+}
+
+/** X positions of the dashes of the classic center line, which runs across the table at z = 0. */
+export function buildCenterDashes(dashLen = 0.05, gap = 0.05): number[] {
+  const xs: number[] = [];
+  const step = dashLen + gap;
+  const count = Math.floor((2 * TABLE_HALF_W + gap) / step);
+  const start = -((count * step - gap) / 2) + dashLen / 2;
+  for (let i = 0; i < count; i++) xs.push(Number((start + i * step).toFixed(4)));
+  return xs;
 }

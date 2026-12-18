@@ -19,7 +19,6 @@ import { ensureArcadeModelTintComponent } from '../../../core/infrastructure/afr
 import { GraphqlGateway } from '../../../core/infrastructure/graphql.gateway';
 import { MultiplayerRoomService } from '../../../core/infrastructure/multiplayer-room.service';
 import { SoundService } from '../../../core/infrastructure/sound.service';
-import { intersectRayWithZPlane, readXrThumbstick } from '../../../core/infrastructure/vr-controller.helper';
 import { RoomSocialPanelComponent } from '../../../shared/ui/room-social-panel.component';
 import {
   GameboyShellComponent,
@@ -39,23 +38,30 @@ import {
   WIN_SCORE,
 } from '../domain/pong.engine';
 import {
-  OPPONENT_Z,
-  PADDLE_3D_H,
-  PADDLE_3D_W,
-  PLAYER_Z,
-  Pong3dEngine,
-  type Pong3dImpactEvent,
-  type Pong3dInput,
-  type Pong3dSnapshot,
-  TUNNEL_HALF_H,
-  TUNNEL_HALF_W,
-} from '../domain/pong3d.engine';
+  BALL_R,
+  PADDLE_DEPTH,
+  PADDLE_HOME_INSET,
+  PADDLE_LEN,
+  TABLE_HALF_L,
+  TABLE_HALF_W,
+  TablePongEngine,
+  type TablePongEvent,
+  type TablePongInput,
+  type TablePongSnapshot,
+  WIN_SCORE_TABLE,
+} from '../domain/table-pong.engine';
 import {
-  PONG_GLB_ASSETS,
-  buildPongPylonLayout,
-  projectPointerToCourt,
+  DEFAULT_TABLE_TOP_Y,
+  TABLE_CENTER_Z,
+  type TableCameraPose,
+  handToTable,
+  projectPointerToTable,
   resolvePongBallPalette,
+  slideHandIntoZone,
+  tableTopFromHand,
 } from '../domain/pong-vr-model.helper';
+import { ROBOT_GRIP_HEIGHT, ROBOT_HAND_X, solveRobotArm } from '../domain/volley-robot-arm';
+import { ensureVolleyArenaComponents } from './volley-arena.aframe';
 
 interface ThreeVector3 {
   x: number;
@@ -67,17 +73,32 @@ interface ThreeVector3 {
 interface XrGamepadLike {
   axes?: readonly number[];
   buttons?: readonly { pressed: boolean }[];
+  hapticActuators?: readonly { pulse?: (intensity: number, durationMs: number) => Promise<boolean> }[];
 }
 
 interface XrInputSourceLike {
   handedness?: string;
   gamepad?: XrGamepadLike;
+  gripSpace?: unknown;
+}
+
+interface XrPoseLike {
+  transform: { position: { x: number; y: number; z: number } };
+}
+
+interface XrFrameLike {
+  getPose?: (space: unknown, baseSpace: unknown) => XrPoseLike | null | undefined;
 }
 
 interface XrSessionLike {
   inputSources?: Iterable<XrInputSourceLike>;
-  requestAnimationFrame?: (callback: (time: number, frame?: unknown) => void) => number;
+  requestAnimationFrame?: (callback: (time: number, frame?: XrFrameLike) => void) => number;
   cancelAnimationFrame?: (handle: number) => void;
+}
+
+interface ThreeObjectLike {
+  rotation: { x: number };
+  getObjectByName?: (name: string) => ThreeObjectLike | undefined;
 }
 
 interface AFrameEntity extends HTMLElement {
@@ -87,6 +108,7 @@ interface AFrameEntity extends HTMLElement {
     xr?: {
       isPresenting?: boolean;
       getSession?: () => XrSessionLike | null;
+      getReferenceSpace?: () => unknown;
     };
   };
   object3D?: {
@@ -124,7 +146,7 @@ function ensureResponsiveViewportMeta(): void {
       <div class="game-header">
         <div>
           <a routerLink="/" class="back-link mono">← Back to Arcade Hub</a>
-          <h1>Cyber Volley <span class="vr-tag mono">3D Stereoscopic Court + 2D Classic</span></h1>
+          <h1>Cyber Volley <span class="vr-tag mono">VR Table + 2D Classic</span></h1>
         </div>
         <div class="header-actions">
           <button
@@ -134,7 +156,7 @@ function ensureResponsiveViewportMeta(): void {
             [class.btn-ghost]="viewMode() !== 'vr'"
             (click)="setViewMode('vr', $event)"
           >
-            VR 3D Arena
+            VR Table
           </button>
           <button
             type="button"
@@ -237,9 +259,9 @@ function ensureResponsiveViewportMeta(): void {
               POWER SMASH 🔥
             } @else if (viewMode() === 'vr') {
               @if (approaching()) {
-                {{ lockedOn() ? 'SHIELD LOCKED ON ✓' : 'INCOMING BALL →' }}
+                INCOMING BALL ↓
               } @else {
-                {{ mode() === 'ai' ? 'BALL FLYING TO AI ↑' : 'BALL FLYING TO P2 ↑' }}
+                {{ mode() === 'ai' ? 'BALL GOING TO AI ↑' : 'BALL GOING TO P2 ↑' }}
               }
             } @else {
               2D ARCADE ACTIVE
@@ -295,294 +317,252 @@ function ensureResponsiveViewportMeta(): void {
               (enter-vr)="onEnterVr()"
               (exit-vr)="onExitVr()"
             >
-              <a-sky color="#050816"></a-sky>
+              <a-sky color="#04030c" radius="200"></a-sky>
+
+              <!-- 3D rooftop arena: stands with an animated crowd, city skyline and stars -->
+              <a-entity
+                #vrArena
+                [attr.vrmg-volley-arena]="'centerX: 0; centerZ: ' + tableCenterZ + '; reducedMotion: ' + reducedMotion()"
+              ></a-entity>
+
+              <!-- Giant blocky scoreboard over the far stands -->
+              <a-entity position="0 6 -8.6">
+                <a-entity [attr.vrmg-volley-scoreboard]="'left: ' + p1Score() + '; right: ' + p2Score()"></a-entity>
+                <a-text
+                  [attr.value]="mp.role() ? mp.localName() : 'YOU'"
+                  font="exo2bold"
+                  align="center"
+                  color="#00f5d4"
+                  width="9"
+                  position="-1.55 1.55 0.2"
+                ></a-text>
+                <a-text
+                  [attr.value]="mp.role() ? mp.opponentName() : mode() === 'ai' ? 'CYBER AI' : 'P2'"
+                  font="exo2bold"
+                  align="center"
+                  color="#ff2e97"
+                  width="9"
+                  position="1.55 1.55 0.2"
+                ></a-text>
+                <a-text
+                  [attr.value]="mp.role() ? ('RALLY ' + rally() + '   SERIES ' + mp.myWins() + ' - ' + mp.opponentWins()) : ('RALLY ' + rally() + '   BEST ' + bestRally())"
+                  font="exo2bold"
+                  align="center"
+                  color="#ffb703"
+                  width="6"
+                  position="0 -1.5 0.2"
+                ></a-text>
+              </a-entity>
               <a-light type="ambient" color="#d0dcff" intensity="0.78"></a-light>
               <a-light type="directional" color="#8fa8ff" intensity="0.55" position="0 5 3"></a-light>
 
-              <!-- Ambient Stereoscopic Cyber Horizon Grid + Polyhedra Outside the Court -->
-              <a-plane
-                position="0 0.28 -6.5"
+              <!-- Arcade arena: glossy floor, light beams over the table, neon pillars and the CYBER VOLLEY sign -->
+              <a-circle
+                radius="5.5"
                 rotation="-90 0 0"
-                width="26"
-                height="22"
-                segments-width="20"
-                segments-height="16"
-                material="color: #00f5d4; wireframe: true; opacity: 0.14; transparent: true"
+                position="0 0.001 -1.5"
+                material="color: #05060d; metalness: 0.7; roughness: 0.22"
+              ></a-circle>
+              <a-plane
+                position="0 0.004 -1.5"
+                rotation="-90 0 0"
+                width="14"
+                height="14"
+                segments-width="14"
+                segments-height="14"
+                material="color: #00f5d4; wireframe: true; opacity: 0.07; transparent: true; depthWrite: false"
               ></a-plane>
-              <a-octahedron
-                radius="0.38"
-                position="-3.1 2.25 -5.8"
-                material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.55; wireframe: true"
-                [attr.animation]="reducedMotion() ? null : 'property: rotation; to: 360 360 0; loop: true; dur: 16000; easing: linear'"
-              ></a-octahedron>
-              <a-octahedron
-                radius="0.4"
-                position="3.1 2.25 -7.2"
-                material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 0.55; wireframe: true"
-                [attr.animation]="reducedMotion() ? null : 'property: rotation; to: 0 360 360; loop: true; dur: 19000; easing: linear'"
-              ></a-octahedron>
+              <a-ring
+                radius-inner="1.55"
+                radius-outer="1.6"
+                rotation="-90 0 0"
+                [attr.position]="'0 0.006 ' + tableCenterZ"
+                material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 1; shader: flat; opacity: 0.55; transparent: true"
+              ></a-ring>
 
-              <!-- 3D Stereoscopic Cyber Court Centered at Eye Level (Y = 1.55m, Z = -2.2m to -10.2m) -->
-              <a-entity position="0 1.55 0">
-                <!-- SOLID TWO-TONE CYBER COURT FLOOR -->
-                <a-plane
-                  position="0 -1.25 -4.2"
-                  rotation="-90 0 0"
-                  width="4.2"
-                  height="4.0"
-                  material="color: #071929; emissive: #00f5d4; emissiveIntensity: 0.08; opacity: 0.95"
-                ></a-plane>
-                <a-plane
-                  position="0 -1.25 -8.2"
-                  rotation="-90 0 0"
-                  width="4.2"
-                  height="4.0"
-                  material="color: #1c0824; emissive: #ff2e97; emissiveIntensity: 0.08; opacity: 0.95"
-                ></a-plane>
-                <a-box width="0.03" height="0.01" depth="8.0" position="0 -1.24 -6.2" material="color: #ffffff; opacity: 0.25; transparent: true"></a-box>
+              <!-- Spotlight over the table, with a soft visible beam -->
+              <a-light type="spot" color="#e6f7ff" intensity="0.6" angle="38" penumbra="0.6" distance="7" [attr.position]="'0 3.6 ' + tableCenterZ" rotation="-90 0 0"></a-light>
 
-                <!-- Subtle Translucent Side Glass Bumpers -->
-                <a-plane position="-2.1 0 -6.2" rotation="0 90 0" width="8.0" height="2.5" segments-width="8" segments-height="3" material="color: #00f5d4; wireframe: true; opacity: 0.13; transparent: true"></a-plane>
-                <a-plane position="2.1 0 -6.2" rotation="0 -90 0" width="8.0" height="2.5" segments-width="8" segments-height="3" material="color: #ff2e97; wireframe: true; opacity: 0.13; transparent: true"></a-plane>
-
-                <!-- 4 Glowing Corner Rails Defining the 3D Arena Bounds -->
-                <a-box width="0.045" height="0.045" depth="8.0" position="-2.1 1.25 -6.2" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.7"></a-box>
-                <a-box width="0.045" height="0.045" depth="8.0" position="2.1 1.25 -6.2" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.7"></a-box>
-                <a-box width="0.055" height="0.055" depth="8.0" position="-2.1 -1.25 -6.2" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.9"></a-box>
-                <a-box width="0.055" height="0.055" depth="8.0" position="2.1 -1.25 -6.2" material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 0.9"></a-box>
-
-                <!-- Center Court Net Laser Line & Arch at Z = -6.2m -->
-                <a-entity position="0 0 -6.2">
-                  <a-box width="4.2" height="0.05" depth="0.05" position="0 -1.23 0" material="color: #ffffff; emissive: #9b5de5; emissiveIntensity: 0.95"></a-box>
-                  <a-box width="4.24" height="0.03" depth="0.03" position="0 1.25 0" material="color: #9b5de5; emissive: #9b5de5; emissiveIntensity: 0.55; opacity: 0.6; transparent: true"></a-box>
-                  <a-box width="0.03" height="2.5" depth="0.03" position="-2.1 0 0" material="color: #9b5de5; emissive: #9b5de5; emissiveIntensity: 0.65"></a-box>
-                  <a-box width="0.03" height="2.5" depth="0.03" position="2.1 0 0" material="color: #9b5de5; emissive: #9b5de5; emissiveIntensity: 0.65"></a-box>
+              <!-- Neon pillars around the arena -->
+              @for (pillar of arenaPillars; track $index) {
+                <a-entity [attr.position]="pillar.x + ' 0 ' + pillar.z">
+                  <a-box width="0.22" height="3.2" depth="0.22" position="0 1.6 0" material="color: #0b0f22; metalness: 0.5; roughness: 0.4"></a-box>
+                  <a-box width="0.04" height="3.0" depth="0.235" position="0 1.6 0" [attr.material]="'color: ' + pillar.color + '; emissive: ' + pillar.color + '; emissiveIntensity: 1.2; shader: flat'"></a-box>
+                  <a-box width="0.235" height="3.0" depth="0.04" position="0 1.6 0" [attr.material]="'color: ' + pillar.color + '; emissive: ' + pillar.color + '; emissiveIntensity: 1.2; shader: flat'"></a-box>
                 </a-entity>
+              }
 
-                <!-- Front Goal Frame (Z = -2.2m) & Far Goal Frame (Z = -10.2m) -->
-                <a-entity [attr.position]="'0 0 ' + playerZ">
-                  <a-box width="4.26" height="0.035" depth="0.035" position="0 1.25 0" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.55; opacity: 0.55; transparent: true"></a-box>
-                  <a-box width="4.26" height="0.045" depth="0.045" position="0 -1.25 0" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.85"></a-box>
+              <!-- Background light beams sweeping the arena -->
+              @for (beam of arenaBeams; track $index) {
+                <a-entity [attr.position]="beam.x + ' 0 ' + beam.z" [attr.rotation]="'0 0 ' + beam.tilt">
+                  <a-cone
+                    radius-bottom="0.5"
+                    radius-top="0.03"
+                    height="6"
+                    open-ended="true"
+                    position="0 3 0"
+                    [attr.material]="'color: ' + beam.color + '; shader: flat; opacity: 0.07; transparent: true; side: double; depthWrite: false'"
+                    [attr.animation]="reducedMotion() ? null : 'property: rotation; from: 0 0 -' + beam.swing + '; to: 0 0 ' + beam.swing + '; dir: alternate; loop: true; dur: ' + beam.dur + '; easing: easeInOutSine'"
+                  ></a-cone>
                 </a-entity>
-                <a-entity [attr.position]="'0 0 ' + opponentZ">
-                  <a-box width="4.26" height="0.045" depth="0.045" position="0 1.25 0" material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 0.85"></a-box>
-                  <a-box width="4.26" height="0.045" depth="0.045" position="0 -1.25 0" material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 0.85"></a-box>
-                  <a-box width="0.045" height="2.54" depth="0.045" position="-2.1 0 0" material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 0.85"></a-box>
-                  <a-box width="0.045" height="2.54" depth="0.045" position="2.1 0 0" material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 0.85"></a-box>
-                </a-entity>
+              }
 
-                <!-- Floating Overhead 3D Arcade Scoreboard Arch -->
-                <a-entity position="0 1.02 -10.15">
-                  <a-plane width="3.2" height="0.52" material="color: #070b1a; opacity: 0.88; transparent: true"></a-plane>
-                  <a-box width="3.24" height="0.03" depth="0.03" position="0 0.26 0.01" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.85"></a-box>
-                  <a-text
-                    [attr.value]="(mp.role() ? mp.localName() : 'YOU') + '  ' + p1Score() + '   -   ' + p2Score() + '  ' + (mp.role() ? mp.opponentName() : mode() === 'ai' ? 'AI' : 'P2')"
-                    align="center"
-                    color="#ffffff"
-                    width="4.4"
-                    position="0 0.06 0.02"
-                  ></a-text>
-                  <a-text
-                    [attr.value]="mp.role() ? ('RALLY ' + rally() + '   |   SERIES ' + mp.myWins() + ' - ' + mp.opponentWins()) : 'RALLY ' + rally()"
-                    align="center"
-                    color="#ffb703"
-                    width="2.75"
-                    position="0 -0.14 0.02"
-                  ></a-text>
-                </a-entity>
+              <!-- CYBER VOLLEY neon sign over the far end; the model origin is its bottom center. Placed so the flat-screen camera sees all of it -->
+              <a-entity position="0 1.44 -6" scale="0.73 0.73 0.73">
+                <a-entity gltf-model="url(/models/volley/volley-sign.glb)"></a-entity>
+                <a-light type="point" color="#ff2e97" intensity="0.8" distance="3.5" position="0.8 0.45 0.7"></a-light>
+                <a-light type="point" color="#16dcea" intensity="0.8" distance="3.5" position="-0.8 1.3 0.7"></a-light>
+              </a-entity>
+
+              <!-- The table: everything inside is in table space (y = 0 is the table top) -->
+              <a-entity #vrTable [attr.position]="'0 ' + tableTopY() + ' ' + tableCenterZ">
+                <!-- Arcade table model: playing surface at y = 0, legs 0.8 m long, stretched to the set height -->
+                <a-entity
+                  gltf-model="url(/models/volley/volley-table.glb)"
+                  [attr.scale]="'1 ' + (tableTopY() / 0.8) + ' 1'"
+                ></a-entity>
 
                 @if (mp.myReaction(); as myRx) {
-                  <a-entity position="0 1.48 -10.1">
-                    <a-plane width="2.4" height="0.34" material="color: #081826; opacity: 0.92; transparent: true"></a-plane>
-                    <a-box width="2.44" height="0.024" depth="0.02" position="0 0.17 0.01" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 1"></a-box>
-                    <a-text [attr.value]="mp.localName() + ': ' + myRx.text" align="center" color="#ffffff" width="2.9" position="0 0 0.02"></a-text>
+                  <a-entity [attr.position]="'0 0.7 ' + (-tableHalfL - 0.05)">
+                    <a-plane width="1.2" height="0.16" material="color: #081826; opacity: 0.92; transparent: true"></a-plane>
+                    <a-text [attr.value]="mp.localName() + ': ' + myRx.text" align="center" color="#ffffff" width="1.4" position="0 0 0.01"></a-text>
                   </a-entity>
                 }
 
-                <!-- 4 Low-Poly Cyber Corner Pylons Flanking the 3D Court (reuses 1 cached GLB) -->
-                @for (pylon of pongPylons; track pylon.id) {
+                <!-- Opponent avatar behind the far end -->
+                <a-light type="point" color="#ffd6ec" intensity="0.7" distance="1.6" [attr.position]="'0 0.6 ' + (opponentZ + 0.7)"></a-light>
+                <a-entity #vrOpponentAvatar [attr.position]="'0 ' + opponentBaseY + ' ' + opponentZ">
                   <a-entity
-                    gltf-model="url(/models/pong/court-pylon.glb)"
-                    [attr.position]="pylon.position"
-                    [attr.vrmg-model-tint]="'color: ' + pylon.color + '; emissive: ' + pylon.color + '; intensity: 0.72; metalness: 0.6; roughness: 0.28'"
+                    gltf-model="url(/models/volley/volley-opponent-rigged.glb)"
+                    (model-loaded)="onOpponentModelLoaded($event)"
                   ></a-entity>
-                }
-
-                <!-- Far Holographic Opponent Avatar Behind Opponent Goal (Z = -11.35m) -->
-                <a-entity #vrOpponentAvatar position="0 0.05 -11.35">
-                  <a-entity
-                    gltf-model="url(/models/shared/cyber-avatar.glb)"
-                    position="0 0.14 0"
-                    scale="1.15 1.15 1.15"
-                    [attr.vrmg-model-tint]="'color: #ff2e97; emissive: #ff2e97; intensity: ' + ((mp.opponentReaction() || aiQuip()) ? '1.3' : '0.78') + '; opacity: 0.92; metalness: 0.55; roughness: 0.3'"
-                  ></a-entity>
-                  <a-box width="0.38" height="0.09" depth="0.04" position="0 0.49 0.27" material="color: #9bf6ff; emissive: #00f5d4; emissiveIntensity: 1.45"></a-box>
                   <a-text
                     [attr.value]="mp.role() ? mp.opponentName() : mode() === 'ai' ? ('CYBER AI · ' + aiDifficulty().toUpperCase()) : 'PLAYER 2'"
                     align="center"
                     color="#ff85c0"
-                    width="3.6"
-                    position="0 -0.34 0.1"
+                    width="1.6"
+                    position="0 0.72 0"
                   ></a-text>
                   @if (mp.opponentReaction()?.text || aiQuip(); as bubbleText) {
-                    <a-entity position="0 1.24 0.15">
-                      <a-plane width="2.4" height="0.42" material="color: #190721; opacity: 0.94; transparent: true"></a-plane>
-                      <a-box width="2.44" height="0.028" depth="0.02" position="0 0.21 0.01" material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 1.2"></a-box>
-                      <a-text [attr.value]="bubbleText" align="center" color="#ffffff" width="3.1" position="0 0 0.02"></a-text>
+                    <a-entity position="0 0.9 0">
+                      <a-plane width="1.2" height="0.2" material="color: #190721; opacity: 0.94; transparent: true"></a-plane>
+                      <a-box width="1.22" height="0.014" depth="0.01" position="0 0.1 0.005" material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 1.2"></a-box>
+                      <a-text [attr.value]="bubbleText" align="center" color="#ffffff" width="1.5" position="0 0 0.01"></a-text>
                     </a-entity>
                   }
                 </a-entity>
 
-                <!-- Floating 3D Shot / Point Callout Banner -->
+                <!-- Shot / point callout floating over the center line -->
                 @if (calloutBanner(); as cb) {
-                  <a-entity position="0 0.74 -6.2">
-                    <a-plane width="2.4" height="0.38" material="color: #070b1a; opacity: 0.88; transparent: true"></a-plane>
-                    <a-box width="2.44" height="0.026" depth="0.02" position="0 0.19 0.01" [attr.material]="'color: ' + cb.color + '; emissive: ' + cb.color + '; emissiveIntensity: 1.2'"></a-box>
-                    <a-text [attr.value]="cb.text" align="center" [attr.color]="cb.color" width="3.9" position="0 0 0.02"></a-text>
+                  <a-entity position="0 0.3 -0.2">
+                    <a-plane width="0.9" height="0.14" material="color: #070b1a; opacity: 0.88; transparent: true; depthWrite: false"></a-plane>
+                    <a-box width="0.92" height="0.01" depth="0.01" position="0 0.07 0.005" [attr.material]="'color: ' + cb.color + '; emissive: ' + cb.color + '; emissiveIntensity: 1.2'"></a-box>
+                    <a-text [attr.value]="cb.text" align="center" [attr.color]="cb.color" width="1.5" position="0 0 0.01"></a-text>
                   </a-entity>
                 }
 
-                <!-- Dynamic Z-Tracking Floor & Wall Laser Slice -->
-                <a-entity #vrDepthFrame position="0 0 -6.2">
-                  <a-box width="4.18" height="0.04" depth="0.06" position="0 -1.23 0" [attr.material]="'color: ' + trackerColor() + '; emissive: ' + trackerColor() + '; emissiveIntensity: 1.0'"></a-box>
-                  <a-box width="0.045" height="2.48" depth="0.05" position="-2.09 0 0" [attr.material]="'color: ' + trackerColor() + '; emissive: ' + trackerColor() + '; emissiveIntensity: 0.9'"></a-box>
-                  <a-box width="0.045" height="2.48" depth="0.05" position="2.09 0 0" [attr.material]="'color: ' + trackerColor() + '; emissive: ' + trackerColor() + '; emissiveIntensity: 0.9'"></a-box>
+                <!-- Where the incoming ball will cross your paddle line -->
+                <a-entity #vrReticle visible="false">
+                  <a-box width="0.07" height="0.003" depth="0.008" material="color: #ffb703; emissive: #ffb703; emissiveIntensity: 1; shader: flat"></a-box>
                 </a-entity>
 
-                <!-- Real-Time Ball Ground Shadow Disc -->
-                <a-entity #vrBallShadow position="0 -1.23 -6.2">
-                  <a-ring
-                    rotation="-90 0 0"
-                    radius-inner="0.06"
-                    radius-outer="0.24"
-                    material="color: #ffb703; emissive: #ffb703; emissiveIntensity: 0.95; opacity: 0.75; transparent: true; side: double"
-                  ></a-ring>
+                <!-- Rival paddle -->
+                <a-entity #vrP2>
+                  <a-entity gltf-model="url(/models/volley/volley-paddle-pink.glb)"></a-entity>
+                  <a-box
+                    [attr.visible]="p2Flash()"
+                    [attr.width]="paddleLen + 0.01"
+                    height="0.04"
+                    [attr.depth]="paddleDepth + 0.01"
+                    position="0 0.02 0"
+                    material="color: #ffffff; emissive: #ff2e97; emissiveIntensity: 1.4; opacity: 0.5; transparent: true; depthWrite: false"
+                  ></a-box>
                 </a-entity>
 
-                <!-- Incoming Ball Crosshair Marker -->
-                <a-entity #vrReticle position="0 0 -2.2" visible="false">
-                  <a-ring
-                    radius-inner="0.11"
-                    radius-outer="0.15"
-                    material="color: #ffb703; emissive: #ffb703; emissiveIntensity: 1.0; opacity: 0.9; transparent: true; side: double"
-                  ></a-ring>
-                  <a-box width="0.36" height="0.02" depth="0.01" material="color: #ffb703; emissive: #ffb703; emissiveIntensity: 1.0"></a-box>
-                  <a-box width="0.02" height="0.36" depth="0.01" material="color: #ffb703; emissive: #ffb703; emissiveIntensity: 1.0"></a-box>
+                <!-- Your paddle -->
+                <a-entity #vrP1>
+                  <a-entity gltf-model="url(/models/volley/volley-paddle-cyan.glb)"></a-entity>
+                  <a-box
+                    [attr.visible]="p1Flash()"
+                    [attr.width]="paddleLen + 0.01"
+                    height="0.04"
+                    [attr.depth]="paddleDepth + 0.01"
+                    position="0 0.02 0"
+                    material="color: #ffffff; emissive: #00f5d4; emissiveIntensity: 1.4; opacity: 0.5; transparent: true; depthWrite: false"
+                  ></a-box>
                 </a-entity>
 
-                <!-- Far Opponent / AI 3D Cyber Racket at Z = -10.2m -->
-                <a-entity #vrP2 [attr.position]="'0 0 ' + opponentZ">
-                  <a-entity
-                    gltf-model="url(/models/pong/cyber-racket.glb)"
-                    [attr.vrmg-model-tint]="'color: ' + (p2Flash() ? '#ffffff' : '#ff2e97') + '; emissive: #ff2e97; intensity: ' + (p2Flash() ? '1.5' : '0.88') + '; metalness: 0.55; roughness: 0.28'"
-                  ></a-entity>
-                  <a-plane
-                    [attr.width]="paddle3dW - 0.14"
-                    [attr.height]="paddle3dH - 0.14"
-                    material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 0.65; opacity: 0.45; transparent: true; depthWrite: false; side: double"
-                  ></a-plane>
-                </a-entity>
+                <!-- Light tether from your paddle up to your hand (headset only) -->
+                <a-box
+                  #vrTether
+                  width="0.006"
+                  height="1"
+                  depth="0.006"
+                  visible="false"
+                  material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 1; opacity: 0.45; transparent: true; depthWrite: false"
+                ></a-box>
 
-                <!-- Foreground Player 1 See-Through 3D Cyan Energy Racket at Z = -2.2m -->
-                <a-entity #vrP1 [attr.position]="'0 0 ' + playerZ">
-                  <a-entity
-                    gltf-model="url(/models/pong/cyber-racket.glb)"
-                    [attr.vrmg-model-tint]="'color: ' + (p1Flash() ? '#ffffff' : lockedOn() ? '#06d6a0' : '#00f5d4') + '; emissive: ' + (lockedOn() ? '#06d6a0' : '#00f5d4') + '; intensity: ' + (p1Flash() ? '1.45' : '0.92') + '; metalness: 0.55; roughness: 0.25'"
-                  ></a-entity>
-                  <a-plane
-                    [attr.width]="paddle3dW - 0.14"
-                    [attr.height]="paddle3dH - 0.14"
-                    [attr.material]="'color: ' + (p1Flash() ? '#ffffff' : lockedOn() ? '#06d6a0' : '#00f5d4') + '; emissive: ' + (lockedOn() ? '#06d6a0' : '#00f5d4') + '; emissiveIntensity: ' + (p1Flash() ? '1.2' : lockedOn() ? '0.6' : '0.28') + '; opacity: ' + (p1Flash() ? '0.45' : lockedOn() ? '0.26' : '0.14') + '; transparent: true; depthWrite: false; side: double'"
-                  ></a-plane>
-                  <a-box width="0.14" height="0.02" depth="0.04" position="0 0 0.01" material="color: #ffffff; emissive: #00f5d4; emissiveIntensity: 0.9"></a-box>
-                </a-entity>
-
-                <!-- 6-Sphere Stereoscopic 3D Comet Trail -->
+                <!-- Square ball trail -->
                 @for (item of trailSpecs; track item.idx) {
-                  <a-sphere
+                  <a-box
                     #vrTrail
-                    [attr.radius]="item.radius"
-                    position="0 0.1 -6.2"
+                    [attr.width]="item.size"
+                    [attr.height]="item.size"
+                    [attr.depth]="item.size"
                     [attr.material]="'color: ' + ballPalette().trailColor + '; emissive: ' + ballPalette().trailEmissive + '; emissiveIntensity: 0.9; opacity: ' + item.opacity + '; transparent: true; depthWrite: false'"
-                  ></a-sphere>
+                  ></a-box>
                 }
 
-                <!-- Bright 3D Gyro Plasma Energy Ball + Dynamic Point Light -->
-                <a-entity #vrBall position="0 0.1 -6.2">
-                  <a-entity
-                    #vrBallModel
-                    gltf-model="url(/models/pong/plasma-ball.glb)"
-                    scale="1.0 1.0 1.0"
-                    [attr.vrmg-model-tint]="'color: #ffffff; emissive: ' + ballPalette().coreEmissive + '; intensity: ' + (ballPalette().intensity + 0.25) + '; opacity: 1; metalness: 0.35; roughness: 0.2'"
-                  ></a-entity>
-                  <a-sphere
-                    radius="0.26"
-                    [attr.material]="'color: ' + ballPalette().haloColor + '; emissive: ' + ballPalette().haloEmissive + '; emissiveIntensity: 0.6; opacity: 0.16; transparent: true; depthWrite: false'"
-                  ></a-sphere>
-                  <a-light type="point" [attr.color]="ballPalette().lightColor" intensity="1.6" distance="5.5"></a-light>
+                <!-- The square ball -->
+                <a-entity #vrBall>
+                  <a-entity gltf-model="url(/models/volley/volley-ball.glb)"></a-entity>
+                  <!-- Shot-colored halo: curve and smash tint the glow around the white cube -->
+                  <a-box
+                    [attr.width]="ballSize * 1.35"
+                    [attr.height]="ballSize * 1.35"
+                    [attr.depth]="ballSize * 1.35"
+                    [attr.material]="'color: ' + ballPalette().haloColor + '; emissive: ' + ballPalette().haloEmissive + '; emissiveIntensity: 0.8; opacity: ' + (shotTag() ? 0.4 : 0.12) + '; transparent: true; depthWrite: false'"
+                  ></a-box>
+                  <a-light type="point" [attr.color]="ballPalette().lightColor" intensity="0.9" distance="0.9"></a-light>
                 </a-entity>
 
-                <!-- 3D Expanding Impact Shockwave Ring -->
-                <a-entity #vrShockwave position="0 0 -5" visible="false">
+                <!-- Hit shockwave, flat on the table -->
+                <a-entity #vrShockwave visible="false">
                   <a-ring
-                    radius-inner="0.2"
-                    radius-outer="0.32"
-                    [attr.material]="'color: ' + shockwaveColor() + '; emissive: ' + shockwaveColor() + '; emissiveIntensity: 1.0; opacity: 0.88; transparent: true; side: double'"
+                    rotation="-90 0 0"
+                    radius-inner="0.04"
+                    radius-outer="0.06"
+                    [attr.material]="'color: ' + shockwaveColor() + '; emissive: ' + shockwaveColor() + '; emissiveIntensity: 1.0; opacity: 0.88; transparent: true; side: double; depthWrite: false'"
                   ></a-ring>
                 </a-entity>
 
                 <!-- In-scene status panel: HTML overlays are not visible in a headset or a fullscreen canvas -->
                 @if (immersive() && (paused() || winner() || mp.status() === 'waiting' || mp.roomExpired())) {
-                  <a-entity position="0 0.35 -4.6">
-                    <a-plane width="2.9" height="0.95" material="color: #070b1a; opacity: 0.92; transparent: true; depthWrite: false"></a-plane>
-                    <a-box width="2.94" height="0.03" depth="0.02" position="0 0.475 0.01" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 1"></a-box>
-                    <a-text [attr.value]="immersiveHeading()" align="center" color="#ffffff" width="5" position="0 0.17 0.02"></a-text>
-                    <a-text [attr.value]="immersiveHint()" align="center" color="#ffb703" width="2.7" position="0 -0.2 0.02"></a-text>
+                  <a-entity position="0 0.38 -0.1" rotation="-20 0 0">
+                    <a-plane width="1.1" height="0.36" material="color: #070b1a; opacity: 0.92; transparent: true; depthWrite: false"></a-plane>
+                    <a-box width="1.12" height="0.012" depth="0.01" position="0 0.18 0.005" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 1"></a-box>
+                    <a-text [attr.value]="immersiveHeading()" align="center" color="#ffffff" width="1.9" position="0 0.06 0.01"></a-text>
+                    <a-text [attr.value]="immersiveHint()" align="center" color="#ffb703" width="1.05" position="0 -0.08 0.01"></a-text>
                   </a-entity>
                 }
-
-                <!-- Invisible Raycast Plane for VR Headset Laser Controller Aiming -->
-                <a-plane
-                  #vrHitPlane
-                  class="vr-hit-plane"
-                  [attr.position]="'0 0 ' + playerZ"
-                  width="8.0"
-                  height="5.0"
-                  material="opacity: 0.001; transparent: true; side: double"
-                ></a-plane>
               </a-entity>
 
-              <!-- Responsive Frustum-Matched Camera Rig -->
-              <a-entity [attr.position]="'0 -0.05 ' + cameraZ()">
+              <!-- Camera: a fixed seat behind the table on desktop; the headset drives it in VR -->
+              <a-entity>
                 <a-camera
-                  [attr.fov]="cameraFov()"
-                  position="0 1.6 0"
-                  look-controls="mouseEnabled: false; touchEnabled: false"
+                  [attr.fov]="cameraPose().fovDeg"
+                  [attr.position]="immersive() ? '0 1.6 0' : '0 ' + cameraPose().y + ' ' + cameraPose().z"
+                  [attr.rotation]="immersive() ? '0 0 0' : cameraPose().pitchDeg + ' 0 0'"
+                  look-controls="enabled: false"
                   wasd-controls="enabled: false"
                 ></a-camera>
-                <a-entity
-                  #vrLaserLeft
-                  laser-controls="hand: left"
-                  raycaster="objects: .vr-hit-plane; far: 25"
-                  line="color: #00f5d4; opacity: 0.85"
-                  (controllerconnected)="onControllerConnection('left', true)"
-                  (controllerdisconnected)="onControllerConnection('left', false)"
-                ></a-entity>
-                <a-entity
-                  #vrLaserRight
-                  laser-controls="hand: right"
-                  raycaster="objects: .vr-hit-plane; far: 25"
-                  line="color: #ff2e97; opacity: 0.85"
-                  (controllerconnected)="onControllerConnection('right', true)"
-                  (controllerdisconnected)="onControllerConnection('right', false)"
-                ></a-entity>
               </a-entity>
             </a-scene>
             <p class="vr-tip mono">
               @if (mode() === 'ai') {
-                Mouse/WASD/Arrows (swipe paddle on hit for Curve/Smash) · VR: Laser or Thumbstick · A/X Pause · B/Y Reset
+                Mouse or WASD/Arrows move your paddle · push forward on contact = SMASH, sweep sideways = CURVE · VR: your hand is the paddle · Grip: set table height · A/X Pause · B/Y Reset
               } @else {
-                2P Local: Player 1 steers cyan front racket with Mouse or W/A/S/D · Player 2 steers pink far racket with Arrow Keys!
+                2P Local: Player 1 moves the near cyan paddle with Mouse or W/A/S/D · Player 2 moves the far pink paddle with the Arrow Keys
               }
             </p>
           </div>
@@ -885,14 +865,10 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
   @ViewChild('vrP2') vrP2?: ElementRef<AFrameEntity>;
   @ViewChild('vrOpponentAvatar') vrOpponentAvatar?: ElementRef<AFrameEntity>;
   @ViewChild('vrBall') vrBall?: ElementRef<AFrameEntity>;
-  @ViewChild('vrBallModel') vrBallModel?: ElementRef<AFrameEntity>;
-  @ViewChild('vrBallShadow') vrBallShadow?: ElementRef<AFrameEntity>;
-  @ViewChild('vrDepthFrame') vrDepthFrame?: ElementRef<AFrameEntity>;
   @ViewChild('vrReticle') vrReticle?: ElementRef<AFrameEntity>;
   @ViewChild('vrShockwave') vrShockwave?: ElementRef<AFrameEntity>;
-  @ViewChild('vrHitPlane') vrHitPlane?: ElementRef<AFrameEntity>;
-  @ViewChild('vrLaserLeft') vrLaserLeft?: ElementRef<AFrameEntity>;
-  @ViewChild('vrLaserRight') vrLaserRight?: ElementRef<AFrameEntity>;
+  @ViewChild('vrTether') vrTether?: ElementRef<AFrameEntity>;
+  @ViewChild('vrArena') vrArena?: ElementRef<AFrameEntity>;
   @ViewChildren('vrTrail') vrTrails?: QueryList<ElementRef<AFrameEntity>>;
 
   private readonly gateway = inject(GraphqlGateway);
@@ -900,7 +876,7 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
   private readonly sound = inject(SoundService);
   private readonly route = inject(ActivatedRoute);
   private readonly engine2d = new PongEngine('ai');
-  private readonly engine3d = new Pong3dEngine('ai');
+  private readonly engine3d = new TablePongEngine('ai');
   private prevMpStatus = 'idle';
   private prevGuestRally = 0;
   private prevGuestP1 = 0;
@@ -922,31 +898,53 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
   private prev2dRally = 0;
   private prev2dP1 = 0;
   private prev2dP2 = 0;
-  private lastVrRayHit: { x: number; y: number } | null = null;
-  private vrStickActive = false;
-  private readonly connectedHands = new Set<'left' | 'right'>();
   private readonly vrPrevButtons = new Map<string, boolean[]>();
+  /** The hand that moves the paddle: the last one to pull its trigger. */
+  private activeHand: 'left' | 'right' = 'right';
+  private activeSource: XrInputSourceLike | null = null;
+  private lastHandY: number | null = null;
+  /** Shift between the real hand z and the paddle z, see slideHandIntoZone. Restarts when the hand changes. */
+  private handZOffset = 0;
+  private handZOffsetOwner: string | null = null;
 
   readonly width = PONG_WIDTH;
   readonly height = PONG_HEIGHT;
   readonly winScore = WIN_SCORE;
-  readonly playerZ = PLAYER_Z;
-  readonly opponentZ = OPPONENT_Z;
-  readonly paddle3dW = PADDLE_3D_W;
-  readonly paddle3dH = PADDLE_3D_H;
-  readonly pongGlbAssets = PONG_GLB_ASSETS;
-  readonly pongPylons = buildPongPylonLayout();
-
-  readonly trailSpecs = [
-    { idx: 0, radius: 0.13, opacity: 0.52 },
-    { idx: 1, radius: 0.105, opacity: 0.4 },
-    { idx: 2, radius: 0.088, opacity: 0.3 },
-    { idx: 3, radius: 0.072, opacity: 0.22 },
-    { idx: 4, radius: 0.056, opacity: 0.15 },
-    { idx: 5, radius: 0.042, opacity: 0.1 },
+  readonly tableHalfW = TABLE_HALF_W;
+  readonly tableHalfL = TABLE_HALF_L;
+  readonly tableCenterZ = TABLE_CENTER_Z;
+  readonly paddleLen = PADDLE_LEN;
+  readonly paddleDepth = PADDLE_DEPTH;
+  readonly ballSize = BALL_R * 2;
+  readonly arenaPillars = [
+    { x: -2.6, z: 0.6, color: '#00f5d4' },
+    { x: 2.6, z: 0.6, color: '#00f5d4' },
+    { x: -2.6, z: -3.2, color: '#ff2e97' },
+    { x: 2.6, z: -3.2, color: '#ff2e97' },
+  ];
+  readonly arenaBeams = [
+    { x: -4.2, z: -5.5, tilt: 12, swing: 14, dur: 5200, color: '#00f5d4' },
+    { x: -1.6, z: -6.5, tilt: 4, swing: 10, dur: 6100, color: '#ff2e97' },
+    { x: 1.6, z: -6.5, tilt: -4, swing: 10, dur: 5700, color: '#00f5d4' },
+    { x: 4.2, z: -5.5, tilt: -12, swing: 14, dur: 6600, color: '#ff2e97' },
   ];
 
-  readonly input3d: Pong3dInput = {
+  /** The opponent bust stands behind the far end, its base level with the table top. */
+  readonly opponentBaseY = 0;
+  /** Home z of the robot: its shoulder ~0.3 m behind the paddle's home line, so the hand reaches the grip. */
+  readonly opponentZ = -(TABLE_HALF_L - PADDLE_HOME_INSET) - 0.3 + 0.06;
+  private robotArm: { shoulder: ThreeObjectLike; forearm: ThreeObjectLike; shoulderRest: number; forearmRest: number } | null = null;
+
+  readonly trailSpecs = [
+    { idx: 0, size: 0.036, opacity: 0.5 },
+    { idx: 1, size: 0.031, opacity: 0.38 },
+    { idx: 2, size: 0.026, opacity: 0.28 },
+    { idx: 3, size: 0.021, opacity: 0.2 },
+    { idx: 4, size: 0.016, opacity: 0.13 },
+    { idx: 5, size: 0.012, opacity: 0.08 },
+  ];
+
+  readonly input3d: TablePongInput = {
     p1Left: false,
     p1Right: false,
     p1Up: false,
@@ -959,8 +957,8 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
 
   readonly viewMode = signal<'vr' | '2d'>(prefersHandheldLayout() ? '2d' : 'vr');
   readonly mode = signal<PongMode>('ai');
-  readonly cameraFov = signal(62);
-  readonly cameraZ = signal(0.15);
+  readonly cameraPose = signal<TableCameraPose>({ y: 1.65, z: 0.55, pitchDeg: -21, fovDeg: 62 });
+  readonly tableTopY = signal(DEFAULT_TABLE_TOP_Y);
   readonly p1Score = signal(0);
   readonly p2Score = signal(0);
   readonly rally = signal(0);
@@ -968,8 +966,6 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
   readonly paused = signal(false);
   readonly winner = signal<'P1' | 'P2' | null>(null);
   readonly approaching = signal(false);
-  readonly lockedOn = signal(false);
-  readonly trackerColor = signal('#ff2e97');
   readonly shockwaveColor = signal('#00f5d4');
   readonly reducedMotion = signal(
     typeof window !== 'undefined' &&
@@ -996,6 +992,7 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
 
   constructor() {
     ensureArcadeModelTintComponent();
+    ensureVolleyArenaComponents();
 
     effect(() => {
       const nextStatus = this.mp.status();
@@ -1038,10 +1035,11 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
 
       if (role === 'host') {
         const gx = opp['guestX'];
-        const gy = opp['guestY'];
+        const gz = opp['guestZ'];
         const gy2d = opp['guestY2d'];
-        if (typeof gx === 'number' && typeof gy === 'number') {
-          this.engine3d.setOpponentPaddle(-gx, gy);
+        if (typeof gx === 'number' && typeof gz === 'number') {
+          // The guest plays from the other end: turn its paddle around into host table space.
+          this.engine3d.setOpponentPaddle(-gx, -gz);
         }
         if (typeof gy2d === 'number') {
           this.engine2d.setP2Y(gy2d);
@@ -1050,7 +1048,7 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
       }
 
       if (role === 'guest') {
-        const snap3d = opp['snap3d'] as Pong3dSnapshot | undefined;
+        const snap3d = opp['snap3d'] as TablePongSnapshot | undefined;
         const snap2d = opp['snap2d'] as Record<string, unknown> | undefined;
         if (snap3d) {
           this.engine3d.applyMirroredHostSnapshot(snap3d);
@@ -1058,8 +1056,13 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
           if (st3.rally > this.prevGuestRally) {
             this.sound.playPaddleHit(st3.rally, 0, st3.ballVz < 0);
           }
-          if (st3.p1Score > this.prevGuestP1) this.sound.playScore(true);
-          else if (st3.p2Score > this.prevGuestP2) this.sound.playScore(false);
+          if (st3.p1Score > this.prevGuestP1) {
+            this.sound.playScore(true);
+            this.cheerCrowd(1);
+          } else if (st3.p2Score > this.prevGuestP2) {
+            this.sound.playScore(false);
+            this.cheerCrowd(0.6);
+          }
           this.prevGuestRally = st3.rally;
           this.prevGuestP1 = st3.p1Score;
           this.prevGuestP2 = st3.p2Score;
@@ -1080,6 +1083,7 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
 
   async ngAfterViewInit(): Promise<void> {
     ensureArcadeModelTintComponent();
+    ensureVolleyArenaComponents();
     const qpMode = this.route.snapshot.queryParamMap.get('mode');
     const qpRoom = this.route.snapshot.queryParamMap.get('room');
     const qpRole = this.route.snapshot.queryParamMap.get('role');
@@ -1120,9 +1124,9 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
   onEnterVr(): void {
     this.immersive.set(true);
     this.xrPresenting.set(this.isXrPresenting());
-    this.engine3d.clearPointerTarget();
-    this.lastVrRayHit = null;
+    this.engine3d.clearPaddleTarget();
     this.vrPrevButtons.clear();
+    this.activeSource = null;
     this.lastFrame = performance.now();
     this.cancelScheduledFrames();
     this.scheduleNextFrame();
@@ -1131,17 +1135,12 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
   onExitVr(): void {
     this.immersive.set(false);
     this.xrPresenting.set(false);
-    this.engine3d.clearPointerTarget();
-    this.lastVrRayHit = null;
+    this.engine3d.clearPaddleTarget();
     this.vrPrevButtons.clear();
+    this.activeSource = null;
     this.lastFrame = performance.now();
     this.cancelScheduledFrames();
     this.scheduleNextFrame();
-  }
-
-  onControllerConnection(hand: 'left' | 'right', connected: boolean): void {
-    if (connected) this.connectedHands.add(hand);
-    else this.connectedHands.delete(hand);
   }
 
   immersiveHeading(): string {
@@ -1159,7 +1158,7 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
       const score = this.p1Score() + ' - ' + this.p2Score();
       return headset ? score + '  ·  Trigger or A / X: play again' : score + '  ·  R: play again';
     }
-    return headset ? 'A / X: resume  ·  B / Y: reset' : 'Space: resume  ·  R: reset';
+    return headset ? 'A / X: resume  ·  B / Y: reset  ·  Grip: table height' : 'Space: resume  ·  R: reset';
   }
 
   private isXrPresenting(): boolean {
@@ -1187,7 +1186,7 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
 
     if (session && typeof session.requestAnimationFrame === 'function') {
       this.xrRafSession = session;
-      this.xrRafId = session.requestAnimationFrame((time: number) => this.loop(time));
+      this.xrRafId = session.requestAnimationFrame((time: number, frame?: XrFrameLike) => this.loop(time, frame));
     } else {
       this.xrRafSession = null;
       this.xrRafId = null;
@@ -1245,7 +1244,7 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
     }, 20);
   }
 
-  setTouchKey(key: keyof Pong3dInput, active: boolean): void {
+  setTouchKey(key: keyof TablePongInput, active: boolean): void {
     this.input3d[key] = active;
   }
 
@@ -1270,18 +1269,18 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
     // screen while the stage keeps its embedded size.
     const el = this.vrScene?.nativeElement?.canvas ?? this.vrStage?.nativeElement;
     if (!el) return;
-    const target = projectPointerToCourt(
+    const target = projectPointerToTable(
       event.clientX,
       event.clientY,
       el.getBoundingClientRect(),
-      this.cameraFov(),
-      this.cameraZ() - PLAYER_Z
+      this.cameraPose(),
+      this.tableTopY()
     );
-    if (target) this.engine3d.setPointerTarget(target.x, target.y);
+    if (target) this.engine3d.setPaddleTarget(target.x, target.z);
   }
 
   onStagePointerLeave(): void {
-    this.engine3d.clearPointerTarget();
+    this.engine3d.clearPaddleTarget();
   }
 
   on2dPointerMove(event: PointerEvent): void {
@@ -1477,12 +1476,10 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
     const aspect = h > 0 ? w / h : 1.8;
 
     if (aspect < 1.35) {
-      // Narrow / mobile viewport: step camera back slightly so entire 4.2m court width fits cleanly!
-      this.cameraFov.set(74);
-      this.cameraZ.set(0.95);
+      // Narrow / mobile viewport: sit higher and further back so the whole table fits.
+      this.cameraPose.set({ y: 1.9, z: 0.6, pitchDeg: -48, fovDeg: 70 });
     } else {
-      this.cameraFov.set(62);
-      this.cameraZ.set(0.15);
+      this.cameraPose.set({ y: 1.65, z: 0.55, pitchDeg: -21, fovDeg: 62 });
     }
   }
 
@@ -1497,7 +1494,7 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
     this.input3d.p2Down = false;
   }
 
-  private loop = (now: number): void => {
+  private loop = (now: number, frame?: XrFrameLike): void => {
     this.rafId = null;
     this.xrRafId = null;
     this.scheduleNextFrame();
@@ -1518,7 +1515,7 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
 
       if (role === 'guest' && onlineConnected) {
         if (this.viewMode() === 'vr') {
-          this.pollVrLaserControllersSafely();
+          this.pollXrHands(frame);
           this.engine3d.stepLocalPaddle(dt, this.input3d);
           this.syncSignals();
           this.syncVrEntities(clockNow);
@@ -1537,14 +1534,14 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
         const st2 = this.engine2d.getState();
         this.mp.sendState({
           guestX: Number(st3.p1X.toFixed(3)),
-          guestY: Number(st3.p1Y.toFixed(3)),
+          guestZ: Number(st3.p1Z.toFixed(3)),
           guestY2d: Math.round(st2.p2Y),
         });
         return;
       }
 
       if (this.viewMode() === 'vr') {
-        this.pollVrLaserControllersSafely();
+        this.pollXrHands(frame);
         const events = this.engine3d.step(dt, this.input3d);
         this.handle3dEvents(events, now);
         this.syncSignals();
@@ -1573,141 +1570,126 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
     }
   };
 
-  private pollVrLaserControllersSafely(): void {
+  /**
+   * Headset input: the paddle follows the grip of the active hand, projected onto the table.
+   * The trigger picks the active hand, grip sets the table height, A/X pauses, B/Y resets.
+   */
+  private pollXrHands(frame?: XrFrameLike): void {
     const sceneEl = this.vrScene?.nativeElement;
     // Only a real XR session has controllers. A-Frame's desktop fullscreen fallback also sets
-    // the vr-mode state, and treating it as VR made the idle laser entities pin the paddle.
-    const inVr = Boolean(sceneEl?.renderer?.xr?.isPresenting);
-    if (!sceneEl || !inVr) {
-      if (this.vrStickActive) {
-        this.vrStickActive = false;
-        this.input3d.p1Left = false;
-        this.input3d.p1Right = false;
-        this.input3d.p1Up = false;
-        this.input3d.p1Down = false;
-      }
+    // the vr-mode state, but there the mouse drives the paddle.
+    const xr = sceneEl?.renderer?.xr;
+    if (!sceneEl || !xr?.isPresenting) {
       this.vrPrevButtons.clear();
+      this.activeSource = null;
+      this.lastHandY = null;
+      this.handZOffsetOwner = null;
       return;
     }
 
-    // 1. Poll WebXR Gamepad thumbsticks & buttons directly from active XRSession
-    let stickX = 0;
-    let stickY = 0;
-    const session = sceneEl.renderer?.xr?.getSession?.();
-    if (session?.inputSources) {
-      for (const source of session.inputSources) {
-        const gp = source.gamepad;
-        if (!gp) continue;
+    const session = xr.getSession?.();
+    const refSpace = xr.getReferenceSpace?.();
+    let activePos: { x: number; y: number; z: number } | null = null;
+    let fallbackPos: { x: number; y: number; z: number } | null = null;
+    let fallbackSource: XrInputSourceLike | null = null;
 
-        const stick = readXrThumbstick(gp.axes);
-        if (Math.abs(stick.x) > Math.abs(stickX)) stickX = stick.x;
-        if (Math.abs(stick.y) > Math.abs(stickY)) stickY = stick.y;
+    for (const source of session?.inputSources ?? []) {
+      const hand = source.handedness === 'left' ? 'left' : source.handedness === 'right' ? 'right' : null;
+      const gp = source.gamepad;
+      const handKey = source.handedness || 'xr';
+      const prev = this.vrPrevButtons.get(handKey) ?? [];
+      const btns = gp?.buttons ?? [];
+      const justPressed = (idx: number): boolean => Boolean(btns[idx]?.pressed && !prev[idx]);
 
-        const handKey = source.handedness || 'xr';
-        const prev = this.vrPrevButtons.get(handKey) ?? [];
-        const btns = gp.buttons ?? [];
-        const justPressed = (idx: number): boolean => Boolean(btns[idx]?.pressed && !prev[idx]);
+      if (hand && justPressed(0)) {
+        this.activeHand = hand;
+        if (this.winner()) this.restart();
+      }
+      if (justPressed(4)) {
+        if (this.winner()) this.restart();
+        else this.togglePause();
+      } else if (justPressed(5)) {
+        this.restart();
+      }
+      this.vrPrevButtons.set(handKey, btns.map((b) => Boolean(b.pressed)));
 
-        if (justPressed(4) || (this.winner() && justPressed(0))) {
-          if (this.winner()) this.restart();
-          else this.togglePause();
-        } else if (justPressed(5)) {
-          this.restart();
-        }
-        this.vrPrevButtons.set(handKey, btns.map((b) => Boolean(b.pressed)));
+      const pose = frame?.getPose && source.gripSpace && refSpace ? frame.getPose(source.gripSpace, refSpace) : null;
+      const pos = pose?.transform.position;
+      if (!pos) continue;
+      if (hand === this.activeHand) {
+        activePos = { x: pos.x, y: pos.y, z: pos.z };
+        this.activeSource = source;
+        if (justPressed(1)) this.tableTopY.set(tableTopFromHand(pos.y));
+      } else if (!fallbackPos) {
+        fallbackPos = { x: pos.x, y: pos.y, z: pos.z };
+        fallbackSource = source;
       }
     }
 
-    if (stickX !== 0 || stickY !== 0) {
-      this.vrStickActive = true;
-      this.engine3d.clearPointerTarget();
-      this.input3d.p1Left = stickX < -0.28;
-      this.input3d.p1Right = stickX > 0.28;
-      this.input3d.p1Up = stickY < -0.28;
-      this.input3d.p1Down = stickY > 0.28;
-    } else if (this.vrStickActive) {
-      this.vrStickActive = false;
-      this.input3d.p1Left = false;
-      this.input3d.p1Right = false;
-      this.input3d.p1Up = false;
-      this.input3d.p1Down = false;
+    const handPos = activePos ?? fallbackPos;
+    if (!activePos && fallbackSource) this.activeSource = fallbackSource;
+    if (!handPos) {
+      this.lastHandY = null;
+      return;
     }
+    this.lastHandY = handPos.y;
+    const onTable = handToTable(handPos);
+    const owner = this.activeSource?.handedness ?? null;
+    if (owner !== this.handZOffsetOwner) {
+      this.handZOffsetOwner = owner;
+      this.handZOffset = 0;
+    }
+    const slid = slideHandIntoZone(onTable.z, this.handZOffset);
+    this.handZOffset = slid.offset;
+    this.engine3d.setPaddleTarget(onTable.x, slid.z);
+  }
 
-    // 2. Raycast or mathematically project VR controller beam onto Z = PLAYER_Z plane
-    const plane = this.vrHitPlane?.nativeElement;
-    const hit =
-      this.resolveControllerHit('right', this.vrLaserRight?.nativeElement, plane) ??
-      this.resolveControllerHit('left', this.vrLaserLeft?.nativeElement, plane);
-
-    if (hit) {
-      const moved =
-        !this.lastVrRayHit ||
-        Math.abs(hit.x - this.lastVrRayHit.x) > 0.012 ||
-        Math.abs(hit.y - this.lastVrRayHit.y) > 0.012;
-      if (moved || !this.vrStickActive) {
-        this.lastVrRayHit = hit;
-        this.engine3d.setPointerTarget(hit.x, hit.y - 1.55);
-      }
+  private pulseActiveHand(intensity: number, durationMs: number): void {
+    try {
+      void this.activeSource?.gamepad?.hapticActuators?.[0]?.pulse?.(intensity, durationMs);
+    } catch {
+      // Haptics are optional.
     }
   }
 
-  private resolveControllerHit(
-    hand: 'left' | 'right',
-    controllerEl: AFrameEntity | undefined,
-    plane: AFrameEntity | undefined
-  ): { x: number; y: number } | null {
-    // An unconnected controller entity sits at the rig origin pointing forward; projecting it
-    // would pin the paddle to the court center and hide the other hand's laser.
-    if (!controllerEl || !this.connectedHands.has(hand)) return null;
-    const rayComp = controllerEl.components?.raycaster;
-
-    if (plane && Array.isArray(rayComp?.intersections)) {
-      const meshHit = rayComp.getIntersection?.(plane);
-      if (meshHit) {
-        return { x: meshHit.point.x, y: meshHit.point.y };
-      }
-    }
-
-    // Fall back to the laser's own world-space ray (same origin/direction as the visible line).
-    const ray = rayComp?.raycaster?.ray;
-    if (ray) {
-      return intersectRayWithZPlane(ray.origin, ray.direction, PLAYER_Z);
-    }
-    return null;
-  }
-
-  private handle3dEvents(events: Pong3dImpactEvent[], now: number): void {
+  private handle3dEvents(events: TablePongEvent[], now: number): void {
     for (const ev of events) {
-      const pan = ev.x / TUNNEL_HALF_W;
+      const pan = ev.x / TABLE_HALF_W;
       if (ev.type === 'paddle-p1') {
         this.sound.playPaddleHit(ev.rally, pan, true);
         this.flashPaddle('p1');
+        this.pulseActiveHand(ev.shotTag ? 0.9 : 0.55, ev.shotTag ? 60 : 35);
         if (ev.shotTag === 'curve') {
-          this.triggerShockwave(ev.x, ev.y, ev.z, '#00f5d4', now);
+          this.triggerShockwave(ev.x, ev.z, '#00f5d4', now);
           this.triggerCallout('CURVE SHOT!', '#00f5d4');
         } else if (ev.shotTag === 'smash') {
-          this.triggerShockwave(ev.x, ev.y, ev.z, '#ff2e97', now);
+          this.triggerShockwave(ev.x, ev.z, '#ff2e97', now);
           this.triggerCallout('POWER SMASH!', '#ff2e97');
         } else {
-          this.triggerShockwave(ev.x, ev.y, ev.z, '#00f5d4', now);
+          this.triggerShockwave(ev.x, ev.z, '#00f5d4', now);
         }
       } else if (ev.type === 'paddle-p2') {
         this.sound.playPaddleHit(ev.rally, pan, false);
         this.flashPaddle('p2');
-        this.triggerShockwave(ev.x, ev.y, ev.z, '#ff2e97', now);
+        this.triggerShockwave(ev.x, ev.z, '#ff2e97', now);
+        if (ev.shotTag === 'smash') this.triggerCallout('RIVAL SMASH!', '#ff2e97');
+        else if (ev.shotTag === 'curve') this.triggerCallout('RIVAL CURVE!', '#ff2e97');
       } else if (ev.type === 'wall') {
         this.sound.playWallBounce(pan);
-        this.triggerShockwave(ev.x, ev.y, ev.z, '#ffb703', now);
+        this.triggerShockwave(ev.x, ev.z, '#ffb703', now);
       } else if (ev.type === 'score-p1') {
         this.sound.playScore(true);
+        this.cheerCrowd(1);
         const st = this.engine3d.getState();
-        const isMatchPt = st.p1Score === WIN_SCORE - 1;
+        const isMatchPt = st.p1Score === WIN_SCORE_TABLE - 1;
         this.triggerCallout(isMatchPt ? 'MATCH POINT!' : 'POINT!', '#00f5d4');
         if (this.mode() === 'ai' && !this.mp.role()) {
-          this.triggerAiQuip(ev.x < -1.1 || ev.x > 1.1 ? 'NICE CORNER!' : 'TOO FAST!');
+          this.triggerAiQuip(Math.abs(ev.x) > TABLE_HALF_W * 0.6 ? 'NICE CORNER!' : 'TOO FAST!');
         }
       } else if (ev.type === 'score-p2') {
         this.sound.playScore(false);
+        this.cheerCrowd(0.6);
+        this.pulseActiveHand(0.3, 120);
         this.triggerCallout('RIVAL POINT', '#ff2e97');
         if (this.mode() === 'ai' && !this.mp.role()) {
           this.triggerAiQuip('GOTCHA!');
@@ -1719,13 +1701,20 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
     }
   }
 
-  private triggerShockwave(x: number, y: number, z: number, color: string, now: number): void {
+  private cheerCrowd(amount: number): void {
+    this.sound.playCrowdCheer(amount);
+    const arena = (this.vrArena?.nativeElement as unknown as { components?: Record<string, { cheer?: (a: number) => void }> })
+      ?.components?.['vrmg-volley-arena'];
+    arena?.cheer?.(amount);
+  }
+
+  private triggerShockwave(x: number, z: number, color: string, now: number): void {
     this.shockwaveColor.set(color);
     this.shockwaveStart = now;
     this.shockwaveUntil = now + 280;
     const wave = this.vrShockwave?.nativeElement.object3D;
     if (wave) {
-      wave.position.set(x, y, z);
+      wave.position.set(x, 0.004, z);
       wave.scale.set(0.35, 0.35, 0.35);
       wave.visible = true;
     }
@@ -1766,13 +1755,8 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
       this.paused.set(st.paused);
       this.winner.set(st.winner);
       this.approaching.set(st.approachingPlayer);
-      this.lockedOn.set(st.lockedOnTarget);
       this.shotTag.set(st.shotTag);
       this.serving.set(st.serveDelay > 0);
-      const nextColor = st.approachingPlayer ? '#00f5d4' : '#ff2e97';
-      if (this.trackerColor() !== nextColor) {
-        this.trackerColor.set(nextColor);
-      }
     } else {
       const st = this.engine2d.getState();
       this.p1Score.set(st.p1Score);
@@ -1782,7 +1766,6 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
       this.paused.set(st.paused);
       this.winner.set(st.winner);
       this.approaching.set(false);
-      this.lockedOn.set(false);
       this.shotTag.set(st.shotTag);
       this.serving.set(st.serveDelay > 0);
     }
@@ -1849,39 +1832,50 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
 
   private syncVrEntities(now: number): void {
     const st = this.engine3d.getState();
+    const paddleY = 0;
+    const ballY = BALL_R;
 
-    this.vrP1?.nativeElement.object3D?.position.set(st.p1X, st.p1Y, PLAYER_Z);
-    this.vrP2?.nativeElement.object3D?.position.set(st.p2X, st.p2Y, OPPONENT_Z);
-    const avatarBobY = this.reducedMotion() ? 0.05 : 0.05 + Math.sin(now * 0.0024) * 0.05;
-    this.vrOpponentAvatar?.nativeElement.object3D?.position.set(st.p2X * 0.65, avatarBobY, -11.35);
-    this.vrBall?.nativeElement.object3D?.position.set(st.ballX, st.ballY, st.ballZ);
-    const ballRot = this.vrBallModel?.nativeElement.object3D?.rotation;
-    if (ballRot && !this.reducedMotion()) {
-      const spinBoost = st.shotTag ? 2.4 : 1.0;
-      ballRot.set(now * 0.0022 * spinBoost, now * 0.0031 * spinBoost, now * 0.0014 * spinBoost);
+    this.vrP1?.nativeElement.object3D?.position.set(st.p1X, paddleY, st.p1Z);
+    this.vrP2?.nativeElement.object3D?.position.set(st.p2X, paddleY, st.p2Z);
+    this.syncOpponentRobot(st.p2X, st.p2Z, now);
+
+    const serveBlink = st.serveDelay > 0 && !this.reducedMotion() && Math.floor(now / 150) % 2 === 0;
+    const ballObj = this.vrBall?.nativeElement.object3D;
+    if (ballObj) {
+      ballObj.position.set(st.ballX, ballY, st.ballZ);
+      ballObj.visible = !serveBlink;
     }
-    this.vrBallShadow?.nativeElement.object3D?.position.set(st.ballX, -TUNNEL_HALF_H + 0.02, st.ballZ);
-    this.vrDepthFrame?.nativeElement.object3D?.position.set(0, 0, st.ballZ);
+
+    // Tether from the paddle up to the hand, so the link between hand and paddle reads clearly.
+    const tether = this.vrTether?.nativeElement.object3D;
+    if (tether) {
+      const handAbove = this.lastHandY !== null ? this.lastHandY - this.tableTopY() : 0;
+      // Starts at the top of the paddle's grip (0.126 m).
+      const length = handAbove - 0.126;
+      const show = this.xrPresenting() && length > 0.04;
+      tether.visible = show;
+      if (show) {
+        tether.position.set(st.p1X, 0.126 + length / 2, st.p1Z);
+        tether.scale.set(1, length, 1);
+      }
+    }
 
     const reticleObj = this.vrReticle?.nativeElement.object3D;
     if (reticleObj) {
-      const showReticle = st.approachingPlayer && st.ballZ > -7.2 && !st.winner;
+      const showReticle = st.approachingPlayer && st.ballZ > -TABLE_HALF_L * 0.5 && !st.winner;
       reticleObj.visible = showReticle;
       if (showReticle) {
-        reticleObj.position.set(st.predictedX, st.predictedY, PLAYER_Z + 0.015);
-        if (!this.reducedMotion()) {
-          const pulse = 0.9 + Math.sin(now * 0.014) * 0.14;
-          reticleObj.scale.set(pulse, pulse, 1);
-        }
+        reticleObj.position.set(st.predictedX, 0.004, st.p1Z - PADDLE_DEPTH);
       }
     }
 
     const trailEls = this.vrTrails?.toArray() ?? [];
     for (let i = 0; i < trailEls.length; i++) {
       const pt = st.trail[i];
-      if (pt) {
-        trailEls[i].nativeElement.object3D?.position.set(pt.x, pt.y, pt.z);
-      }
+      const obj = trailEls[i].nativeElement.object3D;
+      if (!obj) continue;
+      obj.visible = Boolean(pt) && st.serveDelay === 0;
+      if (pt) obj.position.set(pt.x, ballY, pt.z);
     }
 
     const waveObj = this.vrShockwave?.nativeElement.object3D;
@@ -1890,11 +1884,41 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
         waveObj.visible = true;
         const progress = Math.max(0, Math.min(1, (now - this.shockwaveStart) / 280));
         const scale = this.reducedMotion() ? 1.0 : 0.35 + progress * 2.1;
-        waveObj.scale.set(scale, scale, 1);
+        waveObj.scale.set(scale, 1, scale);
       } else {
         waveObj.visible = false;
       }
     }
+  }
+
+  /** The rigged robot's right arm, found by node name once its model has loaded. */
+  onOpponentModelLoaded(event: Event): void {
+    const root = (event as CustomEvent<{ model?: ThreeObjectLike }>).detail?.model;
+    const shoulder = root?.getObjectByName?.('ArmR');
+    const forearm = root?.getObjectByName?.('ForearmR');
+    this.robotArm =
+      shoulder && forearm
+        ? { shoulder, forearm, shoulderRest: shoulder.rotation.x, forearmRest: forearm.rotation.x }
+        : null;
+  }
+
+  /**
+   * The robot follows its paddle: the body slides so its right hand sits over the grip and leans in
+   * a little when the paddle moves forward; two-bone IK closes the remaining gap with the arm.
+   */
+  private syncOpponentRobot(paddleX: number, paddleZ: number, now: number): void {
+    const homePaddleZ = -(TABLE_HALF_L - PADDLE_HOME_INSET);
+    const lean = Math.max(0, paddleZ - homePaddleZ) * 0.5;
+    const bob = this.reducedMotion() ? 0 : Math.sin(now * 0.0024) * 0.008;
+    const rootX = paddleX - ROBOT_HAND_X;
+    const rootY = this.opponentBaseY + bob;
+    const rootZ = this.opponentZ + lean;
+    this.vrOpponentAvatar?.nativeElement.object3D?.position.set(rootX, rootY, rootZ);
+
+    if (!this.robotArm) return;
+    const pose = solveRobotArm({ y: ROBOT_GRIP_HEIGHT - rootY, z: paddleZ - rootZ });
+    this.robotArm.shoulder.rotation.x = this.robotArm.shoulderRest + pose.shoulder;
+    this.robotArm.forearm.rotation.x = this.robotArm.forearmRest + pose.elbow;
   }
 
   private draw2d(): void {
