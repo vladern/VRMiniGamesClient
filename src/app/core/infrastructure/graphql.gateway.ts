@@ -230,7 +230,7 @@ export class GraphqlGateway {
       const data = await this.request<{ games: GameInfo[]; rooms: MatchRoom[] }>(`
         query {
           games { id slug title description category players controls accentColor }
-          rooms { id gameId hostName guestName status hostScore guestScore createdAt }
+          rooms { id gameId hostName guestName status hostScore guestScore createdAt updatedAt }
         }
       `);
       if (data.games?.length) {

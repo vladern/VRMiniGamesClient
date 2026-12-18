@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GameInfo, MatchRoom, ScoreEntry } from '../../../core/domain/models';
 import {
+  WAITING_ROOM_TTL_MS,
   authErrorMessage,
   bestScoreFor,
   filterGamesByDevice,
@@ -80,6 +81,22 @@ describe('rooms', () => {
       room('ROOM-4', 'Vlad', 'FINISHED'),
     ];
     expect(visibleRooms(rooms, 'Vlad').map((r) => r.id)).toEqual(['ROOM-1', 'ROOM-3']);
+  });
+
+  it('hides waiting rooms past the limit, measured from the last update', () => {
+    const now = Date.parse('2026-01-01T12:00:00.000Z');
+    const aged = (id: string, createdMsAgo: number, updatedMsAgo?: number): MatchRoom => ({
+      ...room(id, 'Neo', 'WAITING'),
+      createdAt: new Date(now - createdMsAgo).toISOString(),
+      updatedAt: updatedMsAgo === undefined ? undefined : new Date(now - updatedMsAgo).toISOString(),
+    });
+    const rooms = [
+      aged('ROOM-LIMIT', WAITING_ROOM_TTL_MS),
+      aged('ROOM-OLD', WAITING_ROOM_TTL_MS + 1),
+      aged('ROOM-TOUCHED', WAITING_ROOM_TTL_MS * 3, 1000),
+      aged('ROOM-SILENT', WAITING_ROOM_TTL_MS * 3, WAITING_ROOM_TTL_MS + 1),
+    ];
+    expect(visibleRooms(rooms, 'Vlad', now).map((r) => r.id)).toEqual(['ROOM-LIMIT', 'ROOM-TOUCHED']);
   });
 
   it('shortens shareable codes but keeps local ones joinable', () => {

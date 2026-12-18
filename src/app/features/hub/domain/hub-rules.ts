@@ -3,6 +3,8 @@ import { HUB_CATALOG, type DeviceFilter, type HubGameMeta, type PlayModeId } fro
 
 export const GUEST_HANDLE = 'GuestPlayer';
 export const BOARD_SIZE = 5;
+/** Same limit as the server: a host waiting longer than this has most likely left. */
+export const WAITING_ROOM_TTL_MS = 10 * 60 * 1000;
 
 export interface PlayTarget {
   path: string;
@@ -47,9 +49,14 @@ export function isOwnRoom(room: MatchRoom, handle: string): boolean {
   return room.hostName === handle;
 }
 
-/** Filters rooms to show waiting rooms and own matches in progress. */
-export function visibleRooms(rooms: MatchRoom[], handle: string): MatchRoom[] {
-  return rooms.filter((r) => r.status === 'WAITING' || (r.status === 'PLAYING' && isOwnRoom(r, handle)));
+/** True for waiting rooms nobody has touched within the TTL. */
+export function isWaitingRoomStale(room: MatchRoom, nowMs: number): boolean {
+  return room.status === 'WAITING' && nowMs - Date.parse(room.updatedAt || room.createdAt) > WAITING_ROOM_TTL_MS;
+}
+
+/** Filters rooms to show fresh waiting rooms and own matches in progress. */
+export function visibleRooms(rooms: MatchRoom[], handle: string, nowMs = Date.now()): MatchRoom[] {
+  return rooms.filter((r) => (r.status === 'WAITING' && !isWaitingRoomStale(r, nowMs)) || (r.status === 'PLAYING' && isOwnRoom(r, handle)));
 }
 
 /** Shortens a room code by trimming, uppercasing, and removing a leading 'ROOM-'. */
