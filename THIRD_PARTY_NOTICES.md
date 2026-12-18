@@ -58,6 +58,7 @@ No third-party samples, meshes or textures.
 | --- | --- |
 | `public/ablast/music/*.ogg` | Composed and synthesized by `scripts/generate_ablast_music.py` |
 | `public/models/ablast/arena-{deck,rail,arch}.glb` | `scripts/generate_ablast_arena.py` |
+| `public/favicon.ico` | Original VR visor icon drawn by `scripts/generate_favicon.py` |
 | `public/models/pong/*.glb`, `public/models/shared/cyber-avatar.glb`, `public/models/tetris/telemetry-monolith.glb` | `scripts/generate_arcade_models.py` |
 
 ## AI-generated images
@@ -77,6 +78,5 @@ These do not meet the project's rule of using only open source or freely license
 | Files | Origin | Plan |
 | --- | --- | --- |
 | `public/games/neon-tetris-vr.jpg`, `cyber-pong-vr.jpg`, `a-blast-vr.jpg`, `public/og-image.jpg` | Google image generation tools | Regenerate with FLUX.1-schnell |
-| `public/ablast/sky-orbit.jpg` | Nano Banana in Google AI Studio | To be decided |
+| `public/ablast/sky-orbit.jpg` | Nano Banana in Google AI Studio | Regenerate with FLUX.1-schnell |
 | `public/models/tetris/pieza-*.glb`, `next-hologram.glb`; `public/models/ablast/{drone,brute,warden,hive,hive-pod,asteroid,gun-rail,gun-rapid,gun-spread}.glb` | image-to-3D, whose license excludes the EU | Replace with models made by an open tool |
-| `public/favicon.ico`, `src/favicon.ico` | Angular shield logo, a Google trademark | Replace with an icon of our own |
