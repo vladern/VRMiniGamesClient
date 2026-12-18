@@ -47,6 +47,11 @@ const ICE_CONFIG: RTCConfiguration = {
   iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
 };
 
+/** Well inside the server's 10-minute limit for waiting rooms. */
+export const ROOM_KEEP_ALIVE_MS = 60_000;
+/** One miss can be a server restart or another instance answering, so wait before calling a room gone. */
+export const ROOM_GONE_AFTER_MS = 10_000;
+
 @Injectable({ providedIn: 'root' })
 export class MultiplayerRoomService {
   private readonly gateway = inject(GraphqlGateway);
@@ -67,6 +72,9 @@ export class MultiplayerRoomService {
   readonly guestWins = signal<number>(0);
   readonly rematchRequestedBy = signal<MultiplayerRole | null>(null);
   readonly rematchRound = signal<number>(0);
+  private readonly roomMissing = signal(false);
+  /** The host is still waiting, but the server no longer has the room, so nobody can join it. */
+  readonly roomExpired = computed(() => this.roomMissing() && this.role() === 'host' && this.status() === 'waiting');
 
   readonly localName = computed(() => {
     if (this.role() === 'host') {
@@ -89,6 +97,8 @@ export class MultiplayerRoomService {
   private peerConnection: RTCPeerConnection | null = null;
   private dataChannel: RTCDataChannel | null = null;
   private pollTimer: ReturnType<typeof setInterval> | null = null;
+  private keepAliveTimer: ReturnType<typeof setInterval> | null = null;
+  private missingSince: number | null = null;
   private lastGraphqlSyncAt = 0;
   private lastAppliedOpponentStateJson = '';
   private appliedRemoteSignal = '';
@@ -317,6 +327,7 @@ export class MultiplayerRoomService {
     if (!roomId.startsWith('LOCAL-')) {
       this.startPolling(roomId, gameId);
       if (role === 'host') {
+        this.startKeepAlive();
         void this.initiateWebRtcOffer(roomId);
       }
     }
@@ -470,9 +481,27 @@ export class MultiplayerRoomService {
   }
 
   private async pollOnce(roomId: string): Promise<void> {
-    const room = await this.gateway.getRoom(roomId);
-    if (!room || this.roomId() !== roomId) return;
-    this.ingestRoomSnapshot(room);
+    const room = await this.gateway.fetchRoom(roomId);
+    if (room === undefined || this.roomId() !== roomId) return;
+    this.trackMissingRoom(room === null);
+    if (room) this.ingestRoomSnapshot(room);
+  }
+
+  private trackMissingRoom(missing: boolean): void {
+    if (!missing) {
+      this.missingSince = null;
+      this.roomMissing.set(false);
+      return;
+    }
+    this.missingSince ??= Date.now();
+    if (Date.now() - this.missingSince >= ROOM_GONE_AFTER_MS) this.roomMissing.set(true);
+  }
+
+  /** The server drops waiting rooms nobody touches, and waiting alone sends nothing. */
+  private startKeepAlive(): void {
+    this.keepAliveTimer = setInterval(() => {
+      if (this.status() === 'waiting' && !this.roomExpired()) this.syncSocialSnapshotToGraphql();
+    }, ROOM_KEEP_ALIVE_MS);
   }
 
   private ingestRoomSnapshot(room: MatchRoom): void {
@@ -746,6 +775,12 @@ export class MultiplayerRoomService {
       clearInterval(this.pollTimer);
       this.pollTimer = null;
     }
+    if (this.keepAliveTimer !== null) {
+      clearInterval(this.keepAliveTimer);
+      this.keepAliveTimer = null;
+    }
+    this.missingSince = null;
+    this.roomMissing.set(false);
     if (this.channel) {
       this.channel.close();
       this.channel = null;

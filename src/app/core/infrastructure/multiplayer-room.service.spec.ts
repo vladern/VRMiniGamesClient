@@ -1,7 +1,8 @@
 import { Injector, runInInjectionContext } from '@angular/core';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { MatchRoom } from '../domain/models';
 import { GraphqlGateway } from './graphql.gateway';
-import { MultiplayerRoomService } from './multiplayer-room.service';
+import { MultiplayerRoomService, ROOM_GONE_AFTER_MS, ROOM_KEEP_ALIVE_MS } from './multiplayer-room.service';
 
 class MockBroadcastChannel {
   private static readonly peers = new Map<string, Set<MockBroadcastChannel>>();
@@ -173,5 +174,95 @@ describe('MultiplayerRoomService', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe('waiting room keep-alive and expiry', () => {
+  const room = (guestName: string | null = null) =>
+    ({ id: 'ROOM-AB12', gameId: 'neon-tetris', hostName: 'Alice', guestName, status: guestName ? 'PLAYING' : 'WAITING' }) as MatchRoom;
+
+  function setup() {
+    const gateway = {
+      playerName: () => 'Alice',
+      createRoom: vi.fn(async () => room()),
+      fetchRoom: vi.fn(async (): Promise<MatchRoom | null | undefined> => room()),
+      syncRoomState: vi.fn(async () => null),
+      postRoomSignal: vi.fn(async () => null),
+    };
+    const service = runInInjectionContext(
+      Injector.create({ providers: [{ provide: GraphqlGateway, useValue: gateway }] }),
+      () => new MultiplayerRoomService()
+    );
+    return { gateway, service };
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal('BroadcastChannel', undefined);
+    vi.stubGlobal('RTCPeerConnection', undefined);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('pings about once a minute while the host waits, without changing the room status', async () => {
+    const { gateway, service } = setup();
+    await service.hostMatch('neon-tetris');
+    await vi.advanceTimersByTimeAsync(ROOM_KEEP_ALIVE_MS * 3);
+    expect(gateway.syncRoomState).toHaveBeenCalledTimes(3);
+    expect(gateway.syncRoomState).toHaveBeenLastCalledWith('ROOM-AB12', 'host', expect.any(String), undefined, undefined);
+    service.leave();
+  });
+
+  it('stops pinging once the match starts', async () => {
+    const { gateway, service } = setup();
+    await service.hostMatch('neon-tetris');
+    gateway.fetchRoom.mockResolvedValue(room('Bob'));
+    await vi.advanceTimersByTimeAsync(ROOM_KEEP_ALIVE_MS * 3);
+    expect(service.status()).toBe('connected');
+    expect(gateway.syncRoomState).not.toHaveBeenCalled();
+    service.leave();
+  });
+
+  it('stops pinging after leaving', async () => {
+    const { gateway, service } = setup();
+    await service.hostMatch('neon-tetris');
+    service.leave();
+    await vi.advanceTimersByTimeAsync(ROOM_KEEP_ALIVE_MS * 3);
+    expect(gateway.syncRoomState).not.toHaveBeenCalled();
+  });
+
+  it('reports an expired room only after it stays missing, and a new room clears it', async () => {
+    const { gateway, service } = setup();
+    await service.hostMatch('neon-tetris');
+    gateway.fetchRoom.mockResolvedValue(null);
+    await vi.advanceTimersByTimeAsync(ROOM_GONE_AFTER_MS - 1000);
+    expect(service.roomExpired()).toBe(false);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(service.roomExpired()).toBe(true);
+
+    gateway.fetchRoom.mockResolvedValue(room());
+    await service.hostMatch('neon-tetris');
+    expect(service.roomExpired()).toBe(false);
+    expect(service.status()).toBe('waiting');
+    service.leave();
+  });
+
+  it('recovers from short misses and ignores an unreachable server', async () => {
+    const { gateway, service } = setup();
+    await service.hostMatch('neon-tetris');
+    gateway.fetchRoom.mockResolvedValue(null);
+    await vi.advanceTimersByTimeAsync(ROOM_GONE_AFTER_MS / 2);
+    gateway.fetchRoom.mockResolvedValue(room());
+    await vi.advanceTimersByTimeAsync(1000);
+    gateway.fetchRoom.mockResolvedValue(null);
+    await vi.advanceTimersByTimeAsync(ROOM_GONE_AFTER_MS / 2 + 1000);
+    expect(service.roomExpired()).toBe(false);
+
+    gateway.fetchRoom.mockResolvedValue(undefined);
+    await vi.advanceTimersByTimeAsync(ROOM_GONE_AFTER_MS * 3);
+    expect(service.roomExpired()).toBe(false);
+    service.leave();
   });
 });

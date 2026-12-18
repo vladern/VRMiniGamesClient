@@ -193,7 +193,9 @@ function ensureResponsiveViewportMeta(): void {
         } @else {
           <span class="online-pill cyan">{{ mp.roomId() }}</span>
           <span>{{ mp.role() === 'host' ? 'HOST' : 'GUEST' }} · {{ mp.transport().toUpperCase() }}</span>
-          @if (mp.status() === 'waiting') {
+          @if (mp.roomExpired()) {
+            <span class="amber">Room expired</span>
+          } @else if (mp.status() === 'waiting') {
             <span class="amber">Waiting for opponent...</span>
             <button type="button" class="btn btn-primary btn-sm" (click)="copyInviteLink($event)">
               {{ copiedInvite() ? 'Copied!' : 'Copy Invite' }}
@@ -596,7 +598,19 @@ function ensureResponsiveViewportMeta(): void {
           </div>
         }
 
-        @if (mp.status() === 'waiting') {
+        @if (mp.roomExpired()) {
+          <div class="overlay">
+            <div class="overlay-box card" role="alert">
+              <p class="eyebrow mono">ONLINE 2P ARENA</p>
+              <h2>This room has expired</h2>
+              <p class="pause-sub mono">Your friend can't join {{ mp.roomId() }} anymore. Create a new room and send them the new code.</p>
+              <div class="overlay-actions">
+                <button type="button" class="btn btn-primary" (click)="hostOnlineRoom($event)">Create a new room</button>
+                <button type="button" class="btn btn-ghost" (click)="leaveOnlineRoom($event)">Play without a room</button>
+              </div>
+            </div>
+          </div>
+        } @else if (mp.status() === 'waiting') {
           <div class="overlay">
             <div class="overlay-box card">
               <p class="eyebrow mono">ONLINE 2P ARENA</p>

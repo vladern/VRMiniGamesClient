@@ -396,9 +396,15 @@ export class GraphqlGateway {
 
   async getRoom(roomId: string): Promise<MatchRoom | null> {
     const normalizedId = roomId.trim().toUpperCase();
-    if (normalizedId.startsWith('LOCAL-')) {
-      return this.rooms().find((r) => r.id.toUpperCase() === normalizedId) ?? null;
-    }
+    const fetched = normalizedId.startsWith('LOCAL-') ? undefined : await this.fetchRoom(normalizedId);
+    return fetched === undefined
+      ? (this.rooms().find((r) => r.id.toUpperCase() === normalizedId) ?? null)
+      : fetched;
+  }
+
+  /** `null` means the server answered that the room does not exist; `undefined` means it could not be asked. */
+  async fetchRoom(roomId: string): Promise<MatchRoom | null | undefined> {
+    const normalizedId = roomId.trim().toUpperCase();
     try {
       const data = await this.request<{ room: MatchRoom | null }>(
         `query($roomId: ID!) {
@@ -418,7 +424,7 @@ export class GraphqlGateway {
       }
       return data.room;
     } catch {
-      return this.rooms().find((r) => r.id.toUpperCase() === normalizedId) ?? null;
+      return undefined;
     }
   }
 
