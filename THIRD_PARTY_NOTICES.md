@@ -3,6 +3,9 @@
 Every third-party or generated resource shipped with this client, with its license and source.
 Update this file whenever an asset, font or library is added or replaced.
 
+Rule: every resource must be legally usable by this project without payment and without risk of a claim. That means open source,
+a free license, or output of a tool whose terms let us use it. The tool itself does not need to be open source.
+
 Last review: 2026-12-18.
 
 ## Fonts (self-hosted in `public/fonts/`)
@@ -77,10 +80,11 @@ On 2026-12-18 the two games whose names used third-party trademarks were renamed
 The old words remain only in internal identifiers (game ids, folders, class and asset names) and in the redirects
 from the old `/play/...` paths. This project is not affiliated with the owners of any similar game.
 
-## Kept by owner decision
+## Images made with Google tools
 
-Not openly licensed. The owner reviewed FLUX.1-schnell replacements on 2026-12-18, rejected them and kept these images.
-Google's terms allow using the generated output and claim no ownership of it.
+Status: OK. [Google's terms](https://policies.google.com/terms) and the
+[Gemini API terms](https://ai.google.dev/gemini-api/terms) claim no ownership of generated content and do not prohibit
+commercial use of it. As with any image, the project stays responsible for respecting third-party rights. Terms checked on 2026-12-18.
 
 | Files | Origin |
 | --- | --- |
@@ -89,8 +93,8 @@ Google's terms allow using the generated output and claim no ownership of it.
 
 ## Pending replacement
 
-These do not meet the project's rule of using only open source or freely licensed resources yet.
+Not licensed for this project: these do not meet the rule above yet.
 
 | Files | Origin | Plan |
 | --- | --- | --- |
-| `public/models/tetris/pieza-*.glb`, `next-hologram.glb`; `public/models/ablast/{drone,brute,warden,hive,hive-pod,asteroid,gun-rail,gun-rapid,gun-spread}.glb` | image-to-3D, whose license excludes the EU | Replace with models made by an open tool |
+| `public/models/tetris/pieza-*.glb`, `next-hologram.glb`; `public/models/ablast/{drone,brute,warden,hive,hive-pod,asteroid,gun-rail,gun-rapid,gun-spread}.glb` | image-to-3D, whose license excludes the EU | Replace with models made by a tool whose license or terms allow our use |
