@@ -1,4 +1,5 @@
 import { type AblastWaveSpec, waveSpecFor } from './ablast-waves';
+import { type AblastWeaponId, WEAPON_DURATION_S, fanDirections, weaponSpec } from './ablast-weapons';
 
 export interface Vec3 {
   x: number;
@@ -43,6 +44,23 @@ export interface AblastBullet {
   radius: number;
   color: string;
   ttl: number;
+  /** Player bolts: damage per hit (default 1). */
+  damage?: number;
+  /** Player bolts: keep flying after a hit (rail). */
+  pierce?: boolean;
+  /** Ids of enemies a piercing bolt already damaged. */
+  pierced?: number[];
+}
+
+/** Floating weapon core: shoot it to equip its weapon for a while. */
+export interface AblastPickup {
+  id: number;
+  weapon: AblastWeaponId;
+  x: number;
+  y: number;
+  z: number;
+  radius: number;
+  ttl: number;
 }
 
 export interface AblastExplosion {
@@ -66,8 +84,11 @@ export interface AblastEvent {
     | 'player-hit'
     | 'wave-clear'
     | 'gameover'
-    | 'victory';
+    | 'victory'
+    | 'pickup'
+    | 'weapon-expire';
   enemyType?: AblastEnemyType;
+  weapon?: AblastWeaponId;
   /** For 'player-hit' / 'gameover': where the shot that hit the player came from (one step back along its path). */
   from?: Vec3;
 }
@@ -89,6 +110,10 @@ export interface AblastState {
   waveBannerTimer: number;
   /** Enemies of the current wave not yet destroyed (alive + still to spawn). */
   waveEnemiesLeft: number;
+  weapon: AblastWeaponId;
+  /** Seconds left on a picked-up weapon (0 for the default pulse). */
+  weaponTimer: number;
+  pickups: AblastPickup[];
   enemies: AblastEnemy[];
   bullets: AblastBullet[];
   explosions: AblastExplosion[];
@@ -132,6 +157,9 @@ export class AblastEngine {
       hurtFlash: 0,
       waveBannerTimer: 0,
       waveEnemiesLeft: 0,
+      weapon: 'pulse',
+      weaponTimer: 0,
+      pickups: [],
       enemies: [],
       bullets: [],
       explosions: [],
@@ -159,6 +187,9 @@ export class AblastEngine {
       hurtFlash: 0,
       waveBannerTimer: 2.0,
       waveEnemiesLeft: 0,
+      weapon: 'pulse',
+      weaponTimer: 0,
+      pickups: [],
       enemies: [],
       bullets: [],
       explosions: [],
@@ -182,25 +213,41 @@ export class AblastEngine {
     this.state.playerZ = newZ;
   }
 
+  /** Seconds between trigger pulls for the equipped weapon. */
+  fireCooldown(): number {
+    return weaponSpec(this.state.weapon).cooldown;
+  }
+
+  /** Equips a weapon for WEAPON_DURATION_S seconds (pulse is permanent). */
+  equipWeapon(weapon: AblastWeaponId): void {
+    this.state.weapon = weapon;
+    this.state.weaponTimer = weapon === 'pulse' ? 0 : WEAPON_DURATION_S;
+  }
+
   firePlayerShot(origin: Vec3, dir: Vec3): AblastEvent[] {
     if (this.state.status !== 'playing') return [];
     const len = Math.hypot(dir.x, dir.y, dir.z);
     if (len < 1e-6) return [];
-    this.state.shotsFired++;
-    this.state.bullets.push({
-      id: this.nextId++,
-      fromPlayer: true,
-      x: origin.x,
-      y: origin.y,
-      z: origin.z,
-      vx: (dir.x / len) * 32,
-      vy: (dir.y / len) * 32,
-      vz: (dir.z / len) * 32,
-      radius: 0.26,
-      color: '#24caff',
-      ttl: 1.6,
-    });
-    return [{ type: 'shoot' }];
+    const w = weaponSpec(this.state.weapon);
+    for (const d of fanDirections(dir, w.bolts, w.fanDeg)) {
+      this.state.shotsFired++;
+      this.state.bullets.push({
+        id: this.nextId++,
+        fromPlayer: true,
+        x: origin.x,
+        y: origin.y,
+        z: origin.z,
+        vx: d.x * w.speed,
+        vy: d.y * w.speed,
+        vz: d.z * w.speed,
+        radius: w.radius,
+        color: w.color,
+        ttl: w.ttl,
+        damage: w.damage,
+        pierce: w.pierce,
+      });
+    }
+    return [{ type: 'shoot', weapon: w.id }];
   }
 
   step(dt: number): AblastEvent[] {
@@ -222,6 +269,15 @@ export class AblastEngine {
     }
 
     if (this.state.status !== 'playing') return events;
+
+    if (this.state.weaponTimer > 0) {
+      this.state.weaponTimer = Math.max(0, this.state.weaponTimer - stepDt);
+      if (this.state.weaponTimer === 0) {
+        this.state.weapon = 'pulse';
+        events.push({ type: 'weapon-expire' });
+      }
+    }
+    this.updatePickups(stepDt, events);
 
     this.spawnTimer -= stepDt;
     if (this.spawnQueue.length > 0 && this.spawnTimer <= 0 && this.state.enemies.length < this.wave.field) {
@@ -330,6 +386,13 @@ export class AblastEngine {
             maxAge: 0.35,
             scale: 0.65,
           });
+          if (pb.pierce) {
+            this.state.bullets.splice(j, 1);
+            if (j < i) i--;
+            this.state.score += 25;
+            events.push({ type: 'bullet-intercept' });
+            continue;
+          }
           const hi = Math.max(i, j);
           const lo = Math.min(i, j);
           this.state.bullets.splice(hi, 1);
@@ -350,15 +413,21 @@ export class AblastEngine {
         const enemy = this.state.enemies[eIdx];
         const dist = Math.hypot(b.x - enemy.x, b.y - enemy.y, b.z - enemy.z);
         if (dist <= b.radius + enemy.radius) {
-          this.state.bullets.splice(i, 1);
+          if (b.pierce) {
+            if (b.pierced?.includes(enemy.id)) continue;
+            (b.pierced ??= []).push(enemy.id);
+          } else {
+            this.state.bullets.splice(i, 1);
+          }
           this.state.shotsHit++;
-          enemy.hp -= 1;
+          enemy.hp -= b.damage ?? 1;
           enemy.hitFlash = 0.15;
           if (enemy.hp <= 0) {
             this.state.enemies.splice(eIdx, 1);
             this.state.enemiesKilled++;
             this.state.waveEnemiesLeft = Math.max(0, this.state.waveEnemiesLeft - 1);
             this.waveKills++;
+            this.maybeDropPickup(enemy);
             this.state.combo++;
             const mult = 1 + Math.min(this.state.combo - 1, 4) * 0.25;
             this.state.score += Math.round(enemy.points * mult);
@@ -376,7 +445,7 @@ export class AblastEngine {
           } else {
             events.push({ type: 'enemy-hit' });
           }
-          break;
+          if (!b.pierce) break;
         }
       }
     }
@@ -416,6 +485,66 @@ export class AblastEngine {
     }
 
     return events;
+  }
+
+  private maybeDropPickup(enemy: AblastEnemy): void {
+    const w = this.wave;
+    if (!w.drop || this.waveKills % w.dropEvery !== 0 || this.state.pickups.length > 0) return;
+    this.state.pickups.push({
+      id: this.nextId++,
+      weapon: w.drop,
+      x: enemy.x,
+      y: Math.max(1.2, enemy.y),
+      z: enemy.z,
+      radius: 0.45,
+      ttl: PICKUP_TTL_S,
+    });
+  }
+
+  private updatePickups(dt: number, events: AblastEvent[]): void {
+    const head = this.headPoint();
+    for (let i = this.state.pickups.length - 1; i >= 0; i--) {
+      const p = this.state.pickups[i];
+      p.ttl -= dt;
+      // Drift toward a spot in front of the player so it is easy to shoot, then hover.
+      const dx = head.x - p.x;
+      const dy = head.y + 0.2 - p.y;
+      const dz = head.z - p.z;
+      const dist = Math.hypot(dx, dy, dz);
+      if (dist > PICKUP_HOVER_DIST) {
+        const k = Math.min(1, (PICKUP_SPEED * dt) / dist);
+        p.x += dx * k;
+        p.y += dy * k;
+        p.z += dz * k;
+      }
+      let taken = false;
+      for (let j = this.state.bullets.length - 1; j >= 0; j--) {
+        const b = this.state.bullets[j];
+        if (!b.fromPlayer) continue;
+        if (Math.hypot(b.x - p.x, b.y - p.y, b.z - p.z) <= b.radius + p.radius) {
+          if (!b.pierce) this.state.bullets.splice(j, 1);
+          taken = true;
+          break;
+        }
+      }
+      if (taken) {
+        this.state.pickups.splice(i, 1);
+        this.equipWeapon(p.weapon);
+        this.state.explosions.push({
+          id: this.nextId++,
+          x: p.x,
+          y: p.y,
+          z: p.z,
+          color: weaponSpec(p.weapon).color,
+          age: 0,
+          maxAge: 0.45,
+          scale: 0.8,
+        });
+        events.push({ type: 'pickup', weapon: p.weapon });
+      } else if (p.ttl <= 0) {
+        this.state.pickups.splice(i, 1);
+      }
+    }
   }
 
   private setupWave(wave: number, delay: number): void {
@@ -480,3 +609,6 @@ export class AblastEngine {
 
 /** Pause between waves: banner shows, nothing spawns. */
 const BREATHER_S = 2.5;
+const PICKUP_TTL_S = 8;
+const PICKUP_SPEED = 1.1;
+const PICKUP_HOVER_DIST = 3.2;

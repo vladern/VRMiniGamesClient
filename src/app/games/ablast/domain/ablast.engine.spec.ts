@@ -56,7 +56,7 @@ describe('AblastEngine', () => {
   it('firePlayerShot spawns normalized bolt and increments shotsFired', () => {
     engine.startGame();
     const events = engine.firePlayerShot({ x: 0, y: 1.55, z: 0 }, { x: 0, y: 0, z: -3 });
-    expect(events).toEqual([{ type: 'shoot' }]);
+    expect(events).toEqual([{ type: 'shoot', weapon: 'pulse' }]);
     const state = engine.getState();
     expect(state.shotsFired).toBe(1);
     expect(state.bullets).toHaveLength(1);
@@ -248,5 +248,92 @@ describe('AblastEngine', () => {
     const w2 = speedOf();
     expect(w2).toBeGreaterThan(w1);
     expect(w2 / w1).toBeLessThan(1.2);
+  });
+
+  describe('weapons', () => {
+    const scout = (id: number, z: number) => ({
+      id, type: 'scout' as const, x: 0, y: 1.55, z, vx: 0, vy: 0, hp: 1, maxHp: 1, radius: 0.58, points: 100,
+      color: '#fff', shootTimer: 99, shootInterval: 99, isCharging: false, hitFlash: 0, phase: 0, baseX: 0, baseY: 1.55,
+    });
+
+    it('spread fires a 3-bolt fan per trigger pull and uses its own cooldown', () => {
+      engine.startGame();
+      engine.equipWeapon('spread');
+      const events = engine.firePlayerShot({ x: 0, y: 1.55, z: 0 }, { x: 0, y: 0, z: -1 });
+      expect(events).toEqual([{ type: 'shoot', weapon: 'spread' }]);
+      const state = engine.getState();
+      expect(state.bullets.filter((b) => b.fromPlayer)).toHaveLength(3);
+      expect(engine.fireCooldown()).toBeCloseTo(0.3);
+    });
+
+    it('rail pierces through two enemies in a line and deals heavy damage', () => {
+      engine.startGame();
+      const state = engine.getState();
+      state.enemies.length = 0;
+      state.enemies.push(scout(500, -3), scout(501, -6));
+      engine.equipWeapon('rail');
+      engine.firePlayerShot({ x: 0, y: 1.55, z: -1 }, { x: 0, y: 0, z: -1 });
+      for (let i = 0; i < 10; i++) engine.step(0.01);
+      expect(state.enemiesKilled).toBe(2);
+    });
+
+    it('rail cuts through enemy shots and keeps flying', () => {
+      engine.startGame();
+      const state = engine.getState();
+      state.enemies.length = 0;
+      state.bullets.push({ id: 900, fromPlayer: false, x: 0, y: 1.55, z: -2.5, vx: 0, vy: 0, vz: 0, radius: 0.2, color: '#f00', ttl: 2 });
+      engine.equipWeapon('rail');
+      engine.firePlayerShot({ x: 0, y: 1.55, z: -2.2 }, { x: 0, y: 0, z: -1 });
+      const events = engine.step(0.005);
+      expect(events.some((e) => e.type === 'bullet-intercept')).toBe(true);
+      expect(state.bullets.filter((b) => b.fromPlayer)).toHaveLength(1);
+    });
+
+    it('drops a weapon core on the wave drop kill, and shooting it equips the weapon', () => {
+      engine.startGame();
+      const state = engine.getState();
+      clearWave(engine); // wave 2 drops SPREAD every 3rd kill
+      for (let i = 0; i < 80; i++) engine.step(0.05);
+      for (let k = 0; k < 3; k++) {
+        const e = state.enemies[0];
+        e.hp = 1;
+        engine.firePlayerShot({ x: e.x, y: e.y, z: e.z + 0.3 }, { x: 0, y: 0, z: -1 });
+        engine.step(0.01);
+        if (k < 2) expect(state.pickups).toHaveLength(0);
+        for (let i = 0; i < 30; i++) engine.step(0.05);
+      }
+      expect(state.pickups).toHaveLength(1);
+      const p = state.pickups[0];
+      expect(p.weapon).toBe('spread');
+      engine.firePlayerShot({ x: p.x, y: p.y, z: p.z + 0.4 }, { x: 0, y: 0, z: -1 });
+      const events = engine.step(0.01);
+      expect(events).toContainEqual({ type: 'pickup', weapon: 'spread' });
+      expect(state.weapon).toBe('spread');
+      expect(state.weaponTimer).toBeGreaterThan(11);
+    });
+
+    it('weapon cores drift toward the player and expire', () => {
+      engine.startGame();
+      const state = engine.getState();
+      state.pickups.push({ id: 77, weapon: 'rapid', x: 0, y: 2, z: -9, radius: 0.45, ttl: 8 });
+      engine.step(0.05);
+      expect(state.pickups[0].z).toBeGreaterThan(-9);
+      for (let i = 0; i < 200; i++) engine.step(0.05);
+      expect(state.pickups).toHaveLength(0);
+    });
+
+    it('a picked-up weapon expires back to pulse', () => {
+      engine.startGame();
+      engine.equipWeapon('rapid');
+      const state = engine.getState();
+      let expired = false;
+      for (let i = 0; i < 260; i++) {
+        state.health = 5;
+        state.bullets = state.bullets.filter((b) => b.fromPlayer);
+        if (engine.step(0.05).some((e) => e.type === 'weapon-expire')) expired = true;
+      }
+      expect(expired).toBe(true);
+      expect(state.weapon).toBe('pulse');
+    });
   });
 });

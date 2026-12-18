@@ -20,6 +20,7 @@ function firePressure(startSeed: number): number[] {
   let cd = 0;
   for (let i = 0; i < 100_000 && st.status === 'playing'; i++) {
     st.health = st.maxHealth;
+    st.pickups.length = 0; // Weapons only make it easier; measure the baseline.
     cd -= 0.04;
     t += 0.04;
     if (cd <= 0 && st.enemies.length) {

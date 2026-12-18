@@ -1,4 +1,5 @@
 import type { AblastState } from './ablast.engine';
+import { weaponSpec } from './ablast-weapons';
 import { ABLAST_NEON, enemyLook } from './ablast-visuals';
 
 export interface CanvasStar { x: number; y: number; r: number; a: number }
@@ -161,16 +162,43 @@ export function drawAblastFrame(ctx: CanvasRenderingContext2D, state: AblastStat
     ctx.shadowBlur = 0;
   }
 
+  // e2. Weapon cores: diamond + ring with the weapon colour
+  for (const pk of state.pickups ?? []) {
+    const p = projectPoint(pk.x, pk.y, pk.z, state.playerX, state.playerZ, w, h);
+    const r = Math.max(7, pk.radius * p.scale * 0.7);
+    const color = weaponSpec(pk.weapon).color;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 14;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(p.sx, p.sy - r * 0.7);
+    ctx.lineTo(p.sx + r * 0.5, p.sy);
+    ctx.lineTo(p.sx, p.sy + r * 0.7);
+    ctx.lineTo(p.sx - r * 0.5, p.sy);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(p.sx, p.sy, r * 1.15, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.font = 'bold 10px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(weaponSpec(pk.weapon).label, p.sx, p.sy - r * 1.5);
+  }
+
   // f. Bullets
   for (const b of state.bullets) {
     const p = projectPoint(b.x, b.y, b.z, state.playerX, state.playerZ, w, h);
     const radius = Math.max(3, b.radius * p.scale * 0.6);
 
     if (b.fromPlayer) {
-      ctx.strokeStyle = ABLAST_NEON.laser;
+      const boltColor = b.color === '#24caff' ? ABLAST_NEON.laser : b.color;
+      ctx.strokeStyle = boltColor;
       ctx.lineWidth = Math.min(radius, 5);
       ctx.lineCap = 'round';
-      ctx.shadowColor = ABLAST_NEON.laser;
+      ctx.shadowColor = boltColor;
       ctx.shadowBlur = 12;
       ctx.beginPath();
       ctx.moveTo(p.sx, p.sy);

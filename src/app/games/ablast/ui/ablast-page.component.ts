@@ -34,6 +34,7 @@ import { createStarfield, drawAblastFrame, type CanvasStar } from '../domain/abl
 import { enemyHaloMaterial, enemyLook, explosionRings } from '../domain/ablast-visuals';
 import { droneMotion, explosionSparks, popScale } from '../domain/ablast-motion';
 import { edgeCue, findThreats, hitCueOpacity } from '../domain/ablast-threat';
+import { type AblastWeaponId, weaponSpec } from '../domain/ablast-weapons';
 
 interface XrSessionLike {
   requestAnimationFrame?: (callback: (time: number, frame?: unknown) => void) => number;
@@ -139,6 +140,10 @@ interface AframeEntityLike extends HTMLElement {
         <div class="hud-cell">
           <span class="hud-lbl">COMBO</span>
           <strong [class.hot]="snapshot().combo > 1">x{{ Math.max(1, snapshot().combo) }}</strong>
+        </div>
+        <div class="hud-cell weapon-cell" [style.--weapon-color]="weaponColor()">
+          <span class="hud-lbl">WEAPON</span>
+          <strong>{{ weaponLabel() }}@if (snapshot().weaponTimer > 0) { <small>{{ Math.ceil(snapshot().weaponTimer) }}s</small> }</strong>
         </div>
         <div class="hud-cell hp-cell" [class.danger]="snapshot().health <= 2">
           <span class="hud-lbl">SHIELD {{ snapshot().health }}/{{ snapshot().maxHealth }}</span>
@@ -323,6 +328,18 @@ interface AframeEntityLike extends HTMLElement {
                   </a-entity>
                 }
 
+                <!-- Weapon cores: spinning hologram crate, shoot to equip (updated via object3D in tick) -->
+                @for (p of snapshot().pickups; track p.id) {
+                  <a-entity [attr.data-pid]="p.id" [attr.position]="p.x + ' ' + p.y + ' ' + p.z">
+                    <a-entity [attr.data-pspin]="p.id">
+                      <a-entity geometry="primitive: octahedron; radius: 0.2" [attr.material]="'shader: flat; color: ' + pickupColor(p.weapon)"></a-entity>
+                      <a-entity geometry="primitive: box; width: 0.52; height: 0.52; depth: 0.52" [attr.material]="'shader: flat; color: ' + pickupColor(p.weapon) + '; transparent: true; opacity: 0.22; depthWrite: false; blending: additive; side: double'"></a-entity>
+                      <a-entity geometry="primitive: torus; radius: 0.42; radiusTubular: 0.018; segmentsRadial: 6; segmentsTubular: 36" rotation="90 0 0" [attr.material]="'shader: flat; color: ' + pickupColor(p.weapon) + '; transparent: true; opacity: 0.85; depthWrite: false; blending: additive'"></a-entity>
+                    </a-entity>
+                    <a-text [attr.value]="pickupLabel(p.weapon)" align="center" position="0 0.62 0" [attr.color]="pickupColor(p.weapon)" width="3.2" look-at="[camera]"></a-text>
+                  </a-entity>
+                }
+
                 <!-- Bullets (updated via object3D in tick) -->
                 @for (b of snapshot().bullets; track b.id) {
                   @if (b.fromPlayer) {
@@ -332,8 +349,8 @@ interface AframeEntityLike extends HTMLElement {
                       [attr.position]="b.x + ' ' + b.y + ' ' + b.z"
                       [attr.rotation]="bulletRotationAttr(b)"
                     >
-                      <a-entity geometry="primitive: cylinder; radius: 0.03; height: 0.9; segmentsRadial: 6" rotation="90 0 0" material="shader: flat; color: #e9feff"></a-entity>
-                      <a-entity geometry="primitive: cylinder; radius: 0.1; height: 1.05; segmentsRadial: 8; openEnded: true" rotation="90 0 0" material="shader: flat; color: #38e8ff; transparent: true; opacity: 0.5; depthWrite: false; blending: additive"></a-entity>
+                      <a-entity [attr.geometry]="'primitive: cylinder; radius: ' + (b.pierce ? 0.05 : 0.03) + '; height: ' + (b.pierce ? 1.8 : 0.9) + '; segmentsRadial: 6'" rotation="90 0 0" material="shader: flat; color: #e9feff"></a-entity>
+                      <a-entity [attr.geometry]="'primitive: cylinder; radius: ' + (b.pierce ? 0.16 : 0.1) + '; height: ' + (b.pierce ? 2 : 1.05) + '; segmentsRadial: 8; openEnded: true'" rotation="90 0 0" [attr.material]="'shader: flat; color: ' + boltGlow(b.color) + '; transparent: true; opacity: 0.5; depthWrite: false; blending: additive'"></a-entity>
                     </a-entity>
                   } @else {
                     <a-entity
@@ -478,7 +495,7 @@ interface AframeEntityLike extends HTMLElement {
     .badge { font-size: 0.64rem; letter-spacing: 0.14em; color: var(--ab-cyan); border: 1px solid var(--ab-line); background: rgba(0, 245, 212, 0.08); padding: 0.18rem 0.5rem; border-radius: 6px; }
     .sub { margin: 0.25rem 0 0; color: var(--text-muted); font-size: 0.82rem; }
     .actions { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
-    .hud-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.6rem; margin-bottom: 0.9rem; }
+    .hud-strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.6rem; margin-bottom: 0.9rem; }
     @media (max-width: 680px) { .hud-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     .hud-cell { position: relative; display: flex; flex-direction: column; gap: 0.2rem; padding: 0.55rem 0.85rem; background: var(--ab-glass); border: 1px solid var(--ab-line); border-radius: 12px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 0 18px rgba(0, 245, 212, 0.06); overflow: hidden; }
     .hud-cell::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--ab-cyan); box-shadow: 0 0 10px var(--ab-cyan); }
@@ -486,6 +503,8 @@ interface AframeEntityLike extends HTMLElement {
     .hud-cell strong { font-size: 1.2rem; color: #e9feff; font-variant-numeric: tabular-nums; }
     .hud-cell strong small { font-size: 0.75rem; color: var(--text-muted); }
     .hud-score { color: var(--ab-cyan) !important; text-shadow: 0 0 12px rgba(0, 245, 212, 0.55); }
+    .weapon-cell::before { background: var(--weapon-color, var(--ab-cyan)); box-shadow: 0 0 10px var(--weapon-color, var(--ab-cyan)); }
+    .weapon-cell strong { color: var(--weapon-color, #e9feff); text-shadow: 0 0 12px var(--weapon-color, transparent); }
     .hud-cell strong.hot { color: var(--ab-amber); text-shadow: 0 0 12px rgba(255, 183, 3, 0.55); }
     .hp-bar { display: flex; gap: 4px; margin-top: 0.3rem; }
     .hp-bar i { flex: 1; height: 8px; border-radius: 2px; background: rgba(255, 255, 255, 0.07); transform: skewX(-18deg); }
@@ -595,7 +614,8 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
 
   readonly vrHudText = computed(() => {
     const s = this.snapshot();
-    return `WAVE ${s.wave || 1}/${s.maxWaves}  |  LEFT ${s.waveEnemiesLeft}  |  SCORE ${s.score}  |  HP ${s.health}/${s.maxHealth}`;
+    const weapon = s.weaponTimer > 0 ? `  |  ${weaponSpec(s.weapon).label} ${Math.ceil(s.weaponTimer)}s` : '';
+    return `WAVE ${s.wave || 1}/${s.maxWaves}  |  LEFT ${s.waveEnemiesLeft}  |  SCORE ${s.score}  |  HP ${s.health}/${s.maxHealth}${weapon}`;
   });
 
   readonly vrPromptText = computed(() => {
@@ -604,6 +624,9 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
     if (st === 'gameover') return 'SHIELDS DEPLETED! PULL TRIGGER TO RETRY';
     return 'PULL TRIGGER TO LAUNCH WAVE 1';
   });
+
+  readonly weaponLabel = computed(() => weaponSpec(this.snapshot().weapon).label);
+  readonly weaponColor = computed(() => weaponSpec(this.snapshot().weapon).color);
 
   readonly accuracyPct = computed(() => {
     const s = this.snapshot();
@@ -711,7 +734,7 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
       this.rightTriggerHeld = true;
       this.fireFromHand(this.rightHandEl?.nativeElement, 'right');
     }
-    this.fireCooldown = 0.14;
+    this.fireCooldown = this.engine.fireCooldown();
   }
 
   onHandTriggerUp(hand: 'left' | 'right'): void {
@@ -739,7 +762,7 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
       ev.preventDefault();
       if (!ev.repeat && this.fireCooldown <= 0) {
         this.fireCenterShot();
-        this.fireCooldown = 0.16;
+        this.fireCooldown = this.engine.fireCooldown();
       }
     }
   }
@@ -768,6 +791,7 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
     this.fireCooldown = 0;
     this.weaponAnim.reset();
     this.engine.startGame();
+    this.tintMuzzleFlashes('pulse');
     this.snapshot.set(this.cloneState(this.engine.getState()));
     if (this.sound.musicEnabled()) {
       this.startMusic();
@@ -793,7 +817,7 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
     if (this.snapshot().status !== 'playing') return;
     this.pointerHeld = true;
     this.firePointerShot();
-    this.fireCooldown = 0.16;
+    this.fireCooldown = this.engine.fireCooldown();
   }
 
   onPointerUp(): void {
@@ -918,6 +942,19 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
       }
     }
 
+    for (const p of state.pickups) {
+      const vx = p.x - origin.x;
+      const vy = p.y - origin.y;
+      const vz = p.z - origin.z;
+      const proj = vx * dx + vy * dy + vz * dz;
+      if (proj <= 0.5) continue;
+      const perp = Math.hypot(p.x - (origin.x + dx * proj), p.y - (origin.y + dy * proj), p.z - (origin.z + dz * proj));
+      if (perp <= p.radius * 1.6 && proj < bestT) {
+        bestT = proj;
+        bestTarget = { x: p.x, y: p.y, z: p.z };
+      }
+    }
+
     if (!bestTarget) {
       for (const b of state.bullets) {
         if (b.fromPlayer) continue;
@@ -1005,14 +1042,14 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
     if (this.fireCooldown <= 0 && this.snapshot().status === 'playing') {
       if (this.pointerHeld) {
         this.firePointerShot();
-        this.fireCooldown = 0.16;
+        this.fireCooldown = this.engine.fireCooldown();
       } else if (this.keysDown.has(' ') || this.keysDown.has('f')) {
         this.fireCenterShot();
-        this.fireCooldown = 0.16;
+        this.fireCooldown = this.engine.fireCooldown();
       } else if (this.leftTriggerHeld || this.rightTriggerHeld) {
         if (this.leftTriggerHeld) this.fireFromHand(this.leftHandEl?.nativeElement, 'left');
         if (this.rightTriggerHeld) this.fireFromHand(this.rightHandEl?.nativeElement, 'right');
-        this.fireCooldown = 0.16;
+        this.fireCooldown = this.engine.fireCooldown();
       }
     }
 
@@ -1046,6 +1083,9 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
       state.enemiesKilled,
       state.enemies.map((e) => `${e.id}:${e.isCharging ? 1 : 0}:${e.hitFlash > 0 ? 1 : 0}`).join(','),
       state.bullets.map((b) => b.id).join(','),
+      state.pickups.map((p) => p.id).join(','),
+      state.weapon,
+      Math.ceil(state.weaponTimer),
       state.explosions.length,
       state.hurtFlash > 0 ? state.hurtFlash.toFixed(1) : '0',
       state.waveBannerTimer > 0 ? 1 : 0,
@@ -1087,6 +1127,12 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
     for (const id of [...this.droneSpawnS.keys()]) {
       if (!state.enemies.some((e) => e.id === id)) this.droneSpawnS.delete(id);
     }
+    for (const p of state.pickups) {
+      const el = scene.querySelector(`[data-pid="${p.id}"]`) as AframeEntityLike | null;
+      el?.object3D?.position.set(p.x, p.y + (this.reducedMotion ? 0 : Math.sin(nowS * 2.4 + p.id) * 0.08), p.z);
+      const spin = scene.querySelector(`[data-pspin="${p.id}"]`) as AframeEntityLike | null;
+      if (spin?.object3D && !this.reducedMotion) spin.object3D.rotation.set(nowS * 0.7, nowS * 1.6, 0);
+    }
     for (const b of state.bullets) {
       const el = scene.querySelector(`[data-bid="${b.id}"]`) as AframeEntityLike | null;
       if (el?.object3D) {
@@ -1112,6 +1158,33 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
 
   enemyAccent(type: AblastEnemy['type']): string {
     return enemyLook(type).accent;
+  }
+
+  pickupColor(weapon: AblastWeaponId): string {
+    return weaponSpec(weapon).color;
+  }
+
+  pickupLabel(weapon: AblastWeaponId): string {
+    return weaponSpec(weapon).label;
+  }
+
+  /** Default pulse bolts keep their original laser cyan glow; other weapons glow in their colour. */
+  boltGlow(color: string): string {
+    return color === weaponSpec('pulse').color ? '#38e8ff' : color;
+  }
+
+  /** Tints the muzzle flash cones with the equipped weapon colour. */
+  private tintMuzzleFlashes(weapon: AblastWeaponId): void {
+    const color = weapon === 'pulse' ? null : weaponSpec(weapon).color;
+    const flashes = [
+      [this.desktopFlashEl?.nativeElement, '#24caff'],
+      [this.leftFlashEl?.nativeElement, '#00f5d4'],
+      [this.rightFlashEl?.nativeElement, '#00f5d4'],
+    ] as const;
+    for (const [el, base] of flashes) {
+      const c = color ?? base;
+      el?.querySelector('a-cone')?.setAttribute('material', `color: ${c}; emissive: ${c}; shader: flat; transparent: true; opacity: 0.92; depthWrite: false`);
+    }
   }
 
   /**
@@ -1265,6 +1338,14 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
       } else if (ev.type === 'enemy-kill') {
         const idx = Math.floor(Math.random() * 4);
         this.playClip(`/ablast/sounds/explosion${idx}.ogg`, 0.7);
+      } else if (ev.type === 'pickup' && ev.weapon) {
+        this.sound.playLineClear(3);
+        this.tintMuzzleFlashes(ev.weapon);
+        this.pulseHand('left', 0.5, 80);
+        this.pulseHand('right', 0.5, 80);
+      } else if (ev.type === 'weapon-expire') {
+        this.sound.playRotate();
+        this.tintMuzzleFlashes('pulse');
       } else if (ev.type === 'wave-clear') {
         this.sound.playLineClear(2);
       } else if (ev.type === 'player-hit' || ev.type === 'gameover') {
@@ -1327,6 +1408,7 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
       ...s,
       enemies: s.enemies.map((e) => ({ ...e })),
       bullets: s.bullets.map((b) => ({ ...b })),
+      pickups: s.pickups.map((p) => ({ ...p })),
       explosions: s.explosions.map((x) => ({ ...x })),
     };
   }
