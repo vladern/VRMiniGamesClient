@@ -6,6 +6,9 @@ const LOCAL_SCORES_KEY = 'vrmg_local_scores_v2';
 const LOCAL_USER_KEY = 'vrmg_user_v2';
 const LOCAL_USERS_DB_KEY = 'vrmg_local_users_v1';
 
+/** Signed-in user as persisted; `token` is absent for offline-only accounts. */
+type StoredUser = AuthUser & { token?: string };
+
 interface LocalUserRecord {
   id: string;
   username: string;
@@ -147,6 +150,8 @@ export class GraphqlGateway {
   readonly currentUser = signal<AuthUser | null>(this.loadStoredUser());
   readonly playerName = signal<string>(this.loadStoredUser()?.username ?? 'GuestPlayer');
 
+  private sessionToken: string | null = this.loadStoredToken();
+
   private get endpoints(): string[] {
     if (typeof window !== 'undefined' && window.location.hostname === 'localhost') {
       return [environment.localGraphqlUrl, environment.graphqlUrl];
@@ -154,13 +159,33 @@ export class GraphqlGateway {
     return [environment.graphqlUrl];
   }
 
-  private loadStoredUser(): AuthUser | null {
+  private loadStoredSession(): StoredUser | null {
     try {
       const raw = safeGetStorage(LOCAL_USER_KEY);
-      return raw ? (JSON.parse(raw) as AuthUser) : null;
+      return raw ? (JSON.parse(raw) as StoredUser) : null;
     } catch {
       return null;
     }
+  }
+
+  private loadStoredUser(): AuthUser | null {
+    const session = this.loadStoredSession();
+    if (!session) return null;
+    const { token: _token, ...user } = session;
+    return user;
+  }
+
+  private loadStoredToken(): string | null {
+    return this.loadStoredSession()?.token ?? null;
+  }
+
+  /** Offline accounts have no server session, so they pass no token and any previous one is dropped. */
+  private startSession(user: AuthUser, token?: string): void {
+    this.currentUser.set(user);
+    this.playerName.set(user.username);
+    this.sessionToken = token ?? null;
+    const stored: StoredUser = token ? { ...user, token } : user;
+    safeSetStorage(LOCAL_USER_KEY, JSON.stringify(stored));
   }
 
   private loadLocalScores(): ScoreEntry[] {
@@ -176,13 +201,21 @@ export class GraphqlGateway {
     safeSetStorage(LOCAL_SCORES_KEY, JSON.stringify(scores));
   }
 
-  private async postOnce<T>(url: string, query: string, variables?: Record<string, unknown>): Promise<T> {
+  private async postOnce<T>(
+    url: string,
+    query: string,
+    variables?: Record<string, unknown>,
+    token?: string | null
+  ): Promise<T> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 3500);
     try {
       const res = await fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({ query, variables }),
         signal: controller.signal,
       });
@@ -204,12 +237,16 @@ export class GraphqlGateway {
     }
   }
 
-  private async request<T>(query: string, variables?: Record<string, unknown>): Promise<T> {
+  private async request<T>(
+    query: string,
+    variables?: Record<string, unknown>,
+    token?: string | null
+  ): Promise<T> {
     let lastError: unknown;
     for (const url of this.endpoints) {
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
-          const data = await this.postOnce<T>(url, query, variables);
+          const data = await this.postOnce<T>(url, query, variables, token);
           this.serverStatus.set('online');
           return data;
         } catch (err) {
@@ -276,10 +313,15 @@ export class GraphqlGateway {
         `mutation($input: SubmitScoreInput!) {
           submitScore(input: $input) { id gameId playerName score level createdAt }
         }`,
-        { input: { gameId, playerName: player, score, level } }
+        { input: { gameId, playerName: player, score, level } },
+        this.sessionToken
       );
       return data.submitScore;
-    } catch {
+    } catch (err) {
+      // The server answered and refused the score: it is not offline, so don't pretend it was saved.
+      if (err instanceof Error && err.name === 'GraphqlAppError') {
+        return null;
+      }
       this.serverStatus.set('offline');
       const localEntry: ScoreEntry = {
         id: `local-${Date.now()}`,
@@ -512,9 +554,7 @@ export class GraphqlGateway {
         }`,
         { input: { username: clean, password } }
       );
-      this.currentUser.set(data.register.user);
-      this.playerName.set(data.register.user.username);
-      safeSetStorage(LOCAL_USER_KEY, JSON.stringify(data.register.user));
+      this.startSession(data.register.user, data.register.token);
       return null;
     } catch (err) {
       if (err instanceof Error && err.name === 'GraphqlAppError') {
@@ -529,9 +569,7 @@ export class GraphqlGateway {
       const created: LocalUserRecord = { id: `local-${Date.now()}`, username: clean, password };
       this.saveLocalUsers([...existing, created]);
       const user: AuthUser = { id: created.id, username: created.username };
-      this.currentUser.set(user);
-      this.playerName.set(user.username);
-      safeSetStorage(LOCAL_USER_KEY, JSON.stringify(user));
+      this.startSession(user);
       return null;
     }
   }
@@ -548,9 +586,7 @@ export class GraphqlGateway {
         }`,
         { input: { username: clean, password } }
       );
-      this.currentUser.set(data.login.user);
-      this.playerName.set(data.login.user.username);
-      safeSetStorage(LOCAL_USER_KEY, JSON.stringify(data.login.user));
+      this.startSession(data.login.user, data.login.token);
       return null;
     } catch (err) {
       if (err instanceof Error && err.name === 'GraphqlAppError') {
@@ -560,9 +596,7 @@ export class GraphqlGateway {
       const lower = clean.toLowerCase();
       if (lower === 'vladplayer' && password === 'demo1234') {
         const fallbackUser: AuthUser = { id: 'demo-local', username: 'VladPlayer' };
-        this.currentUser.set(fallbackUser);
-        this.playerName.set(fallbackUser.username);
-        safeSetStorage(LOCAL_USER_KEY, JSON.stringify(fallbackUser));
+        this.startSession(fallbackUser);
         return null;
       }
       const localMatch = this.loadLocalUsers().find(
@@ -570,9 +604,7 @@ export class GraphqlGateway {
       );
       if (localMatch) {
         const user: AuthUser = { id: localMatch.id, username: localMatch.username };
-        this.currentUser.set(user);
-        this.playerName.set(user.username);
-        safeSetStorage(LOCAL_USER_KEY, JSON.stringify(user));
+        this.startSession(user);
         return null;
       }
       return 'Invalid username or password.';
@@ -580,6 +612,7 @@ export class GraphqlGateway {
   }
 
   logout(): void {
+    this.sessionToken = null;
     this.currentUser.set(null);
     this.playerName.set('GuestPlayer');
     safeRemoveStorage(LOCAL_USER_KEY);

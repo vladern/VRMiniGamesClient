@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GraphqlGateway } from './graphql.gateway';
 
 describe('GraphqlGateway regressions', () => {
@@ -149,5 +149,89 @@ describe('GraphqlGateway regressions', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe('GraphqlGateway score session', () => {
+  const user = { id: 'user-1', username: 'Ana', email: null };
+  const savedScore = { id: 'sc-1', gameId: 'a-blast', playerName: 'Ana', score: 10, level: 1, createdAt: '' };
+  let storage: Map<string, string>;
+  let fetchMock: ReturnType<typeof vi.fn>;
+
+  function reply(payload: unknown) {
+    return { ok: true, json: async () => payload };
+  }
+
+  function authHeaderOfLastCall(): string | undefined {
+    const init = fetchMock.mock.calls.at(-1)![1] as { headers: Record<string, string> };
+    return init.headers['Authorization'];
+  }
+
+  beforeEach(() => {
+    storage = new Map();
+    vi.stubGlobal('window', {
+      location: { hostname: 'example.com' },
+      localStorage: {
+        getItem: (k: string) => storage.get(k) ?? null,
+        setItem: (k: string, v: string) => storage.set(k, v),
+        removeItem: (k: string) => storage.delete(k),
+      },
+    });
+    fetchMock = vi.fn(async (_url: string, init: { body: string }) => {
+      if (init.body.includes('register(')) return reply({ data: { register: { token: 'tok-reg', user } } });
+      if (init.body.includes('login(')) return reply({ data: { login: { token: 'tok-login', user } } });
+      return reply({ data: { submitScore: savedScore } });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('sends no Authorization header for guests', async () => {
+    await new GraphqlGateway().submitScore('a-blast', 10);
+    expect(authHeaderOfLastCall()).toBeUndefined();
+  });
+
+  it('sends the session token after register and login, and drops it on logout', async () => {
+    const gw = new GraphqlGateway();
+    await gw.register('Ana', 'x');
+    await gw.submitScore('a-blast', 10);
+    expect(authHeaderOfLastCall()).toBe('Bearer tok-reg');
+
+    await gw.login('Ana', 'x');
+    await gw.submitScore('a-blast', 10);
+    expect(authHeaderOfLastCall()).toBe('Bearer tok-login');
+
+    gw.logout();
+    await gw.submitScore('a-blast', 10);
+    expect(authHeaderOfLastCall()).toBeUndefined();
+  });
+
+  it('restores the token after a reload without exposing it on the current user', async () => {
+    await new GraphqlGateway().login('Ana', 'x');
+    const reloaded = new GraphqlGateway();
+    expect(reloaded.currentUser()).toEqual(user);
+    await reloaded.submitScore('a-blast', 10);
+    expect(authHeaderOfLastCall()).toBe('Bearer tok-login');
+  });
+
+  it('accepts users stored before tokens were kept', async () => {
+    storage.set('vrmg_user_v2', JSON.stringify(user));
+    const gw = new GraphqlGateway();
+    expect(gw.currentUser()).toEqual(user);
+    await gw.submitScore('a-blast', 10);
+    expect(authHeaderOfLastCall()).toBeUndefined();
+  });
+
+  it('saves the score locally when the server is unreachable, but not when it rejects the score', async () => {
+    const gw = new GraphqlGateway();
+    fetchMock.mockResolvedValue(reply({ errors: [{ message: 'Unknown game: nope' }] }));
+    expect(await gw.submitScore('nope', 10)).toBeNull();
+    expect(gw.serverStatus()).not.toBe('offline');
+    expect(storage.has('vrmg_local_scores_v2')).toBe(false);
+
+    fetchMock.mockRejectedValue(new Error('offline'));
+    expect((await gw.submitScore('a-blast', 10))?.id).toMatch(/^local-/);
+    expect(gw.serverStatus()).toBe('offline');
   });
 });
