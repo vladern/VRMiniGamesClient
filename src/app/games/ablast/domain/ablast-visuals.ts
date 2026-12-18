@@ -28,7 +28,9 @@ const LOOKS: Record<AblastEnemyType, EnemyLook> = {
   scout: { model: DRONE, scale: 1.35, accent: ABLAST_NEON.amber },
   striker: { model: DRONE, scale: 1.15, accent: ABLAST_NEON.magenta },
   heavy: { model: BRUTE, scale: 1.55, accent: ABLAST_NEON.orange },
-  boss: { model: BRUTE, scale: 2.2, accent: ABLAST_NEON.violet },
+  node: { model: DRONE, scale: 0.85, accent: ABLAST_NEON.violet },
+  warden: { model: BRUTE, scale: 2.85, accent: ABLAST_NEON.violet },
+  hive: { model: BRUTE, scale: 3.25, accent: ABLAST_NEON.magenta },
 };
 
 export function enemyLook(type: AblastEnemyType): EnemyLook {

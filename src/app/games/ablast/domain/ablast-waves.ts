@@ -48,9 +48,10 @@ export const ABLAST_WAVES: readonly AblastWaveSpec[] = [
   normal([S, K, S, K, S, K, S, K], 5, 0.9, 0.92, 3, 'rapid', 3),
   {
     kind: 'warden',
-    roster: ['boss', S, S],
-    field: 3,
-    spawnGap: 1.2,
+    // The Warden brings its own 3 shield nodes; two scouts join later.
+    roster: ['warden', S, S],
+    field: 6,
+    spawnGap: 6,
     fireRate: 0.9,
     shotSpeed: 0.95,
     maxShots: 5,
@@ -64,8 +65,9 @@ export const ABLAST_WAVES: readonly AblastWaveSpec[] = [
   normal([K, H, S, K, H, K, S, K, H, S], 5, 1.03, 1.07, 4, 'spread', 4),
   {
     kind: 'hive',
-    roster: ['boss', S, S],
-    field: 3,
+    // The Hive Mother summons her own scouts.
+    roster: ['hive'],
+    field: 8,
     spawnGap: 1.2,
     fireRate: 1.08,
     shotSpeed: 1.1,

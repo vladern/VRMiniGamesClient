@@ -8,7 +8,11 @@ export interface Vec3 {
 }
 
 export type AblastStatus = 'menu' | 'playing' | 'gameover' | 'victory';
-export type AblastEnemyType = 'scout' | 'striker' | 'heavy' | 'boss';
+export type AblastEnemyType = 'scout' | 'striker' | 'heavy' | 'warden' | 'hive' | 'node';
+
+export function isBossType(type: AblastEnemyType): boolean {
+  return type === 'warden' || type === 'hive';
+}
 
 export interface AblastEnemy {
   id: number;
@@ -30,6 +34,16 @@ export interface AblastEnemy {
   phase: number;
   baseX: number;
   baseY: number;
+  /** Boss: takes no damage (Warden while its shield nodes live). */
+  invulnerable?: boolean;
+  /** Boss: second phase reached (HP threshold). */
+  enraged?: boolean;
+  /** Shield node: id of the boss it orbits, and its slot angle. */
+  orbitOf?: number;
+  orbitAngle?: number;
+  /** Hive Mother: seconds until the next summon / ring burst. */
+  summonTimer?: number;
+  ringTimer?: number;
 }
 
 export interface AblastBullet {
@@ -50,6 +64,8 @@ export interface AblastBullet {
   pierce?: boolean;
   /** Ids of enemies a piercing bolt already damaged. */
   pierced?: number[];
+  /** Boss ring shots: do not use up the wave's fire budget. */
+  pattern?: boolean;
 }
 
 /** Floating weapon core: shoot it to equip its weapon for a while. */
@@ -86,7 +102,10 @@ export interface AblastEvent {
     | 'gameover'
     | 'victory'
     | 'pickup'
-    | 'weapon-expire';
+    | 'weapon-expire'
+    | 'boss-deflect'
+    | 'boss-phase'
+    | 'boss-kill';
   enemyType?: AblastEnemyType;
   weapon?: AblastWeaponId;
   /** For 'player-hit' / 'gameover': where the shot that hit the player came from (one step back along its path). */
@@ -284,13 +303,28 @@ export class AblastEngine {
       this.spawnEnemy(this.spawnQueue.shift()!);
       this.spawnTimer = this.wave.spawnGap;
     }
-    let enemyShots = this.state.bullets.reduce((n, b) => n + (b.fromPlayer ? 0 : 1), 0);
+    let enemyShots = this.state.bullets.reduce((n, b) => n + (b.fromPlayer || b.pattern ? 0 : 1), 0);
 
     for (const enemy of this.state.enemies) {
       enemy.phase += stepDt * 1.4;
       let targetX = enemy.baseX;
       let targetY = enemy.baseY;
-      if (enemy.type === 'scout') {
+      let targetZ = enemy.z;
+      let follow = 3.5;
+      const parent = enemy.orbitOf !== undefined ? this.state.enemies.find((e) => e.id === enemy.orbitOf) : undefined;
+      if (enemy.type === 'node' && parent) {
+        const a = (enemy.orbitAngle ?? 0) + enemy.phase * 0.9;
+        targetX = parent.x + Math.cos(a) * 1.9;
+        targetY = parent.y + Math.sin(a) * 1.3;
+        targetZ = parent.z + 0.6;
+        follow = 7;
+      } else if (enemy.type === 'warden') {
+        targetX += Math.sin(enemy.phase * 0.45) * 2.4;
+        targetY += Math.sin(enemy.phase * 0.9) * 0.4;
+      } else if (enemy.type === 'hive') {
+        targetX += Math.sin(enemy.phase * (enemy.enraged ? 0.5 : 0.35)) * 3.6;
+        targetY += Math.sin(enemy.phase * 0.7) * 0.4;
+      } else if (enemy.type === 'scout') {
         targetX += Math.sin(enemy.phase * 1.4) * 0.9;
         targetY += Math.cos(enemy.phase * 1.2) * 0.5;
       } else if (enemy.type === 'striker') {
@@ -301,10 +335,15 @@ export class AblastEngine {
         targetY += Math.cos(enemy.phase * 0.7) * 0.45;
       }
 
-      enemy.vx = (targetX - enemy.x) * 3.5;
-      enemy.vy = (targetY - enemy.y) * 3.5;
+      enemy.vx = (targetX - enemy.x) * follow;
+      enemy.vy = (targetY - enemy.y) * follow;
       enemy.x += enemy.vx * stepDt;
       enemy.y += enemy.vy * stepDt;
+      enemy.z += (targetZ - enemy.z) * Math.min(1, follow * stepDt);
+      if (enemy.type === 'warden') {
+        enemy.invulnerable = this.state.enemies.some((e) => e.orbitOf === enemy.id);
+      }
+      if (enemy.type === 'hive') this.updateHive(enemy, stepDt, events);
 
       if (enemy.hitFlash > 0) enemy.hitFlash = Math.max(0, enemy.hitFlash - stepDt);
 
@@ -319,6 +358,12 @@ export class AblastEngine {
         // Fire budget full: keep charging and retry shortly, so the tell stays honest.
         enemy.shootTimer = 0.4;
         enemy.isCharging = true;
+      } else if (enemy.shootTimer <= 0 && enemy.type === 'warden') {
+        const n = enemy.enraged ? 5 : 3;
+        enemyShots += this.fireAimedFan(enemy, n, enemy.enraged ? 36 : 20, 6.2);
+        enemy.shootTimer = (enemy.enraged ? 2.2 : 2.6) / this.wave.fireRate;
+        enemy.isCharging = false;
+        events.push({ type: 'enemy-shoot', enemyType: enemy.type });
       } else if (enemy.shootTimer <= 0) {
         enemyShots++;
         const target = this.headPoint();
@@ -346,10 +391,10 @@ export class AblastEngine {
           vy: (dy / dist) * speed,
           vz: (dz / dist) * speed,
           radius: 0.2,
-          color: enemy.type === 'boss' ? '#7b61ff' : '#ff4d6d',
+          color: isBossType(enemy.type) ? '#7b61ff' : '#ff4d6d',
           ttl: 3.2,
         });
-        enemy.shootTimer = enemy.shootInterval / this.wave.fireRate;
+        enemy.shootTimer = (enemy.enraged ? enemy.shootInterval * 0.75 : enemy.shootInterval) / this.wave.fireRate;
         enemy.isCharging = false;
         events.push({ type: 'enemy-shoot', enemyType: enemy.type });
       }
@@ -374,7 +419,7 @@ export class AblastEngine {
         if (i === j) continue;
         const eb = this.state.bullets[j];
         if (!eb || eb.fromPlayer) continue;
-        const dist = Math.hypot(pb.x - eb.x, pb.y - eb.y, pb.z - eb.z);
+        const dist = sweptDistance(pb, eb, stepDt);
         if (dist <= pb.radius + eb.radius) {
           this.state.explosions.push({
             id: this.nextId++,
@@ -411,7 +456,7 @@ export class AblastEngine {
       if (!b || !b.fromPlayer) continue;
       for (let eIdx = this.state.enemies.length - 1; eIdx >= 0; eIdx--) {
         const enemy = this.state.enemies[eIdx];
-        const dist = Math.hypot(b.x - enemy.x, b.y - enemy.y, b.z - enemy.z);
+        const dist = sweptDistance(b, enemy, stepDt);
         if (dist <= b.radius + enemy.radius) {
           if (b.pierce) {
             if (b.pierced?.includes(enemy.id)) continue;
@@ -419,9 +464,24 @@ export class AblastEngine {
           } else {
             this.state.bullets.splice(i, 1);
           }
+          if (enemy.invulnerable) {
+            // Shield up: the bolt splashes on the hull, whatever weapon fired it.
+            const bi = this.state.bullets.indexOf(b);
+            if (bi >= 0) this.state.bullets.splice(bi, 1);
+            this.state.explosions.push({
+              id: this.nextId++, x: b.x, y: b.y, z: b.z, color: '#9b5de5', age: 0, maxAge: 0.25, scale: 0.35,
+            });
+            events.push({ type: 'boss-deflect', enemyType: enemy.type });
+            break;
+          }
           this.state.shotsHit++;
           enemy.hp -= b.damage ?? 1;
           enemy.hitFlash = 0.15;
+          if (isBossType(enemy.type) && !enemy.enraged && enemy.hp > 0 && enemy.hp <= enemy.maxHp * (enemy.type === 'warden' ? 0.5 : 0.4)) {
+            enemy.enraged = true;
+            if (enemy.type === 'warden') this.spawnShieldNodes(enemy);
+            events.push({ type: 'boss-phase', enemyType: enemy.type });
+          }
           if (enemy.hp <= 0) {
             this.state.enemies.splice(eIdx, 1);
             this.state.enemiesKilled++;
@@ -439,13 +499,17 @@ export class AblastEngine {
               color: enemy.color,
               age: 0,
               maxAge: 0.55,
-              scale: enemy.type === 'boss' ? 1.8 : 1.15,
+              scale: isBossType(enemy.type) ? 2.6 : enemy.type === 'node' ? 0.7 : 1.15,
             });
-            events.push({ type: 'enemy-kill' });
+            events.push({ type: 'enemy-kill', enemyType: enemy.type });
+            if (isBossType(enemy.type)) {
+              this.destroyMinions();
+              events.push({ type: 'boss-kill', enemyType: enemy.type });
+            }
           } else {
             events.push({ type: 'enemy-hit' });
           }
-          if (!b.pierce) break;
+          if (!b.pierce || isBossType(enemy.type)) break;
         }
       }
     }
@@ -521,7 +585,7 @@ export class AblastEngine {
       for (let j = this.state.bullets.length - 1; j >= 0; j--) {
         const b = this.state.bullets[j];
         if (!b.fromPlayer) continue;
-        if (Math.hypot(b.x - p.x, b.y - p.y, b.z - p.z) <= b.radius + p.radius) {
+        if (sweptDistance(b, p, dt) <= b.radius + p.radius) {
           if (!b.pierce) this.state.bullets.splice(j, 1);
           taken = true;
           break;
@@ -560,30 +624,23 @@ export class AblastEngine {
     }
   }
 
-  private spawnEnemy(type: AblastEnemyType): void {
+  private spawnEnemy(type: AblastEnemyType): AblastEnemy {
     const i = this.spawnIndex++;
     const count = this.wave.roster.length;
     // Fan the lanes across the front arc in spawn order, alternating sides so trickled enemies spread out.
-    const lane = count <= 1 ? 0.5 : (i % 2 === 0 ? 0.5 + i / (2 * count) : 0.5 - (i + 1) / (2 * count));
+    const lane = count <= 1 ? 0.5 : i % 2 === 0 ? 0.5 + i / (2 * count) : 0.5 - (i + 1) / (2 * count);
     const spread = Math.PI * 0.85;
     const angle = -Math.PI / 2 - spread / 2 + Math.min(1, Math.max(0, lane)) * spread;
-    const dist = type === 'boss' ? 9 : 7.5 + (i % 3) * 1.8;
-    const x = Math.cos(angle) * dist;
-    const z = Math.sin(angle) * dist;
-    const y = type === 'boss' ? 2.6 : 1.7 + (i % 3) * 0.75;
-
-    const cfg =
-      type === 'boss'
-        ? { hp: 8, points: 1000, interval: 2.6, radius: 0.85, color: '#7b61ff' }
-        : type === 'heavy'
-          ? { hp: 4, points: 400, interval: 3.1, radius: 0.7, color: '#ff5400' }
-          : type === 'striker'
-            ? { hp: 2, points: 200, interval: 3.5, radius: 0.62, color: '#ff2e97' }
-            : { hp: 1, points: 100, interval: 4.2, radius: 0.58, color: '#ffb911' };
+    const cfg = ENEMY_CFG[type];
+    const boss = isBossType(type);
+    const dist = boss ? (type === 'hive' ? 9.5 : 8.5) : 7.5 + (i % 3) * 1.8;
+    const x = boss ? 0 : Math.cos(angle) * dist;
+    const z = boss ? -dist : Math.sin(angle) * dist;
+    const y = boss ? (type === 'hive' ? 2.7 : 2.4) : 1.7 + (i % 3) * 0.75;
 
     // First shot comes a little later than the steady interval, staggered per spawn.
     const interval = cfg.interval / this.wave.fireRate;
-    this.state.enemies.push({
+    const enemy: AblastEnemy = {
       id: this.nextId++,
       type,
       x,
@@ -603,9 +660,157 @@ export class AblastEngine {
       phase: i * 1.1,
       baseX: x,
       baseY: y,
+    };
+    this.state.enemies.push(enemy);
+    if (type === 'warden') this.spawnShieldNodes(enemy);
+    if (type === 'hive') {
+      enemy.summonTimer = 3;
+      enemy.ringTimer = 4;
+    }
+    return enemy;
+  }
+
+  /** Three shield nodes orbit the Warden; while any lives the Warden is invulnerable. */
+  private spawnShieldNodes(warden: AblastEnemy): void {
+    for (let k = 0; k < 3; k++) {
+      const cfg = ENEMY_CFG.node;
+      const a = (k / 3) * Math.PI * 2;
+      this.state.enemies.push({
+        id: this.nextId++,
+        type: 'node',
+        x: warden.x + Math.cos(a) * 1.9,
+        y: warden.y + Math.sin(a) * 1.3,
+        z: warden.z + 0.6,
+        vx: 0,
+        vy: 0,
+        hp: cfg.hp,
+        maxHp: cfg.hp,
+        radius: cfg.radius,
+        points: cfg.points,
+        color: cfg.color,
+        shootTimer: 99,
+        shootInterval: 99,
+        isCharging: false,
+        hitFlash: 0,
+        phase: 0,
+        baseX: warden.x,
+        baseY: warden.y,
+        orbitOf: warden.id,
+        orbitAngle: a,
+      });
+      this.state.waveEnemiesLeft++;
+    }
+    warden.invulnerable = true;
+  }
+
+  /** Hive Mother: summons scouts and fires expanding rings that leave a safe hole in the middle. */
+  private updateHive(hive: AblastEnemy, dt: number, events: AblastEvent[]): void {
+    if (hive.y < hive.baseY - 0.6) return;
+    hive.summonTimer = (hive.summonTimer ?? 0) - dt;
+    hive.ringTimer = (hive.ringTimer ?? 0) - dt;
+    if (hive.summonTimer <= 0) {
+      hive.summonTimer = hive.enraged ? 5 : 7;
+      const minions = this.state.enemies.filter((e) => e.orbitOf === hive.id).length;
+      for (let k = 0; k < 2 && minions + k < 4; k++) {
+        const m = this.spawnEnemy('scout');
+        m.orbitOf = hive.id;
+        m.x = hive.x + (k === 0 ? -1 : 1);
+        m.y = hive.y;
+        m.z = hive.z + 1;
+        m.baseX = hive.x + (k === 0 ? -2.5 : 2.5) + (hive.x > 0 ? -1.5 : 1.5);
+        m.baseY = 1.6 + k * 0.9;
+        m.shootTimer = 2.5;
+        this.state.waveEnemiesLeft++;
+      }
+    }
+    if (hive.ringTimer <= 0) {
+      hive.ringTimer = hive.enraged ? 4 : 5;
+      this.fireRing(hive, hive.enraged ? 14 : 10);
+      events.push({ type: 'enemy-shoot', enemyType: 'hive' });
+    }
+  }
+
+  /** `n` shots aimed at the head spread over `fanDeg`; returns how many were fired. */
+  private fireAimedFan(enemy: AblastEnemy, n: number, fanDeg: number, speed: number): number {
+    const head = this.headPoint();
+    const dirs = fanDirections({ x: head.x - enemy.x, y: head.y - enemy.y, z: head.z - enemy.z }, n, fanDeg);
+    for (const d of dirs) this.pushEnemyBullet(enemy, d, speed * this.wave.shotSpeed);
+    return dirs.length;
+  }
+
+  /** Slow ring: travels toward the player while expanding to ~1.8 m radius, so holding still is safe. */
+  private fireRing(enemy: AblastEnemy, n: number): void {
+    const head = this.headPoint();
+    const fwd = { x: head.x - enemy.x, y: head.y - enemy.y, z: head.z - enemy.z };
+    const len = Math.hypot(fwd.x, fwd.y, fwd.z) || 1;
+    const f = { x: fwd.x / len, y: fwd.y / len, z: fwd.z / len };
+    // Two axes perpendicular to the forward direction.
+    let r = { x: -f.z, y: 0, z: f.x };
+    const rl = Math.hypot(r.x, r.z) || 1;
+    r = { x: r.x / rl, y: 0, z: r.z / rl };
+    const u = { x: r.y * f.z - r.z * f.y, y: r.z * f.x - r.x * f.z, z: r.x * f.y - r.y * f.x };
+    const speed = 3.2;
+    const flight = len / speed;
+    const radial = 1.8 / flight;
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2;
+      const c = Math.cos(a) * radial;
+      const s = Math.sin(a) * radial;
+      this.pushEnemyBullet(enemy, { x: f.x * speed + r.x * c + u.x * s, y: f.y * speed + r.y * c + u.y * s, z: f.z * speed + r.z * c + u.z * s }, 1, 4.5, true);
+    }
+  }
+
+  private pushEnemyBullet(enemy: AblastEnemy, dir: Vec3, speed: number, ttl = 3.2, pattern = false): void {
+    this.state.bullets.push({
+      id: this.nextId++,
+      fromPlayer: false,
+      x: enemy.x,
+      y: enemy.y,
+      z: enemy.z,
+      vx: dir.x * speed,
+      vy: dir.y * speed,
+      vz: dir.z * speed,
+      radius: 0.2,
+      color: '#7b61ff',
+      ttl,
+      pattern,
     });
   }
+
+  /** When a boss dies its nodes and minions burst with it (no points). */
+  private destroyMinions(): void {
+    for (let i = this.state.enemies.length - 1; i >= 0; i--) {
+      const e = this.state.enemies[i];
+      if (e.orbitOf === undefined) continue;
+      this.state.enemies.splice(i, 1);
+      this.state.waveEnemiesLeft = Math.max(0, this.state.waveEnemiesLeft - 1);
+      this.state.explosions.push({ id: this.nextId++, x: e.x, y: e.y, z: e.z, color: e.color, age: 0, maxAge: 0.55, scale: 1 });
+    }
+  }
 }
+
+/** Closest distance from `target` to the path the bolt covered during the last `dt` seconds. */
+function sweptDistance(bolt: AblastBullet, target: Vec3, dt: number): number {
+  const sx = bolt.vx * dt;
+  const sy = bolt.vy * dt;
+  const sz = bolt.vz * dt;
+  const rx = bolt.x - target.x;
+  const ry = bolt.y - target.y;
+  const rz = bolt.z - target.z;
+  const lenSq = sx * sx + sy * sy + sz * sz;
+  // t = 0 is the current position, t = 1 the position one step ago.
+  const t = lenSq > 0 ? Math.min(1, Math.max(0, (rx * sx + ry * sy + rz * sz) / lenSq)) : 0;
+  return Math.hypot(rx - sx * t, ry - sy * t, rz - sz * t);
+}
+
+const ENEMY_CFG: Record<AblastEnemyType, { hp: number; points: number; interval: number; radius: number; color: string }> = {
+  scout: { hp: 1, points: 100, interval: 4.2, radius: 0.58, color: '#ffb911' },
+  striker: { hp: 2, points: 200, interval: 3.5, radius: 0.62, color: '#ff2e97' },
+  heavy: { hp: 4, points: 400, interval: 3.1, radius: 0.7, color: '#ff5400' },
+  node: { hp: 2, points: 150, interval: 99, radius: 0.42, color: '#9b5de5' },
+  warden: { hp: 24, points: 3000, interval: 2.6, radius: 1.1, color: '#7b61ff' },
+  hive: { hp: 36, points: 5000, interval: 1.8, radius: 1.25, color: '#ff2e97' },
+};
 
 /** Pause between waves: banner shows, nothing spawns. */
 const BREATHER_S = 2.5;

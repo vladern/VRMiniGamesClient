@@ -16,7 +16,8 @@ enemy fires on its own timer. Several things change on the same wave:
 | 5    | 13 + boss        | boss        | ~4.2                  |
 
 Problems: incoming fire grows ~3.5× in four waves, a new enemy type appears every wave, shields never
-come back, and there is no breather. Wave 3 is where most runs die.
+come back, and there is no breather. (Shots/s are estimates from
+the enemy counts and intervals, not measured play data.)
 
 ## 2. New curve: 10 waves, one new idea at a time
 
@@ -66,42 +67,37 @@ changes **what the engine spawns** for one trigger pull and the cooldown the pag
 
 **Getting weapons**: some kills drop a **weapon core** (a floating holographic crate) that drifts
 toward the player for 8 s. Shoot it to equip that weapon for **12 s**; then PULSE returns.
-Drops are deterministic so the curve is testable: the wave table names which weapon can drop, and the
-Nth kill of that wave (`dropOnKill`) spawns it. Boss waves drop a random-but-seeded core when a
-shield node or minion dies (every 3rd).
+Drops are deterministic so the curve is testable: the wave table names which weapon can drop and how
+often (`dropEvery`: every Nth kill of that wave), with at most one core floating at a time. Shield
+nodes and minions count as kills.
 
 HUD: weapon name + remaining time; VR HUD line shows `WEAPON RAIL 7s`. Muzzle flash takes the weapon
 colour so the player can tell in VR without reading.
 
 ## 4. Bosses
 
-Both bosses are enemies with `isBoss = true`, a big hit radius, an HP bar in the DOM HUD and the VR HUD,
-and **phases** driven by HP thresholds.
+Both bosses have a big hit radius, an HP bar in the page and their HP in the VR HUD, and a second phase
+driven by an HP threshold (`boss-phase` event). Killing one destroys its nodes/minions, gives +2 shield
+and fires `boss-kill` (sounds + haptic pulse on both hands).
 
-### WARDEN (wave 5)
-- HP 24. Hovers in front (z ≈ −8), slow figure-eight.
-- **Shield nodes**: 3 small `node` enemies (HP 2) orbit the Warden at 1.6 m. While any node lives the
-  Warden is **invulnerable**: player bolts that hit it are absorbed with a deflect spark
-  (`boss-deflect` event). Teaches "kill the adds first".
-- Attack: aimed **3-shot fan** (±10°) every 2.6 s. Phase 2 (HP ≤ 50 %): 5-shot fan every 2.2 s and
-  nodes respawn once.
-- Model: new image-to-3D mesh (armoured violet core with a ring/halo) → `warden.glb`.
+### WARDEN (wave 5, HP 24, phase 2 at 50 %)
+- Drifts sideways in front of the player (z = −8.5).
+- **Shield nodes**: 3 `node` enemies (HP 2) orbit it. While any lives the Warden is **invulnerable**:
+  bolts splash on a violet bubble (`boss-deflect`). Nodes respawn once, in phase 2.
+- Attack: aimed 3-shot fan (20° total) every 2.6 s; phase 2: 5 shots (36°) every 2.2 s.
+- Two scouts join during the fight.
 
-### HIVE MOTHER (wave 10)
-- HP 36. Wide horizontal sweep at z ≈ −9.
-- **Summons**: launches 2 scouts every 7 s (max 4 minions alive). Minions can drop weapon cores.
-- Attack: **radial ring** of 10 slow shots (speed 3.2) every 5 s — dodgeable, mostly a spectacle and
-  a target-practice for interception — plus an aimed single shot every 1.8 s.
-- Phase 2 (HP ≤ 40 %): summons every 5 s, ring of 14.
-- Model: new image-to-3D mesh (organic/mechanical brood carrier, orange-magenta glow) → `hive.glb`.
-
-Defeating a boss gives +2 shield, a big explosion and a dedicated `boss-kill` event (longer sound,
-haptic pulse on both hands).
+### HIVE MOTHER (wave 10, HP 36, phase 2 at 40 %)
+- Wide horizontal sweep at z = −9.5.
+- **Summons** 2 scouts every 7 s (phase 2: 5 s), max 4 alive.
+- **Ring** of 10 slow shots every 5 s (phase 2: 14 every 4 s) that opens to ~1.8 m around the player:
+  holding still is safe, a careless sidestep is not. Ring shots are outside the fire budget.
+- Aimed single shot every 1.8 s, which is what forces the player to move.
 
 ## 5. Engine shape (pure, testable)
 
-- `domain/ablast-waves.ts`: `WAVES` table + `waveSpec(n)`, `hpBonus`, scalars. Pure data + lookups.
-- `domain/ablast-weapons.ts`: `WEAPONS` table + `boltsFor(weapon, dir)` (fan maths). Pure.
+- `domain/ablast-waves.ts`: `ABLAST_WAVES` table + `waveSpec(n)`, scalars. Pure data + lookups.
+- `domain/ablast-weapons.ts`: `WEAPONS` table + `fanDirections(dir, count, fanDeg)`. Pure.
 - `ablast.engine.ts`: spawn queue, fire budget, pickups (`AblastPickup[]` in state), weapon timer,
   boss AI (patterns, phases, invulnerability), new events: `pickup`, `weapon-expire`,
   `boss-deflect`, `boss-phase`, `boss-kill`.

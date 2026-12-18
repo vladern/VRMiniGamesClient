@@ -281,7 +281,7 @@ interface AframeEntityLike extends HTMLElement {
                 </a-entity>
 
                 <!-- 3D In-VR HUD & Shoot-to-Start Target -->
-                <a-entity position="0 3.35 -5.5">
+                <a-entity [attr.position]="bossInfo() ? '0 3.7 -5.5' : '0 3.35 -5.5'">
                   <a-plane width="6.4" height="0.46" position="0 0 -0.02" material="shader: flat; color: #05070f; transparent: true; opacity: 0.62; depthWrite: false"></a-plane>
                   <a-plane width="6.4" height="0.018" position="0 0.23 -0.01" material="shader: flat; color: #00f5d4"></a-plane>
                   <a-plane width="6.4" height="0.018" position="0 -0.23 -0.01" material="shader: flat; color: #00f5d4"></a-plane>
@@ -317,10 +317,14 @@ interface AframeEntityLike extends HTMLElement {
                         <a-entity geometry="primitive: sphere; radius: 0.1; segmentsWidth: 8; segmentsHeight: 6" material="shader: flat; color: #ffffff; transparent: true; opacity: 0.9; depthWrite: false; blending: additive"></a-entity>
                       </a-entity>
                     </a-entity>
+                    @if (enemy.invulnerable) {
+                      <!-- Warden shield: gone as soon as its last node dies -->
+                      <a-entity [attr.geometry]="'primitive: icosahedron; detail: 2; radius: ' + enemy.radius * 1.3" material="shader: flat; color: #9b5de5; transparent: true; opacity: 0.2; depthWrite: false; blending: additive"></a-entity>
+                    }
                     @if (enemy.hitFlash > 0 || enemy.isCharging) {
                       <a-ring
-                        radius-inner="0.62"
-                        radius-outer="0.74"
+                        [attr.radius-inner]="enemyHaloRadius(enemy)"
+                        [attr.radius-outer]="enemyHaloRadius(enemy) * 1.19"
                         segments-theta="40"
                         [attr.material]="enemyHalo(enemy)"
                       ></a-ring>
@@ -446,6 +450,12 @@ interface AframeEntityLike extends HTMLElement {
           } @else if (snapshot().waveBannerTimer > 0) {
             <div class="wave-banner mono">WAVE {{ snapshot().wave }}</div>
           }
+          @if (bossInfo(); as boss) {
+            <div class="boss-bar mono" [class.shielded]="boss.shielded">
+              <span>{{ boss.name }}@if (boss.shielded) { · SHIELDED }</span>
+              <i [style.width.%]="boss.pct"></i>
+            </div>
+          }
 
           @if (showHandheldDeck()) {
             <vrmg-gameboy-shell
@@ -503,6 +513,9 @@ interface AframeEntityLike extends HTMLElement {
     .hud-cell strong { font-size: 1.2rem; color: #e9feff; font-variant-numeric: tabular-nums; }
     .hud-cell strong small { font-size: 0.75rem; color: var(--text-muted); }
     .hud-score { color: var(--ab-cyan) !important; text-shadow: 0 0 12px rgba(0, 245, 212, 0.55); }
+    .boss-bar { position: absolute; top: 3.4rem; left: 50%; transform: translateX(-50%); width: min(60%, 420px); padding: 0.3rem 0.6rem 0.5rem; background: rgba(5, 7, 15, 0.8); border: 1px solid #9b5de5; border-radius: 10px; color: #e9e3ff; font-size: 0.72rem; letter-spacing: 0.16em; pointer-events: none; z-index: 3; }
+    .boss-bar i { display: block; height: 6px; margin-top: 0.3rem; background: #9b5de5; box-shadow: 0 0 10px #9b5de5; border-radius: 3px; }
+    .boss-bar.shielded i { background: #6c7a96; box-shadow: none; }
     .weapon-cell::before { background: var(--weapon-color, var(--ab-cyan)); box-shadow: 0 0 10px var(--weapon-color, var(--ab-cyan)); }
     .weapon-cell strong { color: var(--weapon-color, #e9feff); text-shadow: 0 0 12px var(--weapon-color, transparent); }
     .hud-cell strong.hot { color: var(--ab-amber); text-shadow: 0 0 12px rgba(255, 183, 3, 0.55); }
@@ -615,6 +628,8 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
   readonly vrHudText = computed(() => {
     const s = this.snapshot();
     const weapon = s.weaponTimer > 0 ? `  |  ${weaponSpec(s.weapon).label} ${Math.ceil(s.weaponTimer)}s` : '';
+    const boss = this.bossInfo();
+    if (boss) return `${boss.name} ${Math.ceil(boss.pct)}%${boss.shielded ? ' SHIELDED' : ''}  |  SCORE ${s.score}  |  HP ${s.health}/${s.maxHealth}${weapon}`;
     return `WAVE ${s.wave || 1}/${s.maxWaves}  |  LEFT ${s.waveEnemiesLeft}  |  SCORE ${s.score}  |  HP ${s.health}/${s.maxHealth}${weapon}`;
   });
 
@@ -623,6 +638,16 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
     if (st === 'victory') return 'SECTOR CLEARED! PULL TRIGGER TO PLAY AGAIN';
     if (st === 'gameover') return 'SHIELDS DEPLETED! PULL TRIGGER TO RETRY';
     return 'PULL TRIGGER TO LAUNCH WAVE 1';
+  });
+
+  readonly bossInfo = computed(() => {
+    const boss = this.snapshot().enemies.find((e) => e.type === 'warden' || e.type === 'hive');
+    if (!boss) return null;
+    return {
+      name: boss.type === 'warden' ? 'WARDEN' : 'HIVE MOTHER',
+      pct: Math.max(0, (boss.hp / boss.maxHp) * 100),
+      shielded: !!boss.invulnerable,
+    };
   });
 
   readonly weaponLabel = computed(() => weaponSpec(this.snapshot().weapon).label);
@@ -1002,6 +1027,11 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
     return enemyHaloMaterial(enemy);
   }
 
+  /** Keeps the original 0.62 m ring on drones and grows it so it is not hidden inside a boss. */
+  enemyHaloRadius(enemy: AblastEnemy): number {
+    return Math.max(0.62, enemy.radius * 1.1);
+  }
+
   enemyScale(enemy: AblastEnemy): string {
     const s = enemyLook(enemy.type).scale;
     return `${s} ${s} ${s}`;
@@ -1084,6 +1114,7 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
       state.enemies.map((e) => `${e.id}:${e.isCharging ? 1 : 0}:${e.hitFlash > 0 ? 1 : 0}`).join(','),
       state.bullets.map((b) => b.id).join(','),
       state.pickups.map((p) => p.id).join(','),
+      state.enemies.filter((e) => e.type === 'warden' || e.type === 'hive').map((e) => `${e.hp}:${e.invulnerable ? 1 : 0}`).join(','),
       state.weapon,
       Math.ceil(state.weaponTimer),
       state.explosions.length,
@@ -1323,7 +1354,7 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
         this.playClip('/ablast/sounds/gun.ogg', 0.45);
       } else if (ev.type === 'enemy-shoot') {
         const sfx =
-          ev.enemyType === 'boss'
+          ev.enemyType === 'warden' || ev.enemyType === 'hive'
             ? '/ablast/sounds/enemy3shoot.ogg'
             : ev.enemyType === 'heavy'
               ? '/ablast/sounds/enemy2shoot.ogg'
@@ -1338,6 +1369,15 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
       } else if (ev.type === 'enemy-kill') {
         const idx = Math.floor(Math.random() * 4);
         this.playClip(`/ablast/sounds/explosion${idx}.ogg`, 0.7);
+      } else if (ev.type === 'boss-deflect') {
+        this.playClip('/ablast/sounds/hitbullet.ogg', 0.3);
+      } else if (ev.type === 'boss-phase') {
+        this.sound.playLineClear(4);
+      } else if (ev.type === 'boss-kill') {
+        this.playClip('/ablast/sounds/explosion0.ogg', 0.9);
+        this.sound.playLineClear(4);
+        this.pulseHand('left', 1, 300);
+        this.pulseHand('right', 1, 300);
       } else if (ev.type === 'pickup' && ev.weapon) {
         this.sound.playLineClear(3);
         this.tintMuzzleFlashes(ev.weapon);

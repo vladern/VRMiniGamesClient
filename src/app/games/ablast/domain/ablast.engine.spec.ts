@@ -336,4 +336,99 @@ describe('AblastEngine', () => {
       expect(state.weapon).toBe('pulse');
     });
   });
+
+  it('fast bolts do not tunnel through enemies on slow frames', () => {
+    engine.startGame();
+    const state = engine.getState();
+    const e = state.enemies[0];
+    engine.equipWeapon('rail');
+    // A 0.05 s frame moves a rail bolt 3 m, far past the enemy.
+    engine.firePlayerShot({ x: e.x, y: e.y, z: e.z + 1.5 }, { x: 0, y: 0, z: -1 });
+    expect(engine.step(0.05).some((ev) => ev.type === 'enemy-kill')).toBe(true);
+  });
+
+  describe('bosses', () => {
+    const toWave = (e: AblastEngine, wave: number) => {
+      e.startGame();
+      for (let i = 1; i < wave; i++) clearWave(e);
+      expect(e.getState().wave).toBe(wave);
+    };
+    const toBossWave = (e: AblastEngine) => {
+      toWave(e, 5);
+      for (let i = 0; i < 80; i++) e.step(0.05);
+    };
+
+    it('the Warden is shielded until its three nodes die, then takes damage', () => {
+      toBossWave(engine);
+      const state = engine.getState();
+      const warden = state.enemies.find((e) => e.type === 'warden')!;
+      expect(state.enemies.filter((e) => e.type === 'node')).toHaveLength(3);
+      engine.firePlayerShot({ x: warden.x, y: warden.y, z: warden.z + 1.3 }, { x: 0, y: 0, z: -1 });
+      expect(engine.step(0.01).some((e) => e.type === 'boss-deflect')).toBe(true);
+      expect(warden.hp).toBe(warden.maxHp);
+      state.enemies = state.enemies.filter((e) => e.type !== 'node');
+      engine.step(0.01);
+      engine.firePlayerShot({ x: warden.x, y: warden.y, z: warden.z + 1.3 }, { x: 0, y: 0, z: -1 });
+      engine.step(0.01);
+      expect(warden.hp).toBe(warden.maxHp - 1);
+    });
+
+    it('the Warden enrages at half HP, respawns nodes and dies with a boss-kill', () => {
+      toBossWave(engine);
+      const state = engine.getState();
+      const warden = state.enemies.find((e) => e.type === 'warden')!;
+      state.enemies = state.enemies.filter((e) => e.type !== 'node');
+      engine.step(0.01);
+      warden.hp = 13;
+      engine.firePlayerShot({ x: warden.x, y: warden.y, z: warden.z + 1.3 }, { x: 0, y: 0, z: -1 });
+      expect(engine.step(0.01).some((e) => e.type === 'boss-phase')).toBe(true);
+      expect(state.enemies.filter((e) => e.type === 'node')).toHaveLength(3);
+      state.enemies = state.enemies.filter((e) => e.type !== 'node');
+      engine.step(0.01);
+      warden.hp = 1;
+      engine.firePlayerShot({ x: warden.x, y: warden.y, z: warden.z + 1.3 }, { x: 0, y: 0, z: -1 });
+      expect(engine.step(0.01).some((e) => e.type === 'boss-kill')).toBe(true);
+    });
+
+    it('the Warden fan hits a player who neither moves nor shoots', () => {
+      toBossWave(engine);
+      const state = engine.getState();
+      let fans = 0;
+      let hits = 0;
+      for (let i = 0; i < 400; i++) {
+        state.health = 5;
+        state.enemies = state.enemies.filter((e) => e.type !== 'scout');
+        for (const ev of engine.step(0.05)) {
+          if (ev.type === 'enemy-shoot') fans++;
+          if (ev.type === 'player-hit') hits++;
+        }
+      }
+      expect(fans).toBeGreaterThanOrEqual(5);
+      expect(hits).toBeGreaterThanOrEqual(fans - 1);
+    });
+
+    it('the Hive Mother summons scouts and fires rings that miss a player holding still', () => {
+      const e2 = new AblastEngine();
+      toWave(e2, 10);
+      const state = e2.getState();
+      let hits = 0;
+      let rings = 0;
+      let closest = Infinity;
+      for (let i = 0; i < 200; i++) {
+        state.health = 5;
+        // Remove aimed shots so only ring shots remain.
+        state.bullets = state.bullets.filter((b) => b.pattern);
+        for (const b of state.bullets) closest = Math.min(closest, Math.hypot(b.x, b.y - 1.55, b.z));
+        for (const ev of e2.step(0.05)) {
+          if (ev.type === 'player-hit') hits++;
+          if (ev.type === 'enemy-shoot' && ev.enemyType === 'hive') rings++;
+        }
+      }
+      expect(state.enemies.some((e) => e.type === 'scout' && e.orbitOf !== undefined)).toBe(true);
+      expect(rings).toBeGreaterThan(0);
+      expect(hits).toBe(0);
+      // The rings really reach the player and pass close enough to punish a careless sidestep.
+      expect(closest).toBeLessThan(2.2);
+    });
+  });
 });

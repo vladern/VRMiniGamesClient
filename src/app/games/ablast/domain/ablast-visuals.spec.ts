@@ -6,20 +6,20 @@ describe('ablast-visuals', () => {
     expect(enemyLook('scout').model).toBe('url(/models/ablast/drone.glb)');
     expect(enemyLook('striker').model).toBe('url(/models/ablast/drone.glb)');
     expect(enemyLook('heavy').model).toBe('url(/models/ablast/brute.glb)');
-    expect(enemyLook('boss').model).toBe('url(/models/ablast/brute.glb)');
+    expect(enemyLook('warden').model).toBe('url(/models/ablast/brute.glb)');
   });
 
   it('scales the boss largest and the striker smallest', () => {
-    const scales = (['scout', 'striker', 'heavy', 'boss'] as const).map((t) => enemyLook(t).scale);
-    expect(Math.max(...scales)).toBe(enemyLook('boss').scale);
+    const scales = (['scout', 'striker', 'heavy', 'hive'] as const).map((t) => enemyLook(t).scale);
+    expect(Math.max(...scales)).toBe(enemyLook('hive').scale);
     expect(Math.min(...scales)).toBe(enemyLook('striker').scale);
   });
 
   it('halo prioritises hit flash over charging over the type accent', () => {
     expect(enemyHaloMaterial({ type: 'scout', hitFlash: 0.1, isCharging: true })).toContain('color: #ffffff');
     expect(enemyHaloMaterial({ type: 'scout', hitFlash: 0, isCharging: true })).toContain(`color: ${ABLAST_NEON.danger}`);
-    expect(enemyHaloMaterial({ type: 'boss', hitFlash: 0, isCharging: false })).toContain(`color: ${ABLAST_NEON.violet}`);
-    expect(enemyHaloMaterial({ type: 'boss', hitFlash: 0, isCharging: false })).toContain('depthWrite: false');
+    expect(enemyHaloMaterial({ type: 'warden', hitFlash: 0, isCharging: false })).toContain(`color: ${ABLAST_NEON.violet}`);
+    expect(enemyHaloMaterial({ type: 'warden', hitFlash: 0, isCharging: false })).toContain('depthWrite: false');
   });
 
   it('explosion rings grow and fade over their lifetime', () => {
