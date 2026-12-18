@@ -7,6 +7,8 @@ const LOCAL_USER_KEY = 'vrmg_user_v2';
 /** Older versions kept offline accounts here with plaintext passwords; it is only ever deleted now. */
 const LEGACY_LOCAL_USERS_KEY = 'vrmg_local_users_v1';
 const SERVER_UNAVAILABLE = 'Server unavailable.';
+/** Must match the server's error message. */
+const USERNAME_TAKEN = 'Username already exists.';
 
 /** Signed-in user as persisted; `token` is absent for sessions stored by older versions. */
 type StoredUser = AuthUser & { token?: string };
@@ -544,6 +546,11 @@ export class GraphqlGateway {
       return null;
     } catch (err) {
       if (err instanceof Error && err.name === 'GraphqlAppError') {
+        // A slow first attempt can create the account after we stopped waiting, and then the retry
+        // finds the name taken. If these credentials open it, the account is this player's.
+        if (err.message === USERNAME_TAKEN && (await this.login(clean, password)) === null) {
+          return null;
+        }
         return err.message;
       }
       this.serverStatus.set('offline');

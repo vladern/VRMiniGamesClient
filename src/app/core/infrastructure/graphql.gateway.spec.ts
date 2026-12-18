@@ -227,6 +227,29 @@ describe('GraphqlGateway score session', () => {
     expect(authHeaderOfLastCall()).toBeUndefined();
   });
 
+  it('treats a registration as done when the timed-out first attempt had created the account', async () => {
+    const abort = Object.assign(new Error('aborted'), { name: 'AbortError' });
+    fetchMock
+      .mockRejectedValueOnce(abort)
+      .mockResolvedValueOnce(reply({ errors: [{ message: 'Username already exists.' }] }));
+    const gw = new GraphqlGateway();
+    expect(await gw.register('Ana', 'x')).toBeNull();
+    expect(gw.currentUser()).toEqual(user);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    await gw.submitScore('a-blast', 10);
+    expect(authHeaderOfLastCall()).toBe('Bearer tok-login');
+  });
+
+  it('keeps the taken-name error when the account belongs to someone else', async () => {
+    fetchMock
+      .mockResolvedValueOnce(reply({ errors: [{ message: 'Username already exists.' }] }))
+      .mockResolvedValueOnce(reply({ errors: [{ message: 'Invalid username or password.' }] }));
+    const gw = new GraphqlGateway();
+    expect(await gw.register('Ana', 'x')).toBe('Username already exists.');
+    expect(gw.currentUser()).toBeNull();
+    expect(storage.size).toBe(0);
+  });
+
   it('restores the token after a reload without exposing it on the current user', async () => {
     await new GraphqlGateway().login('Ana', 'x');
     const reloaded = new GraphqlGateway();
