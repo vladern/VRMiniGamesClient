@@ -629,7 +629,7 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
   ];
   /** Sector whose scenery is on screen; it changes halfway through the warp. */
   readonly scenery = signal(0);
-  /** Yaw applied to the image-to-3D drone meshes so their face points down the parent's +Z (lookAt) axis. */
+  /** Yaw applied to the drone meshes so their face points down the parent's +Z (lookAt) axis. */
   readonly DRONE_YAW = 0;
   readonly explosionSparks = explosionSparks;
   readonly reducedMotion =
