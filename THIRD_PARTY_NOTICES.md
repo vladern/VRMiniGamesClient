@@ -71,12 +71,18 @@ through `scripts/comfy_txt2img.py` (4 steps, 2048x1024), then finished with `scr
 | `public/ablast/sky-foundry.jpg` | 2 | 360 degree equirectangular panorama, view from low orbit above a dark volcanic planet, horizon exactly at the middle of the image, the lower half is black rock surface crossed by rivers of glowing orange lava and distant industrial forge lights, thin orange atmosphere glow along the horizon, the upper half is deep black space with small sharp stars and faint dark red dust, photorealistic, extremely detailed, no moon, no galaxy, no spaceship, no text |
 | `public/ablast/sky-hive.jpg` | 2 | 360 degree equirectangular panorama, view from low orbit above an alien ocean planet at night, horizon exactly at the middle of the image, the lower half is a dark violet surface covered by a huge network of glowing magenta bioluminescent hexagonal reefs, thin bright magenta atmosphere glow along the horizon, the upper half is deep black space with small sharp stars and faint violet aurora curtains near the horizon, photorealistic, extremely detailed, no moon, no galaxy, no spaceship, no text |
 
+## Trademarks
+
+On 2026-12-18 the two games whose names used third-party trademarks were renamed to Cyber Blocks and Cyber Volley.
+The old words remain only in internal identifiers (game ids, folders, class and asset names) and in the redirects
+from the old `/play/...` paths. This project is not affiliated with the owners of any similar game.
+
 ## Pending replacement
 
 These do not meet the project's rule of using only open source or freely licensed resources yet.
 
 | Files | Origin | Plan |
 | --- | --- | --- |
-| `public/games/neon-tetris-vr.jpg`, `cyber-pong-vr.jpg`, `a-blast-vr.jpg`, `public/og-image.jpg` | Google image generation tools | Regenerate with FLUX.1-schnell |
+| `public/games/cyber-blocks.jpg`, `cyber-volley.jpg`, `a-blast-vr.jpg`, `public/og-image.jpg` | Google image generation tools | Regenerate with FLUX.1-schnell |
 | `public/ablast/sky-orbit.jpg` | Nano Banana in Google AI Studio | Regenerate with FLUX.1-schnell |
 | `public/models/tetris/pieza-*.glb`, `next-hologram.glb`; `public/models/ablast/{drone,brute,warden,hive,hive-pod,asteroid,gun-rail,gun-rapid,gun-spread}.glb` | image-to-3D, whose license excludes the EU | Replace with models made by an open tool |

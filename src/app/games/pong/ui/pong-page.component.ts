@@ -124,7 +124,7 @@ function ensureResponsiveViewportMeta(): void {
       <div class="game-header">
         <div>
           <a routerLink="/" class="back-link mono">← Back to Arcade Hub</a>
-          <h1>Cyber Pong <span class="vr-tag mono">3D Stereoscopic Court + 2D Classic</span></h1>
+          <h1>Cyber Volley <span class="vr-tag mono">3D Stereoscopic Court + 2D Classic</span></h1>
         </div>
         <div class="header-actions">
           <button
@@ -261,7 +261,7 @@ function ensureResponsiveViewportMeta(): void {
 
       <vrmg-gameboy-shell
         accent="pink"
-        gameTitle="CYBER PONG"
+        gameTitle="CYBER VOLLEY"
         [modeTag]="viewMode() === 'vr' ? 'VR 3D' : '2D'"
         [subTag]="mode() === 'ai' ? '1P AI' : '2P'"
         [horizontalEnabled]="viewMode() === 'vr'"
@@ -781,7 +781,7 @@ function ensureResponsiveViewportMeta(): void {
         </div>
 
         <div class="card panel">
-          <span class="mono label">CYBER PONG LEADERBOARD</span>
+          <span class="mono label">CYBER VOLLEY LEADERBOARD</span>
           <ol class="mini-board">
             @for (entry of leaderboard(); track entry.id) {
               <li>
@@ -1428,7 +1428,7 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
     (event?.currentTarget as HTMLElement | null)?.blur();
     const id = this.mp.roomId();
     if (!id || typeof window === 'undefined') return;
-    const url = `${window.location.origin}/play/pong?room=${encodeURIComponent(id)}&role=guest&mode=2p`;
+    const url = `${window.location.origin}/play/volley?room=${encodeURIComponent(id)}&role=guest&mode=2p`;
     void window.navigator?.clipboard?.writeText(url).then(
       () => {
         this.copiedInvite.set(true);

@@ -56,7 +56,7 @@ import { isOwnRoom, roomTarget, shortRoomCode, visibleRooms } from '../domain/hu
               @if (gameFor(room)?.coverImage; as cover) { <img [src]="cover" alt="" /> }
               <div class="who">
                 <strong>{{ room.hostName }}</strong>
-                <span>{{ gameFor(room)?.title ?? 'Cyber Pong' }} · {{ statusText(room) }}</span>
+                <span>{{ gameFor(room)?.title ?? 'Cyber Volley' }} · {{ statusText(room) }}</span>
               </div>
               @if (room.status === 'WAITING') {
                 <button

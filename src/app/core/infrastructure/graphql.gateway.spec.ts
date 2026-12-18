@@ -44,7 +44,7 @@ describe('GraphqlGateway regressions', () => {
           {
             id: 'neon-tetris',
             slug: 'neon-tetris',
-            title: 'Neon Tetris',
+            title: 'Old Blocks Name',
             description: 'Short remote description.',
             category: 'Puzzle VR',
             players: '1P',
@@ -54,7 +54,7 @@ describe('GraphqlGateway regressions', () => {
           {
             id: 'cyber-pong',
             slug: 'cyber-pong',
-            title: 'Cyber Pong',
+            title: 'Old Volley Name',
             description: 'Short remote pong description.',
             category: 'Arcade VR',
             players: '1P / 2P',
@@ -80,7 +80,8 @@ describe('GraphqlGateway regressions', () => {
       const pong = gw.games().find((g) => g.slug === 'cyber-pong');
       const ablast = gw.games().find((g) => g.slug === 'a-blast');
 
-      expect(tetris?.coverImage).toBe('/games/neon-tetris-vr.jpg');
+      expect(tetris?.title).toBe('Cyber Blocks');
+      expect(tetris?.coverImage).toBe('/games/cyber-blocks.jpg');
       expect(tetris?.coverAlt).toBeTruthy();
       expect(tetris?.modeBadge).toBe('WEBXR 3D · PC · GAMEBOY');
       expect(tetris?.highlights?.length).toBeGreaterThanOrEqual(3);
@@ -88,7 +89,8 @@ describe('GraphqlGateway regressions', () => {
       expect(tetris?.tagline).toContain('glowing well');
       expect(tetris?.players).toBe('Solo · 1v1 online');
 
-      expect(pong?.coverImage).toBe('/games/cyber-pong-vr.jpg');
+      expect(pong?.title).toBe('Cyber Volley');
+      expect(pong?.coverImage).toBe('/games/cyber-volley.jpg');
       expect(pong?.coverAlt).toBeTruthy();
       expect(pong?.modeBadge).toBe('WEBXR 3D · PC · GAMEBOY');
       expect(pong?.highlights?.length).toBeGreaterThanOrEqual(3);

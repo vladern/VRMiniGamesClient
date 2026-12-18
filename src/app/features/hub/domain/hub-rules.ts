@@ -40,8 +40,8 @@ export function playTarget(gameId: string, mode: Exclude<PlayModeId, 'online'>):
 /** Constructs the navigation target for a room with a specific role. */
 export function roomTarget(room: Pick<MatchRoom, 'id' | 'gameId'>, role: 'host' | 'guest'): PlayTarget {
   return room.gameId === 'neon-tetris'
-    ? { path: '/play/tetris', queryParams: { room: room.id, role } }
-    : { path: '/play/pong', queryParams: { room: room.id, role, mode: '2p' } };
+    ? { path: '/play/blocks', queryParams: { room: room.id, role } }
+    : { path: '/play/volley', queryParams: { room: room.id, role, mode: '2p' } };
 }
 
 /** Checks if the current user is the host of a room. */

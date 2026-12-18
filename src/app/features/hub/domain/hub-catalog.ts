@@ -39,8 +39,8 @@ const ONLINE_MODE: PlayMode = {
 export const HUB_CATALOG: readonly HubGameMeta[] = [
   {
     id: 'neon-tetris',
-    path: '/play/tetris',
-    shortName: 'Tetris',
+    path: '/play/blocks',
+    shortName: 'Blocks',
     accent: 'var(--neon-cyan)',
     devices: ['vr', 'pc', 'mobile'],
     supportsRooms: true,
@@ -60,8 +60,8 @@ export const HUB_CATALOG: readonly HubGameMeta[] = [
   },
   {
     id: 'cyber-pong',
-    path: '/play/pong',
-    shortName: 'Pong',
+    path: '/play/volley',
+    shortName: 'Volley',
     accent: 'var(--neon-pink)',
     devices: ['vr', 'pc', 'mobile'],
     supportsRooms: true,

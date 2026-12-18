@@ -536,7 +536,7 @@ function ensureResponsiveViewportMeta(): void {
       <div class="game-header">
         <div>
           <a routerLink="/" class="back-link mono">← Back to Arcade Hub</a>
-          <h1>Neon Tetris <span class="vr-tag mono">Stereoscopic VR Cockpit + PC</span></h1>
+          <h1>Cyber Blocks <span class="vr-tag mono">Stereoscopic VR Cockpit + PC</span></h1>
         </div>
         <div class="header-actions">
           <button
@@ -606,7 +606,7 @@ function ensureResponsiveViewportMeta(): void {
       <div class="game-grid">
         <vrmg-gameboy-shell
           accent="cyan"
-          gameTitle="NEON TETRIS"
+          gameTitle="CYBER BLOCKS"
           [modeTag]="viewMode() === 'vr' ? 'VR 3D' : '2D'"
           bLabel="ROTATE"
           aLabel="DROP"
@@ -1028,7 +1028,7 @@ function ensureResponsiveViewportMeta(): void {
                       position="0 1.24 0.14"
                     ></a-text>
 
-                    <!-- Live 3D Rival Tetris Well -->
+                    <!-- Live 3D Rival Well -->
                     <a-entity scale="0.54 0.54 0.54">
                       <a-plane
                         [attr.width]="boardCols * vrCell + 0.08"
@@ -1919,7 +1919,7 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
     (event?.currentTarget as HTMLElement | null)?.blur();
     const id = this.mp.roomId();
     if (!id || typeof window === 'undefined') return;
-    const url = `${window.location.origin}/play/tetris?room=${encodeURIComponent(id)}&role=guest`;
+    const url = `${window.location.origin}/play/blocks?room=${encodeURIComponent(id)}&role=guest`;
     void window.navigator?.clipboard?.writeText(url).then(
       () => {
         this.copiedInvite.set(true);
@@ -2182,7 +2182,7 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
       const vrYs = cleared.map((row) => Number((((BOARD_ROWS - 1) / 2 - row) * VR_CELL).toFixed(3)));
       const avgY = vrYs.reduce((sum, y) => sum + y, 0) / vrYs.length;
       const palette = ['#00f5d4', '#ff2e97', '#ffb703', '#9b5de5'];
-      const labels = ['', 'LINE CLEAR!', 'DOUBLE x2!', 'TRIPLE x3!', 'TETRIS x4!!'];
+      const labels = ['', 'LINE CLEAR!', 'DOUBLE x2!', 'TRIPLE x3!', 'QUAD x4!!'];
       const countIdx = Math.min(4, cleared.length);
       const shards: LineClearShard[] = [];
       const totalShards = Math.min(24, cleared.length * 10);

@@ -7,12 +7,12 @@ export const routes: Routes = [
       import('./features/hub/hub.component').then((m) => m.HubComponent),
   },
   {
-    path: 'play/tetris',
+    path: 'play/blocks',
     loadComponent: () =>
       import('./games/tetris/ui/tetris-page.component').then((m) => m.TetrisPageComponent),
   },
   {
-    path: 'play/pong',
+    path: 'play/volley',
     loadComponent: () =>
       import('./games/pong/ui/pong-page.component').then((m) => m.PongPageComponent),
   },
@@ -21,5 +21,8 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./games/ablast/ui/ablast-page.component').then((m) => m.AblastPageComponent),
   },
+  // Old paths: shared links and room invites keep working (query params are preserved).
+  { path: 'play/tetris', redirectTo: 'play/blocks' },
+  { path: 'play/pong', redirectTo: 'play/volley' },
   { path: '**', redirectTo: '' },
 ];

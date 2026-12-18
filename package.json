@@ -2,7 +2,7 @@
   "name": "vr-mini-games-client",
   "version": "2.0.0",
   "private": true,
-  "description": "Modern Angular 19 + Signals VR Arcade client with playable Neon Tetris & Cyber Pong connected to VRMiniGameServer GraphQL API.",
+  "description": "Modern Angular 19 + Signals VR Arcade client with playable Cyber Blocks & Cyber Volley connected to VRMiniGameServer GraphQL API.",
   "scripts": {
     "start": "ng serve",
     "build": "ng build --configuration production",

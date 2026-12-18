@@ -169,7 +169,7 @@ export class HubComponent implements OnInit, OnDestroy {
   readonly library = computed(() => filterGamesByDevice(this.gateway.games(), this.filter()));
   readonly sheetGame = computed(() => this.games().find((g) => g.id === this.sheetGameId()));
   readonly roomGameId = computed(() => roomGameFor(this.pickedId()));
-  readonly roomGameTitle = computed(() => this.games().find((g) => g.id === this.roomGameId())?.title ?? 'Cyber Pong');
+  readonly roomGameTitle = computed(() => this.games().find((g) => g.id === this.roomGameId())?.title ?? 'Cyber Volley');
 
   async ngOnInit(): Promise<void> {
     await Promise.all([this.gateway.syncOverview(), this.loadBoard('neon-tetris')]);

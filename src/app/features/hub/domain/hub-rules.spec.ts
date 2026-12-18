@@ -40,7 +40,7 @@ describe('hub catalog lookups', () => {
     expect(ids('mobile')).toEqual(['neon-tetris', 'cyber-pong']);
   });
 
-  it('falls back to Cyber Pong when the featured game has no rooms', () => {
+  it('falls back to Cyber Volley when the featured game has no rooms', () => {
     expect(roomGameFor('neon-tetris')).toBe('neon-tetris');
     expect(roomGameFor('cyber-pong')).toBe('cyber-pong');
     expect(roomGameFor('a-blast')).toBe('cyber-pong');
@@ -49,19 +49,19 @@ describe('hub catalog lookups', () => {
 
 describe('navigation targets', () => {
   it('only passes query params the game pages read', () => {
-    expect(playTarget('neon-tetris', 'solo')).toEqual({ path: '/play/tetris', queryParams: {} });
-    expect(playTarget('cyber-pong', 'solo')).toEqual({ path: '/play/pong', queryParams: {} });
-    expect(playTarget('cyber-pong', 'local')).toEqual({ path: '/play/pong', queryParams: { mode: '2p' } });
+    expect(playTarget('neon-tetris', 'solo')).toEqual({ path: '/play/blocks', queryParams: {} });
+    expect(playTarget('cyber-pong', 'solo')).toEqual({ path: '/play/volley', queryParams: {} });
+    expect(playTarget('cyber-pong', 'local')).toEqual({ path: '/play/volley', queryParams: { mode: '2p' } });
     expect(playTarget('a-blast', 'solo')).toEqual({ path: '/play/a-blast', queryParams: {} });
   });
 
   it('keeps the room query params identical to the previous hub', () => {
     expect(roomTarget({ id: 'ROOM-AB12', gameId: 'neon-tetris' }, 'host')).toEqual({
-      path: '/play/tetris',
+      path: '/play/blocks',
       queryParams: { room: 'ROOM-AB12', role: 'host' },
     });
     expect(roomTarget({ id: 'ROOM-AB12', gameId: 'cyber-pong' }, 'guest')).toEqual({
-      path: '/play/pong',
+      path: '/play/volley',
       queryParams: { room: 'ROOM-AB12', role: 'guest', mode: '2p' },
     });
   });
