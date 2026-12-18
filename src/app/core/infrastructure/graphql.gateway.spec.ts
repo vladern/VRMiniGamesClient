@@ -85,6 +85,8 @@ describe('GraphqlGateway regressions', () => {
       expect(tetris?.modeBadge).toBe('WEBXR 3D · PC · GAMEBOY');
       expect(tetris?.highlights?.length).toBeGreaterThanOrEqual(3);
       expect(tetris?.description).toContain('3D VR and 2D');
+      expect(tetris?.tagline).toContain('glowing well');
+      expect(tetris?.players).toBe('Solo · 1v1 online');
 
       expect(pong?.coverImage).toBe('/games/cyber-pong-vr.jpg');
       expect(pong?.coverAlt).toBeTruthy();
