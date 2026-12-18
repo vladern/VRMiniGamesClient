@@ -62,6 +62,7 @@ No third-party samples, meshes or textures.
 | `public/ablast/music/*.ogg` | Composed and synthesized by `scripts/generate_ablast_music.py` |
 | `public/models/ablast/arena-{deck,rail,arch}.glb` | `scripts/generate_ablast_arena.py` |
 | `public/favicon.ico` | Original VR visor icon drawn by `scripts/generate_favicon.py` |
+| `public/models/tetris/pieza-*.glb`, `next-hologram.glb` | `scripts/generate_tetris_pieces.py`, run with Blender 4.5 |
 | `public/models/pong/*.glb`, `public/models/shared/cyber-avatar.glb`, `public/models/tetris/telemetry-monolith.glb` | `scripts/generate_arcade_models.py` |
 
 ## AI-generated images
@@ -97,4 +98,4 @@ Not licensed for this project: these do not meet the rule above yet.
 
 | Files | Origin | Plan |
 | --- | --- | --- |
-| `public/models/tetris/pieza-*.glb`, `next-hologram.glb`; `public/models/ablast/{drone,brute,warden,hive,hive-pod,asteroid,gun-rail,gun-rapid,gun-spread}.glb` | image-to-3D, whose license excludes the EU | Replace with models made by a tool whose license or terms allow our use |
+| `public/models/ablast/{drone,brute,warden,hive,hive-pod,asteroid,gun-rail,gun-rapid,gun-spread}.glb` | image-to-3D, whose license excludes the EU | Replace with models made by a tool whose license or terms allow our use |
