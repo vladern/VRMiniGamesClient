@@ -92,7 +92,8 @@ commercial use of it. As with any image, the project stays responsible for respe
 
 | Files | Origin |
 | --- | --- |
-| `public/games/cyber-blocks.jpg`, `cyber-volley.jpg`, `a-blast-vr.jpg`, `public/og-image.jpg` | Google image generation tools |
+| `public/games/cyber-blocks.jpg`, `a-blast-vr.jpg`, `public/og-image.jpg` | Google image generation tools |
+| `public/games/cyber-volley.jpg` | Nano Banana 3 in Google AI Studio, 2026-12-19; prompts kept in `D:\AI\concepts\volley-cover\volley-cover-prompts.md` on the author's PC |
 | `public/ablast/sky-orbit.jpg` | Nano Banana in Google AI Studio |
 
 ## AI-generated models

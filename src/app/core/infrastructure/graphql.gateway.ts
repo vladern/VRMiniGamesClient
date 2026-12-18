@@ -40,7 +40,7 @@ const DEFAULT_GAMES: GameInfo[] = [
     controls: 'Mouse / VR Laser / WASD · Arrows (P2) · Mobile D-Pad',
     accentColor: '#ff2e97',
     coverImage: '/games/cyber-volley.jpg',
-    coverAlt: 'Cyber Volley: a neon court seen from behind your racket',
+    coverAlt: 'Cyber Volley: a friendly robot returns a glowing cube across a neon table in a rooftop arena',
     modeBadge: 'WEBXR 3D · PC · GAMEBOY',
     highlights: ['10m 3D Court', 'Curve & Smash', 'AI & 2P Online'],
   },
