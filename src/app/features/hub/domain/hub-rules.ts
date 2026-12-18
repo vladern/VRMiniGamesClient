@@ -112,5 +112,8 @@ export function authErrorMessage(raw: string): string {
   if (lower.includes('enter a username') || lower.includes('required')) {
     return 'Fill in both your username and your password.';
   }
+  if (lower.includes('unavailable')) {
+    return "We can't reach the server. Try again in a moment, or pick a name and play as a guest.";
+  }
   return 'Something went wrong. Wait a moment and try again.';
 }

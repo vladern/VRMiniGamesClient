@@ -103,7 +103,7 @@ describe('GraphqlGateway regressions', () => {
     }
   });
 
-  it('registers and logs in with simple username/password offline fallback and rejects duplicates', async () => {
+  it('reports an unreachable server on register and login, stores nothing, and keeps guest play working', async () => {
     const store = new Map<string, string>();
     vi.stubGlobal('window', {
       location: { hostname: 'example.com' },
@@ -116,18 +116,38 @@ describe('GraphqlGateway regressions', () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
     try {
       const gw = new GraphqlGateway();
-      expect(await gw.register('SimpleUser', '1')).toBeNull();
-      expect(gw.currentUser()?.username).toBe('SimpleUser');
-
-      // Duplicate username (case-insensitive) is rejected
-      expect(await gw.register('simpleuser', '2')).toBe('Username already exists.');
-
-      gw.logout();
+      expect(await gw.register('SimpleUser', 'hunter2')).toBe('Server unavailable.');
+      expect(await gw.login('SimpleUser', 'hunter2')).toBe('Server unavailable.');
+      expect(await gw.login('VladPlayer', 'demo1234')).toBe('Server unavailable.');
       expect(gw.currentUser()).toBeNull();
+      expect(gw.serverStatus()).toBe('offline');
+      expect(store.size).toBe(0);
 
-      expect(await gw.login('SimpleUser', 'wrong')).toBe('Invalid username or password.');
-      expect(await gw.login('SimpleUser', '1')).toBeNull();
-      expect(gw.currentUser()?.username).toBe('SimpleUser');
+      gw.playerName.set('Ana');
+      expect((await gw.submitScore('a-blast', 10))?.playerName).toBe('Ana');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('deletes the plaintext passwords older versions kept, without signing the player out', () => {
+    const user = { id: 'local-1', username: 'Ana' };
+    const store = new Map<string, string>([
+      ['vrmg_local_users_v1', JSON.stringify([{ ...user, password: 'hunter2' }])],
+      ['vrmg_user_v2', JSON.stringify(user)],
+    ]);
+    vi.stubGlobal('window', {
+      location: { hostname: 'example.com' },
+      localStorage: {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => store.set(k, v),
+        removeItem: (k: string) => store.delete(k),
+      },
+    });
+    try {
+      const gw = new GraphqlGateway();
+      expect([...store.values()].join()).not.toContain('hunter2');
+      expect(gw.currentUser()).toEqual(user);
     } finally {
       vi.unstubAllGlobals();
     }

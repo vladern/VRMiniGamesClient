@@ -4,16 +4,12 @@ import type { AuthUser, GameInfo, MatchRoom, ScoreEntry } from '../domain/models
 
 const LOCAL_SCORES_KEY = 'vrmg_local_scores_v2';
 const LOCAL_USER_KEY = 'vrmg_user_v2';
-const LOCAL_USERS_DB_KEY = 'vrmg_local_users_v1';
+/** Older versions kept offline accounts here with plaintext passwords; it is only ever deleted now. */
+const LEGACY_LOCAL_USERS_KEY = 'vrmg_local_users_v1';
+const SERVER_UNAVAILABLE = 'Server unavailable.';
 
-/** Signed-in user as persisted; `token` is absent for offline-only accounts. */
+/** Signed-in user as persisted; `token` is absent for sessions stored by older versions. */
 type StoredUser = AuthUser & { token?: string };
-
-interface LocalUserRecord {
-  id: string;
-  username: string;
-  password: string;
-}
 
 const DEFAULT_GAMES: GameInfo[] = [
   {
@@ -152,6 +148,10 @@ export class GraphqlGateway {
 
   private sessionToken: string | null = this.loadStoredToken();
 
+  constructor() {
+    safeRemoveStorage(LEGACY_LOCAL_USERS_KEY);
+  }
+
   private get endpoints(): string[] {
     if (typeof window !== 'undefined' && window.location.hostname === 'localhost') {
       return [environment.localGraphqlUrl, environment.graphqlUrl];
@@ -179,12 +179,11 @@ export class GraphqlGateway {
     return this.loadStoredSession()?.token ?? null;
   }
 
-  /** Offline accounts have no server session, so they pass no token and any previous one is dropped. */
-  private startSession(user: AuthUser, token?: string): void {
+  private startSession(user: AuthUser, token: string): void {
     this.currentUser.set(user);
     this.playerName.set(user.username);
-    this.sessionToken = token ?? null;
-    const stored: StoredUser = token ? { ...user, token } : user;
+    this.sessionToken = token;
+    const stored: StoredUser = { ...user, token };
     safeSetStorage(LOCAL_USER_KEY, JSON.stringify(stored));
   }
 
@@ -529,19 +528,6 @@ export class GraphqlGateway {
     }
   }
 
-  private loadLocalUsers(): LocalUserRecord[] {
-    try {
-      const raw = safeGetStorage(LOCAL_USERS_DB_KEY);
-      return raw ? (JSON.parse(raw) as LocalUserRecord[]) : [];
-    } catch {
-      return [];
-    }
-  }
-
-  private saveLocalUsers(users: LocalUserRecord[]): void {
-    safeSetStorage(LOCAL_USERS_DB_KEY, JSON.stringify(users));
-  }
-
   async register(username: string, password: string): Promise<string | null> {
     const clean = username.trim();
     if (!clean || !password) {
@@ -561,16 +547,7 @@ export class GraphqlGateway {
         return err.message;
       }
       this.serverStatus.set('offline');
-      const existing = this.loadLocalUsers();
-      const lower = clean.toLowerCase();
-      if (lower === 'vladplayer' || existing.some((u) => u.username.toLowerCase() === lower)) {
-        return 'Username already exists.';
-      }
-      const created: LocalUserRecord = { id: `local-${Date.now()}`, username: clean, password };
-      this.saveLocalUsers([...existing, created]);
-      const user: AuthUser = { id: created.id, username: created.username };
-      this.startSession(user);
-      return null;
+      return SERVER_UNAVAILABLE;
     }
   }
 
@@ -593,21 +570,7 @@ export class GraphqlGateway {
         return err.message;
       }
       this.serverStatus.set('offline');
-      const lower = clean.toLowerCase();
-      if (lower === 'vladplayer' && password === 'demo1234') {
-        const fallbackUser: AuthUser = { id: 'demo-local', username: 'VladPlayer' };
-        this.startSession(fallbackUser);
-        return null;
-      }
-      const localMatch = this.loadLocalUsers().find(
-        (u) => u.username.toLowerCase() === lower && u.password === password
-      );
-      if (localMatch) {
-        const user: AuthUser = { id: localMatch.id, username: localMatch.username };
-        this.startSession(user);
-        return null;
-      }
-      return 'Invalid username or password.';
+      return SERVER_UNAVAILABLE;
     }
   }
 
