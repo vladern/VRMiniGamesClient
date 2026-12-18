@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 export type IconName =
-  | 'play' | 'users' | 'user' | 'vr' | 'screen' | 'phone' | 'bot' | 'globe'
+  | 'play' | 'pause' | 'users' | 'user' | 'vr' | 'screen' | 'phone' | 'bot' | 'globe'
   | 'gamepad' | 'trophy' | 'plus' | 'close' | 'sound' | 'sound-off';
 
 @Component({
@@ -11,6 +11,7 @@ export type IconName =
   template: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     @switch (name()) {
       @case ('play') { <path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none"/> }
+      @case ('pause') { <path d="M9 6v12M15 6v12"/> }
       @case ('users') { <circle cx="9" cy="8" r="3.5"/> <path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/> <path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.3c2.1.7 3.5 2.8 3.5 5.7"/> }
       @case ('user') { <circle cx="12" cy="8" r="4"/> <path d="M4.5 20.5c0-4 3.3-6.5 7.5-6.5s7.5 2.5 7.5 6.5"/> }
       @case ('vr') { <path d="M3 9.5A2.5 2.5 0 0 1 5.5 7h13A2.5 2.5 0 0 1 21 9.5v5a2.5 2.5 0 0 1-2.5 2.5h-3l-2-2.5h-3l-2 2.5h-3A2.5 2.5 0 0 1 3 14.5z"/> }

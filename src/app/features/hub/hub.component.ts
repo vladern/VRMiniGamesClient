@@ -35,17 +35,16 @@ import { TopPlayersComponent } from './ui/top-players.component';
         </div>
       }
 
-      @if (featured(); as game) {
-        <vrmg-featured-hero
-          [games]="games()"
-          [game]="game"
-          [meta]="metaOf(game.id)"
-          [busy]="creatingRoom()"
-          (play)="sheetGameId.set(game.id)"
-          (challenge)="createRoom(game.id)"
-          (pick)="featuredId.set($event)"
-        />
-      }
+      <vrmg-featured-hero
+        [games]="games()"
+        [activeId]="featuredId()"
+        [busy]="creatingRoom()"
+        [suspended]="sheetGameId() !== null || creatingRoom()"
+        (play)="sheetGameId.set($event)"
+        (challenge)="createRoom($event)"
+        (pick)="pickFeatured($event)"
+        (advance)="featuredId.set($event)"
+      />
 
       <section id="games" class="library">
         <div class="section-head">
@@ -155,6 +154,8 @@ export class HubComponent implements OnInit, OnDestroy {
   ] as const satisfies readonly { id: DeviceFilter; label: string; icon: 'vr' | 'phone' | null }[];
 
   readonly featuredId = signal('neon-tetris');
+  /** Last game the player chose in the hero. "Create room" follows it, not the slideshow, so it never changes under the pointer. */
+  readonly pickedId = signal('neon-tetris');
   readonly filter = signal<DeviceFilter>('all');
   readonly sheetGameId = signal<string | null>(null);
   readonly boardGameId = signal('neon-tetris');
@@ -166,9 +167,8 @@ export class HubComponent implements OnInit, OnDestroy {
   readonly activeHandle = computed(() => this.gateway.playerName().trim() || GUEST_HANDLE);
   readonly games = computed(() => filterGamesByDevice(this.gateway.games(), 'all'));
   readonly library = computed(() => filterGamesByDevice(this.gateway.games(), this.filter()));
-  readonly featured = computed(() => this.games().find((g) => g.id === this.featuredId()) ?? this.games()[0]);
   readonly sheetGame = computed(() => this.games().find((g) => g.id === this.sheetGameId()));
-  readonly roomGameId = computed(() => roomGameFor(this.featuredId()));
+  readonly roomGameId = computed(() => roomGameFor(this.pickedId()));
   readonly roomGameTitle = computed(() => this.games().find((g) => g.id === this.roomGameId())?.title ?? 'Cyber Pong');
 
   async ngOnInit(): Promise<void> {
@@ -190,6 +190,11 @@ export class HubComponent implements OnInit, OnDestroy {
   /** `games()` only holds games with a catalog entry, so the lookup always succeeds. */
   protected metaOf(gameId: string) {
     return findMeta(gameId)!;
+  }
+
+  protected pickFeatured(gameId: string): void {
+    this.featuredId.set(gameId);
+    this.pickedId.set(gameId);
   }
 
   async loadBoard(gameId: string): Promise<void> {
