@@ -200,30 +200,7 @@ def add_stars(arr: np.ndarray, count: int) -> np.ndarray:
     return out
 
 
-def level_horizon(arr: np.ndarray, target: float = 0.5) -> np.ndarray:
-    """Move a curved, cyan horizon line onto one row, so it does not kink where the panorama wraps."""
-    h, w, _ = arr.shape
-    top = int(h * 0.3)
-    line = top + (arr[top:int(h * 0.7)] @ np.array([-2, 1, 1])).argmax(axis=0)
-    x = np.arange(w)
-    keep = np.ones(w, bool)
-    for _ in range(5):  # clouds can outshine the line in some columns: refit without outliers
-        fit = np.polyval(np.polyfit(x[keep], line[keep], 4), x)
-        keep = np.abs(line - fit) < h * 0.01
-    if keep.mean() < 0.5:
-        raise AssetError(f"no clear horizon line ({keep.mean():.0%} of the columns agree)")
-    rows = np.arange(h)
-    out = np.empty_like(arr)
-    for i in range(w):
-        src = np.interp(rows, (0, h * target, h - 1), (0, fit[i], h - 1))
-        lo = np.minimum(src.astype(int), h - 2)
-        t = (src - lo)[:, None]
-        out[:, i] = arr[lo, i] * (1 - t) + arr[lo + 1, i] * t
-    return out
-
-
-def build_sky(src: Path, dst: Path, blend_px: int, target_w: int = 4096, stars: int = 0, gain: float = 1.0,
-              level: bool = False) -> dict:
+def build_sky(src: Path, dst: Path, blend_px: int, target_w: int = 4096, stars: int = 0) -> dict:
     img = Image.open(src).convert("RGB")
     w, h = img.size
     if w != 2 * h:
@@ -235,9 +212,7 @@ def build_sky(src: Path, dst: Path, blend_px: int, target_w: int = 4096, stars: 
     elif w != target_w:
         img = img.resize((target_w, target_w // 2), Image.LANCZOS)
         w, h = img.size
-    arr = np.clip(np.asarray(img, dtype=np.float32) * gain, 0, 255)
-    if level:
-        arr = level_horizon(arr)
+    arr = np.asarray(img, dtype=np.float32)
     if stars:
         arr = add_stars(arr, stars)
     out = arr.copy()
@@ -260,8 +235,6 @@ def main() -> int:
     ap.add_argument("--sky-src", type=Path, help="2:1 ComfyUI render to turn into public/ablast/sky-orbit.jpg")
     ap.add_argument("--sky-name", default="sky-orbit.jpg", help="output file in public/ablast")
     ap.add_argument("--stars", type=int, default=0, help="add this many stars to the dark part of the sky")
-    ap.add_argument("--gain", type=float, default=1.0, help="brighten a sky that was rendered too dark")
-    ap.add_argument("--level-horizon", action="store_true", help="straighten a curved horizon line")
     ap.add_argument("--blend-px", type=int, default=220)
     ap.add_argument("--drone", type=Path, nargs=2, action="append", metavar=("SRC_GLB", "OUT_NAME"),
                     help="Finish a simplified image-to-3D drone into public/models/ablast/OUT_NAME (repeatable)")
@@ -271,8 +244,7 @@ def main() -> int:
 
     report: dict[str, object] = {}
     if args.sky_src:
-        report["sky"] = build_sky(args.sky_src, repo / "public/ablast" / Path(args.sky_name).name, args.blend_px, stars=args.stars,
-                                  gain=args.gain, level=args.level_horizon)
+        report["sky"] = build_sky(args.sky_src, repo / "public/ablast" / Path(args.sky_name).name, args.blend_px, stars=args.stars)
     models = repo / "public/models/ablast"
     if args.drone:
         report["drones"] = [finish_drone(src, models / name.name) for src, name in args.drone]
