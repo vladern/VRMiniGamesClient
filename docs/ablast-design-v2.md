@@ -1,6 +1,6 @@
 # A-Blast v2 — Difficulty curve, bosses and weapons
 
-Status: design, implemented in increments (see "Increments" at the end).
+Status: implemented (increments 1-5 below); pending a play test on Quest.
 
 ## 1. Why the current curve feels abrupt
 

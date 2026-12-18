@@ -312,7 +312,7 @@ interface AframeEntityLike extends HTMLElement {
                         [attr.rotation]="'0 ' + DRONE_YAW + ' 0'"
                         [attr.scale]="enemyScale(enemy)"
                       ></a-entity>
-                      <a-entity [attr.data-eflame]="enemy.id" position="0 -0.42 -0.12">
+                      <a-entity [attr.data-eflame]="enemy.id" [attr.position]="enemy.radius > 1 ? '0 ' + -enemy.radius * 0.95 + ' -0.12' : '0 -0.42 -0.12'">
                         <a-entity rotation="180 0 0" geometry="primitive: cone; radiusBottom: 0.13; radiusTop: 0.01; height: 0.5; segmentsRadial: 10; openEnded: true" position="0 -0.25 0" [attr.material]="'shader: flat; color: ' + enemyAccent(enemy.type) + '; transparent: true; opacity: 0.75; depthWrite: false; blending: additive; side: double'"></a-entity>
                         <a-entity geometry="primitive: sphere; radius: 0.1; segmentsWidth: 8; segmentsHeight: 6" material="shader: flat; color: #ffffff; transparent: true; opacity: 0.9; depthWrite: false; blending: additive"></a-entity>
                       </a-entity>

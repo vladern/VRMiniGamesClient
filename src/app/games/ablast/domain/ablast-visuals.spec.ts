@@ -6,7 +6,8 @@ describe('ablast-visuals', () => {
     expect(enemyLook('scout').model).toBe('url(/models/ablast/drone.glb)');
     expect(enemyLook('striker').model).toBe('url(/models/ablast/drone.glb)');
     expect(enemyLook('heavy').model).toBe('url(/models/ablast/brute.glb)');
-    expect(enemyLook('warden').model).toBe('url(/models/ablast/brute.glb)');
+    expect(enemyLook('warden').model).toBe('url(/models/ablast/warden.glb)');
+    expect(enemyLook('hive').model).toBe('url(/models/ablast/hive.glb)');
   });
 
   it('scales the boss largest and the striker smallest', () => {

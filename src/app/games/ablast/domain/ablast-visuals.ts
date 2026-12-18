@@ -23,14 +23,16 @@ export interface EnemyLook {
 
 const DRONE = 'url(/models/ablast/drone.glb)';
 const BRUTE = 'url(/models/ablast/brute.glb)';
+const WARDEN = 'url(/models/ablast/warden.glb)';
+const HIVE = 'url(/models/ablast/hive.glb)';
 
 const LOOKS: Record<AblastEnemyType, EnemyLook> = {
   scout: { model: DRONE, scale: 1.35, accent: ABLAST_NEON.amber },
   striker: { model: DRONE, scale: 1.15, accent: ABLAST_NEON.magenta },
   heavy: { model: BRUTE, scale: 1.55, accent: ABLAST_NEON.orange },
   node: { model: DRONE, scale: 0.85, accent: ABLAST_NEON.violet },
-  warden: { model: BRUTE, scale: 2.85, accent: ABLAST_NEON.violet },
-  hive: { model: BRUTE, scale: 3.25, accent: ABLAST_NEON.magenta },
+  warden: { model: WARDEN, scale: 2.8, accent: ABLAST_NEON.violet },
+  hive: { model: HIVE, scale: 3.1, accent: ABLAST_NEON.magenta },
 };
 
 export function enemyLook(type: AblastEnemyType): EnemyLook {
