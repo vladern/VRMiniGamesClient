@@ -15,7 +15,8 @@ export interface VisorModel {
   wave: number;
   maxWaves: number;
   left: number;
-  weapon: { label: string; color: string; frac: number; secs: number };
+  /** `top`: name it in the upper corner, because the gun on a flat screen always covers the lower one. */
+  weapon: { label: string; color: string; frac: number; secs: number; top: boolean };
   boss: { name: string; pct: number; marks: number[]; shielded: boolean } | null;
   message: { title: string; sub: string; color: string } | null;
   hint: string | null;
@@ -120,8 +121,9 @@ function drawShield(ctx: CanvasRenderingContext2D, m: VisorModel, low: boolean):
 function drawWeapon(ctx: CanvasRenderingContext2D, m: VisorModel): void {
   const segments = 12;
   sideArc(ctx, 1, segments, Math.ceil(m.weapon.frac * segments), m.weapon.color);
-  text(ctx, m.weapon.secs > 0 ? `${m.weapon.secs}s` : 'READY', VISOR_W - 130, 668, 28, m.weapon.color, 'right');
-  text(ctx, m.weapon.label, VISOR_W - 130, 724, 48, INK, 'right', true);
+  const y = m.weapon.top ? 104 : 668;
+  text(ctx, m.weapon.secs > 0 ? `${m.weapon.secs}s` : 'READY', VISOR_W - 130, y, 28, m.weapon.color, 'right');
+  text(ctx, m.weapon.label, VISOR_W - 130, y + 56, 48, INK, 'right', true);
 }
 
 function drawTop(ctx: CanvasRenderingContext2D, m: VisorModel): void {

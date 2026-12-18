@@ -47,7 +47,7 @@ describe('ablast report', () => {
 describe('ablast visor', () => {
   const model: VisorModel = {
     boot: 1, accent: '#00f5d4', playing: true, shield: 8, maxShield: 8, score: 1234, combo: 3, sector: 'EMBER FOUNDRY', wave: 4,
-    maxWaves: 9, left: 12, weapon: { label: 'SPREAD', color: '#ffb703', frac: 0.5, secs: 6 }, boss: null, message: null, hint: null, panel: null,
+    maxWaves: 9, left: 12, weapon: { label: 'SPREAD', color: '#ffb703', frac: 0.5, secs: 6, top: false }, boss: null, message: null, hint: null, panel: null,
   };
   /** Records drawn text with its estimated box. */
   const draw = (m: VisorModel) => {

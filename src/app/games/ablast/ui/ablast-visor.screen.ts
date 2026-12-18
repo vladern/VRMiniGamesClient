@@ -7,6 +7,22 @@ type Three = any;
 const RADIUS = 2;
 const ARC = (72 * Math.PI) / 180;
 const MIN_REDRAW_S = 0.08;
+/** Things closer than this (the held guns) cover the visor; the world behind never does. */
+const COVER_M = 1.2;
+/** Draw order of the visor; effects on the guns use a higher one. */
+export const VISOR_ORDER = 900;
+
+/** Draws the screen at its real place but depth-tests it as if it were COVER_M away. */
+function pinDepth(vertexShader: string): string {
+  const chunk = '#include <logdepthbuf_vertex>';
+  if (!vertexShader.includes(chunk)) throw new Error('visor: unexpected vertex shader');
+  return vertexShader.replace(chunk, `${chunk}
+    vec4 cover = projectionMatrix * vec4(0.0, 0.0, -${COVER_M.toFixed(2)}, 1.0);
+    gl_Position.z = cover.z / cover.w * gl_Position.w;
+    #if defined(USE_LOGDEPTHBUF) || defined(USE_LOGARITHMIC_DEPTH_BUFFER)
+      vFragDepth = 1.0 + cover.w;
+    #endif`);
+}
 
 /** Curved screen in front of the eyes that shows the visor drawing and trails head turns a little. */
 export class AblastVisorScreen {
@@ -32,10 +48,13 @@ export class AblastVisorScreen {
     const height = (RADIUS * ARC * VISOR_H) / VISOR_W;
     const geometry = new T.CylinderGeometry(RADIUS, RADIUS, height, 32, 1, true, Math.PI - ARC / 2, ARC);
     const material = new T.MeshBasicMaterial({
-      map: this.texture, transparent: true, side: T.BackSide, depthTest: false, depthWrite: false, fog: false, toneMapped: false,
+      map: this.texture, transparent: true, side: T.BackSide, depthWrite: false, fog: false, toneMapped: false,
     });
+    material.onBeforeCompile = (shader: { vertexShader: string }): void => {
+      shader.vertexShader = pinDepth(shader.vertexShader);
+    };
     this.mesh = new T.Mesh(geometry, material);
-    this.mesh.renderOrder = 900;
+    this.mesh.renderOrder = VISOR_ORDER;
     this.mesh.frustumCulled = false;
     this.lagged = new T.Quaternion();
     camera.add(this.mesh);

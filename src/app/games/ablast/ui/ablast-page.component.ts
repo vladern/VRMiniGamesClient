@@ -38,11 +38,12 @@ import { ATTACK_HINT, bossSpec } from '../domain/ablast-bosses';
 import { edgeCue, findThreats, hitCueOpacity } from '../domain/ablast-threat';
 import { accuracy, runRank, runReport } from '../domain/ablast-report';
 import { PROP_SPOTS, SECTORS, bossTrack, musicIntensity } from '../domain/ablast-sectors';
+import { BARREL_PITCH_RAD, GUNS, muzzleShift } from '../domain/ablast-guns';
 import type { VisorModel } from '../domain/ablast-visor';
 import { waveSpecFor } from '../domain/ablast-waves';
 import { type AblastWeaponId, WEAPON_DURATION_S, weaponSpec } from '../domain/ablast-weapons';
 import { AblastMusicPlayer } from './ablast-music.player';
-import { AblastVisorScreen } from './ablast-visor.screen';
+import { AblastVisorScreen, VISOR_ORDER } from './ablast-visor.screen';
 import { AblastWarpFx } from './ablast-warp.fx';
 
 interface XrSessionLike {
@@ -90,6 +91,7 @@ interface AframeEntityLike extends HTMLElement {
   };
   object3D?: {
     visible: boolean;
+    traverse?: (fn: (node: { renderOrder: number }) => void) => void;
     position: { set(x: number, y: number, z: number): void };
     rotation: { set(x: number, y: number, z: number): void };
     scale: { set(x: number, y: number, z: number): void };
@@ -241,9 +243,14 @@ const GUN_PITCH: Record<AblastWeaponId, number> = { pulse: 1, spread: 0.72, rapi
                             scale="0.85 0.85 0.85"
                           ></a-entity>
                         }
-                        <a-entity #desktopFlash [attr.position]="'0 -0.04 ' + (-0.28 - gun().reach * 0.85)" visible="false">
-                          <a-cone radius-bottom="0.065" radius-top="0.005" height="0.24" rotation="-90 0 0" material="color: #24caff; emissive: #24caff; shader: flat; transparent: true; opacity: 0.9; depthWrite: false"></a-cone>
-                          <a-ring radius-inner="0.02" radius-outer="0.095" material="color: #ffffff; emissive: #24caff; shader: flat; side: double; transparent: true; opacity: 0.92; depthWrite: false"></a-ring>
+                        <!-- Same tilt and scale as the models, so the flash sits on the visible barrel -->
+                        <a-entity rotation="46 0 0" scale="0.85 0.85 0.85">
+                          <a-entity [attr.position]="muzzleShift()">
+                            <a-entity #desktopFlash position="0 -0.195 -0.15" visible="false">
+                              <a-cone radius-bottom="0.075" radius-top="0.005" height="0.28" position="0 0 -0.14" rotation="-90 0 0" material="color: #24caff; emissive: #24caff; shader: flat; transparent: true; opacity: 0.9; depthWrite: false"></a-cone>
+                              <a-ring radius-inner="0.025" radius-outer="0.11" material="color: #ffffff; emissive: #24caff; shader: flat; side: double; transparent: true; opacity: 0.92; depthWrite: false"></a-ring>
+                            </a-entity>
+                          </a-entity>
                         </a-entity>
                       </a-entity>
                     }
@@ -292,8 +299,8 @@ const GUN_PITCH: Record<AblastWeaponId, number> = { pulse: 1, spread: 0.72, rapi
                         <a-entity #leftMuzzle position="0 -0.18 -0.12"></a-entity>
                         <a-entity #leftAim position="0 -1.9688 -1.0144"></a-entity>
                         <a-entity line="start: 0 -0.18 -0.12; end: 0 -16.28 -8.17; color: #24caff; opacity: 0.82"></a-entity>
-                        <a-entity #leftFlash position="0 -0.18 -0.12" rotation="-63.4 0 0" visible="false">
-                          <a-cone radius-bottom="0.075" radius-top="0.005" height="0.28" rotation="-90 0 0" material="color: #24caff; emissive: #24caff; shader: flat; transparent: true; opacity: 0.92; depthWrite: false"></a-cone>
+                        <a-entity #leftFlash position="0 -0.18 -0.12" visible="false">
+                          <a-cone radius-bottom="0.075" radius-top="0.005" height="0.28" position="0 0 -0.14" rotation="-90 0 0" material="color: #24caff; emissive: #24caff; shader: flat; transparent: true; opacity: 0.92; depthWrite: false"></a-cone>
                           <a-ring radius-inner="0.025" radius-outer="0.11" material="color: #ffffff; emissive: #24caff; shader: flat; side: double; transparent: true; opacity: 0.95; depthWrite: false"></a-ring>
                         </a-entity>
                       </a-entity>
@@ -315,8 +322,8 @@ const GUN_PITCH: Record<AblastWeaponId, number> = { pulse: 1, spread: 0.72, rapi
                         <a-entity #rightMuzzle position="0 -0.18 -0.12"></a-entity>
                         <a-entity #rightAim position="0 -1.9688 -1.0144"></a-entity>
                         <a-entity line="start: 0 -0.18 -0.12; end: 0 -16.28 -8.17; color: #00f5d4; opacity: 0.82"></a-entity>
-                        <a-entity #rightFlash position="0 -0.18 -0.12" rotation="-63.4 0 0" visible="false">
-                          <a-cone radius-bottom="0.075" radius-top="0.005" height="0.28" rotation="-90 0 0" material="color: #00f5d4; emissive: #00f5d4; shader: flat; transparent: true; opacity: 0.92; depthWrite: false"></a-cone>
+                        <a-entity #rightFlash position="0 -0.18 -0.12" visible="false">
+                          <a-cone radius-bottom="0.075" radius-top="0.005" height="0.28" position="0 0 -0.14" rotation="-90 0 0" material="color: #00f5d4; emissive: #00f5d4; shader: flat; transparent: true; opacity: 0.92; depthWrite: false"></a-cone>
                           <a-ring radius-inner="0.025" radius-outer="0.11" material="color: #ffffff; emissive: #00f5d4; shader: flat; side: double; transparent: true; opacity: 0.95; depthWrite: false"></a-ring>
                         </a-entity>
                       </a-entity>
@@ -620,13 +627,7 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
   readonly explosionRings = explosionRings;
   readonly SECTORS = SECTORS;
   readonly PROP_SPOTS = PROP_SPOTS;
-  /** `reach`: metres the muzzle sticks out past the pulse gun's. */
-  readonly GUNS: readonly { weapon: AblastWeaponId; model: string; reach: number }[] = [
-    { weapon: 'pulse', model: 'url(/models/ablast/gun.glb)', reach: 0 },
-    { weapon: 'spread', model: 'url(/models/ablast/gun-spread.glb)', reach: 0.14 },
-    { weapon: 'rapid', model: 'url(/models/ablast/gun-rapid.glb)', reach: 0.09 },
-    { weapon: 'rail', model: 'url(/models/ablast/gun-rail.glb)', reach: 0.172 },
-  ];
+  readonly GUNS = GUNS;
   /** Sector whose scenery is on screen; it changes halfway through the warp. */
   readonly scenery = signal(0);
   /** Yaw applied to the drone meshes so their face points down the parent's +Z (lookAt) axis. */
@@ -703,7 +704,10 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
 
   readonly accuracyPct = computed(() => accuracy(this.snapshot()));
   readonly gun = computed(() => this.GUNS.find((g) => g.weapon === this.snapshot().weapon) ?? this.GUNS[0]);
-  readonly muzzleShift = computed(() => `0 ${(-0.8944 * this.gun().reach).toFixed(4)} ${(-0.4472 * this.gun().reach).toFixed(4)}`);
+  readonly muzzleShift = computed(() => {
+    const p = muzzleShift(this.gun().reach);
+    return `0 ${p.y.toFixed(4)} ${p.z.toFixed(4)}`;
+  });
   readonly report = computed(() => runReport(this.snapshot()));
   readonly rank = computed(() => runRank(this.snapshot()));
 
@@ -1405,9 +1409,11 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
     gunEl.object3D.rotation.set(pose.pitchDeg * deg2rad, 0, pose.rollDeg * deg2rad);
     if (flashEl?.object3D) {
       flashEl.object3D.visible = pose.flashVisible;
+      // Like the gun it comes from, the flash goes in front of the visor.
+      if (pose.flashVisible) flashEl.object3D.traverse?.((node) => (node.renderOrder = VISOR_ORDER + 1));
       const s = pose.flashScale;
       flashEl.object3D.scale.set(s, s, s);
-      flashEl.object3D.rotation.set(0, 0, pose.flashSpinRad);
+      flashEl.object3D.rotation.set(BARREL_PITCH_RAD, 0, pose.flashSpinRad);
     }
   }
 
@@ -1567,6 +1573,7 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
         color: s.weapon === 'pulse' ? SECTORS[this.scenery()].accent : w.color,
         frac: s.weaponTimer > 0 ? s.weaponTimer / WEAPON_DURATION_S : 1,
         secs: Math.ceil(s.weaponTimer),
+        top: !this.inVr(),
       },
       boss: boss
         ? { name: bossSpec(boss.type)!.name, pct: boss.hp / boss.maxHp, marks: bossSpec(boss.type)!.thresholds, shielded: !!boss.invulnerable }
