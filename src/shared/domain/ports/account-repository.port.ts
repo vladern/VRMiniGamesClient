@@ -1,4 +1,4 @@
-import type { AuthUser, StoredSession } from '../player/player';
+import type { AuthUser, StoredSession } from '../player/player.types';
 
 export interface AccountSession {
   token: string;

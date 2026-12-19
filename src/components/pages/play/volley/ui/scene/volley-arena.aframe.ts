@@ -1,10 +1,7 @@
-import {
-  ARENA_BODY_COLORS,
-  ARENA_STICK_COLORS,
-  type ArenaLayout,
-  buildArenaLayout,
-} from './volley-arena-layout';
+import { buildArenaLayout } from './volley-arena-layout';
 import { digitSegmentBoxes, scoreDigits, segmentsForDigit } from './volley-scoreboard';
+import type { ArenaLayout } from './volley-arena-layout.types';
+import { ARENA_BODY_COLORS, ARENA_STICK_COLORS } from './volley-arena-layout.constants';
 
 /* A-Frame and Three.js are loaded globally (see index.html), as in the other games. */
  

@@ -1,33 +1,5 @@
-/** Helmet visor: a pure 2D drawing of everything the player needs to know, shown on a curved screen around the head. */
-export const VISOR_W = 1280;
-export const VISOR_H = 800;
-
-export interface VisorModel {
-  /** 0..1 power-up animation. */
-  boot: number;
-  accent: string;
-  playing: boolean;
-  shield: number;
-  maxShield: number;
-  score: number;
-  combo: number;
-  sector: string;
-  wave: number;
-  maxWaves: number;
-  left: number;
-  /** `top`: name it in the upper corner, because the gun on a flat screen always covers the lower one. */
-  weapon: { label: string; color: string; frac: number; secs: number; top: boolean };
-  boss: { name: string; pct: number; marks: number[]; shielded: boolean } | null;
-  message: { title: string; sub: string; color: string } | null;
-  hint: string | null;
-  /** Full panel for menu, game over and victory. */
-  panel: { title: string; color: string; rank: string | null; rows: [string, string][]; prompt: string } | null;
-}
-
-const FONT = '"JetBrains Mono", ui-monospace, Consolas, monospace';
-const WARN = '#ff4d6d';
-const INK = '#e9feff';
-const GOLD = '#ffb703';
+import type { VisorModel } from './ablast-visor.types';
+import { FONT, GOLD, INK, VISOR_H, VISOR_W, WARN } from './ablast-visor.constants';
 
 export function drawVisor(ctx: CanvasRenderingContext2D, m: VisorModel): void {
   ctx.clearRect(0, 0, VISOR_W, VISOR_H);

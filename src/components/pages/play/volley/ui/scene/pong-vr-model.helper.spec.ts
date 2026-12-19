@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildTintCacheKey } from '../../../../../shared/aframe/aframe-model-tint.helper';
 import {
-  DEFAULT_TABLE_TOP_Y,
-  MAX_TABLE_TOP_Y,
-  MIN_TABLE_TOP_Y,
-  TABLE_CENTER_Z,
   buildCenterDashes,
   handToTable,
   projectPointerToTable,
@@ -12,7 +8,8 @@ import {
   slideHandIntoZone,
   tableTopFromHand,
 } from './pong-vr-model.helper';
-import { P1_Z_MAX, P1_Z_MIN, TABLE_HALF_L, TABLE_HALF_W } from '../../domain/table-pong.engine';
+import { P1_Z_MAX, P1_Z_MIN, TABLE_HALF_L, TABLE_HALF_W } from '../../domain/table-pong.constants';
+import { DEFAULT_TABLE_TOP_Y, MAX_TABLE_TOP_Y, MIN_TABLE_TOP_Y, TABLE_CENTER_Z } from './pong-vr-model.constants';
 
 describe('pong-vr-model.helper & aframe-model-tint.helper', () => {
   it('resolves distinct high-contrast palettes for normal, curve, and smash shots', () => {

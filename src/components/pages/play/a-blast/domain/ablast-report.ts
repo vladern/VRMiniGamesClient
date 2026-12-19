@@ -1,7 +1,5 @@
-import type { AblastState } from './ablast.engine';
-
-export type AblastRank = 'S' | 'A' | 'B' | 'C';
-type Run = Pick<AblastState, 'hitsTaken' | 'shotsFired' | 'shotsHit' | 'time' | 'enemiesKilled' | 'score'>;
+import type { AblastRank, Run } from './ablast-report.types';
+import type { AblastState } from './ablast.types';
 
 export function accuracy(s: Pick<AblastState, 'shotsFired' | 'shotsHit'>): number {
   return s.shotsFired === 0 ? 100 : Math.min(100, Math.round((s.shotsHit / s.shotsFired) * 100));

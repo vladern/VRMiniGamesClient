@@ -1,6 +1,6 @@
-import type { PeerLink, PeerLinks } from '../../domain/ports/peer-links.port';
-import type { TabChannel, TabChannels } from '../../domain/ports/tab-channels.port';
-import type { Cell, ReadCell, Reactivity } from '../../domain/reactivity';
+import type { PeerLink } from '../../domain/ports/peer-links.port';
+import type { TabChannel } from '../../domain/ports/tab-channels.port';
+import type { Cell, ReadCell } from '../../domain/reactivity';
 import type {
   FloatingReaction,
   MatchPacket,
@@ -10,13 +10,10 @@ import type {
   MultiplayerTransport,
   RoomChatMessage,
   SocialEnvelope,
-} from '../../domain/room/match';
-import { type MatchRoom, isLocalRoom, normalizeRoomCode } from '../../domain/room/room';
-import type { ArcadeState } from '../arcade-state';
-import type { RoomCreator } from '../rooms/room-creator';
-import type { RoomFinder } from '../rooms/room-finder';
-import type { RoomJoiner } from '../rooms/room-joiner';
-import type { RoomSynchronizer } from '../rooms/room-synchronizer';
+} from '../../domain/room/match.types';
+import { isLocalRoom, normalizeRoomCode } from '../../domain/room/room';
+import type { MatchSessionDeps } from './match-session.types';
+import type { MatchRoom } from '../../domain/room/room.types';
 
 /** Well inside the server's 10-minute limit for waiting rooms. */
 export const ROOM_KEEP_ALIVE_MS = 60_000;
@@ -25,17 +22,6 @@ export const ROOM_GONE_AFTER_MS = 10_000;
 
 /** How long another tab has to answer before we give up on finding the host there. */
 const TAB_PROBE_MS = 350;
-
-export interface MatchSessionDeps {
-  reactivity: Reactivity;
-  state: ArcadeState;
-  roomCreator: Pick<RoomCreator, 'run'>;
-  roomJoiner: Pick<RoomJoiner, 'run'>;
-  roomFinder: Pick<RoomFinder, 'run' | 'fetch'>;
-  roomSynchronizer: Pick<RoomSynchronizer, 'syncState' | 'postSignal'>;
-  tabChannels: TabChannels;
-  peerLinks: PeerLinks;
-}
 
 /**
  * One online match: who plays, how the two sides talk and what they said. Packets travel over the

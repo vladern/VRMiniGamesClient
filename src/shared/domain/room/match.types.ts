@@ -1,4 +1,4 @@
-import type { RoomRole } from './room';
+import type { RoomRole } from './room.types';
 
 export type MultiplayerGameId = 'neon-tetris' | 'cyber-pong';
 export type MultiplayerRole = RoomRole;

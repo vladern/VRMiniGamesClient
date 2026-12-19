@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ARENA_BODY_COLORS, ARENA_STICK_COLORS, buildArenaLayout } from './volley-arena-layout';
+import { buildArenaLayout } from './volley-arena-layout';
+import { ARENA_BODY_COLORS, ARENA_STICK_COLORS } from './volley-arena-layout.constants';
 
 describe('buildArenaLayout', () => {
   const center = { x: 0, z: -1.22 };

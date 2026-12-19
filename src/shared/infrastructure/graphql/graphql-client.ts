@@ -1,4 +1,5 @@
 import { ServerRejectedError } from '../../domain/server-rejected.error';
+import { isTransient } from './is-transient';
 
 const TIMEOUT_MS = 3500;
 const ATTEMPTS_PER_ENDPOINT = 2;
@@ -55,10 +56,4 @@ export class GraphqlClient {
       clearTimeout(timer);
     }
   }
-}
-
-/** Timeouts, HTTP errors and network failures are worth a second attempt. */
-function isTransient(err: unknown): boolean {
-  if (!(err instanceof Error)) return true;
-  return err.message.startsWith('HTTP') || err.name === 'AbortError' || err.message.toLowerCase().includes('fetch');
 }

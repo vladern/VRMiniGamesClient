@@ -1,15 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import {
-  BOARD_COLS,
-  BOARD_ROWS,
-  GARBAGE_COLOR,
-  PIECE_COLORS,
-  TetrisEngine,
-  calculateGarbageToSend,
-  deserializeBoard,
-  rotateMatrixCW,
-  serializeBoard,
-} from './tetris.engine';
+import { TetrisEngine } from './tetris.engine';
+import { BOARD_COLS, BOARD_ROWS, GARBAGE_COLOR, PIECE_COLORS } from './tetris.constants';
+import { rotateMatrixCW } from './tetris-piece';
+import { calculateGarbageToSend } from './tetris-board';
+import { deserializeBoard, serializeBoard } from './tetris-board-codec';
 
 describe('TetrisEngine', () => {
   it('initializes an empty 10x20 board with an active piece', () => {

@@ -1,6 +1,6 @@
 import type { NewScore, ScoreRepository } from '../../domain/ports/score-repository.port';
-import type { ScoreEntry } from '../../domain/score/score';
 import type { GraphqlClient } from './graphql-client';
+import type { ScoreEntry } from '../../domain/score/score.types';
 
 export class GraphqlScoreRepository implements ScoreRepository {
   constructor(private readonly client: GraphqlClient) {}

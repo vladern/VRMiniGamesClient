@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { SEGMENTS, digitSegmentBoxes, scoreDigits, segmentsForDigit } from './volley-scoreboard';
+import { digitSegmentBoxes, scoreDigits, segmentsForDigit } from './volley-scoreboard';
+import { SEGMENTS } from './volley-scoreboard.constants';
 
 describe('volley scoreboard digits', () => {
   it('lights the classic seven-segment patterns', () => {

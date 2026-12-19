@@ -1,43 +1,7 @@
-import type { TablePongShotTag } from '../../domain/table-pong.engine';
-import { P1_Z_MAX, P1_Z_MIN, TABLE_HALF_L, TABLE_HALF_W } from '../../domain/table-pong.engine';
-
-/** Gap between the player (rig origin) and the near edge of the table, in meters. */
-export const TABLE_NEAR_GAP = 0.32;
-/** World z of the table center. Table space z = world z - TABLE_CENTER_Z. */
-export const TABLE_CENTER_Z = -(TABLE_NEAR_GAP + TABLE_HALF_L);
-export const DEFAULT_TABLE_TOP_Y = 0.8;
-export const MIN_TABLE_TOP_Y = 0.5;
-export const MAX_TABLE_TOP_Y = 1.3;
-/** The paddle sits this far below the controller grip when the table height is recalibrated. */
-export const HAND_ABOVE_TABLE = 0.05;
-
-export interface PongBallPalette {
-  coreEmissive: string;
-  haloColor: string;
-  haloEmissive: string;
-  lightColor: string;
-  trailColor: string;
-  trailEmissive: string;
-  intensity: number;
-}
-
-export interface PointerRect {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-}
-
-export interface TableCameraPose {
-  /** Camera world height (m). */
-  y: number;
-  /** Camera world z (m). */
-  z: number;
-  /** Pitch around x in degrees; negative looks down. */
-  pitchDeg: number;
-  /** Vertical field of view in degrees. */
-  fovDeg: number;
-}
+import type { TablePongShotTag } from '../../domain/table-pong.types';
+import type { PointerRect, PongBallPalette, TableCameraPose } from './pong-vr-model.types';
+import { P1_Z_MAX, P1_Z_MIN, TABLE_HALF_W } from '../../domain/table-pong.constants';
+import { HAND_ABOVE_TABLE, MAX_TABLE_TOP_Y, MIN_TABLE_TOP_Y, TABLE_CENTER_Z } from './pong-vr-model.constants';
 
 export function resolvePongBallPalette(shotTag: TablePongShotTag): PongBallPalette {
   if (shotTag === 'curve') {

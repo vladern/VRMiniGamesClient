@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  LOWER_LEN,
-  ROBOT_HAND,
-  ROBOT_SHOULDER,
-  UPPER_LEN,
-  robotHandFor,
-  solveRobotArm,
-} from './volley-robot-arm';
+import { robotHandFor, solveRobotArm } from './volley-robot-arm';
+import { LOWER_LEN, ROBOT_HAND, ROBOT_SHOULDER, UPPER_LEN } from './volley-robot-arm.constants';
 
 describe('solveRobotArm', () => {
   it('keeps the rest pose when the target is the rest hand', () => {

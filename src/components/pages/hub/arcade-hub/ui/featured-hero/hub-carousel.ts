@@ -1,15 +1,6 @@
-export const CAROUSEL_INTERVAL_MS = 5000;
+import type { CarouselState } from './hub-carousel.types';
 
-export interface CarouselState {
-  /** The player's choice on the pause/play button; starts off under reduced motion. */
-  playing: boolean;
-  hovered: boolean;
-  focused: boolean;
-  tabHidden: boolean;
-  /** Something sits on top of the page, such as an open dialog. */
-  suspended: boolean;
-  slideCount: number;
-}
+export const CAROUSEL_INTERVAL_MS = 5000;
 
 export function shouldAutoAdvance(state: CarouselState): boolean {
   return (

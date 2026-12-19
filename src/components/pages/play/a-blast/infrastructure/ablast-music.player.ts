@@ -1,13 +1,8 @@
 import type { AblastMusic, AblastTrack } from '../domain/ports/music-player.port';
+import type { Deck } from './ablast-music.types';
 
 const VOLUME = 0.42;
 const FADE_S = 1.2;
-
-interface Deck {
-  out: GainNode;
-  intense: GainNode;
-  sources: AudioBufferSourceNode[];
-}
 
 /**
  * Plays each track as two loops locked to the same clock: a base layer that always sounds and an

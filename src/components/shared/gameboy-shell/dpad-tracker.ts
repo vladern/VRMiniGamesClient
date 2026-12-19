@@ -1,17 +1,5 @@
-export type GameboyDirection = 'up' | 'down' | 'left' | 'right';
-
-export interface GameboyDpadEvent {
-  direction: GameboyDirection;
-  active: boolean;
-}
-
-export type DirectionState = Record<GameboyDirection, boolean>;
-
-const ALL_DIRS: GameboyDirection[] = ['up', 'down', 'left', 'right'];
-
-export function createInitialDirectionState(): DirectionState {
-  return { up: false, down: false, left: false, right: false };
-}
+import type { DirectionState, GameboyDirection } from './dpad-tracker.types';
+import { ALL_DIRS, createInitialDirectionState } from './direction-state';
 
 /**
  * Pure state helper for handheld D-Pad press/release lifecycle so continuous hold

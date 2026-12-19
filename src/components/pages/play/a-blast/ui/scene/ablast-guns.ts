@@ -1,4 +1,4 @@
-import type { AblastWeaponId } from '../../domain/ablast-weapons';
+import type { AblastWeaponId } from '../../domain/ablast-weapons.types';
 
 /** Every gun model shares one frame: the barrel runs along this tilted axis. */
 export const BARREL_AXIS = { x: 0, y: -0.8944, z: -0.4472 } as const;

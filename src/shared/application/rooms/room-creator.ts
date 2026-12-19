@@ -1,6 +1,7 @@
 import type { RoomRepository } from '../../domain/ports/room-repository.port';
-import { LOCAL_ROOM_PREFIX, type MatchRoom } from '../../domain/room/room';
+import { LOCAL_ROOM_PREFIX } from '../../domain/room/room';
 import type { ArcadeState } from '../arcade-state';
+import type { MatchRoom } from '../../domain/room/room.types';
 
 /** Opens a room, or one that only works between tabs when the server is unreachable. */
 export class RoomCreator {

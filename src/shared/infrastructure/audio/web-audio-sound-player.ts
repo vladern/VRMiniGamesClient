@@ -1,10 +1,6 @@
 import type { SoundPlayer } from '../../domain/ports/sound-player.port';
 import type { Cell, Reactivity } from '../../domain/reactivity';
-
-export function clampStereoPan(pan: number): number {
-  if (!Number.isFinite(pan)) return 0;
-  return Math.max(-1, Math.min(1, pan));
-}
+import { clampStereoPan } from './stereo-pan';
 
 const SYNTHWAVE_BARS: { arp: number[]; bass: number }[] = [
   { arp: [220.0, 261.63, 329.63, 392.0, 493.88, 392.0, 329.63, 261.63], bass: 55.0 },

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { AblastBullet } from '../../domain/ablast.engine';
 import { edgeCue, findThreats, hitCueOpacity } from './ablast-threat';
+import type { AblastBullet } from '../../domain/ablast.types';
 
 const head = { x: 0, y: 1.6, z: 0 };
 

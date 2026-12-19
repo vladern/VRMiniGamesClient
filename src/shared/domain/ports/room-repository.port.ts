@@ -1,4 +1,4 @@
-import type { MatchRoom, RoomRole, RoomStatus } from '../room/room';
+import type { MatchRoom, RoomRole, RoomStatus } from '../room/room.types';
 
 /** Rooms on the server. Rejects with `ServerRejectedError` when the server refuses a request. */
 export interface RoomRepository {

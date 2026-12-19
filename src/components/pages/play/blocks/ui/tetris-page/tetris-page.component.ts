@@ -21,27 +21,19 @@ import { SOUND_PLAYER } from '../../../../../../shared/di/sound-player.token';
 import { readXrThumbstick } from '../../../../../../shared/utils/vr-controller.helper';
 import { RoomSocialPanelComponent } from '../../../../../shared/room-social-panel/room-social-panel.component';
 import {
-  GameboyShellComponent,
   type GameboyDirection,
-  prefersHandheldLayout,
+  GameboyShellComponent,
 } from '../../../../../shared/gameboy-shell/gameboy-shell.component';
-import type { ScoreEntry } from '../../../../../../shared/domain/score/score';
-import {
-  BOARD_COLS,
-  BOARD_ROWS,
-  PIECE_COLORS,
-  TetrisEngine,
-  calculateGarbageToSend,
-  createPiece,
-  deserializeBoard,
-  serializeBoard,
-} from '../../domain/tetris.engine';
-import {
-  TETRIS_GLB_ASSETS,
-  type VrPieceTransform,
-  buildActivePieceModel,
-  buildNextPieceModel,
-} from '../scene/tetris-vr-model.helper';
+import { TetrisEngine } from '../../domain/tetris.engine';
+import { buildActivePieceModel, buildNextPieceModel } from '../scene/tetris-vr-model.helper';
+import type { VrPieceTransform } from '../scene/tetris-vr-model.types';
+import type { ScoreEntry } from '../../../../../../shared/domain/score/score.types';
+import { BOARD_COLS, BOARD_ROWS, PIECE_COLORS } from '../../domain/tetris.constants';
+import { TETRIS_GLB_ASSETS } from '../scene/tetris-vr-model.constants';
+import { createPiece } from '../../domain/tetris-piece';
+import { calculateGarbageToSend } from '../../domain/tetris-board';
+import { deserializeBoard, serializeBoard } from '../../domain/tetris-board-codec';
+import { prefersHandheldLayout } from '../../../../../shared/gameboy-shell/prefers-handheld-layout';
 
 const CELL_SIZE = 26;
 const VR_CELL = 0.22;

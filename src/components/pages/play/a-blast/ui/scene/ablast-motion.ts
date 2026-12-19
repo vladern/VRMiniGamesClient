@@ -1,3 +1,4 @@
+import type { DroneMotion, DroneMotionInput, Spark } from './ablast-motion.types';
 
 export const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
 
@@ -6,26 +7,6 @@ export function easeOutBack(t: number): number {
   const c1 = 1.70158;
   const c3 = c1 + 1;
   return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
-}
-
-export interface DroneMotionInput {
-  id: number;
-  timeS: number;
-  spawnAgeS: number;
-  vx: number;
-  vy: number;
-  hitFlash: number;
-  isCharging: boolean;
-  reducedMotion: boolean;
-}
-
-export interface DroneMotion {
-  bobY: number;
-  shakeX: number;
-  rollDeg: number;
-  pitchDeg: number;
-  scale: number;
-  flameScale: number;
 }
 
 function clampRange(v: number, lo: number, hi: number): number {
@@ -57,8 +38,6 @@ export function droneMotion(i: DroneMotionInput): DroneMotion {
 
   return { bobY, shakeX, rollDeg, pitchDeg, scale, flameScale };
 }
-
-export interface Spark { x: number; y: number; z: number; size: number; opacity: number }
 
 export function explosionSparks(age: number, maxAge: number, scale: number, seed: number, count = 10): Spark[] {
   if (count <= 0) return [];

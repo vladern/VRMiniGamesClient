@@ -1,5 +1,6 @@
 import type { RoomRepository } from '../../domain/ports/room-repository.port';
-import { type MatchRoom, type RoomRole, type RoomStatus, cleanRoomId, isLocalRoom } from '../../domain/room/room';
+import { cleanRoomId, isLocalRoom } from '../../domain/room/room';
+import type { MatchRoom, RoomRole, RoomStatus } from '../../domain/room/room.types';
 
 /** Best-effort updates of a running match: a lost one is replaced by the next, so failures resolve to null. */
 export class RoomSynchronizer {

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { bossSpec } from './ablast-bosses';
-import { AblastEngine, isBossType } from './ablast.engine';
+import { bossSpec, isBossType } from './ablast-bosses';
+import { AblastEngine } from './ablast.engine';
 import { ABLAST_WAVES } from './ablast-waves';
 
 /** Kills every enemy (alive and queued) of the current wave by stepping until the wave changes. */

@@ -1,25 +1,11 @@
 import { Component, EventEmitter, HostListener, Input, OnDestroy, Output, signal, ChangeDetectionStrategy } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import {
-  DpadStateTracker,
-  createInitialDirectionState,
-  type DirectionState,
-  type GameboyDirection,
-  type GameboyDpadEvent,
-} from './dpad-tracker';
+import { DpadStateTracker } from './dpad-tracker';
+import type { DirectionState, GameboyDirection, GameboyDpadEvent } from './dpad-tracker.types';
+import type { GameboyViewMode } from './gameboy-shell.types';
+import { createInitialDirectionState } from './direction-state';
 
 export type { GameboyDirection, GameboyDpadEvent };
-
-export type GameboyViewMode = 'vr' | '2d';
-
-/** True when the viewport uses the handheld (GameBoy) layout. */
-export function prefersHandheldLayout(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(max-width: 680px)').matches
-  );
-}
 
 /**
  * Wraps the game viewport and projects a tactile Cyberpunk GameBoy handheld

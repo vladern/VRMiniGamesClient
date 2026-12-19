@@ -1,4 +1,4 @@
-import type { ScoreEntry } from '../score/score';
+import type { ScoreEntry } from '../score/score.types';
 
 export interface NewScore {
   gameId: string;

@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, output, signal, viewChild } from '@angular/core';
-import type { GameInfo } from '../../../../../../shared/domain/game/game';
 import { LeaderboardFinder } from '../../../../../../shared/application/scores/leaderboard-finder';
-import { type ScoreEntry, formatScore } from '../../../../../../shared/domain/score/score';
+import { formatScore } from '../../../../../../shared/domain/score/score';
 import { IconComponent } from '../../../../../shared/icon/icon.component';
 import { ModalDialogComponent } from '../../../../../shared/modal-dialog/modal-dialog.component';
-import type { HubGameMeta, PlayModeId } from '../../domain/hub-catalog';
 import { DeviceTagsComponent } from '../device-tags/device-tags.component';
+import type { HubGameMeta, PlayModeId } from '../../domain/hub-catalog.types';
+import type { GameInfo } from '../../../../../../shared/domain/game/game.types';
+import type { ScoreEntry } from '../../../../../../shared/domain/score/score.types';
 
 type XrNavigator = Navigator & { xr?: { isSessionSupported?(mode: string): Promise<boolean> } };
 

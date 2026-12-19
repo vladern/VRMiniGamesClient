@@ -1,11 +1,4 @@
-export interface ScoreEntry {
-  id: string;
-  gameId: string;
-  playerName: string;
-  score: number;
-  level: number;
-  createdAt: string;
-}
+import type { ScoreEntry } from './score.types';
 
 /** Formats a score value with thousands separators. */
 export function formatScore(value: number): string {

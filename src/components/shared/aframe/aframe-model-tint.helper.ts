@@ -1,46 +1,4 @@
-export interface ModelTintConfig {
-  color: string;
-  emissive?: string;
-  intensity: number;
-  opacity: number;
-  metalness: number;
-  roughness: number;
-  wireframe?: boolean;
-}
-
-interface ThreeMeshNode {
-  isMesh?: boolean;
-  material?: unknown;
-  castShadow?: boolean;
-  receiveShadow?: boolean;
-  frustumCulled?: boolean;
-}
-
-interface ThreeObjectLike {
-  traverse(cb: (node: ThreeMeshNode) => void): void;
-}
-
-interface ThreeNamespace {
-  MeshStandardMaterial: new (params: Record<string, unknown>) => unknown;
-}
-
-interface AFrameElLike {
-  addEventListener(event: string, listener: () => void): void;
-  getObject3D(type: string): ThreeObjectLike | null;
-}
-
-interface AFrameComponentCtx {
-  el: AFrameElLike;
-  data: ModelTintConfig;
-  lastKey?: string;
-  lastMesh?: ThreeObjectLike | null;
-  applyTint?: () => void;
-}
-
-interface AFrameNamespace {
-  components: Record<string, unknown>;
-  registerComponent(name: string, definition: Record<string, unknown>): void;
-}
+import type { AFrameComponentCtx, AFrameNamespace, ModelTintConfig, ThreeNamespace } from './aframe-model-tint.types';
 
 const MAX_CACHE_SIZE = 128;
 const materialCache = new Map<string, unknown>();

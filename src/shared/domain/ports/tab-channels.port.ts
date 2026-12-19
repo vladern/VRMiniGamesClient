@@ -1,4 +1,4 @@
-import type { MatchPacket } from '../room/match';
+import type { MatchPacket } from '../room/match.types';
 
 export interface TabChannel {
   post(packet: MatchPacket): void;

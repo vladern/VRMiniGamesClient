@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ABLAST_NEON, enemyHaloMaterial, enemyLook, explosionRings } from './ablast-visuals';
+import { enemyHaloMaterial, enemyLook, explosionRings } from './ablast-visuals';
+import { ABLAST_NEON } from './ablast-visuals.constants';
 
 describe('ablast-visuals', () => {
   it('maps light enemies to the drone and heavy ones to the brute model', () => {

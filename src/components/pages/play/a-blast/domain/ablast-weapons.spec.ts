@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { WEAPONS, fanDirections, normalize, weaponSpec } from './ablast-weapons';
+import { fanDirections, normalize, weaponSpec } from './ablast-weapons';
+import { WEAPONS } from './ablast-weapons.constants';
 
 const angleDeg = (a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }) =>
   (Math.acos(Math.min(1, a.x * b.x + a.y * b.y + a.z * b.z)) * 180) / Math.PI;

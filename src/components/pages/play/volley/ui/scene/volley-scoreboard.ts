@@ -1,36 +1,9 @@
-/**
- * Blocky seven-segment digits for the giant 3D scoreboard, in the spirit of the original arcade
- * screen. Segments: a top, b top-right, c bottom-right, d bottom, e bottom-left, f top-left, g middle.
- */
-
-export type Segment = 'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g';
-
-export const SEGMENTS: readonly Segment[] = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
-
-const DIGIT_SEGMENTS: Record<number, readonly Segment[]> = {
-  0: ['a', 'b', 'c', 'd', 'e', 'f'],
-  1: ['b', 'c'],
-  2: ['a', 'b', 'g', 'e', 'd'],
-  3: ['a', 'b', 'g', 'c', 'd'],
-  4: ['f', 'g', 'b', 'c'],
-  5: ['a', 'f', 'g', 'c', 'd'],
-  6: ['a', 'f', 'g', 'e', 'c', 'd'],
-  7: ['a', 'b', 'c'],
-  8: ['a', 'b', 'c', 'd', 'e', 'f', 'g'],
-  9: ['a', 'b', 'c', 'd', 'f', 'g'],
-};
+import type { Segment, SegmentBox } from './volley-scoreboard.types';
+import { DIGIT_SEGMENTS } from './volley-scoreboard.constants';
 
 /** Lit segments of a digit 0-9; other values light nothing. */
 export function segmentsForDigit(digit: number): readonly Segment[] {
   return DIGIT_SEGMENTS[digit] ?? [];
-}
-
-export interface SegmentBox {
-  segment: Segment;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
 }
 
 /**

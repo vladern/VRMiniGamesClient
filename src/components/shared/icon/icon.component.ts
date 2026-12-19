@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
-import type { IconName } from '../../../shared/utils/icon-name';
+import type { IconName } from '../../../shared/utils/icon-name.types';
 
 @Component({
   selector: 'vrmg-icon',

@@ -1,137 +1,43 @@
-import type { PongAiDifficulty, PongMatchMeta, PongMode } from './pong.engine';
-
-/** Table space, in meters: origin at the table center, +z towards the local player (P1). */
-export const TABLE_HALF_W = 0.5;
-export const TABLE_HALF_L = 0.9;
-export const PADDLE_LEN = 0.2;
-export const PADDLE_DEPTH = 0.03;
-export const PADDLE_ZONE_DEPTH = 0.32;
-export const PADDLE_HOME_INSET = 0.04;
-export const BALL_R = 0.022;
-export const WIN_SCORE_TABLE = 7;
-export const SERVE_DELAY = 0.9;
-export const SERVE_SPEED = 0.8;
-export const MAX_SPEED = 2.2;
-/** Forward paddle speed (m/s) from which a push counts as a smash. Softer pushes still speed the ball up. */
-export const SMASH_PADDLE_SPEED = 0.7;
-export const CURVE_PADDLE_SPEED = 0.9;
-
-const MAX_BOUNCE_ANGLE = (55 * Math.PI) / 180;
-const MIN_Z_SHARE = 0.45;
-const SPEEDUP = 1.04;
-/** Part of the forward paddle speed that goes into the ball; slower pushes than the minimum are hand tremor. */
-const PUSH_TRANSFER = 0.6;
-const PUSH_MIN_SPEED = 0.12;
-const AI_SMASH_PUSH = 0.9;
-const SPIN_FROM_SWEEP = 1.6;
-const MAX_SPIN = 2.2;
-const SPIN_DECAY = 1.4;
-const KEY_PADDLE_SPEED = 1.3;
-const PADDLE_VEL_SMOOTHING = 18;
-const TRAIL_LEN = 6;
-
-export type TablePongShotTag = 'curve' | 'smash' | null;
-export type TablePongSide = 'P1' | 'P2';
-
-export interface TablePongInput {
-  p1Left?: boolean;
-  p1Right?: boolean;
-  p1Up?: boolean;
-  p1Down?: boolean;
-  p2Left?: boolean;
-  p2Right?: boolean;
-  p2Up?: boolean;
-  p2Down?: boolean;
-}
-
-export interface TablePongEvent {
-  type: 'paddle-p1' | 'paddle-p2' | 'wall' | 'score-p1' | 'score-p2';
-  x: number;
-  z: number;
-  rally: number;
-  shotTag?: TablePongShotTag;
-}
-
-export interface TablePongAiProfile {
-  maxSpeed: number;
-  accel: number;
-  /** The AI starts tracking once the ball is closer than this to its own goal line (m). */
-  reactDistance: number;
-  /** Max aiming error along x (m), rolled once per incoming ball. */
-  errorRadius: number;
-  /** Fraction of returns that are pushed (smash) or swept (curve). */
-  trickChance: number;
-  /** Chance per incoming ball that the AI misreads it and aims just past its paddle edge. */
-  missChance: number;
-}
-
-export const TABLE_AI_PROFILES: Record<PongAiDifficulty, TablePongAiProfile> = {
-  chill: { maxSpeed: 0.5, accel: 2.2, reactDistance: 0.85, errorRadius: 0.12, trickChance: 0.03, missChance: 0.3 },
-  arcade: { maxSpeed: 0.75, accel: 3.4, reactDistance: 1.1, errorRadius: 0.09, trickChance: 0.08, missChance: 0.24 },
-  pro: { maxSpeed: 1.5, accel: 8, reactDistance: 1.6, errorRadius: 0.05, trickChance: 0.3, missChance: 0.06 },
-};
-
-export interface TablePongSnapshot {
-  p1X: number;
-  p1Z: number;
-  p2X: number;
-  p2Z: number;
-  ballX: number;
-  ballZ: number;
-  ballVx: number;
-  ballVz: number;
-  spin: number;
-  serveDelay: number;
-  p1Score: number;
-  p2Score: number;
-  rally: number;
-  bestRally: number;
-  paused: boolean;
-  winner: TablePongSide | null;
-  shotTag: TablePongShotTag;
-}
-
-export interface TablePongState extends TablePongSnapshot {
-  mode: PongMode;
-  difficulty: PongAiDifficulty;
-  /** Paddle velocities (m/s), measured from movement, used for smash/curve. */
-  p1Vx: number;
-  p1Vz: number;
-  p2Vx: number;
-  p2Vz: number;
-  /** Predicted x where the ball reaches P1's paddle line, valid while approachingPlayer. */
-  predictedX: number;
-  approachingPlayer: boolean;
-  trail: { x: number; z: number }[];
-}
-
-export interface TablePongOptions {
-  random?: () => number;
-}
-
-const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
-
-export const PADDLE_MAX_X = TABLE_HALF_W - PADDLE_LEN / 2;
-/** Paddle center z range for P1 (positive side). P2 uses the negated range. */
-export const P1_Z_MIN = TABLE_HALF_L - PADDLE_ZONE_DEPTH;
-export const P1_Z_MAX = TABLE_HALF_L - PADDLE_HOME_INSET;
-
-/** Reflects a position moving along one axis between two rails at +-limit. */
-export function reflectWithin(pos: number, limit: number): number {
-  if (limit <= 0) return 0;
-  const span = 4 * limit;
-  let p = (((pos + limit) % span) + span) % span;
-  if (p > 2 * limit) p = span - p;
-  return p - limit;
-}
-
-/** Predicted ball x when it reaches the given z line, ignoring spin. Null if moving away. */
-export function predictCrossingX(ballX: number, ballZ: number, vx: number, vz: number, lineZ: number): number | null {
-  if (Math.abs(vz) < 1e-6) return null;
-  const t = (lineZ - ballZ) / vz;
-  if (t < 0) return null;
-  return reflectWithin(ballX + vx * t, TABLE_HALF_W - BALL_R);
-}
+import type { PongAiDifficulty, PongMatchMeta, PongMode } from './pong.types';
+import type {
+  TablePongEvent,
+  TablePongInput,
+  TablePongOptions,
+  TablePongShotTag,
+  TablePongSide,
+  TablePongSnapshot,
+  TablePongState
+} from './table-pong.types';
+import {
+  AI_SMASH_PUSH,
+  BALL_R,
+  CURVE_PADDLE_SPEED,
+  KEY_PADDLE_SPEED,
+  MAX_BOUNCE_ANGLE,
+  MAX_SPEED,
+  MAX_SPIN,
+  MIN_Z_SHARE,
+  P1_Z_MAX,
+  P1_Z_MIN,
+  PADDLE_DEPTH,
+  PADDLE_LEN,
+  PADDLE_MAX_X,
+  PADDLE_VEL_SMOOTHING,
+  PUSH_MIN_SPEED,
+  PUSH_TRANSFER,
+  SERVE_DELAY,
+  SERVE_SPEED,
+  SMASH_PADDLE_SPEED,
+  SPEEDUP,
+  SPIN_DECAY,
+  SPIN_FROM_SWEEP,
+  TABLE_AI_PROFILES,
+  TABLE_HALF_L,
+  TABLE_HALF_W,
+  TRAIL_LEN,
+  WIN_SCORE_TABLE,
+} from './table-pong.constants';
+import { clamp, predictCrossingX } from './table-pong-physics';
 
 export class TablePongEngine {
   private state: TablePongState;

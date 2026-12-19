@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { type ScoreEntry, bestScoreFor, formatScore } from './score';
+import { bestScoreFor, formatScore } from './score';
+import type { ScoreEntry } from './score.types';
 
 const score = (playerName: string, value: number) => ({ id: playerName + value, playerName, score: value }) as ScoreEntry;
 

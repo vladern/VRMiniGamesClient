@@ -1,6 +1,6 @@
 import type { LocalScoreStorage, ScoreRepository } from '../../domain/ports/score-repository.port';
-import type { ScoreEntry } from '../../domain/score/score';
 import type { ArcadeState } from '../arcade-state';
+import type { ScoreEntry } from '../../domain/score/score.types';
 
 /** Best scores of a game, from this browser when the server is unreachable. */
 export class LeaderboardFinder {

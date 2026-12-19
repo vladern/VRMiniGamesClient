@@ -1,4 +1,4 @@
-import type { GameInfo } from './game';
+import type { GameInfo } from './game.types';
 
 /** Games this client can play, shown even when the server is unreachable or older. */
 export const DEFAULT_GAMES: GameInfo[] = [

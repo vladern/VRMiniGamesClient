@@ -1,7 +1,8 @@
 import type { RoomRepository } from '../../domain/ports/room-repository.port';
-import { type MatchRoom, isLocalRoom, isSameRoom, normalizeRoomCode } from '../../domain/room/room';
+import { isLocalRoom, isSameRoom, normalizeRoomCode } from '../../domain/room/room';
 import { ServerRejectedError } from '../../domain/server-rejected.error';
 import type { ArcadeState } from '../arcade-state';
+import type { MatchRoom } from '../../domain/room/room.types';
 
 /** Joins a room by code. Resolves to null when it can't, with the reason in `lastRoomError`. */
 export class RoomJoiner {

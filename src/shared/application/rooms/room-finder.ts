@@ -1,6 +1,7 @@
 import type { RoomRepository } from '../../domain/ports/room-repository.port';
-import { type MatchRoom, cleanRoomId, isLocalRoom, isSameRoom } from '../../domain/room/room';
+import { cleanRoomId, isLocalRoom, isSameRoom } from '../../domain/room/room';
 import type { ArcadeState } from '../arcade-state';
+import type { MatchRoom } from '../../domain/room/room.types';
 
 export class RoomFinder {
   constructor(

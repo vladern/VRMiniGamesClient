@@ -1,7 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import type { MatchRoom } from '../../../../../../shared/domain/room/room';
-import type { ScoreEntry } from '../../../../../../shared/domain/score/score';
 import { ArcadeState } from '../../../../../../shared/application/arcade-state';
 import { OverviewSynchronizer } from '../../../../../../shared/application/overview/overview-synchronizer';
 import { RoomCloser } from '../../../../../../shared/application/rooms/room-closer';
@@ -10,10 +8,8 @@ import { RoomJoiner } from '../../../../../../shared/application/rooms/room-join
 import { LeaderboardFinder } from '../../../../../../shared/application/scores/leaderboard-finder';
 import { GUEST_HANDLE } from '../../../../../../shared/domain/player/player';
 import { IconComponent } from '../../../../../shared/icon/icon.component';
-import type { DeviceFilter, PlayModeId } from '../../domain/hub-catalog';
 import {
   BOARD_SIZE,
-  type PlayTarget,
   filterGamesByDevice,
   findMeta,
   playTarget,
@@ -26,6 +22,10 @@ import { FriendsPanelComponent } from '../friends-panel/friends-panel.component'
 import { GameCardComponent } from '../game-card/game-card.component';
 import { PlaySheetComponent } from '../play-sheet/play-sheet.component';
 import { TopPlayersComponent } from '../top-players/top-players.component';
+import type { DeviceFilter, PlayModeId } from '../../domain/hub-catalog.types';
+import type { PlayTarget } from '../../domain/hub-rules.types';
+import type { MatchRoom } from '../../../../../../shared/domain/room/room.types';
+import type { ScoreEntry } from '../../../../../../shared/domain/score/score.types';
 
 @Component({
   selector: 'vrmg-hub',

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { TablePongEngine } from './table-pong.engine';
+import type { TablePongEvent } from './table-pong.types';
 import {
   BALL_R,
   MAX_SPEED,
@@ -10,12 +12,9 @@ import {
   SERVE_SPEED,
   TABLE_HALF_L,
   TABLE_HALF_W,
-  TablePongEngine,
   WIN_SCORE_TABLE,
-  predictCrossingX,
-  reflectWithin,
-  type TablePongEvent,
-} from './table-pong.engine';
+} from './table-pong.constants';
+import { predictCrossingX, reflectWithin } from './table-pong-physics';
 
 const DT = 1 / 90;
 

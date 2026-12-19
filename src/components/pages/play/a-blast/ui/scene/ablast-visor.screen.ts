@@ -1,4 +1,6 @@
-import { VISOR_H, VISOR_W, type VisorModel, drawVisor } from './ablast-visor';
+import { drawVisor } from './ablast-visor';
+import type { VisorModel } from './ablast-visor.types';
+import { VISOR_H, VISOR_W } from './ablast-visor.constants';
 
 /** THREE comes from the A-Frame global, without types. */
  

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { type CarouselState, nextSlideId, shouldAutoAdvance } from './hub-carousel';
+import { nextSlideId, shouldAutoAdvance } from './hub-carousel';
+import type { CarouselState } from './hub-carousel.types';
 
 describe('nextSlideId', () => {
   const ids = ['neon-tetris', 'cyber-pong', 'a-blast'];

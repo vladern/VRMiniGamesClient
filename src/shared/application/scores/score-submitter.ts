@@ -1,7 +1,7 @@
 import type { LocalScoreStorage, ScoreRepository } from '../../domain/ports/score-repository.port';
-import type { ScoreEntry } from '../../domain/score/score';
 import { ServerRejectedError } from '../../domain/server-rejected.error';
 import type { ArcadeState } from '../arcade-state';
+import type { ScoreEntry } from '../../domain/score/score.types';
 
 /** Saves a finished run. Resolves to null when there is nothing to save or the server refuses it. */
 export class ScoreSubmitter {

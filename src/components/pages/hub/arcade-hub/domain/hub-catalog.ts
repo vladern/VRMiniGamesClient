@@ -1,32 +1,4 @@
-import type { IconName } from '../../../../../shared/utils/icon-name';
-
-export type DeviceTag = 'vr' | 'pc' | 'mobile';
-export type DeviceFilter = 'all' | 'vr' | 'mobile';
-export type PlayModeId = 'solo' | 'online' | 'local';
-
-export interface PlayMode {
-  id: PlayModeId;
-  title: string;
-  description: string;
-  icon: IconName;
-}
-
-export interface HubGameMeta {
-  id: string;
-  path: string;
-  shortName: string;
-  /** CSS value for the component-level `--accent` property. */
-  accent: string;
-  devices: DeviceTag[];
-  supportsRooms: boolean;
-  /** What the `level` of a score entry means in this game. */
-  levelUnit: 'Level' | 'Rally' | 'Wave';
-  eyebrow: string;
-  heroBlurb: string;
-  sheetBlurb: string;
-  modes: PlayMode[];
-  controls: { icon: IconName; text: string }[];
-}
+import type { HubGameMeta, PlayMode } from './hub-catalog.types';
 
 const ONLINE_MODE: PlayMode = {
   id: 'online',

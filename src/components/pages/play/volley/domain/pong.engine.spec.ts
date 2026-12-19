@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { PONG_HEIGHT, PONG_WIDTH, PongEngine, WIN_SCORE } from './pong.engine';
+import { PongEngine } from './pong.engine';
+import { PONG_HEIGHT, PONG_WIDTH, WIN_SCORE } from './pong.constants';
 
 const IDLE = { p1Up: false, p1Down: false, p2Up: false, p2Down: false };
 

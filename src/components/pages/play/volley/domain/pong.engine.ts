@@ -1,62 +1,13 @@
-export const PONG_WIDTH = 720;
-export const PONG_HEIGHT = 420;
-export const PADDLE_WIDTH = 12;
-export const PADDLE_HEIGHT = 84;
-export const BALL_SIZE = 12;
-export const WIN_SCORE = 7;
-
-export type PongMode = 'ai' | '2p';
-export type PongAiDifficulty = 'chill' | 'arcade' | 'pro';
-
-interface AiProfile2d {
-  maxSpeed: number;
-  accel: number;
-  reactX: number;
-  errorRange: number;
-  wallLagSeconds: number;
-}
-
-const AI_DIFFICULTY_PROFILES_2D: Record<PongAiDifficulty, AiProfile2d> = {
-  chill: { maxSpeed: 185, accel: 720, reactX: PONG_WIDTH * 0.48, errorRange: 28, wallLagSeconds: 0.18 },
-  arcade: { maxSpeed: 240, accel: 960, reactX: PONG_WIDTH * 0.36, errorRange: 18, wallLagSeconds: 0.11 },
-  pro: { maxSpeed: 315, accel: 1350, reactX: PONG_WIDTH * 0.24, errorRange: 8, wallLagSeconds: 0.05 },
-};
-
-export interface PongInput {
-  p1Up: boolean;
-  p1Down: boolean;
-  p2Up: boolean;
-  p2Down: boolean;
-}
-
-export interface PongMatchMeta {
-  p1Score: number;
-  p2Score: number;
-  rally?: number;
-  bestRally: number;
-  paused: boolean;
-  winner: 'P1' | 'P2' | null;
-}
-
-export interface PongState {
-  mode: PongMode;
-  difficulty: PongAiDifficulty;
-  p1Y: number;
-  p2Y: number;
-  ballX: number;
-  ballY: number;
-  ballVX: number;
-  ballVY: number;
-  spinY: number;
-  serveDelay: number;
-  shotTag: 'curve' | 'smash' | null;
-  p1Score: number;
-  p2Score: number;
-  rally: number;
-  bestRally: number;
-  paused: boolean;
-  winner: 'P1' | 'P2' | null;
-}
+import type { PongAiDifficulty, PongInput, PongMatchMeta, PongMode, PongState } from './pong.types';
+import {
+  AI_DIFFICULTY_PROFILES_2D,
+  BALL_SIZE,
+  PADDLE_HEIGHT,
+  PADDLE_WIDTH,
+  PONG_HEIGHT,
+  PONG_WIDTH,
+  WIN_SCORE,
+} from './pong.constants';
 
 export class PongEngine {
   private state: PongState;

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { angularReactivity } from '../reactivity/angular-reactivity';
-import { WebAudioSoundPlayer, clampStereoPan } from './web-audio-sound-player';
+import { WebAudioSoundPlayer } from './web-audio-sound-player';
+import { clampStereoPan } from './stereo-pan';
 
 describe('WebAudioSoundPlayer', () => {
   it('clamps stereo pan values into [-1, 1]', () => {

@@ -1,156 +1,27 @@
-import { type AblastBossAttack, type AblastBossStep, bossPhase, bossSpec } from './ablast-bosses';
-import { ABLAST_WAVES, type AblastWaveSpec, sectorOf, waveSpecFor } from './ablast-waves';
-import { type AblastWeaponId, WEAPON_DURATION_S, fanDirections, weaponSpec } from './ablast-weapons';
-
-export interface Vec3 {
-  x: number;
-  y: number;
-  z: number;
-}
-
-export type AblastStatus = 'menu' | 'playing' | 'gameover' | 'victory';
-export type AblastEnemyType = 'scout' | 'striker' | 'heavy' | 'diver' | 'brute' | 'warden' | 'hive' | 'node';
-
-export function isBossType(type: AblastEnemyType): boolean {
-  return bossSpec(type) !== null;
-}
-
-export interface AblastEnemy {
-  id: number;
-  type: AblastEnemyType;
-  x: number;
-  y: number;
-  z: number;
-  vx: number;
-  vy: number;
-  hp: number;
-  maxHp: number;
-  radius: number;
-  points: number;
-  color: string;
-  shootTimer: number;
-  shootInterval: number;
-  isCharging: boolean;
-  hitFlash: number;
-  phase: number;
-  baseX: number;
-  baseY: number;
-  /** Boss: takes no damage (Warden while its shield nodes live). */
-  invulnerable?: boolean;
-  /** Boss: 0-based phase, position in its attack cycle, and shots left in the current burst. */
-  bossPhase?: number;
-  attackIndex?: number;
-  volley?: number;
-  volleyTimer?: number;
-  /** Diver: velocity once it has started its attack run. */
-  dive?: Vec3;
-  /** Shield node: id of the boss it orbits, and its slot angle. */
-  orbitOf?: number;
-  orbitAngle?: number;
-}
-
-export interface AblastBullet {
-  id: number;
-  fromPlayer: boolean;
-  x: number;
-  y: number;
-  z: number;
-  vx: number;
-  vy: number;
-  vz: number;
-  radius: number;
-  color: string;
-  ttl: number;
-  /** Player bolts: damage per hit (default 1). */
-  damage?: number;
-  /** Player bolts: keep flying after a hit (rail). */
-  pierce?: boolean;
-  /** Ids of enemies a piercing bolt already damaged. */
-  pierced?: number[];
-  /** Boss ring shots: do not use up the wave's fire budget. */
-  pattern?: boolean;
-}
-
-/** Floating weapon core: shoot it to equip its weapon for a while. */
-export interface AblastPickup {
-  id: number;
-  weapon: AblastWeaponId;
-  x: number;
-  y: number;
-  z: number;
-  radius: number;
-  ttl: number;
-}
-
-export interface AblastExplosion {
-  id: number;
-  x: number;
-  y: number;
-  z: number;
-  color: string;
-  age: number;
-  maxAge: number;
-  scale: number;
-}
-
-export interface AblastEvent {
-  type:
-    | 'shoot'
-    | 'enemy-shoot'
-    | 'enemy-hit'
-    | 'enemy-kill'
-    | 'bullet-intercept'
-    | 'player-hit'
-    | 'wave-clear'
-    | 'gameover'
-    | 'victory'
-    | 'pickup'
-    | 'weapon-expire'
-    | 'boss-intro'
-    | 'boss-attack'
-    | 'dive'
-    | 'sector-change'
-    | 'finale'
-    | 'boss-deflect'
-    | 'boss-phase'
-    | 'boss-kill';
-  enemyType?: AblastEnemyType;
-  weapon?: AblastWeaponId;
-  attack?: AblastBossAttack;
-  /** For 'player-hit' / 'gameover': where the shot that hit the player came from (one step back along its path). */
-  from?: Vec3;
-}
-
-export interface AblastState {
-  status: AblastStatus;
-  wave: number;
-  maxWaves: number;
-  score: number;
-  combo: number;
-  health: number;
-  maxHealth: number;
-  shotsFired: number;
-  shotsHit: number;
-  enemiesKilled: number;
-  playerX: number;
-  playerZ: number;
-  hurtFlash: number;
-  waveBannerTimer: number;
-  /** 0-based sector of the current wave. */
-  sector: number;
-  /** Seconds played. */
-  time: number;
-  hitsTaken: number;
-  /** Enemies of the current wave not yet destroyed (alive + still to spawn). */
-  waveEnemiesLeft: number;
-  weapon: AblastWeaponId;
-  /** Seconds left on a picked-up weapon (0 for the default pulse). */
-  weaponTimer: number;
-  pickups: AblastPickup[];
-  enemies: AblastEnemy[];
-  bullets: AblastBullet[];
-  explosions: AblastExplosion[];
-}
+import { bossPhase, bossSpec, isBossType } from './ablast-bosses';
+import { ABLAST_WAVES, sectorOf, waveSpecFor } from './ablast-waves';
+import { fanDirections, weaponSpec } from './ablast-weapons';
+import type { AblastBossStep } from './ablast-bosses.types';
+import type { AblastWaveSpec } from './ablast-waves.types';
+import type { AblastWeaponId } from './ablast-weapons.types';
+import type { AblastBullet, AblastEnemy, AblastEnemyType, AblastEvent, AblastState, Vec3 } from './ablast.types';
+import {
+  BREATHER_S,
+  DIVE_SPEED,
+  ENEMY_CFG,
+  FINALE_S,
+  FIREWORK_COLORS,
+  HIT_GRACE_S,
+  LANES,
+  MAX_SHIELD,
+  PICKUP_HOVER_DIST,
+  PICKUP_SPEED,
+  PICKUP_TTL_S,
+  SECTOR_BREATHER_S,
+  SLOW_MOTION,
+  SUPPLY_EVERY_S,
+} from './ablast.constants';
+import { WEAPON_DURATION_S } from './ablast-weapons.constants';
 
 export class AblastEngine {
   private state: AblastState;
@@ -1016,31 +887,3 @@ function sweptDistance(bolt: AblastBullet, target: Vec3, dt: number): number {
   const t = lenSq > 0 ? Math.min(1, Math.max(0, (rx * sx + ry * sy + rz * sz) / lenSq)) : 0;
   return Math.hypot(rx - sx * t, ry - sy * t, rz - sz * t);
 }
-
-const ENEMY_CFG: Record<AblastEnemyType, { hp: number; points: number; interval: number; radius: number; color: string }> = {
-  scout: { hp: 1, points: 100, interval: 3.4, radius: 0.58, color: '#ffb911' },
-  striker: { hp: 2, points: 200, interval: 3, radius: 0.62, color: '#ff2e97' },
-  heavy: { hp: 5, points: 400, interval: 2.6, radius: 0.7, color: '#ff5400' },
-  diver: { hp: 1, points: 250, interval: 3, radius: 0.5, color: '#ff2a55' },
-  node: { hp: 5, points: 150, interval: 99, radius: 0.42, color: '#9b5de5' },
-  brute: { hp: 90, points: 2000, interval: 2, radius: 1, color: '#ff7a1a' },
-  warden: { hp: 140, points: 4000, interval: 2, radius: 1.1, color: '#7b61ff' },
-  hive: { hp: 240, points: 8000, interval: 2, radius: 1.25, color: '#ff2e97' },
-};
-
-/** Arrival order across the front arc (0 = far left, 1 = far right): centre first, then alternating sides. */
-const LANES = [0.5, 0.32, 0.68, 0.18, 0.82, 0.42, 0.58, 0.06, 0.94];
-const FIREWORK_COLORS = ['#00f5d4', '#ffb703', '#ff2e97', '#9b5de5', '#e9feff'];
-const MAX_SHIELD = 8;
-const HIT_GRACE_S = 0.7;
-const DIVE_SPEED = 6.5;
-const SLOW_MOTION = 0.3;
-const FINALE_S = 3.6;
-const SUPPLY_EVERY_S = 13;
-/** Pause between waves: banner shows, nothing spawns. */
-const BREATHER_S = 1.5;
-/** Pause between sectors: long enough for the jump to the next scenery. */
-const SECTOR_BREATHER_S = 5.5;
-const PICKUP_TTL_S = 8;
-const PICKUP_SPEED = 1.1;
-const PICKUP_HOVER_DIST = 3.2;

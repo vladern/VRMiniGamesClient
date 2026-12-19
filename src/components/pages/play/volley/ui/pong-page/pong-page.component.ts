@@ -23,22 +23,32 @@ import { MatchSession } from '../../../../../../shared/application/match/match-s
 import { SOUND_PLAYER } from '../../../../../../shared/di/sound-player.token';
 import { RoomSocialPanelComponent } from '../../../../../shared/room-social-panel/room-social-panel.component';
 import {
-  GameboyShellComponent,
   type GameboyDpadEvent,
-  prefersHandheldLayout,
+  GameboyShellComponent,
 } from '../../../../../shared/gameboy-shell/gameboy-shell.component';
-import type { ScoreEntry } from '../../../../../../shared/domain/score/score';
+import { PongEngine } from '../../domain/pong.engine';
+import { TablePongEngine } from '../../domain/table-pong.engine';
+import {
+  handToTable,
+  projectPointerToTable,
+  resolvePongBallPalette,
+  slideHandIntoZone,
+  tableTopFromHand,
+} from '../scene/pong-vr-model.helper';
+import { solveRobotArm } from '../scene/volley-robot-arm';
+import { ensureVolleyArenaComponents } from '../scene/volley-arena.aframe';
+import type { PongAiDifficulty, PongMode } from '../../domain/pong.types';
+import type { TablePongEvent, TablePongInput, TablePongSnapshot } from '../../domain/table-pong.types';
+import type { TableCameraPose } from '../scene/pong-vr-model.types';
+import type { ScoreEntry } from '../../../../../../shared/domain/score/score.types';
 import {
   BALL_SIZE,
   PADDLE_HEIGHT,
   PADDLE_WIDTH,
   PONG_HEIGHT,
   PONG_WIDTH,
-  PongEngine,
-  type PongAiDifficulty,
-  type PongMode,
   WIN_SCORE,
-} from '../../domain/pong.engine';
+} from '../../domain/pong.constants';
 import {
   BALL_R,
   PADDLE_DEPTH,
@@ -46,24 +56,11 @@ import {
   PADDLE_LEN,
   TABLE_HALF_L,
   TABLE_HALF_W,
-  TablePongEngine,
-  type TablePongEvent,
-  type TablePongInput,
-  type TablePongSnapshot,
   WIN_SCORE_TABLE,
-} from '../../domain/table-pong.engine';
-import {
-  DEFAULT_TABLE_TOP_Y,
-  TABLE_CENTER_Z,
-  type TableCameraPose,
-  handToTable,
-  projectPointerToTable,
-  resolvePongBallPalette,
-  slideHandIntoZone,
-  tableTopFromHand,
-} from '../scene/pong-vr-model.helper';
-import { ROBOT_GRIP_HEIGHT, ROBOT_HAND_X, solveRobotArm } from '../scene/volley-robot-arm';
-import { ensureVolleyArenaComponents } from '../scene/volley-arena.aframe';
+} from '../../domain/table-pong.constants';
+import { DEFAULT_TABLE_TOP_Y, TABLE_CENTER_Z } from '../scene/pong-vr-model.constants';
+import { ROBOT_GRIP_HEIGHT, ROBOT_HAND_X } from '../scene/volley-robot-arm.constants';
+import { prefersHandheldLayout } from '../../../../../shared/gameboy-shell/prefers-handheld-layout';
 
 interface ThreeVector3 {
   x: number;

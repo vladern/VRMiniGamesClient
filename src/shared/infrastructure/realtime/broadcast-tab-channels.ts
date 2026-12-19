@@ -1,5 +1,5 @@
 import type { TabChannel, TabChannels } from '../../domain/ports/tab-channels.port';
-import type { MatchPacket } from '../../domain/room/match';
+import type { MatchPacket } from '../../domain/room/match.types';
 
 export class BroadcastTabChannels implements TabChannels {
   open(roomId: string, onPacket: (packet: MatchPacket) => void): TabChannel | null {

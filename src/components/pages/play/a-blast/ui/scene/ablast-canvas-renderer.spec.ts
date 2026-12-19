@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { createStarfield, drawAblastFrame, projectPoint } from './ablast-canvas-renderer';
-import { AblastEngine, type AblastState } from '../../domain/ablast.engine';
-import { ABLAST_NEON } from './ablast-visuals';
+import { drawAblastFrame, projectPoint } from './ablast-canvas-renderer';
+import { AblastEngine } from '../../domain/ablast.engine';
+import type { AblastState } from '../../domain/ablast.types';
+import { ABLAST_NEON } from './ablast-visuals.constants';
+import { createStarfield } from './ablast-starfield';
 
 interface FakeCtx {
   canvas: { width: number; height: number };

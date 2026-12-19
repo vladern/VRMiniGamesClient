@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import type { GameInfo } from '../../../../../../shared/domain/game/game';
-import type { MatchRoom } from '../../../../../../shared/domain/room/room';
 import { IconComponent } from '../../../../../shared/icon/icon.component';
 import { isOwnRoom, roomTarget, shortRoomCode, visibleRooms } from '../../domain/hub-rules';
+import type { GameInfo } from '../../../../../../shared/domain/game/game.types';
+import type { MatchRoom } from '../../../../../../shared/domain/room/room.types';
 
 @Component({
   selector: 'vrmg-friends-panel',

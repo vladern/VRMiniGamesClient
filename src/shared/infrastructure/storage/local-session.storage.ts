@@ -1,6 +1,6 @@
-import type { StoredSession } from '../../domain/player/player';
 import type { SessionStorage } from '../../domain/ports/account-repository.port';
 import { browserStorage } from './browser-storage';
+import type { StoredSession } from '../../domain/player/player.types';
 
 const USER_KEY = 'vrmg_user_v2';
 /** Older versions kept offline accounts here with plaintext passwords; it is only ever deleted now. */

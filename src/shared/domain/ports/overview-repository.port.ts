@@ -1,5 +1,5 @@
-import type { GameInfo } from '../game/game';
-import type { MatchRoom } from '../room/room';
+import type { GameInfo } from '../game/game.types';
+import type { MatchRoom } from '../room/room.types';
 
 export interface ArcadeOverview {
   games: GameInfo[];

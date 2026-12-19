@@ -1,7 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import type { GameInfo } from '../../../../../shared/domain/game/game';
-import type { MatchRoom } from '../../../../../shared/domain/room/room';
-import type { ScoreEntry } from '../../../../../shared/domain/score/score';
 import {
   WAITING_ROOM_TTL_MS,
   filterGamesByDevice,
@@ -15,6 +12,9 @@ import {
   showEmptySpot,
   visibleRooms,
 } from './hub-rules';
+import type { GameInfo } from '../../../../../shared/domain/game/game.types';
+import type { MatchRoom } from '../../../../../shared/domain/room/room.types';
+import type { ScoreEntry } from '../../../../../shared/domain/score/score.types';
 
 const game = (id: string) => ({ id, slug: id, title: id }) as GameInfo;
 const room = (id: string, hostName: string, status: string, gameId = 'cyber-pong') =>

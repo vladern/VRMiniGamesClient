@@ -1,6 +1,6 @@
 import type { RoomRepository } from '../../domain/ports/room-repository.port';
-import type { MatchRoom, RoomRole, RoomStatus } from '../../domain/room/room';
 import type { GraphqlClient } from './graphql-client';
+import type { MatchRoom, RoomRole, RoomStatus } from '../../domain/room/room.types';
 
 const FULL_ROOM =
   'id gameId hostName guestName status hostScore guestScore hostState guestState hostSignal guestSignal createdAt updatedAt';

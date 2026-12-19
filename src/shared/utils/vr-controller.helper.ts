@@ -1,13 +1,4 @@
-export interface Vec3 {
-  x: number;
-  y: number;
-  z: number;
-}
-
-export interface StickVector {
-  x: number;
-  y: number;
-}
+import type { StickVector, Vec3 } from './vr-controller.types';
 
 /**
  * Intersects a 3D controller ray with a vertical Z plane (e.g. Pong's PLAYER_Z).

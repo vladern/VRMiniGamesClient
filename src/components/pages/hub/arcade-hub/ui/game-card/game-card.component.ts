@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { IconComponent } from '../../../../../shared/icon/icon.component';
-import type { GameInfo } from '../../../../../../shared/domain/game/game';
-import type { HubGameMeta } from '../../domain/hub-catalog';
 import { DeviceTagsComponent } from '../device-tags/device-tags.component';
+import type { HubGameMeta } from '../../domain/hub-catalog.types';
+import type { GameInfo } from '../../../../../../shared/domain/game/game.types';
 
 @Component({
   selector: 'vrmg-game-card',

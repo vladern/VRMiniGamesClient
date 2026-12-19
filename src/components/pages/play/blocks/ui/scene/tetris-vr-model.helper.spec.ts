@@ -1,17 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import {
-  BOARD_COLS,
-  BOARD_ROWS,
-  PIECE_COLORS,
-  TetrisEngine,
-  createPiece,
-} from '../../domain/tetris.engine';
-import {
-  TETRIS_GLB_ASSETS,
-  buildActivePieceModel,
-  buildNextPieceModel,
-  getOccupiedBounds,
-} from './tetris-vr-model.helper';
+import { TetrisEngine } from '../../domain/tetris.engine';
+import { buildActivePieceModel, buildNextPieceModel, getOccupiedBounds } from './tetris-vr-model.helper';
+import { BOARD_COLS, BOARD_ROWS, PIECE_COLORS } from '../../domain/tetris.constants';
+import { TETRIS_GLB_ASSETS } from './tetris-vr-model.constants';
+import { createPiece } from '../../domain/tetris-piece';
 
 describe('tetris-vr-model.helper', () => {
   it('defines GLB assets for all 7 standard tetrominoes', () => {

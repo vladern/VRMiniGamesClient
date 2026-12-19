@@ -1,16 +1,14 @@
-import type { GameInfo } from '../../../../../shared/domain/game/game';
-import type { MatchRoom } from '../../../../../shared/domain/room/room';
-import { type ScoreEntry, bestScoreFor } from '../../../../../shared/domain/score/score';
-import { HUB_CATALOG, type DeviceFilter, type HubGameMeta, type PlayModeId } from './hub-catalog';
+import { bestScoreFor } from '../../../../../shared/domain/score/score';
+import { HUB_CATALOG } from './hub-catalog';
+import type { DeviceFilter, HubGameMeta, PlayModeId } from './hub-catalog.types';
+import type { PlayTarget } from './hub-rules.types';
+import type { GameInfo } from '../../../../../shared/domain/game/game.types';
+import type { MatchRoom } from '../../../../../shared/domain/room/room.types';
+import type { ScoreEntry } from '../../../../../shared/domain/score/score.types';
 
 export const BOARD_SIZE = 5;
 /** Same limit as the server: a host waiting longer than this has most likely left. */
 export const WAITING_ROOM_TTL_MS = 10 * 60 * 1000;
-
-export interface PlayTarget {
-  path: string;
-  queryParams: Record<string, string>;
-}
 
 /** Returns the catalog entry for a game by its ID. */
 export function findMeta(gameId: string): HubGameMeta | undefined {

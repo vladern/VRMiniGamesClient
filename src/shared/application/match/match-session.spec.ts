@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createArcadeContainer } from '../../../app/composition-root';
 import type { PeerLinkEvents } from '../../domain/ports/peer-links.port';
-import type { MatchRoom } from '../../domain/room/room';
 import { angularReactivity } from '../../infrastructure/reactivity/angular-reactivity';
 import { ArcadeState } from '../arcade-state';
 import { MatchSession, ROOM_GONE_AFTER_MS, ROOM_KEEP_ALIVE_MS } from './match-session';
+import type { MatchRoom } from '../../domain/room/room.types';
 
 /** A browser with its own state, joined to the others only through the stubbed channels. */
 function arcadeFor(name: string) {

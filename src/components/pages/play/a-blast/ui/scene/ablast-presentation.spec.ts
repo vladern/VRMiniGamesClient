@@ -1,8 +1,11 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { accuracy, formatTime, runRank } from '../../domain/ablast-report';
-import { PROP_SPOTS, SECTORS, bossTrack, musicIntensity } from './ablast-sectors';
-import { VISOR_H, VISOR_W, type VisorModel, drawVisor, isShieldLow } from './ablast-visor';
+import { bossTrack, musicIntensity } from './ablast-sectors';
+import { drawVisor, isShieldLow } from './ablast-visor';
+import type { VisorModel } from './ablast-visor.types';
+import { VISOR_H, VISOR_W } from './ablast-visor.constants';
+import { PROP_SPOTS, SECTORS } from './ablast-sectors.constants';
 
 const enemy = (over: object) => ({ maxHp: 1, ...over }) as never;
 

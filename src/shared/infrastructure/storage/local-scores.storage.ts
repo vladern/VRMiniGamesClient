@@ -1,6 +1,6 @@
 import type { LocalScoreStorage } from '../../domain/ports/score-repository.port';
-import type { ScoreEntry } from '../../domain/score/score';
 import { browserStorage } from './browser-storage';
+import type { ScoreEntry } from '../../domain/score/score.types';
 
 const SCORES_KEY = 'vrmg_local_scores_v2';
 

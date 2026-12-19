@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { droneMotion, easeOutBack, explosionSparks, popScale, type DroneMotionInput } from './ablast-motion';
+import { droneMotion, easeOutBack, explosionSparks, popScale } from './ablast-motion';
+import type { DroneMotionInput } from './ablast-motion.types';
 
 const base: DroneMotionInput = {
   id: 3,

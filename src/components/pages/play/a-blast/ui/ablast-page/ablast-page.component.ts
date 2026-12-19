@@ -12,41 +12,41 @@ import {
   ChangeDetectionStrategy
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { ScoreEntry } from '../../../../../../shared/domain/score/score';
 import { ensureArcadeModelTintComponent } from '../../../../../shared/aframe/aframe-model-tint.helper';
 import { LeaderboardFinder } from '../../../../../../shared/application/scores/leaderboard-finder';
 import { ScoreSubmitter } from '../../../../../../shared/application/scores/score-submitter';
 import { SOUND_PLAYER } from '../../../../../../shared/di/sound-player.token';
 import { readXrThumbstick } from '../../../../../../shared/utils/vr-controller.helper';
 import {
-  GameboyShellComponent,
   type GameboyDpadEvent,
-  prefersHandheldLayout,
+  GameboyShellComponent,
 } from '../../../../../shared/gameboy-shell/gameboy-shell.component';
-import {
-  type AblastEnemy,
-  type AblastEnemyType,
-  AblastEngine,
-  isBossType,
-  type AblastEvent,
-  type AblastState,
-  type Vec3,
-} from '../../domain/ablast.engine';
-import { AblastWeaponAnimator, type BlasterSlot } from '../scene/ablast-weapon-anim.helper';
-import { createStarfield, drawAblastFrame, type CanvasStar } from '../scene/ablast-canvas-renderer';
+import { AblastEngine } from '../../domain/ablast.engine';
+import { AblastWeaponAnimator } from '../scene/ablast-weapon-anim.helper';
+import { drawAblastFrame } from '../scene/ablast-canvas-renderer';
 import { enemyHaloMaterial, enemyLook, explosionRings } from '../scene/ablast-visuals';
 import { droneMotion, explosionSparks, popScale } from '../scene/ablast-motion';
-import { ATTACK_HINT, bossSpec } from '../../domain/ablast-bosses';
+import { bossSpec, isBossType } from '../../domain/ablast-bosses';
 import { edgeCue, findThreats, hitCueOpacity } from '../scene/ablast-threat';
 import { accuracy, runRank, runReport } from '../../domain/ablast-report';
-import { PROP_SPOTS, SECTORS, bossTrack, musicIntensity } from '../scene/ablast-sectors';
+import { bossTrack, musicIntensity } from '../scene/ablast-sectors';
 import { BARREL_PITCH_RAD, GUNS, muzzleShift } from '../scene/ablast-guns';
-import type { VisorModel } from '../scene/ablast-visor';
 import { waveSpecFor } from '../../domain/ablast-waves';
-import { type AblastWeaponId, WEAPON_DURATION_S, weaponSpec } from '../../domain/ablast-weapons';
+import { weaponSpec } from '../../domain/ablast-weapons';
 import { ABLAST_MUSIC, provideAblast } from '../composition-root';
 import { AblastVisorScreen, VISOR_ORDER } from '../scene/ablast-visor.screen';
 import { AblastWarpFx } from '../scene/ablast-warp.fx';
+import type { AblastWeaponId } from '../../domain/ablast-weapons.types';
+import type { AblastEnemy, AblastEnemyType, AblastEvent, AblastState, Vec3 } from '../../domain/ablast.types';
+import type { CanvasStar } from '../scene/ablast-canvas-renderer.types';
+import type { VisorModel } from '../scene/ablast-visor.types';
+import type { BlasterSlot } from '../scene/ablast-weapon-anim.types';
+import type { ScoreEntry } from '../../../../../../shared/domain/score/score.types';
+import { WEAPON_DURATION_S } from '../../domain/ablast-weapons.constants';
+import { ATTACK_HINT } from '../../domain/ablast-bosses.constants';
+import { PROP_SPOTS, SECTORS } from '../scene/ablast-sectors.constants';
+import { prefersHandheldLayout } from '../../../../../shared/gameboy-shell/prefers-handheld-layout';
+import { createStarfield } from '../scene/ablast-starfield';
 
 interface XrSessionLike {
   requestAnimationFrame?: (callback: (time: number, frame?: unknown) => void) => number;
