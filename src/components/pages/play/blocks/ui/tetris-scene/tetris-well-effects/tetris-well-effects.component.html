@@ -1,0 +1,79 @@
+@if (view().hardDropBeam(); as beam) {
+  <a-cylinder
+    [attr.position]="beam.x + ' ' + beam.centerY + ' 0.06'"
+    radius="0.042"
+    [attr.height]="beam.height"
+    [attr.material]="'color: #ffffff; emissive: ' + beam.color + '; emissiveIntensity: 1.5; opacity: 0.85; transparent: true; depthWrite: false'"
+  ></a-cylinder>
+  <a-cylinder
+    [attr.position]="beam.x + ' ' + beam.centerY + ' 0.06'"
+    radius="0.13"
+    [attr.height]="beam.height"
+    [attr.material]="'color: ' + beam.color + '; emissive: ' + beam.color + '; emissiveIntensity: 1.1; opacity: 0.28; transparent: true; depthWrite: false'"
+  ></a-cylinder>
+  <a-torus
+    [attr.position]="beam.x + ' ' + beam.bottomY + ' 0.08'"
+    rotation="75 0 0"
+    radius="0.22"
+    radius-tubular="0.018"
+    [attr.material]="'color: #ffffff; emissive: ' + beam.color + '; emissiveIntensity: 1.4; opacity: 0.9; transparent: true'"
+    [attr.animation]="reducedMotion ? null : 'property: scale; from: 0.4 0.4 0.4; to: 2.4 2.4 2.4; dur: 220; easing: easeOutQuad'"
+  ></a-torus>
+  @for (sp of hardDropSparks; track $index) {
+    <a-octahedron
+      radius="0.032"
+      [attr.position]="beam.x + ' ' + beam.bottomY + ' 0.08'"
+      [attr.material]="'color: #ffffff; emissive: ' + beam.color + '; emissiveIntensity: 1.5'"
+      [attr.animation__pos]="reducedMotion ? null : 'property: position; from: ' + beam.x + ' ' + beam.bottomY + ' 0.08; to: ' + (beam.x + sp.dx) + ' ' + (beam.bottomY + sp.dy) + ' ' + sp.dz + '; dur: 240; easing: easeOutCubic'"
+      [attr.animation__scale]="reducedMotion ? null : 'property: scale; from: 1 1 1; to: 0.05 0.05 0.05; dur: 240; easing: easeInQuad'"
+    ></a-octahedron>
+  }
+}
+
+@for (ry of view().lineClear().rowYs; track $index) {
+  <a-box
+    [attr.position]="'0 ' + ry + ' 0.04'"
+    [attr.width]="width + 0.45"
+    [attr.height]="vrCell * 1.1"
+    depth="0.34"
+    material="color: #ffffff; emissive: #00f5d4; emissiveIntensity: 1.4; opacity: 0.92; transparent: true"
+    [attr.animation]="reducedMotion ? null : 'property: scale; from: 0.3 1.1 1; to: 1.55 0.05 2.0; dur: 520; easing: easeOutExpo'"
+  ></a-box>
+  <a-torus
+    [attr.position]="'0 ' + ry + ' 0.06'"
+    rotation="78 0 0"
+    radius="0.35"
+    radius-tubular="0.022"
+    material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 1.4; opacity: 0.92; transparent: true"
+    [attr.animation]="reducedMotion ? null : 'property: scale; from: 0.35 0.35 0.35; to: 3.8 2.4 2.4; dur: 580; easing: easeOutQuad'"
+  ></a-torus>
+}
+
+@for (shard of view().lineClear().shards; track $index) {
+  <a-octahedron
+    radius="0.06"
+    [attr.position]="shard.startPos"
+    [attr.material]="'color: #ffffff; emissive: ' + shard.color + '; emissiveIntensity: 1.4'"
+    [attr.animation__pos]="reducedMotion ? null : 'property: position; from: ' + shard.startPos + '; to: ' + shard.endPos + '; dur: 680; easing: easeOutCubic'"
+    [attr.animation__rot]="reducedMotion ? null : 'property: rotation; to: ' + shard.endRot + '; dur: 680; easing: linear'"
+    [attr.animation__scale]="reducedMotion ? null : 'property: scale; from: 1.15 1.15 1.15; to: 0.01 0.01 0.01; dur: 680; easing: easeInQuad'"
+  ></a-octahedron>
+}
+
+@if (view().lineClear().banner; as banner) {
+  <a-light
+    type="point"
+    [attr.color]="banner.color"
+    intensity="3.2"
+    distance="5.5"
+    [attr.position]="'0 ' + banner.y + ' 0.65'"
+  ></a-light>
+  <a-text
+    [attr.value]="banner.label"
+    align="center"
+    [attr.color]="banner.color"
+    width="4.2"
+    [attr.position]="'0 ' + (banner.y + 0.25) + ' 0.42'"
+    [attr.animation]="reducedMotion ? null : 'property: position; from: 0 ' + banner.y + ' 0.42; to: 0 ' + (banner.y + 0.85) + ' 0.55; dur: 740; easing: easeOutCubic'"
+  ></a-text>
+}

@@ -1,0 +1,80 @@
+<!-- Back Wall (deep at z = -0.65, matte to avoid round specular hotspots) -->
+<a-plane
+  [attr.width]="width + 0.04"
+  [attr.height]="height + 0.04"
+  position="0 0 -0.66"
+  material="color: #050816; opacity: 0.96; roughness: 1; metalness: 0"
+></a-plane>
+<a-plane
+  [attr.width]="width"
+  [attr.height]="height"
+  position="0 0 -0.65"
+  vrmg-quad-grid="cols: 10; rows: 20; color: #00f5d4; opacity: 0.42; intensity: 1.1"
+></a-plane>
+
+<!-- Left Inner Tunnel Wall + Perspective Grid -->
+<a-plane
+  width="0.84"
+  [attr.height]="height + 0.04"
+  rotation="0 90 0"
+  [attr.position]="(-width / 2 - 0.02) + ' 0 -0.24'"
+  material="color: #060a1c; opacity: 0.92; side: double"
+></a-plane>
+<a-plane
+  width="0.84"
+  [attr.height]="height"
+  rotation="0 90 0"
+  [attr.position]="(-width / 2 - 0.015) + ' 0 -0.24'"
+  vrmg-quad-grid="cols: 4; rows: 20; color: #00f5d4; opacity: 0.34; intensity: 0.8"
+></a-plane>
+
+<!-- Right Inner Tunnel Wall + Perspective Grid -->
+<a-plane
+  width="0.84"
+  [attr.height]="height + 0.04"
+  rotation="0 -90 0"
+  [attr.position]="(width / 2 + 0.02) + ' 0 -0.24'"
+  material="color: #060a1c; opacity: 0.92; side: double"
+></a-plane>
+<a-plane
+  width="0.84"
+  [attr.height]="height"
+  rotation="0 -90 0"
+  [attr.position]="(width / 2 + 0.015) + ' 0 -0.24'"
+  vrmg-quad-grid="cols: 4; rows: 20; color: #00f5d4; opacity: 0.34; intensity: 0.8"
+></a-plane>
+
+<!-- Bottom Inner Floor + Perspective Grid -->
+<a-plane
+  [attr.width]="width + 0.04"
+  height="0.84"
+  rotation="-90 0 0"
+  [attr.position]="'0 ' + (-height / 2 - 0.02) + ' -0.24'"
+  material="color: #060a1c; opacity: 0.94"
+></a-plane>
+<a-plane
+  [attr.width]="width"
+  height="0.84"
+  rotation="-90 0 0"
+  [attr.position]="'0 ' + (-height / 2 - 0.015) + ' -0.24'"
+  vrmg-quad-grid="cols: 10; rows: 4; color: #00f5d4; opacity: 0.36; intensity: 0.85"
+></a-plane>
+
+<!-- Top Inner Ceiling + Perspective Grid -->
+<a-plane
+  [attr.width]="width"
+  height="0.84"
+  rotation="90 0 0"
+  [attr.position]="'0 ' + (height / 2 + 0.015) + ' -0.24'"
+  vrmg-quad-grid="cols: 10; rows: 4; color: #00f5d4; opacity: 0.26; intensity: 0.7"
+></a-plane>
+
+<!-- Inner Bright Cyan Vertical Neon Rails (entrance z = +0.18, extend above the well) -->
+<a-box width="0.042" [attr.height]="height + 1.4" depth="0.06" [attr.position]="(-width / 2 - 0.055) + ' 0.63 0.18'" material="color: #9bf6ff; emissive: #00f5d4; emissiveIntensity: 1.45"></a-box>
+<a-box width="0.042" [attr.height]="height + 1.4" depth="0.06" [attr.position]="(width / 2 + 0.055) + ' 0.63 0.18'" material="color: #9bf6ff; emissive: #00f5d4; emissiveIntensity: 1.45"></a-box>
+<!-- Outer Bright Magenta Vertical Neon Rails (taller) -->
+<a-box width="0.036" [attr.height]="height + 2.2" depth="0.05" [attr.position]="(-width / 2 - 0.15) + ' 0.96 0.12'" material="color: #ff85c0; emissive: #ff2e97; emissiveIntensity: 1.35; opacity: 0.94; transparent: true"></a-box>
+<a-box width="0.036" [attr.height]="height + 2.2" depth="0.05" [attr.position]="(width / 2 + 0.15) + ' 0.96 0.12'" material="color: #ff85c0; emissive: #ff2e97; emissiveIntensity: 1.35; opacity: 0.94; transparent: true"></a-box>
+
+<!-- Sleek Bottom Neon Border -->
+<a-box [attr.width]="width + 0.15" height="0.036" depth="0.05" [attr.position]="'0 ' + (-height / 2 - 0.05) + ' 0.18'" material="color: #9bf6ff; emissive: #00f5d4; emissiveIntensity: 1.35"></a-box>

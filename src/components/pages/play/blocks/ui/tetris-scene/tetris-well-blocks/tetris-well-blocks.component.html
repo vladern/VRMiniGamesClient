@@ -1,0 +1,53 @@
+@for (cube of view().boardCubes(); track $index) {
+  <a-box
+    [attr.position]="cube.position"
+    [attr.width]="vrCell - 0.024"
+    [attr.height]="vrCell - 0.024"
+    [attr.depth]="vrCell - 0.01"
+    [attr.vrmg-neon-box]="'color: ' + cube.color + '; intensity: 1.0'"
+  ></a-box>
+}
+
+<a-entity [attr.visible]="!stats().gameOver()">
+  @for (cube of view().ghostCubes(); track $index) {
+    <a-box
+      [attr.position]="cube.position"
+      [attr.width]="vrCell - 0.024"
+      [attr.height]="vrCell - 0.024"
+      [attr.depth]="vrCell - 0.01"
+      [attr.vrmg-ghost-box]="'color: ' + cube.color + '; opacity: 0.78'"
+    ></a-box>
+  }
+</a-entity>
+
+<!-- 3D Cylindrical Guide Laser From Active Piece To Landing Spot -->
+<a-entity [attr.visible]="guide().visible">
+  <a-cylinder
+    [attr.position]="guide().x + ' ' + guide().centerY + ' 0.04'"
+    radius="0.016"
+    [attr.height]="guide().height"
+    [attr.material]="'color: #ffffff; emissive: ' + guide().color + '; emissiveIntensity: 1.5; opacity: 0.78; transparent: true; depthWrite: false'"
+  ></a-cylinder>
+  <a-cylinder
+    [attr.position]="guide().x + ' ' + guide().centerY + ' 0.04'"
+    radius="0.052"
+    [attr.height]="guide().height"
+    [attr.material]="'color: ' + guide().color + '; emissive: ' + guide().color + '; emissiveIntensity: 1.1; opacity: 0.22; transparent: true; depthWrite: false'"
+  ></a-cylinder>
+</a-entity>
+
+@if (view().activeModel(); as activeModel) {
+  <a-entity
+    [attr.position]="activeModel.position"
+    [attr.rotation]="activeModel.rotationZ"
+  >
+    <a-entity [attr.rotation]="activeModel.flipRotation">
+      <a-entity
+        [attr.gltf-model]="activeModel.assetRef"
+        [attr.vrmg-neon-tint]="'color: ' + activeModel.color + '; intensity: 1.05'"
+        rotation="90 0 0"
+        [attr.scale]="activeModel.scale"
+      ></a-entity>
+    </a-entity>
+  </a-entity>
+}

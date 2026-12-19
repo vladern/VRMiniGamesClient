@@ -1,0 +1,57 @@
+<a-scene
+  #vrScene
+  embedded
+  renderer="antialias: true; colorManagement: true"
+  vr-mode-ui="enabled: true"
+  background="color: #070514"
+  fog="type: exponential; color: #090618; density: 0.048"
+  (enter-vr)="onVrChange(true)"
+  (exit-vr)="onVrChange(false)"
+>
+  <a-assets timeout="10000">
+    <a-asset-item id="tetris-model-I" src="/models/tetris/pieza-I.glb"></a-asset-item>
+    <a-asset-item id="tetris-model-O" src="/models/tetris/pieza-o.glb"></a-asset-item>
+    <a-asset-item id="tetris-model-T" src="/models/tetris/pieza-t.glb"></a-asset-item>
+    <a-asset-item id="tetris-model-S" src="/models/tetris/pieza-s.glb"></a-asset-item>
+    <a-asset-item id="tetris-model-Z" src="/models/tetris/pieza-z.glb"></a-asset-item>
+    <a-asset-item id="tetris-model-J" src="/models/tetris/pieza-j.glb"></a-asset-item>
+    <a-asset-item id="tetris-model-L" src="/models/tetris/pieza-L.glb"></a-asset-item>
+    <a-asset-item id="tetris-next-pedestal" src="/models/tetris/next-hologram.glb"></a-asset-item>
+  </a-assets>
+  <a-sky color="#070514"></a-sky>
+  <a-light type="ambient" color="#4a3b7a" intensity="0.85"></a-light>
+  <a-light type="directional" color="#d8e8ff" intensity="0.85" position="1.2 4.2 2.8"></a-light>
+  <a-light type="point" color="#00f5d4" intensity="2.2" distance="14" position="0 3.2 -3.6"></a-light>
+  <a-light type="point" color="#ff2e97" intensity="1.8" distance="14" position="0 1.4 -4.2"></a-light>
+  <a-light type="point" color="#9b5de5" intensity="3.6" distance="20" position="-3.4 3.5 -6.5"></a-light>
+  <a-light type="point" color="#9b5de5" intensity="3.6" distance="20" position="3.4 3.5 -6.5"></a-light>
+
+  <a-entity vrmgTetrisCorridor></a-entity>
+
+  <a-entity position="0 2.55 -4.5">
+    <a-entity vrmgTetrisWellFrame></a-entity>
+    <a-entity vrmgTetrisWellBlocks [view]="view()" [stats]="stats()"></a-entity>
+    <a-entity vrmgTetrisWellEffects [view]="view()"></a-entity>
+    @if (mp.status() !== 'idle') {
+      <a-entity vrmgTetrisWellMatch [stats]="stats()" [opponent]="opponent()"></a-entity>
+    }
+  </a-entity>
+
+  @if (mp.status() === 'idle') {
+    <a-entity vrmgTetrisTelemetry position="-2.25 2.55 -3.8" rotation="0 28 0" [stats]="stats()"></a-entity>
+  } @else {
+    <a-entity vrmgTetrisRival position="-2.48 2.38 -4.25" rotation="0 26 0" [opponent]="opponent()"></a-entity>
+  }
+
+  <a-entity vrmgTetrisNextPiece position="1.85 1.88 -3.95" rotation="0 -28 0" [view]="view()"></a-entity>
+
+  <!-- Camera and laser controllers -->
+  <a-entity [attr.position]="inVr() ? '0 0 0.35' : '0 0.75 0.35'">
+    <a-camera position="0 1.6 0" look-controls="mouseEnabled: false; touchEnabled: false" wasd-controls="enabled: false"></a-camera>
+    <a-entity #vrLaserLeft laser-controls="hand: left" raycaster="objects: .vr-btn; far: 25" line="color: #00f5d4; opacity: 0.85"></a-entity>
+    <a-entity #vrLaserRight laser-controls="hand: right" raycaster="objects: .vr-btn; far: 25" line="color: #ff2e97; opacity: 0.85"></a-entity>
+  </a-entity>
+</a-scene>
+<p class="vr-tip mono">
+  PC: Arrows/WASD + Space · VR Headset: Thumbstick Move/Drop · A/X Rotate · B/Y/Grip Hard Drop
+</p>

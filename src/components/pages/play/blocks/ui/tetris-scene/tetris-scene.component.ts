@@ -1,0 +1,79 @@
+import {
+  CUSTOM_ELEMENTS_SCHEMA,
+  ChangeDetectionStrategy,
+  Component,
+  type ElementRef,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { MatchSession } from '../../../../../../shared/application/match/match-session';
+import { ensureArcadeModelTintComponent } from '../../../../../shared/aframe/aframe-model-tint.helper';
+import type { AframeLaser, AframeScene } from '../../../../../shared/aframe/aframe.types';
+import type { TetrisOpponent } from '../online/tetris-opponent';
+import { registerTetrisComponents } from '../scene/aframe-components/register-tetris-components';
+import type { TetrisSceneView } from '../scene/tetris-scene.view';
+import type { TetrisStats } from '../tetris-stats';
+import { TetrisCorridorComponent } from './tetris-corridor/tetris-corridor.component';
+import { TetrisNextPieceComponent } from './tetris-next-piece/tetris-next-piece.component';
+import { TetrisRivalComponent } from './tetris-rival/tetris-rival.component';
+import { TetrisTelemetryComponent } from './tetris-telemetry/tetris-telemetry.component';
+import { TetrisWellBlocksComponent } from './tetris-well-blocks/tetris-well-blocks.component';
+import { TetrisWellEffectsComponent } from './tetris-well-effects/tetris-well-effects.component';
+import { TetrisWellFrameComponent } from './tetris-well-frame/tetris-well-frame.component';
+import { TetrisWellMatchComponent } from './tetris-well-match/tetris-well-match.component';
+
+/** The VR cockpit: corridor, board, next piece and rival board. */
+@Component({
+  selector: 'vrmg-tetris-scene',
+  imports: [
+    TetrisCorridorComponent,
+    TetrisNextPieceComponent,
+    TetrisRivalComponent,
+    TetrisTelemetryComponent,
+    TetrisWellBlocksComponent,
+    TetrisWellEffectsComponent,
+    TetrisWellFrameComponent,
+    TetrisWellMatchComponent,
+  ],
+  schemas: [CUSTOM_ELEMENTS_SCHEMA],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './tetris-scene.component.html',
+  styleUrl: './tetris-scene.component.scss',
+})
+export class TetrisSceneComponent {
+  readonly view = input.required<TetrisSceneView>();
+  readonly stats = input.required<TetrisStats>();
+  readonly opponent = input.required<TetrisOpponent>();
+  readonly vrChange = output<boolean>();
+
+  protected readonly mp = inject(MatchSession);
+  protected readonly inVr = signal(false);
+
+  private readonly sceneRef = viewChild.required<ElementRef<AframeScene>>('vrScene');
+  private readonly laserLeft = viewChild<ElementRef<AframeLaser>>('vrLaserLeft');
+  private readonly laserRight = viewChild<ElementRef<AframeLaser>>('vrLaserRight');
+
+  constructor() {
+    registerTetrisComponents();
+    ensureArcadeModelTintComponent();
+  }
+
+  get scene(): AframeScene {
+    return this.sceneRef().nativeElement;
+  }
+
+  /** True while a controller's laser is on a button of the scene. */
+  isPointingAtButton(): boolean {
+    return [this.laserLeft(), this.laserRight()].some(
+      (laser) => !!laser?.nativeElement.components?.raycaster?.intersections?.length
+    );
+  }
+
+  protected onVrChange(inVr: boolean): void {
+    this.inVr.set(inVr);
+    this.vrChange.emit(inVr);
+  }
+}

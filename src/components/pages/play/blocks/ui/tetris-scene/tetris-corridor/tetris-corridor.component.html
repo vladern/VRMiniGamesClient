@@ -1,0 +1,62 @@
+<!-- Deep Stereoscopic Synthwave Floor (glossy dark base + cyan grid) -->
+<a-plane
+  position="0 -0.02 -7"
+  rotation="-90 0 0"
+  width="36"
+  height="36"
+  material="color: #0e1830; emissive: #09152c; emissiveIntensity: 0.5; metalness: 0.15; roughness: 0.42"
+></a-plane>
+<a-plane
+  position="0 0 -7"
+  rotation="-90 0 0"
+  width="30"
+  height="30"
+  vrmg-quad-grid="cols: 30; rows: 30; color: #00f5d4; opacity: 0.42; intensity: 1.05"
+></a-plane>
+
+<!-- Purple Horizon Haze Glow (fades upward behind the corridor) -->
+<a-plane
+  position="0 3.2 -17"
+  width="34"
+  height="8"
+  vrmg-holo-beam="color: #9b5de5; opacity: 0.62"
+></a-plane>
+<a-plane
+  position="0 1.6 -16.8"
+  width="34"
+  height="3.2"
+  vrmg-holo-beam="color: #ff2e97; opacity: 0.30"
+></a-plane>
+
+<!-- Symmetrical Synthwave Architectural Corridor Pillars with Neon Edge Strips -->
+@for (p of corridorPillars; track $index) {
+  <a-box
+    width="0.92"
+    height="9.5"
+    depth="0.92"
+    [attr.position]="p.x + ' 4.2 ' + p.z"
+    material="color: #26144a; emissive: #3d186b; emissiveIntensity: 0.34; roughness: 0.55; metalness: 0.2"
+  ></a-box>
+  <a-box
+    width="0.05"
+    height="9.5"
+    depth="0.05"
+    [attr.position]="p.stripX + ' 4.2 ' + (p.z + 0.47)"
+    [attr.material]="'color: ' + p.strip + '; emissive: ' + p.strip + '; emissiveIntensity: 1.5'"
+  ></a-box>
+}
+
+<!-- Raised Neon Dais Under The Well -->
+<a-box
+  [attr.width]="width + 1.7"
+  height="0.3"
+  depth="2.5"
+  position="0 0.15 -4.6"
+  material="color: #0a0f24; emissive: #0b1030; emissiveIntensity: 0.4; roughness: 0.6; metalness: 0.2"
+></a-box>
+<a-box [attr.width]="width + 1.72" height="0.03" depth="0.03" position="0 0.3 -3.35" material="color: #9bf6ff; emissive: #00f5d4; emissiveIntensity: 1.4"></a-box>
+<a-box [attr.width]="width + 1.72" height="0.025" depth="0.025" position="0 0.012 -3.35" material="color: #ff85c0; emissive: #ff2e97; emissiveIntensity: 1.3"></a-box>
+<a-box [attr.width]="width + 2.3" height="0.02" depth="0.04" position="0 0.012 -3.05" material="color: #ff85c0; emissive: #ff2e97; emissiveIntensity: 1.35"></a-box>
+<a-box [attr.width]="width + 2.3" height="0.02" depth="0.04" position="0 0.012 -6.15" material="color: #ff85c0; emissive: #ff2e97; emissiveIntensity: 1.35"></a-box>
+<a-box width="0.04" height="0.02" depth="3.1" [attr.position]="(-(width + 2.3) / 2) + ' 0.012 -4.6'" material="color: #ff85c0; emissive: #ff2e97; emissiveIntensity: 1.35"></a-box>
+<a-box width="0.04" height="0.02" depth="3.1" [attr.position]="((width + 2.3) / 2) + ' 0.012 -4.6'" material="color: #ff85c0; emissive: #ff2e97; emissiveIntensity: 1.35"></a-box>

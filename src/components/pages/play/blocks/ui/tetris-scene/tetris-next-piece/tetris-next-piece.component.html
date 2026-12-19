@@ -1,0 +1,90 @@
+<a-text value="NEXT HOLOGRAM" align="center" color="#ffb703" width="2.4" position="0 0.56 0.22"></a-text>
+
+<!-- 3D Pedestal Base Model -->
+@if (view().nextModel()) {
+  <a-entity
+    gltf-model="url(/models/tetris/next-hologram.glb)"
+    vrmg-pedestal-lit="emissive: #4a7ba8; intensity: 0.22"
+    position="0 -0.76 0.12"
+    scale="0.48 0.48 0.48"
+  ></a-entity>
+}
+
+<!-- Top Pedestal Glowing Neon Rings -->
+<a-ring
+  position="0 -0.63 0.12"
+  rotation="-90 0 0"
+  radius-inner="0.18"
+  radius-outer="0.23"
+  material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 1.4; opacity: 0.95; transparent: true; side: double"
+></a-ring>
+<a-ring
+  position="0 -0.632 0.12"
+  rotation="-90 0 0"
+  radius-inner="0.09"
+  radius-outer="0.14"
+  material="color: #9bf6ff; emissive: #00f5d4; emissiveIntensity: 1.2; opacity: 0.6; transparent: true; side: double"
+></a-ring>
+
+<!-- Lower Halo Rings Beneath Pedestal (3 cascading desynchronized rings) -->
+<a-ring
+  position="0 -0.94 0.12"
+  rotation="-90 0 0"
+  radius-inner="0.24"
+  radius-outer="0.29"
+  material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 1.15; opacity: 0.82; transparent: true; side: double"
+  [attr.animation]="reducedMotion ? null : 'property: position; from: 0 -0.98 0.12; to: 0 -0.89 0.12; dir: alternate; loop: true; dur: 1700; easing: easeInOutSine'"
+></a-ring>
+<a-ring
+  position="0 -1.07 0.12"
+  rotation="-90 0 0"
+  radius-inner="0.19"
+  radius-outer="0.23"
+  material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 1.05; opacity: 0.62; transparent: true; side: double"
+  [attr.animation]="reducedMotion ? null : 'property: position; from: 0 -1.12 0.12; to: 0 -1.01 0.12; dir: alternate; loop: true; dur: 2050; delay: 320; easing: easeInOutSine'"
+></a-ring>
+<a-ring
+  position="0 -1.20 0.12"
+  rotation="-90 0 0"
+  radius-inner="0.14"
+  radius-outer="0.17"
+  material="color: #9bf6ff; emissive: #00f5d4; emissiveIntensity: 0.95; opacity: 0.44; transparent: true; side: double"
+  [attr.animation]="reducedMotion ? null : 'property: position; from: 0 -1.26 0.12; to: 0 -1.13 0.12; dir: alternate; loop: true; dur: 2500; delay: 640; easing: easeInOutSine'"
+></a-ring>
+
+<!-- Volumetric Holographic Light Cone (starts at pedestal ring, flares upward) -->
+<a-entity
+  geometry="primitive: cone; radiusBottom: 0.21; radiusTop: 0.48; height: 0.98; openEnded: true"
+  position="0 -0.14 0.12"
+  vrmg-holo-beam="color: #00f5d4; opacity: 0.36"
+></a-entity>
+<a-light
+  type="point"
+  color="#00f5d4"
+  intensity="1.7"
+  distance="2.8"
+  position="0 -0.40 0.12"
+></a-light>
+<a-light
+  type="point"
+  color="#c8e6ff"
+  intensity="3.4"
+  distance="2.8"
+  position="0.85 -0.15 0.95"
+></a-light>
+
+<a-entity
+  position="0 0.08 0.12"
+  [attr.animation]="reducedMotion ? null : 'property: rotation; to: 0 360 0; loop: true; dur: 7500; easing: linear'"
+>
+  @if (view().nextModel(); as nextModel) {
+    <a-entity [attr.rotation]="nextModel.flipRotation">
+      <a-entity
+        [attr.gltf-model]="nextModel.assetRef"
+        [attr.vrmg-neon-tint]="'color: ' + nextModel.color + '; intensity: 1.05'"
+        rotation="90 0 0"
+        [attr.scale]="nextModel.scale"
+      ></a-entity>
+    </a-entity>
+  }
+</a-entity>
