@@ -1,0 +1,28 @@
+<a-scene
+  #scene
+  embedded
+  renderer="antialias: true; colorManagement: true; powerPreference: high-performance"
+  vr-mode-ui="enabled: true"
+  background="color: #070b1f"
+  (enter-vr)="onVrChange(true)"
+  (exit-vr)="onVrChange(false)"
+>
+  <a-entity light="type: ambient; color: #8090c0; intensity: 0.7"></a-entity>
+  <a-entity light="type: directional; color: #ffffff; intensity: 0.8" position="1 3 2"></a-entity>
+
+  <a-entity>
+    <a-camera
+      #camera
+      fov="80"
+      position="0 1.6 0"
+      look-controls="mouseEnabled: false; touchEnabled: false"
+      wasd-controls="enabled: false"
+    ></a-camera>
+    <!-- The ship replaces the right controller; the left one stays visible as a reference -->
+    <a-entity meta-touch-controls="hand: left; model: true" (triggerdown)="trigger.emit()"></a-entity>
+    <a-entity #right meta-touch-controls="hand: right; model: false" (triggerdown)="trigger.emit()"></a-entity>
+  </a-entity>
+
+  <a-text [attr.value]="hud()" position="0 2.55 -2.8" align="center" width="4" color="#9ff6ff"></a-text>
+  <a-text [attr.value]="banner()" position="0 1.95 -3" align="center" width="7" color="#ff6ad5"></a-text>
+</a-scene>
