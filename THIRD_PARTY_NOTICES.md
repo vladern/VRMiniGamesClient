@@ -40,7 +40,7 @@ Loaded at runtime from a CDN:
 
 | Library | Version | License | Source |
 | --- | --- | --- | --- |
-| A-Frame (bundles three.js, also MIT) | 1.7.0 | MIT, Copyright © 2015-2024 A-Frame authors | https://github.com/aframevr/aframe |
+| A-Frame (bundles three.js, also MIT) | 1.8.0 | MIT, Copyright © 2015-2024 A-Frame authors | https://github.com/aframevr/aframe |
 
 Bundled in the build (the build writes their full license texts to `dist/vr-mini-games-client/3rdpartylicenses.txt`):
 
