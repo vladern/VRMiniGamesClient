@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { BANNER_S, OVERDRIVE_CHARGES, START_SHIELDS } from './pocket-ace.constants';
+import { BANNER_S, OVERDRIVE_CHARGES, PICKUP_STOP_R, START_SHIELDS } from './pocket-ace.constants';
 import { PocketAceEngine } from './pocket-ace.engine';
 import type { PocketAceEvent, WaveSpec } from './pocket-ace.types';
-import { normalize, sub } from './engine/vec';
+import { distance, normalize, sub } from './engine/vec';
 
 const DT = 1 / 60;
 const ONE_SPARK: WaveSpec[] = [{ name: 'TEST', groups: [{ kind: 'spark', count: 1, everyS: 0, delayS: 0 }] }];
@@ -131,6 +131,17 @@ describe('PocketAceEngine', () => {
     s.bullets.push({ id: 999, pos: { x: 0, y: 1.6, z: -0.2 }, vel: { x: 0, y: 0, z: 0 }, radius: 0.03, ageS: 0, grazed: false });
     engine.step(DT);
     expect(engine.getState().bullets.find((b) => b.id === 999)).toBeUndefined();
+  });
+
+  it('keeps a charge waiting within reach, away from the face', () => {
+    const engine = new PocketAceEngine(3, ONE_BLOOM);
+    engine.startGame();
+    const state = engine.getState();
+    engine.setShip({ x: 2, y: 1, z: 0 }, { x: 1, y: 0, z: 0 });
+    state.pickups.push({ id: 999, pos: { x: 0, y: 1.6, z: -0.8 }, ageS: 0 });
+    run(engine, 5);
+    const [charge] = engine.getState().pickups;
+    expect(distance(charge.pos, state.head)).toBeCloseTo(PICKUP_STOP_R, 1);
   });
 
   it('lets a spark that missed fly on and leave the dome', () => {

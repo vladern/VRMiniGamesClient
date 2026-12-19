@@ -67,7 +67,7 @@ No third-party samples, meshes or textures.
 | `public/models/volley/volley-{table,paddle-cyan,paddle-pink,ball}.glb` | Modeled in Blender 4.5 for this project, to the game's exact sizes, following the Cyber Volley concept pictures listed under "AI-generated models" (made with Nano Banana, see below) |
 | Cyber Volley crowd cheer (no file) | Synthesized at runtime with Web Audio by `src/shared/infrastructure/audio/web-audio-sound-player.ts` |
 | `public/models/volley/volley-sign.glb` | Modeled in Blender 4.5 for this project: the CYBER VOLLEY letters were traced by hand as neon tubes (no font used), following the approved sign concept picture made with Nano Banana (see below) |
-| `public/models/pocket-ace/*.glb` | Modeled part by part with own Blender 4.5 scripts, including the baked textures, which come from an own generated detail map. Scripts kept in `D:\AI\outputs\pocket-ace\v3` (and `v2` for the charge) on the author's PC. They follow concept pictures made on 2026-12-19 with Nano Banana 3 in Google AI Studio, under the Google terms below; prompts kept in `D:\AI\concepts\pocket-ace-*\*-prompts.md` |
+| `public/models/pocket-ace/*.glb` | Modeled part by part with own Blender 4.5 scripts, including the baked textures, which come from an own generated detail map. Scripts kept in `D:\AI\outputs\pocket-ace\v4` (and `v2` for the charge) on the author's PC. They follow concept pictures made on 2026-12-19 with Nano Banana 3 in Google AI Studio, under the Google terms below; prompts kept in `D:\AI\concepts\pocket-ace-*\*-prompts.md` |
 
 ## AI-generated images
 

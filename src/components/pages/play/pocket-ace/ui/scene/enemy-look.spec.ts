@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { HIT_FLASH_S } from '../../domain/pocket-ace.constants';
 import type { PocketAceEnemy } from '../../domain/pocket-ace.types';
 import { aimEnemy, lightEnemy } from './enemy-look';
 
@@ -28,8 +29,8 @@ describe('enemy look', () => {
     expect(material.emissiveIntensity).toBe(1);
     lightEnemy(mesh, enemy({ fireS: 0.1 }));
     expect(material.emissiveIntensity).toBe(2.4);
-    lightEnemy(mesh, enemy({ flashS: 0.1 }));
-    expect(material.emissiveIntensity).toBe(4);
-    expect(material.color.setScalar).toHaveBeenLastCalledWith(8);
+    lightEnemy(mesh, enemy({ flashS: HIT_FLASH_S }));
+    expect(material.emissiveIntensity).toBe(3);
+    expect(material.color.setScalar).toHaveBeenLastCalledWith(6);
   });
 });

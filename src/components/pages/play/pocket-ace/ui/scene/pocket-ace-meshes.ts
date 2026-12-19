@@ -95,7 +95,7 @@ export function buildModelSwarm(T: Three, model: ThreeObject, max: number): Thre
 /** The overdrive beam: a thin cylinder one metre long, stretched along Y when drawn. */
 export function buildBeam(T: Three): ThreeObject {
   const material = new T.MeshBasicMaterial({ color: PALETTE.beam, transparent: true, opacity: 0.8, depthWrite: false });
-  const beam = new T.Mesh(new T.CylinderGeometry(0.02, 0.02, 1, 6, 1, true), material);
+  const beam = new T.Mesh(new T.CylinderGeometry(0.02, 0.02, 1, 10), material);
   beam.visible = false;
   return beam;
 }
@@ -112,8 +112,16 @@ export function buildBossBar(T: Three): ThreeObject {
   return group;
 }
 
-/** A flash that grows and fades where something exploded. */
+/** A flash and a ring around it, for an explosion. */
 export function buildBurst(T: Three): ThreeObject {
-  const material = new T.MeshBasicMaterial({ color: PALETTE.burst, transparent: true, opacity: 1, depthWrite: false });
-  return new T.Mesh(new T.IcosahedronGeometry(0.1, 0), material);
+  const group = new T.Group();
+  const glow = { transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide };
+  // Bright in the middle and black, so invisible, at the edge.
+  const disc = new T.CircleGeometry(0.13, 20);
+  const shades = Array.from({ length: disc.attributes.position.count * 3 }, (_, i) => (i < 3 ? 1 : 0));
+  disc.setAttribute('color', new T.Float32BufferAttribute(shades, 3));
+  const flash = new T.Mesh(disc, new T.MeshBasicMaterial({ color: PALETTE.burst, vertexColors: true, ...glow }));
+  const ring = new T.Mesh(new T.RingGeometry(0.1, 0.115, 28), new T.MeshBasicMaterial({ color: PALETTE.burst, ...glow }));
+  group.add(flash, ring);
+  return group;
 }

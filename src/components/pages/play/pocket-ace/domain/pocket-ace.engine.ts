@@ -9,6 +9,7 @@ import {
   HEAD_CLEAR_R,
   HITBOX_R,
   HIT_CLEAR_R,
+  HIT_FLASH_S,
   INVULNERABLE_S,
   ARENA_R,
   OVERDRIVE_CHARGES,
@@ -20,6 +21,7 @@ import {
   PICKUP_COLLECT_R,
   PICKUP_LIFE_S,
   PICKUP_MAGNET_R,
+  PICKUP_STOP_R,
   POINTS_BOSS,
   POINTS_CLEAN_WAVE,
   POINTS_GRAZE,
@@ -219,7 +221,7 @@ export class PocketAceEngine {
   private damage(enemy: PocketAceEnemy, amount: number, events: PocketAceEvent[]): void {
     const s = this.state;
     enemy.hp -= amount;
-    enemy.flashS = 0.12;
+    enemy.flashS = HIT_FLASH_S;
     if (enemy.hp > 0) {
       events.push({ type: 'enemy-hit', at: copy(enemy.pos) });
       return;
@@ -311,9 +313,10 @@ export class PocketAceEngine {
       pickup.ageS += dt;
       const toShip = sub(s.ship.pos, pickup.pos);
       const gap = distance(pickup.pos, s.ship.pos);
-      // Close to the ship it is pulled in; otherwise it drifts slowly towards the player.
+      // Close to the ship it is pulled in; otherwise it drifts slowly towards the player, but never into the face.
       const pull = gap < PICKUP_MAGNET_R ? 1.5 : 0;
-      const drift = pull > 0 ? scale(normalize(toShip), pull) : scale(normalize(sub(s.head, pickup.pos)), 0.15);
+      const float = distance(pickup.pos, s.head) > PICKUP_STOP_R ? 0.15 : 0;
+      const drift = pull > 0 ? scale(normalize(toShip), pull) : scale(normalize(sub(s.head, pickup.pos)), float);
       pickup.pos = add(pickup.pos, scale(drift, dt));
       if (gap < PICKUP_COLLECT_R) {
         s.charges = Math.min(OVERDRIVE_CHARGES, s.charges + 1);

@@ -32,6 +32,8 @@ export const PICKUP_CHANCE = 0.3;
 export const PICKUP_LIFE_S = 10;
 export const PICKUP_MAGNET_R = 0.3;
 export const PICKUP_COLLECT_R = 0.07;
+/** Charges drift up to this distance from the head and wait there, within reach and away from the face. */
+export const PICKUP_STOP_R = 0.55;
 
 export const BANNER_S = 2;
 export const POINTS_GRAZE = 10;
@@ -50,3 +52,5 @@ export const ENEMY_STATS: Record<EnemyKind, EnemyStats> = {
 
 /** Seconds before a volley in which the enemy glows as a warning. */
 export const TELEGRAPH_S = 0.4;
+/** Seconds the flash of a hit lasts. */
+export const HIT_FLASH_S = 0.12;

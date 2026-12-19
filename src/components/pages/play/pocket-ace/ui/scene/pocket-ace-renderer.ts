@@ -1,15 +1,24 @@
 import type { Three, ThreeObject } from '../../../../../shared/aframe/three.types';
-import { OVERDRIVE_LENGTH } from '../../domain/pocket-ace.constants';
+import { OVERDRIVE_LENGTH, OVERDRIVE_S } from '../../domain/pocket-ace.constants';
 import type { PocketAceEnemy, PocketAceEvent, PocketAceState, Vec3 } from '../../domain/pocket-ace.types';
+import { prefersReducedMotion } from '../../../../../../shared/utils/prefers-reduced-motion';
+import { BurstYard } from './burst-yard';
+import { DebrisSwarm } from './debris-swarm';
+import { popIn } from './easing';
+import { EnemyAnimator } from './enemy-animator';
 import { aimEnemy, lightEnemy } from './enemy-look';
-import { buildArena, buildBeam, buildBossBar, buildBurst, buildEnemy, buildModelSwarm, buildShip, buildSwarm } from './pocket-ace-meshes';
+import { FlameSwarm } from './flame-swarm';
+import { buildArena, buildBeam, buildBossBar, buildEnemy, buildModelSwarm, buildShip, buildSwarm } from './pocket-ace-meshes';
 import { PocketAceModels } from './pocket-ace-models';
-import { PALETTE } from './pocket-ace-palette.constants';
+import { ENEMY_COLOR, PALETTE } from './pocket-ace-palette.constants';
+import { ShipAnimator } from './ship-animator';
+import { WreckYard } from './wreck-yard';
 
 const MAX_BULLETS = 900;
 const MAX_SHOTS = 80;
 const MAX_PICKUPS = 40;
-const BURST_S = 0.35;
+/** A spark that vanishes this close to the ship has crashed into it; any other just flew away. */
+const CRASH_R = 0.2;
 /** Size of the flash for each kind of explosion, as a multiple of the base mesh. */
 const BURST_SIZE: Partial<Record<PocketAceEvent['type'], number>> = { 'enemy-down': 1, 'boss-down': 6, 'ship-hit': 0.4 };
 
@@ -20,7 +29,7 @@ const BURST_SIZE: Partial<Record<PocketAceEvent['type'], number>> = { 'enemy-dow
 export class PocketAceRenderer {
   private readonly root: ThreeObject;
   private readonly ship: ThreeObject;
-  private readonly enemies = new Map<number, ThreeObject>();
+  private readonly enemies = new Map<number, { mesh: ThreeObject; animator: EnemyAnimator; enemy: PocketAceEnemy }>();
   private readonly bullets: ThreeObject;
   private readonly shots: ThreeObject;
   /** One instanced mesh per part of the charge. */
@@ -30,7 +39,13 @@ export class PocketAceRenderer {
   private hasChargeModel = false;
   private readonly beam: ThreeObject;
   private readonly bossBar: ThreeObject;
-  private readonly bursts: { mesh: ThreeObject; ageS: number }[] = [];
+  private readonly bursts: BurstYard;
+  private readonly debris: DebrisSwarm;
+  private readonly wrecks: WreckYard;
+  private readonly flames: FlameSwarm;
+  private readonly shipAnimator: ShipAnimator;
+  private readonly reducedMotion = prefersReducedMotion();
+  private head: Vec3 = { x: 0, y: 1.6, z: 0 };
   private readonly dummy: ThreeObject;
   private readonly forward: ThreeObject;
   private readonly up: ThreeObject;
@@ -43,12 +58,18 @@ export class PocketAceRenderer {
     this.models = new PocketAceModels(T, webgl);
     this.root = new T.Group();
     this.ship = buildShip(T);
+    this.shipAnimator = new ShipAnimator(T, this.ship);
+    this.bursts = new BurstYard(T, this.root);
+    this.debris = new DebrisSwarm(T);
+    this.wrecks = new WreckYard(this.debris, this.bursts, (mesh) => this.discard(mesh));
+    this.flames = new FlameSwarm(T);
     this.bullets = buildSwarm(T, new T.IcosahedronGeometry(1, 1), PALETTE.bullet, MAX_BULLETS);
     this.shots = buildSwarm(T, new T.BoxGeometry(0.014, 0.014, 0.12), PALETTE.shot, MAX_SHOTS);
     this.pickups = [buildSwarm(T, new T.OctahedronGeometry(0.035, 0), PALETTE.charge, MAX_PICKUPS)];
     this.beam = buildBeam(T);
     this.bossBar = buildBossBar(T);
     this.root.add(buildArena(T), this.ship, this.bullets, this.shots, ...this.pickups, this.beam, this.bossBar);
+    this.root.add(this.debris.mesh, this.flames.mesh);
     scene.add(this.root);
     this.dummy = new T.Object3D();
     this.forward = new T.Vector3(0, 0, 1);
@@ -57,13 +78,18 @@ export class PocketAceRenderer {
 
   draw(state: PocketAceState, nowS: number, dt: number): void {
     this.swapInModels();
-    this.drawShip(state, nowS);
-    this.drawEnemies(state, nowS);
+    this.head = state.head;
+    this.flames.begin();
+    this.drawShip(state, nowS, dt);
+    this.drawEnemies(state, nowS, dt);
+    this.flames.end();
     this.drawBullets(state);
     this.drawShots(state);
     this.drawPickups(state, nowS);
     this.drawBeam(state);
-    this.drawBursts(dt);
+    this.wrecks.draw(dt, state.head);
+    this.debris.draw(dt);
+    this.bursts.draw(dt);
   }
 
   /** Effects for what just happened. */
@@ -71,7 +97,8 @@ export class PocketAceRenderer {
     for (const event of events) {
       if (!event.at) continue;
       const size = BURST_SIZE[event.type];
-      if (size) this.burst(event.at, size);
+      if (size) this.bursts.add(event.at, size, this.head);
+      if (event.type === 'ship-hit') this.hitShip(event.at, events);
     }
   }
 
@@ -91,6 +118,7 @@ export class PocketAceRenderer {
       this.hasShipModel = true;
       this.ship.clear();
       this.ship.add(ship);
+      this.shipAnimator.refresh();
     }
     const charge = this.hasChargeModel ? null : this.models.get('charge');
     if (charge) {
@@ -101,41 +129,65 @@ export class PocketAceRenderer {
     }
   }
 
-  private drawShip({ ship, invulnerableS, status }: PocketAceState, nowS: number): void {
+  private drawShip(state: PocketAceState, nowS: number, dt: number): void {
+    const { ship, invulnerableS, status } = state;
     const { pos, dir } = ship;
     this.ship.position.set(pos.x, pos.y, pos.z);
     this.ship.lookAt(pos.x + dir.x, pos.y + dir.y, pos.z + dir.z);
     // Blinks while it can't be hit; hidden once the run is lost.
     const blink = invulnerableS > 0 && Math.floor(nowS * 14) % 2 === 0;
     this.ship.visible = status !== 'gameover' && !blink;
+    this.shipAnimator.update(state, nowS, dt);
+    this.shipAnimator.addFlames(this.flames, state);
   }
 
-  private drawEnemies({ enemies, ship }: PocketAceState, nowS: number): void {
+  /** A hit throws chips; the last one blows the whole ship up. */
+  private hitShip(at: Vec3, events: PocketAceEvent[]): void {
+    const isLast = events.some(({ type }) => type === 'gameover');
+    this.debris.throwFrom(at, PALETTE.shipGlow, isLast ? 60 : 14, isLast ? 1.2 : 0.5);
+    if (isLast) this.bursts.add(at, 1.5, this.head);
+    if (!this.reducedMotion) this.shipAnimator.jolt();
+  }
+
+  private drawEnemies({ enemies, ship }: PocketAceState, nowS: number, dt: number): void {
     const seen = new Set<number>();
     let boss: PocketAceEnemy | null = null;
     for (const enemy of enemies) {
       seen.add(enemy.id);
-      let mesh = this.enemies.get(enemy.id);
-      if (!mesh) {
-        mesh = this.models.enemy(enemy.kind) ?? buildEnemy(this.T, enemy.kind);
-        this.enemies.set(enemy.id, mesh);
-        this.root.add(mesh);
-      }
-      aimEnemy(mesh, enemy, ship.pos, nowS);
-      lightEnemy(mesh, enemy);
+      const drawn = this.enemies.get(enemy.id) ?? this.addEnemy(enemy);
+      drawn.enemy = enemy;
+      aimEnemy(drawn.mesh, enemy, ship.pos, nowS);
+      drawn.animator.update(enemy, dt);
+      lightEnemy(drawn.mesh, enemy);
+      const speed = Math.hypot(enemy.vel.x, enemy.vel.y, enemy.vel.z);
+      for (const { node } of drawn.animator.rig.flame) this.flames.add(node, 1.5 + speed * 2, ENEMY_COLOR[enemy.kind]);
       if (enemy.kind === 'hive') boss = enemy;
     }
-    for (const [id, mesh] of this.enemies) {
+    for (const [id, { mesh, animator, enemy }] of this.enemies) {
       if (seen.has(id)) continue;
-      this.root.remove(mesh);
-      mesh.traverse((node: ThreeObject) => {
-        // Copies of a model share its geometry with the next ones.
-        if (!mesh.userData['isModel']) node.geometry?.dispose?.();
-        node.material?.dispose?.();
-      });
       this.enemies.delete(id);
+      const hasCrashed = enemy.kind === 'spark' && mesh.position.distanceTo(this.ship.position) < CRASH_R;
+      if (enemy.hp <= 0 || hasCrashed) this.wrecks.add(mesh, animator.rig, enemy.kind);
+      else this.discard(mesh);
     }
     this.drawBossBar(boss);
+  }
+
+  private addEnemy(enemy: PocketAceEnemy): { mesh: ThreeObject; animator: EnemyAnimator; enemy: PocketAceEnemy } {
+    const mesh = this.models.enemy(enemy.kind) ?? buildEnemy(this.T, enemy.kind);
+    this.root.add(mesh);
+    const drawn = { mesh, animator: new EnemyAnimator(mesh), enemy };
+    this.enemies.set(enemy.id, drawn);
+    return drawn;
+  }
+
+  private discard(mesh: ThreeObject): void {
+    this.root.remove(mesh);
+    mesh.traverse((node: ThreeObject) => {
+      // Copies of a model share its geometry with the next ones.
+      if (!mesh.userData['isModel']) node.geometry?.dispose?.();
+      node.material?.dispose?.();
+    });
   }
 
   private drawBossBar(boss: PocketAceEnemy | null): void {
@@ -158,8 +210,8 @@ export class PocketAceRenderer {
     this.finish(this.bullets, count);
   }
 
-  private drawShots({ shots }: PocketAceState): void {
-    const count = Math.min(shots.length, MAX_SHOTS);
+  private drawShots({ shots, status }: PocketAceState): void {
+    const count = status === 'playing' ? Math.min(shots.length, MAX_SHOTS) : 0;
     for (let i = 0; i < count; i++) {
       const { pos, vel } = shots[i];
       this.dummy.position.set(pos.x, pos.y, pos.z);
@@ -174,7 +226,9 @@ export class PocketAceRenderer {
   private drawPickups({ pickups }: PocketAceState, nowS: number): void {
     const count = Math.min(pickups.length, MAX_PICKUPS);
     for (let i = 0; i < count; i++) {
-      this.place(pickups[i].pos, 1, nowS * 2);
+      const { pos, ageS, id } = pickups[i];
+      const bob = this.reducedMotion ? 0 : Math.sin(nowS * 3 + id) * 0.01;
+      this.place({ ...pos, y: pos.y + bob }, Math.max(0.01, popIn(ageS / 0.35)), nowS * 2 + id);
       for (const part of this.pickups) part.setMatrixAt(i, this.dummy.matrix);
     }
     for (const part of this.pickups) this.finish(part, count);
@@ -187,31 +241,9 @@ export class PocketAceRenderer {
     const half = OVERDRIVE_LENGTH / 2;
     this.beam.position.set(pos.x + dir.x * half, pos.y + dir.y * half, pos.z + dir.z * half);
     this.beam.quaternion.setFromUnitVectors(this.up, new this.T.Vector3(dir.x, dir.y, dir.z));
-    this.beam.scale.set(1 + Math.sin(overdriveS * 40) * 0.3, OVERDRIVE_LENGTH, 1);
-  }
-
-  private burst(at: Vec3, size: number): void {
-    const mesh = buildBurst(this.T);
-    mesh.position.set(at.x, at.y, at.z);
-    mesh.userData['size'] = size;
-    this.root.add(mesh);
-    this.bursts.push({ mesh, ageS: 0 });
-  }
-
-  private drawBursts(dt: number): void {
-    for (const burst of [...this.bursts]) {
-      burst.ageS += dt;
-      const k = burst.ageS / BURST_S;
-      if (k >= 1) {
-        this.root.remove(burst.mesh);
-        burst.mesh.geometry.dispose();
-        burst.mesh.material.dispose();
-        this.bursts.splice(this.bursts.indexOf(burst), 1);
-        continue;
-      }
-      burst.mesh.scale.setScalar((0.5 + k * 2.5) * burst.mesh.userData['size']);
-      burst.mesh.material.opacity = 1 - k;
-    }
+    // Snaps open and closes at the end, with a slight throb.
+    const width = Math.min(1, (OVERDRIVE_S - overdriveS) * 10, overdriveS * 5) * (1 + Math.sin(overdriveS * 40) * 0.25);
+    this.beam.scale.set(width, OVERDRIVE_LENGTH, width);
   }
 
   private place(pos: Vec3, size: number, spin = 0): void {

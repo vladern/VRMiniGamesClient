@@ -36,11 +36,14 @@ export class PocketAceModels {
     const model = this.ready.get(kind);
     if (!model) return null;
     const copy = model.clone(true);
+    let material: ThreeObject = null;
     copy.traverse((node: ThreeObject) => {
       if (!node.isMesh) return;
-      node.material = node.material.clone();
-      copy.userData['material'] = node.material;
+      // All the parts of a model use the same material.
+      material ??= node.material.clone();
+      node.material = material;
     });
+    copy.userData['material'] = material;
     copy.userData['isModel'] = true;
     return copy;
   }
