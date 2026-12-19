@@ -111,14 +111,14 @@ describe('PocketAceEngine', () => {
   it('only fires the overdrive with every charge, and the beam burns enemies', () => {
     const engine = new PocketAceEngine(5, ONE_BLOOM);
     engine.startGame();
-    expect(engine.overdrive()).toEqual([]);
+    expect(engine.special()).toEqual([]);
     run(engine, BANNER_S + 3);
     const s = engine.getState();
     s.charges = OVERDRIVE_CHARGES;
     // Keep the ship safe while testing the beam.
     s.invulnerableS = 99;
     aimAtFirstEnemy(engine);
-    expect(engine.overdrive().map((e) => e.type)).toEqual(['overdrive']);
+    expect(engine.special().map((e) => e.type)).toEqual(['overdrive']);
     expect(engine.getState().charges).toBe(0);
     const events = run(engine, 1, () => aimAtFirstEnemy(engine));
     expect(events.map((e) => e.type)).toContain('enemy-down');

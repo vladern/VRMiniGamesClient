@@ -1,5 +1,5 @@
 import type { Vec3 } from '../pocket-ace.types';
-import { vec } from './vec';
+import { add, basis, lerp, normalize, scale, sub, vec } from './vec';
 
 const DEG = Math.PI / 180;
 
@@ -20,3 +20,11 @@ export function anchorPoint(rng: () => number): Vec3 {
 
 /** The boss holds the middle of the dome. */
 export const BOSS_ANCHOR: Vec3 = vec(0, 1.6, -2.4);
+export const BOSS_START: Vec3 = { ...BOSS_ANCHOR, z: -3.6 };
+
+/** Pulls the way in to one side, so enemies arrive on a curve. */
+export function bendPoint(from: Vec3, to: Vec3, rng: () => number): Vec3 {
+  const { right, up } = basis(normalize(sub(to, from)));
+  const side = (rng() < 0.5 ? -1 : 1) * (0.5 + rng() * 0.5);
+  return add(lerp(from, to, 0.5), add(scale(right, side), scale(up, rng() * 0.5)));
+}

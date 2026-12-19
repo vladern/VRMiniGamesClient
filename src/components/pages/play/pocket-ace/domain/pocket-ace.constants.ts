@@ -1,4 +1,4 @@
-import type { EnemyKind, EnemyStats, Vec3 } from './pocket-ace.types';
+import type { BossKind, EnemyKind, EnemyStats, Vec3 } from './pocket-ace.types';
 
 /** Radius of the ship's core: the only part that can be hit. */
 export const HITBOX_R = 0.012;
@@ -39,6 +39,34 @@ export const BANNER_S = 2;
 export const POINTS_GRAZE = 10;
 export const POINTS_CLEAN_WAVE = 1000;
 export const POINTS_BOSS = 5000;
+/** Beating a boss before its target time pays this for each second left. */
+export const POINTS_PER_SECOND_LEFT = 100;
+export const BOSS_TARGET_S: Record<BossKind, number> = { hive: 60, prism: 90, reactor: 120 };
+
+/** Pause with the count of points between two waves. */
+export const COUNT_S = 2;
+/** Slow motion when a boss dies and when the run is lost: how long, in real seconds, and how slow. */
+export const SLOW_S = 1.4;
+export const SLOW_RATE = 0.3;
+/** A flash shows where an enemy will come in this long before it does. */
+export const ARRIVAL_S = 1;
+/** No bullet or mine is ever born closer than this to the ship. */
+export const MIN_BIRTH_R = 0.5;
+
+/** The ship can't be hit for this long after a pause. */
+export const RESUME_SAFE_S = 1;
+
+/** Arcade. */
+export const MAX_MULTIPLIER = 10;
+export const BOMB_MIN_MULTIPLIER = 2;
+export const BOMB_R = 1.5;
+/** The bomb destroys every enemy with this life or less. */
+export const BOMB_KILL_HP = 12;
+
+export const MAX_BULLETS = 600;
+export const MAX_MINES = 14;
+/** Half the width of a laser that can hit, in metres. */
+export const LASER_R = 0.012;
 
 export const DEFAULT_HEAD: Vec3 = { x: 0, y: 1.6, z: 0 };
 export const DEFAULT_SHIP: Vec3 = { x: 0.15, y: 1.25, z: -0.45 };
@@ -47,7 +75,22 @@ export const ENEMY_STATS: Record<EnemyKind, EnemyStats> = {
   spark: { hp: 1, radius: 0.05, points: 50, fireEveryS: 0 },
   bloom: { hp: 6, radius: 0.13, points: 150, fireEveryS: 1.6 },
   fan: { hp: 10, radius: 0.16, points: 200, fireEveryS: 2.2 },
-  hive: { hp: 220, radius: 0.45, points: 0, fireEveryS: 2 },
+  scissor: { hp: 18, radius: 0.16, points: 400, fireEveryS: 1.5 },
+  sower: { hp: 12, radius: 0.15, points: 300, fireEveryS: 0 },
+  warden: { hp: 30, radius: 0.2, points: 600, fireEveryS: 1.6 },
+  mine: { hp: 2, radius: 0.05, points: 20, fireEveryS: 0 },
+  pod: { hp: 16, radius: 0.12, points: 250, fireEveryS: 0 },
+  plate: { hp: 20, radius: 0.17, points: 300, fireEveryS: 0 },
+  hive: { hp: 220, radius: 0.36, points: 0, fireEveryS: 2 },
+  prism: { hp: 260, radius: 0.36, points: 0, fireEveryS: 5 },
+  reactor: { hp: 420, radius: 0.36, points: 0, fireEveryS: 1.9 },
+};
+
+/** Parts that turn around a boss when it appears. */
+export const BOSS_PARTS: Record<BossKind, { kind: EnemyKind; count: number; ringR: number } | null> = {
+  hive: { kind: 'pod', count: 4, ringR: 0.52 },
+  prism: null,
+  reactor: { kind: 'plate', count: 5, ringR: 0.5 },
 };
 
 /** Seconds before a volley in which the enemy glows as a warning. */
