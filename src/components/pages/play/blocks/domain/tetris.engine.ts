@@ -1,31 +1,19 @@
+import { TetrisBag } from './tetris-bag';
+import { clearFullRows, collides, lockPiece } from './tetris-board';
+import { createTetrisState } from './tetris-state';
 import type { PieceType, TetrisState } from './tetris.types';
-import {
-  ALL_TYPES,
-  BOARD_COLS,
-  BOARD_ROWS, GARBAGE_COLOR,
-  LINE_POINTS
-} from './tetris.constants';
+import { BOARD_COLS, BOARD_ROWS, GARBAGE_COLOR, LINE_POINTS } from './tetris.constants';
 import { createPiece, rotateMatrixCW } from './tetris-piece';
-import { createEmptyBoard } from './tetris-board';
 
 export class TetrisEngine {
-  private bag: PieceType[] = [];
+  private readonly bag = new TetrisBag();
   private state: TetrisState;
   private lastClearedRows: number[] = [];
 
   constructor(initialType?: PieceType, nextType?: PieceType) {
-    const first = initialType ?? this.drawFromBag();
-    const second = nextType ?? this.drawFromBag();
-    this.state = {
-      board: createEmptyBoard(),
-      active: createPiece(first),
-      nextType: second,
-      score: 0,
-      lines: 0,
-      level: 1,
-      gameOver: false,
-      paused: false,
-    };
+    const first = initialType ?? this.bag.draw();
+    const second = nextType ?? this.bag.draw();
+    this.state = createTetrisState(first, second);
   }
 
   getState(): TetrisState {
@@ -49,24 +37,15 @@ export class TetrisEngine {
   }
 
   reset(): void {
-    this.bag = [];
-    const first = this.drawFromBag();
-    const second = this.drawFromBag();
-    this.state = {
-      board: createEmptyBoard(),
-      active: createPiece(first),
-      nextType: second,
-      score: 0,
-      lines: 0,
-      level: 1,
-      gameOver: false,
-      paused: false,
-    };
+    this.bag.clear();
+    const first = this.bag.draw();
+    const second = this.bag.draw();
+    this.state = createTetrisState(first, second);
   }
 
   move(dx: number, dy: number): boolean {
     if (this.state.gameOver || this.state.paused) return false;
-    if (!this.collides(this.state.active.matrix, this.state.active.x + dx, this.state.active.y + dy)) {
+    if (!collides(this.state.board, this.state.active.matrix, this.state.active.x + dx, this.state.active.y + dy)) {
       this.state.active.x += dx;
       this.state.active.y += dy;
       return true;
@@ -79,7 +58,7 @@ export class TetrisEngine {
     const rotated = rotateMatrixCW(this.state.active.matrix);
     const kicks = [0, -1, 1, -2, 2];
     for (const kick of kicks) {
-      if (!this.collides(rotated, this.state.active.x + kick, this.state.active.y)) {
+      if (!collides(this.state.board, rotated, this.state.active.x + kick, this.state.active.y)) {
         this.state.active.matrix = rotated;
         this.state.active.x += kick;
         this.state.active.rotation = ((this.state.active.rotation + 1) % 4) as 0 | 1 | 2 | 3;
@@ -91,7 +70,7 @@ export class TetrisEngine {
 
   getGhostY(): number {
     let ghostY = this.state.active.y;
-    while (!this.collides(this.state.active.matrix, this.state.active.x, ghostY + 1)) {
+    while (!collides(this.state.board, this.state.active.matrix, this.state.active.x, ghostY + 1)) {
       ghostY++;
     }
     return ghostY;
@@ -146,31 +125,22 @@ export class TetrisEngine {
     this.state.board = nextBoard;
 
     const { active } = this.state;
-    while (active.y > 0 && this.collides(active.matrix, active.x, active.y)) {
+    while (active.y > 0 && collides(this.state.board, active.matrix, active.x, active.y)) {
       active.y -= 1;
     }
-    if (topOverflow || this.collides(active.matrix, active.x, active.y)) {
+    if (topOverflow || collides(this.state.board, active.matrix, active.x, active.y)) {
       this.state.gameOver = true;
     }
     return true;
   }
 
   private lockAndSpawn(): void {
-    const { active, board } = this.state;
-    for (let r = 0; r < active.matrix.length; r++) {
-      for (let c = 0; c < active.matrix[r].length; c++) {
-        if (active.matrix[r][c]) {
-          const by = active.y + r;
-          const bx = active.x + c;
-          if (by >= 0 && by < BOARD_ROWS && bx >= 0 && bx < BOARD_COLS) {
-            board[by][bx] = active.color;
-          }
-        }
-      }
-    }
-
-    const cleared = this.clearFullRows();
+    lockPiece(this.state.board, this.state.active);
+    const { board, clearedRows } = clearFullRows(this.state.board);
+    const cleared = clearedRows.length;
+    this.state.board = board;
     if (cleared > 0) {
+      this.lastClearedRows = clearedRows;
       this.state.lines += cleared;
       this.state.score += (LINE_POINTS[cleared] ?? 800) * this.state.level;
       this.state.level = Math.floor(this.state.lines / 10) + 1;
@@ -178,60 +148,10 @@ export class TetrisEngine {
 
     const nextActive = createPiece(this.state.nextType);
     this.state.active = nextActive;
-    this.state.nextType = this.drawFromBag();
+    this.state.nextType = this.bag.draw();
 
-    if (this.collides(nextActive.matrix, nextActive.x, nextActive.y)) {
+    if (collides(this.state.board, nextActive.matrix, nextActive.x, nextActive.y)) {
       this.state.gameOver = true;
     }
-  }
-
-  private clearFullRows(): number {
-    const clearedIndices: number[] = [];
-    const remaining: (string | null)[][] = [];
-    for (let r = 0; r < this.state.board.length; r++) {
-      const row = this.state.board[r];
-      if (row.some((cell) => cell === null)) {
-        remaining.push(row);
-      } else {
-        clearedIndices.push(r);
-      }
-    }
-    const cleared = clearedIndices.length;
-    if (cleared > 0) {
-      this.lastClearedRows = clearedIndices;
-    }
-    while (remaining.length < BOARD_ROWS) {
-      remaining.unshift(Array<string | null>(BOARD_COLS).fill(null));
-    }
-    this.state.board = remaining;
-    return cleared;
-  }
-
-  private collides(matrix: number[][], offsetX: number, offsetY: number): boolean {
-    for (let r = 0; r < matrix.length; r++) {
-      for (let c = 0; c < matrix[r].length; c++) {
-        if (!matrix[r][c]) continue;
-        const x = offsetX + c;
-        const y = offsetY + r;
-        if (x < 0 || x >= BOARD_COLS || y >= BOARD_ROWS) {
-          return true;
-        }
-        if (y >= 0 && this.state.board[y][x] !== null) {
-          return true;
-        }
-      }
-    }
-    return false;
-  }
-
-  private drawFromBag(): PieceType {
-    if (this.bag.length === 0) {
-      this.bag = [...ALL_TYPES];
-      for (let i = this.bag.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [this.bag[i], this.bag[j]] = [this.bag[j], this.bag[i]];
-      }
-    }
-    return this.bag.pop()!;
   }
 }

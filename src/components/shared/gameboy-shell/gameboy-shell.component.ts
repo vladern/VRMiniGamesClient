@@ -1,4 +1,13 @@
-import { Component, EventEmitter, HostListener, Input, OnDestroy, Output, signal, ChangeDetectionStrategy } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  EventEmitter,
+  HostListener,
+  Input,
+  OnDestroy,
+  Output,
+  signal,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { DpadStateTracker } from './dpad-tracker';
 import type { DirectionState, GameboyDirection, GameboyDpadEvent } from './dpad-tracker.types';

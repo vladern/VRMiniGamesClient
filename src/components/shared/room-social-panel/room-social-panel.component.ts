@@ -1,4 +1,4 @@
-import { Component, ElementRef, ViewChild, effect, inject, ChangeDetectionStrategy } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, ViewChild, effect, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatchSession } from '../../../shared/application/match/match-session';
 import { SOUND_PLAYER } from '../../../shared/di/sound-player.token';

@@ -1,6 +1,7 @@
 import {
   AfterViewInit,
   CUSTOM_ELEMENTS_SCHEMA,
+  ChangeDetectionStrategy,
   Component,
   ElementRef,
   HostListener,
@@ -9,7 +10,6 @@ import {
   computed,
   inject,
   signal,
-  ChangeDetectionStrategy
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ensureArcadeModelTintComponent } from '../../../../../shared/aframe/aframe-model-tint.helper';

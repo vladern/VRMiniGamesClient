@@ -1,5 +1,4 @@
-import type { Provider } from '@angular/core';
-import { InjectionToken } from '@angular/core';
+import { InjectionToken, type Provider } from '@angular/core';
 import { environment } from '../environments/environment';
 import { PlayerAuthenticator } from '../shared/application/account/player-authenticator';
 import { PlayerRegistrar } from '../shared/application/account/player-registrar';

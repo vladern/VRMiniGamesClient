@@ -1,4 +1,14 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  OnInit,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { LeaderboardFinder } from '../../../../../../shared/application/scores/leaderboard-finder';
 import { formatScore } from '../../../../../../shared/domain/score/score';
 import { IconComponent } from '../../../../../shared/icon/icon.component';
