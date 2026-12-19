@@ -12,10 +12,10 @@ import { buildArena, buildBeam, buildBossBar, buildEnemy, buildModelSwarm, build
 import { PocketAceModels } from './pocket-ace-models';
 import { ENEMY_COLOR, PALETTE } from './pocket-ace-palette.constants';
 import { ShipAnimator } from './ship-animator';
+import { TwinShots } from './twin-shots';
 import { WreckYard } from './wreck-yard';
 
 const MAX_BULLETS = 900;
-const MAX_SHOTS = 80;
 const MAX_PICKUPS = 40;
 /** A spark that vanishes this close to the ship has crashed into it; any other just flew away. */
 const CRASH_R = 0.2;
@@ -31,7 +31,7 @@ export class PocketAceRenderer {
   private readonly ship: ThreeObject;
   private readonly enemies = new Map<number, { mesh: ThreeObject; animator: EnemyAnimator; enemy: PocketAceEnemy }>();
   private readonly bullets: ThreeObject;
-  private readonly shots: ThreeObject;
+  private readonly shots: TwinShots;
   /** One instanced mesh per part of the charge. */
   private pickups: ThreeObject[];
   private readonly models: PocketAceModels;
@@ -47,7 +47,6 @@ export class PocketAceRenderer {
   private readonly reducedMotion = prefersReducedMotion();
   private head: Vec3 = { x: 0, y: 1.6, z: 0 };
   private readonly dummy: ThreeObject;
-  private readonly forward: ThreeObject;
   private readonly up: ThreeObject;
 
   constructor(
@@ -64,15 +63,14 @@ export class PocketAceRenderer {
     this.wrecks = new WreckYard(this.debris, this.bursts, (mesh) => this.discard(mesh));
     this.flames = new FlameSwarm(T);
     this.bullets = buildSwarm(T, new T.IcosahedronGeometry(1, 1), PALETTE.bullet, MAX_BULLETS);
-    this.shots = buildSwarm(T, new T.BoxGeometry(0.014, 0.014, 0.12), PALETTE.shot, MAX_SHOTS);
+    this.shots = new TwinShots(T);
     this.pickups = [buildSwarm(T, new T.OctahedronGeometry(0.035, 0), PALETTE.charge, MAX_PICKUPS)];
     this.beam = buildBeam(T);
     this.bossBar = buildBossBar(T);
-    this.root.add(buildArena(T), this.ship, this.bullets, this.shots, ...this.pickups, this.beam, this.bossBar);
+    this.root.add(buildArena(T), this.ship, this.bullets, this.shots.mesh, ...this.pickups, this.beam, this.bossBar);
     this.root.add(this.debris.mesh, this.flames.mesh);
     scene.add(this.root);
     this.dummy = new T.Object3D();
-    this.forward = new T.Vector3(0, 0, 1);
     this.up = new T.Vector3(0, 1, 0);
   }
 
@@ -84,7 +82,7 @@ export class PocketAceRenderer {
     this.drawEnemies(state, nowS, dt);
     this.flames.end();
     this.drawBullets(state);
-    this.drawShots(state);
+    this.shots.draw(state, () => this.shipAnimator.gunTips());
     this.drawPickups(state, nowS);
     this.drawBeam(state);
     this.wrecks.draw(dt, state.head);
@@ -208,19 +206,6 @@ export class PocketAceRenderer {
       this.bullets.setMatrixAt(i, this.dummy.matrix);
     }
     this.finish(this.bullets, count);
-  }
-
-  private drawShots({ shots, status }: PocketAceState): void {
-    const count = status === 'playing' ? Math.min(shots.length, MAX_SHOTS) : 0;
-    for (let i = 0; i < count; i++) {
-      const { pos, vel } = shots[i];
-      this.dummy.position.set(pos.x, pos.y, pos.z);
-      this.dummy.quaternion.setFromUnitVectors(this.forward, new this.T.Vector3(vel.x, vel.y, vel.z).normalize());
-      this.dummy.scale.set(1, 1, 1);
-      this.dummy.updateMatrix();
-      this.shots.setMatrixAt(i, this.dummy.matrix);
-    }
-    this.finish(this.shots, count);
   }
 
   private drawPickups({ pickups }: PocketAceState, nowS: number): void {

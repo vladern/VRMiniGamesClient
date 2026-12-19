@@ -58,9 +58,16 @@ export class ShipAnimator {
     }
     const newest = shots.at(-1);
     if (!newest || newest.ageS > MUZZLE_FLASH_S) return;
-    // The two guns take turns.
-    const side = newest.id % 2 === 0 ? 1 : -1;
-    for (const { node, side: at } of this.rig.muzzle) if (at === side) flames.add(node, 2.2, PALETTE.beam);
+    for (const { node } of this.rig.muzzle) flames.add(node, 2.2, PALETTE.beam);
+  }
+
+  /** Where the tip of each gun is now. The simple ship has no guns and fires from its core. */
+  gunTips(): Vec3[] {
+    const tips = this.rig.muzzle.map(({ node }) => {
+      const { x, y, z } = node.getWorldPosition(this.speed.clone());
+      return { x, y, z };
+    });
+    return tips.length > 0 ? tips : [{ ...this.ship.position }];
   }
 
   /** Smoothed speed of the hand, seen from the ship: x to its left, z ahead. */
