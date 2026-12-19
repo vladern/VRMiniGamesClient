@@ -433,7 +433,7 @@ export class TablePongEngine {
     const incoming = s.serveDelay === 0 && s.ballVz < 0;
     const distance = s.ballZ - lineZ;
 
-    let targetX = 0;
+    let targetX: number;
     if (incoming && distance < profile.reactDistance) {
       if (!this.aiTrackingBall) {
         this.aiTrackingBall = true;

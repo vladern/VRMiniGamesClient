@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { GraphqlGateway } from './graphql.gateway';
+import { createArcadeContainer } from './composition-root';
 
-describe('GraphqlGateway regressions', () => {
+describe('arcade container', () => {
   it('ignores 0-point score submissions so leaderboards are not polluted with 0-pt losses', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
     try {
-      const gw = new GraphqlGateway();
-      const result = await gw.submitScore('cyber-pong', 0, 1);
+      const arcade = createArcadeContainer();
+      const result = await arcade.scoreSubmitter.run('cyber-pong', 0, 1);
       expect(result).toBeNull();
     } finally {
       vi.unstubAllGlobals();
@@ -16,22 +16,22 @@ describe('GraphqlGateway regressions', () => {
   it('supports offline fallback room creation, non-self guest join, and room closing', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
     try {
-      const gw = new GraphqlGateway();
-      gw.playerName.set('VladPlayer');
+      const arcade = createArcadeContainer();
+      arcade.state.playerName.set('VladPlayer');
 
-      const created = await gw.createRoom('neon-tetris');
+      const created = await arcade.roomCreator.run('neon-tetris');
       expect(created).not.toBeNull();
       expect(created?.gameId).toBe('neon-tetris');
       expect(created?.hostName).toBe('VladPlayer');
       expect(created?.status).toBe('WAITING');
 
       // Joining when same handle is active assigns Guest (P2) instead of VladPlayer vs VladPlayer
-      const joined = await gw.joinRoom(created!.id);
+      const joined = await arcade.roomJoiner.run(created!.id);
       expect(joined?.status).toBe('PLAYING');
       expect(joined?.guestName).not.toBe('VladPlayer');
 
-      gw.closeRoom(created!.id);
-      expect(gw.rooms().find((r) => r.id === created!.id)).toBeUndefined();
+      arcade.roomCloser.run(created!.id);
+      expect(arcade.state.rooms().find((r) => r.id === created!.id)).toBeUndefined();
     } finally {
       vi.unstubAllGlobals();
     }
@@ -73,12 +73,12 @@ describe('GraphqlGateway regressions', () => {
       })
     );
     try {
-      const gw = new GraphqlGateway();
-      await gw.syncOverview();
+      const arcade = createArcadeContainer();
+      await arcade.overviewSynchronizer.run();
 
-      const tetris = gw.games().find((g) => g.slug === 'neon-tetris');
-      const pong = gw.games().find((g) => g.slug === 'cyber-pong');
-      const ablast = gw.games().find((g) => g.slug === 'a-blast');
+      const tetris = arcade.state.games().find((g) => g.slug === 'neon-tetris');
+      const pong = arcade.state.games().find((g) => g.slug === 'cyber-pong');
+      const ablast = arcade.state.games().find((g) => g.slug === 'a-blast');
 
       expect(tetris?.title).toBe('Cyber Blocks');
       expect(tetris?.coverImage).toBe('/games/cyber-blocks.jpg');
@@ -115,16 +115,16 @@ describe('GraphqlGateway regressions', () => {
     });
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
     try {
-      const gw = new GraphqlGateway();
-      expect(await gw.register('SimpleUser', 'hunter2')).toBe('Server unavailable.');
-      expect(await gw.login('SimpleUser', 'hunter2')).toBe('Server unavailable.');
-      expect(await gw.login('VladPlayer', 'demo1234')).toBe('Server unavailable.');
-      expect(gw.currentUser()).toBeNull();
-      expect(gw.serverStatus()).toBe('offline');
+      const arcade = createArcadeContainer();
+      expect(await arcade.playerRegistrar.run('SimpleUser', 'hunter2')).toBe('Server unavailable.');
+      expect(await arcade.playerAuthenticator.run('SimpleUser', 'hunter2')).toBe('Server unavailable.');
+      expect(await arcade.playerAuthenticator.run('VladPlayer', 'demo1234')).toBe('Server unavailable.');
+      expect(arcade.state.currentUser()).toBeNull();
+      expect(arcade.state.serverStatus()).toBe('offline');
       expect(store.size).toBe(0);
 
-      gw.playerName.set('Ana');
-      expect((await gw.submitScore('a-blast', 10))?.playerName).toBe('Ana');
+      arcade.state.playerName.set('Ana');
+      expect((await arcade.scoreSubmitter.run('a-blast', 10))?.playerName).toBe('Ana');
     } finally {
       vi.unstubAllGlobals();
     }
@@ -145,9 +145,9 @@ describe('GraphqlGateway regressions', () => {
       },
     });
     try {
-      const gw = new GraphqlGateway();
+      const arcade = createArcadeContainer();
       expect([...store.values()].join()).not.toContain('hunter2');
-      expect(gw.currentUser()).toEqual(user);
+      expect(arcade.state.currentUser()).toEqual(user);
     } finally {
       vi.unstubAllGlobals();
     }
@@ -162,17 +162,17 @@ describe('GraphqlGateway regressions', () => {
       })
     );
     try {
-      const gw = new GraphqlGateway();
-      const err = await gw.register('TakenUser', 'pass');
+      const arcade = createArcadeContainer();
+      const err = await arcade.playerRegistrar.run('TakenUser', 'pass');
       expect(err).toBe('Username already exists.');
-      expect(gw.currentUser()).toBeNull();
+      expect(arcade.state.currentUser()).toBeNull();
     } finally {
       vi.unstubAllGlobals();
     }
   });
 });
 
-describe('GraphqlGateway score session', () => {
+describe('score session', () => {
   const user = { id: 'user-1', username: 'Ana', email: null };
   const savedScore = { id: 'sc-1', gameId: 'a-blast', playerName: 'Ana', score: 10, level: 1, createdAt: '' };
   let storage: Map<string, string>;
@@ -208,22 +208,22 @@ describe('GraphqlGateway score session', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('sends no Authorization header for guests', async () => {
-    await new GraphqlGateway().submitScore('a-blast', 10);
+    await createArcadeContainer().scoreSubmitter.run('a-blast', 10);
     expect(authHeaderOfLastCall()).toBeUndefined();
   });
 
   it('sends the session token after register and login, and drops it on logout', async () => {
-    const gw = new GraphqlGateway();
-    await gw.register('Ana', 'x');
-    await gw.submitScore('a-blast', 10);
+    const arcade = createArcadeContainer();
+    await arcade.playerRegistrar.run('Ana', 'x');
+    await arcade.scoreSubmitter.run('a-blast', 10);
     expect(authHeaderOfLastCall()).toBe('Bearer tok-reg');
 
-    await gw.login('Ana', 'x');
-    await gw.submitScore('a-blast', 10);
+    await arcade.playerAuthenticator.run('Ana', 'x');
+    await arcade.scoreSubmitter.run('a-blast', 10);
     expect(authHeaderOfLastCall()).toBe('Bearer tok-login');
 
-    gw.logout();
-    await gw.submitScore('a-blast', 10);
+    arcade.playerSession.end();
+    await arcade.scoreSubmitter.run('a-blast', 10);
     expect(authHeaderOfLastCall()).toBeUndefined();
   });
 
@@ -232,11 +232,11 @@ describe('GraphqlGateway score session', () => {
     fetchMock
       .mockRejectedValueOnce(abort)
       .mockResolvedValueOnce(reply({ errors: [{ message: 'Username already exists.' }] }));
-    const gw = new GraphqlGateway();
-    expect(await gw.register('Ana', 'x')).toBeNull();
-    expect(gw.currentUser()).toEqual(user);
+    const arcade = createArcadeContainer();
+    expect(await arcade.playerRegistrar.run('Ana', 'x')).toBeNull();
+    expect(arcade.state.currentUser()).toEqual(user);
     expect(fetchMock).toHaveBeenCalledTimes(3);
-    await gw.submitScore('a-blast', 10);
+    await arcade.scoreSubmitter.run('a-blast', 10);
     expect(authHeaderOfLastCall()).toBe('Bearer tok-login');
   });
 
@@ -244,37 +244,37 @@ describe('GraphqlGateway score session', () => {
     fetchMock
       .mockResolvedValueOnce(reply({ errors: [{ message: 'Username already exists.' }] }))
       .mockResolvedValueOnce(reply({ errors: [{ message: 'Invalid username or password.' }] }));
-    const gw = new GraphqlGateway();
-    expect(await gw.register('Ana', 'x')).toBe('Username already exists.');
-    expect(gw.currentUser()).toBeNull();
+    const arcade = createArcadeContainer();
+    expect(await arcade.playerRegistrar.run('Ana', 'x')).toBe('Username already exists.');
+    expect(arcade.state.currentUser()).toBeNull();
     expect(storage.size).toBe(0);
   });
 
   it('restores the token after a reload without exposing it on the current user', async () => {
-    await new GraphqlGateway().login('Ana', 'x');
-    const reloaded = new GraphqlGateway();
-    expect(reloaded.currentUser()).toEqual(user);
-    await reloaded.submitScore('a-blast', 10);
+    await createArcadeContainer().playerAuthenticator.run('Ana', 'x');
+    const reloaded = createArcadeContainer();
+    expect(reloaded.state.currentUser()).toEqual(user);
+    await reloaded.scoreSubmitter.run('a-blast', 10);
     expect(authHeaderOfLastCall()).toBe('Bearer tok-login');
   });
 
   it('accepts users stored before tokens were kept', async () => {
     storage.set('vrmg_user_v2', JSON.stringify(user));
-    const gw = new GraphqlGateway();
-    expect(gw.currentUser()).toEqual(user);
-    await gw.submitScore('a-blast', 10);
+    const arcade = createArcadeContainer();
+    expect(arcade.state.currentUser()).toEqual(user);
+    await arcade.scoreSubmitter.run('a-blast', 10);
     expect(authHeaderOfLastCall()).toBeUndefined();
   });
 
   it('saves the score locally when the server is unreachable, but not when it rejects the score', async () => {
-    const gw = new GraphqlGateway();
+    const arcade = createArcadeContainer();
     fetchMock.mockResolvedValue(reply({ errors: [{ message: 'Unknown game: nope' }] }));
-    expect(await gw.submitScore('nope', 10)).toBeNull();
-    expect(gw.serverStatus()).not.toBe('offline');
+    expect(await arcade.scoreSubmitter.run('nope', 10)).toBeNull();
+    expect(arcade.state.serverStatus()).not.toBe('offline');
     expect(storage.has('vrmg_local_scores_v2')).toBe(false);
 
     fetchMock.mockRejectedValue(new Error('offline'));
-    expect((await gw.submitScore('a-blast', 10))?.id).toMatch(/^local-/);
-    expect(gw.serverStatus()).toBe('offline');
+    expect((await arcade.scoreSubmitter.run('a-blast', 10))?.id).toMatch(/^local-/);
+    expect(arcade.state.serverStatus()).toBe('offline');
   });
 });

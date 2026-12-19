@@ -12,10 +12,11 @@ import {
   ChangeDetectionStrategy
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { ScoreEntry } from '../../../../../legacy/models';
+import type { ScoreEntry } from '../../../../../shared/domain/score/score';
 import { ensureArcadeModelTintComponent } from '../../../../shared/aframe/aframe-model-tint.helper';
-import { GraphqlGateway } from '../../../../../legacy/graphql.gateway';
-import { SoundService } from '../../../../../shared/infrastructure/audio/web-audio-sound-player';
+import { LeaderboardFinder } from '../../../../../shared/application/scores/leaderboard-finder';
+import { ScoreSubmitter } from '../../../../../shared/application/scores/score-submitter';
+import { SOUND_PLAYER } from '../../../../../shared/di/sound-player.token';
 import { readXrThumbstick } from '../../../../../shared/utils/vr-controller.helper';
 import {
   GameboyShellComponent,
@@ -43,7 +44,7 @@ import { BARREL_PITCH_RAD, GUNS, muzzleShift } from './scene/ablast-guns';
 import type { VisorModel } from './scene/ablast-visor';
 import { waveSpecFor } from '../domain/ablast-waves';
 import { type AblastWeaponId, WEAPON_DURATION_S, weaponSpec } from '../domain/ablast-weapons';
-import { AblastMusicPlayer } from '../infrastructure/ablast-music.player';
+import { ABLAST_MUSIC, provideAblast } from './composition-root';
 import { AblastVisorScreen, VISOR_ORDER } from './scene/ablast-visor.screen';
 import { AblastWarpFx } from './scene/ablast-warp.fx';
 
@@ -548,6 +549,7 @@ const GUN_PITCH: Record<AblastWeaponId, number> = { pulse: 1, spread: 0.72, rapi
     </div>
   `,
   changeDetection: ChangeDetectionStrategy.Eager,
+  providers: [provideAblast()],
   styles: [`
     :host { --ab-cyan: #00f5d4; --ab-laser: #38e8ff; --ab-amber: #ffb703; --ab-orange: #ff7a1a; --ab-magenta: #ff2e97; --ab-danger: #ff4d6d; --ab-glass: rgba(8, 12, 24, 0.78); --ab-line: rgba(0, 245, 212, 0.28); }
     .game-shell { max-width: 1280px; margin: 0 auto; padding: 1rem 1.25rem 2rem; }
@@ -648,8 +650,9 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
   private scoreChangedS = -1;
   /** Clock of the current frame, so template reads agree within one change detection. */
   private frameS = 0;
-  readonly sound = inject(SoundService);
-  private readonly gateway = inject(GraphqlGateway);
+  readonly sound = inject(SOUND_PLAYER);
+  private readonly leaderboardFinder = inject(LeaderboardFinder);
+  private readonly scoreSubmitter = inject(ScoreSubmitter);
   private readonly engine = new AblastEngine();
   private readonly weaponAnim = new AblastWeaponAnimator();
 
@@ -724,7 +727,7 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
   private xrRafSession: XrSessionLike | null = null;
   private lastTs = 0;
   private submittedResult = false;
-  private readonly music = new AblastMusicPlayer();
+  private readonly music = inject(ABLAST_MUSIC);
   private visor: AblastVisorScreen | null = null;
   private warp: AblastWarpFx | null = null;
   /** Seconds since the visor was switched on (start of the run). */
@@ -1201,7 +1204,7 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
       this.submittedResult = true;
       this.restartLockS = state.status === 'victory' ? 6 : 1.5;
       if (state.score > 0) {
-        void this.gateway.submitScore('a-blast', state.score, state.wave).then(() => this.refreshLeaderboard());
+        void this.scoreSubmitter.run('a-blast', state.score, state.wave).then(() => this.refreshLeaderboard());
       }
     }
 
@@ -1648,7 +1651,7 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
   }
 
   private async refreshLeaderboard(): Promise<void> {
-    const rows = await this.gateway.getLeaderboard('a-blast');
+    const rows = await this.leaderboardFinder.run('a-blast');
     this.leaderboard.set(rows);
   }
 

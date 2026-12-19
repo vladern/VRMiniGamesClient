@@ -17,16 +17,17 @@ import {
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ensureArcadeModelTintComponent } from '../../../../shared/aframe/aframe-model-tint.helper';
-import { GraphqlGateway } from '../../../../../legacy/graphql.gateway';
-import { MultiplayerRoomService } from '../../../../../shared/application/match/match-session';
-import { SoundService } from '../../../../../shared/infrastructure/audio/web-audio-sound-player';
+import { LeaderboardFinder } from '../../../../../shared/application/scores/leaderboard-finder';
+import { ScoreSubmitter } from '../../../../../shared/application/scores/score-submitter';
+import { MatchSession } from '../../../../../shared/application/match/match-session';
+import { SOUND_PLAYER } from '../../../../../shared/di/sound-player.token';
 import { RoomSocialPanelComponent } from '../../../../shared/room-social-panel/room-social-panel.component';
 import {
   GameboyShellComponent,
   type GameboyDpadEvent,
   prefersHandheldLayout,
 } from '../../../../shared/gameboy-shell/gameboy-shell.component';
-import type { ScoreEntry } from '../../../../../legacy/models';
+import type { ScoreEntry } from '../../../../../shared/domain/score/score';
 import {
   BALL_SIZE,
   PADDLE_HEIGHT,
@@ -873,9 +874,10 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
   @ViewChild('vrArena') vrArena?: ElementRef<AFrameEntity>;
   @ViewChildren('vrTrail') vrTrails?: QueryList<ElementRef<AFrameEntity>>;
 
-  private readonly gateway = inject(GraphqlGateway);
-  readonly mp = inject(MultiplayerRoomService);
-  private readonly sound = inject(SoundService);
+  private readonly leaderboardFinder = inject(LeaderboardFinder);
+  private readonly scoreSubmitter = inject(ScoreSubmitter);
+  readonly mp = inject(MatchSession);
+  private readonly sound = inject(SOUND_PLAYER);
   private readonly route = inject(ActivatedRoute);
   private readonly engine2d = new PongEngine('ai');
   private readonly engine3d = new TablePongEngine('ai');
@@ -1112,7 +1114,7 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
       }
     }, 60);
 
-    this.leaderboard.set(await this.gateway.getLeaderboard('cyber-pong', 5));
+    this.leaderboard.set(await this.leaderboardFinder.run('cyber-pong', 5));
   }
 
   ngOnDestroy(): void {
@@ -1459,10 +1461,10 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
     if (this.p1Score() <= 0) return;
     this.submitting.set(true);
     try {
-      const saved = await this.gateway.submitScore('cyber-pong', this.p1Score(), Math.max(1, this.bestRally()));
+      const saved = await this.scoreSubmitter.run('cyber-pong', this.p1Score(), Math.max(1, this.bestRally()));
       if (saved) {
         this.submitted.set(true);
-        this.leaderboard.set(await this.gateway.getLeaderboard('cyber-pong', 5));
+        this.leaderboard.set(await this.leaderboardFinder.run('cyber-pong', 5));
       }
     } finally {
       this.submitting.set(false);

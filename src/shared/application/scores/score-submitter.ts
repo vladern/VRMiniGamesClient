@@ -1,0 +1,35 @@
+import type { LocalScoreStorage, ScoreRepository } from '../../domain/ports/score-repository.port';
+import type { ScoreEntry } from '../../domain/score/score';
+import { ServerRejectedError } from '../../domain/server-rejected.error';
+import type { ArcadeState } from '../arcade-state';
+
+/** Saves a finished run. Resolves to null when there is nothing to save or the server refuses it. */
+export class ScoreSubmitter {
+  constructor(
+    private readonly scores: ScoreRepository,
+    private readonly localScores: LocalScoreStorage,
+    private readonly state: ArcadeState
+  ) {}
+
+  async run(gameId: string, score: number, level = 1): Promise<ScoreEntry | null> {
+    if (!Number.isFinite(score) || score <= 0) return null;
+    const playerName = this.state.playerHandle();
+    try {
+      return await this.scores.submit({ gameId, playerName, score, level }, this.state.sessionToken);
+    } catch (err) {
+      // The server answered and refused the score: it is not offline, so don't pretend it was saved.
+      if (err instanceof ServerRejectedError) return null;
+      this.state.serverStatus.set('offline');
+      const entry: ScoreEntry = {
+        id: `local-${Date.now()}`,
+        gameId,
+        playerName,
+        score,
+        level,
+        createdAt: new Date().toISOString(),
+      };
+      this.localScores.add(entry);
+      return entry;
+    }
+  }
+}

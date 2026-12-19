@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
-import { IconComponent, type IconName } from '../../../../shared/icon/icon.component';
-import type { GameInfo } from '../../../../../legacy/models';
+import { IconComponent } from '../../../../shared/icon/icon.component';
+import type { IconName } from '../../../../../shared/utils/icon-name';
+import type { GameInfo } from '../../../../../shared/domain/game/game';
 import type { DeviceTag, HubGameMeta } from '../domain/hub-catalog';
 
 @Component({

@@ -1,5 +1,5 @@
 /** THREE comes from the A-Frame global, without types. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+ 
 type Three = any;
 
 const STREAKS = 260;

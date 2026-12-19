@@ -1,12 +1,18 @@
 import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import type { MatchRoom, ScoreEntry } from '../../../../../legacy/models';
-import { GraphqlGateway } from '../../../../../legacy/graphql.gateway';
+import type { MatchRoom } from '../../../../../shared/domain/room/room';
+import type { ScoreEntry } from '../../../../../shared/domain/score/score';
+import { ArcadeState } from '../../../../../shared/application/arcade-state';
+import { OverviewSynchronizer } from '../../../../../shared/application/overview/overview-synchronizer';
+import { RoomCloser } from '../../../../../shared/application/rooms/room-closer';
+import { RoomCreator } from '../../../../../shared/application/rooms/room-creator';
+import { RoomJoiner } from '../../../../../shared/application/rooms/room-joiner';
+import { LeaderboardFinder } from '../../../../../shared/application/scores/leaderboard-finder';
+import { GUEST_HANDLE } from '../../../../../shared/domain/player/player';
 import { IconComponent } from '../../../../shared/icon/icon.component';
 import type { DeviceFilter, PlayModeId } from '../domain/hub-catalog';
 import {
   BOARD_SIZE,
-  GUEST_HANDLE,
   type PlayTarget,
   filterGamesByDevice,
   findMeta,
@@ -28,7 +34,7 @@ import { TopPlayersComponent } from './top-players.component';
   imports: [IconComponent, FeaturedHeroComponent, FriendsPanelComponent, GameCardComponent, PlaySheetComponent, TopPlayersComponent],
   template: `
     <div class="vm-root hub">
-      @if (gateway.serverStatus() === 'offline') {
+      @if (state.serverStatus() === 'offline') {
         <div class="vm-banner" role="status">
           <span class="vm-banner__dot"></span>
           You're offline. Games still work; scores are saved on this device for now.
@@ -73,7 +79,7 @@ import { TopPlayersComponent } from './top-players.component';
         <section id="friends" class="panel">
           <vrmg-friends-panel
             [games]="games()"
-            [rooms]="gateway.rooms()"
+            [rooms]="state.rooms()"
             [handle]="activeHandle()"
             [roomGameTitle]="roomGameTitle()"
             [busy]="creatingRoom()"
@@ -81,7 +87,7 @@ import { TopPlayersComponent } from './top-players.component';
             (create)="createRoom(roomGameId())"
             (join)="joinByCode($event)"
             (joinRoom)="joinAndLaunch($event)"
-            (closeRoom)="gateway.closeRoom($event)"
+            (closeRoom)="roomCloser.run($event)"
           />
         </section>
         <section id="rankings" class="panel">
@@ -141,7 +147,12 @@ import { TopPlayersComponent } from './top-players.component';
   `],
 })
 export class HubComponent implements OnInit, OnDestroy {
-  readonly gateway = inject(GraphqlGateway);
+  protected readonly state = inject(ArcadeState);
+  protected readonly roomCloser = inject(RoomCloser);
+  private readonly overviewSynchronizer = inject(OverviewSynchronizer);
+  private readonly leaderboardFinder = inject(LeaderboardFinder);
+  private readonly roomCreator = inject(RoomCreator);
+  private readonly roomJoiner = inject(RoomJoiner);
   private readonly router = inject(Router);
   private boardReqSeq = 0;
   private destroyed = false;
@@ -164,18 +175,18 @@ export class HubComponent implements OnInit, OnDestroy {
   readonly creatingRoom = signal(false);
   readonly roomError = signal<string | null>(null);
 
-  readonly activeHandle = computed(() => this.gateway.playerName().trim() || GUEST_HANDLE);
-  readonly games = computed(() => filterGamesByDevice(this.gateway.games(), 'all'));
-  readonly library = computed(() => filterGamesByDevice(this.gateway.games(), this.filter()));
+  readonly activeHandle = computed(() => this.state.playerName().trim() || GUEST_HANDLE);
+  readonly games = computed(() => filterGamesByDevice(this.state.games(), 'all'));
+  readonly library = computed(() => filterGamesByDevice(this.state.games(), this.filter()));
   readonly sheetGame = computed(() => this.games().find((g) => g.id === this.sheetGameId()));
   readonly roomGameId = computed(() => roomGameFor(this.pickedId()));
   readonly roomGameTitle = computed(() => this.games().find((g) => g.id === this.roomGameId())?.title ?? 'Cyber Volley');
 
   async ngOnInit(): Promise<void> {
-    await Promise.all([this.gateway.syncOverview(), this.loadBoard('neon-tetris')]);
+    await Promise.all([this.overviewSynchronizer.run(), this.loadBoard('neon-tetris')]);
     if (this.destroyed) return;
     this.roomPollTimer = setInterval(() => {
-      void this.gateway.syncOverview();
+      void this.overviewSynchronizer.run();
     }, 5000);
   }
 
@@ -203,7 +214,7 @@ export class HubComponent implements OnInit, OnDestroy {
     this.boardLoading.set(true);
     this.leaderboard.set([]);
     try {
-      const rows = await this.gateway.getLeaderboard(gameId, BOARD_SIZE);
+      const rows = await this.leaderboardFinder.run(gameId, BOARD_SIZE);
       if (seq === this.boardReqSeq) {
         this.leaderboard.set(rows);
       }
@@ -227,7 +238,7 @@ export class HubComponent implements OnInit, OnDestroy {
     this.creatingRoom.set(true);
     this.roomError.set(null);
     try {
-      const room = await this.gateway.createRoom(gameId);
+      const room = await this.roomCreator.run(gameId);
       if (!this.destroyed) await this.go(roomTarget(room, 'host'));
     } finally {
       this.creatingRoom.set(false);
@@ -249,11 +260,11 @@ export class HubComponent implements OnInit, OnDestroy {
 
   private async join(code: string): Promise<void> {
     this.roomError.set(null);
-    const joined = await this.gateway.joinRoom(code);
+    const joined = await this.roomJoiner.run(code);
     if (this.destroyed) return;
     if (!joined) {
-      const offline = this.gateway.serverStatus() === 'offline';
-      this.roomError.set(roomErrorMessage(this.gateway.lastRoomError(), code, offline));
+      const offline = this.state.serverStatus() === 'offline';
+      this.roomError.set(roomErrorMessage(this.state.lastRoomError(), code, offline));
       return;
     }
     await this.go(roomTarget(joined, 'guest'));

@@ -7,7 +7,7 @@ import {
 import { digitSegmentBoxes, scoreDigits, segmentsForDigit } from './volley-scoreboard';
 
 /* A-Frame and Three.js are loaded globally (see index.html), as in the other games. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+ 
 type Any = any;
 
 const g = (): { AFRAME?: Any; THREE?: Any } =>

@@ -1,6 +1,5 @@
 import type { AblastEnemyType, AblastState } from '../../domain/ablast.engine';
-
-export type AblastTrack = 'orbit' | 'foundry' | 'hive' | 'boss' | 'final' | 'victory';
+import type { AblastTrack } from '../../domain/ports/music-player.port';
 
 export interface AblastSector {
   name: string;

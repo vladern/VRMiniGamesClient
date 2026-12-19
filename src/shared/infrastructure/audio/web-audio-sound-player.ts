@@ -1,4 +1,5 @@
-import { Injectable, signal } from '@angular/core';
+import type { SoundPlayer } from '../../domain/ports/sound-player.port';
+import type { Cell, Reactivity } from '../../domain/reactivity';
 
 export function clampStereoPan(pan: number): number {
   if (!Number.isFinite(pan)) return 0;
@@ -15,18 +16,22 @@ const SYNTHWAVE_BARS: { arp: number[]; bass: number }[] = [
 const SFX_STORAGE_KEY = 'vrmg_sfx_enabled';
 const MUSIC_STORAGE_KEY = 'vrmg_music_enabled';
 
-@Injectable({ providedIn: 'root' })
-export class SoundService {
+export class WebAudioSoundPlayer implements SoundPlayer {
   private ctx: AudioContext | null = null;
   private musicTimer: ReturnType<typeof setInterval> | null = null;
   private stepIndex = 0;
 
-  readonly sfxEnabled = signal<boolean>(this.readPref(SFX_STORAGE_KEY, true));
-  readonly musicEnabled = signal<boolean>(this.readPref(MUSIC_STORAGE_KEY, true));
-  readonly sceneActive = signal<boolean>(false);
-  readonly musicPlaying = signal<boolean>(false);
+  readonly sfxEnabled: Cell<boolean>;
+  readonly musicEnabled: Cell<boolean>;
+  readonly sceneActive: Cell<boolean>;
+  readonly musicPlaying: Cell<boolean>;
 
-  constructor() {
+  constructor({ cell }: Reactivity) {
+    this.sfxEnabled = cell(this.readPref(SFX_STORAGE_KEY, true));
+    this.musicEnabled = cell(this.readPref(MUSIC_STORAGE_KEY, true));
+    this.sceneActive = cell(false);
+    this.musicPlaying = cell(false);
+
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       const unlock = () => {
         this.unlockAudio();

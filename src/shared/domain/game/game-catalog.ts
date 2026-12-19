@@ -1,0 +1,86 @@
+import type { GameInfo } from './game';
+
+/** Games this client can play, shown even when the server is unreachable or older. */
+export const DEFAULT_GAMES: GameInfo[] = [
+  {
+    id: 'neon-tetris',
+    slug: 'neon-tetris',
+    title: 'Cyber Blocks',
+    tagline: 'Stack blocks inside a glowing well. Send garbage lines to your rival.',
+    description: '3D VR and 2D classic block stacker with live 1v1 multiplayer.',
+    category: 'Puzzle & Spatial VR',
+    players: 'Solo · 1v1 online',
+    controls: 'Arrows / WASD · Space hard drop · VR & mobile D-Pad',
+    accentColor: '#00f5d4',
+    coverImage: '/games/cyber-blocks.jpg',
+    coverAlt: 'Cyber Blocks: glowing blocks falling inside a neon well on a grid floor',
+    modeBadge: 'WEBXR 3D · PC · GAMEBOY',
+    highlights: ['3D VR & 2D', '1v1 Online VS', 'Synthwave SFX'],
+  },
+  {
+    id: 'cyber-pong',
+    slug: 'cyber-pong',
+    title: 'Cyber Volley',
+    tagline: 'Curve shots and power smashes down a 10-metre neon court.',
+    description: 'Fast 3D VR and 2D neon paddle duel against AI or online rivals.',
+    category: 'Arcade Multiplayer VR',
+    players: 'vs AI · 2 players',
+    controls: 'Mouse / VR Laser / WASD · Arrows (P2) · Mobile D-Pad',
+    accentColor: '#ff2e97',
+    coverImage: '/games/cyber-volley.jpg',
+    coverAlt: 'Cyber Volley: a friendly robot returns a glowing cube across a neon table in a rooftop arena',
+    modeBadge: 'WEBXR 3D · PC · GAMEBOY',
+    highlights: ['10m 3D Court', 'Curve & Smash', 'AI & 2P Online'],
+  },
+  {
+    id: 'a-blast',
+    slug: 'a-blast',
+    title: 'A-Blast',
+    tagline: 'Dual-wield blasters and fight through three sectors of drones.',
+    description: '3D WebXR wave shooter—dual-wield blasters and dodge incoming drone fire.',
+    category: 'WebXR Shooter',
+    players: 'Solo',
+    controls: 'Mouse Aim + Click · WASD dodge · Dual VR Triggers',
+    accentColor: '#ff9f1c',
+    coverImage: '/games/a-blast-vr.jpg',
+    coverAlt: 'A-Blast: two blasters firing at hovering drones',
+    modeBadge: 'WEBXR 3D · PC · GAMEBOY',
+    highlights: ['5 Drone Waves', 'Bullet Intercept', 'Dual VR Blasters'],
+  },
+];
+
+/** Adds local presentation data to the server catalog and keeps games it does not know yet. */
+export function mergeGameMetadata(remoteGames: GameInfo[]): GameInfo[] {
+  const localBySlug = new Map(DEFAULT_GAMES.map((game) => [game.slug, game]));
+  const localById = new Map(DEFAULT_GAMES.map((game) => [game.id, game]));
+  const seenIds = new Set<string>();
+
+  const merged = remoteGames.map((remote) => {
+    seenIds.add(remote.id);
+    seenIds.add(remote.slug);
+    const local = localBySlug.get(remote.slug) ?? localById.get(remote.id);
+    if (!local) {
+      return remote;
+    }
+    return {
+      ...remote,
+      // A backend that has not been redeployed yet may still send a game's old name.
+      title: local.title,
+      tagline: remote.tagline ?? local.tagline,
+      description: local.description,
+      players: local.players,
+      coverImage: remote.coverImage ?? local.coverImage,
+      coverAlt: remote.coverAlt ?? local.coverAlt,
+      modeBadge: remote.modeBadge ?? local.modeBadge,
+      highlights: remote.highlights?.length ? remote.highlights : local.highlights,
+    };
+  });
+
+  for (const local of DEFAULT_GAMES) {
+    if (!seenIds.has(local.id) && !seenIds.has(local.slug)) {
+      merged.push(local);
+    }
+  }
+
+  return merged;
+}

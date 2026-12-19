@@ -1,13 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { GameInfo, MatchRoom, ScoreEntry } from '../../../../../legacy/models';
+import type { GameInfo } from '../../../../../shared/domain/game/game';
+import type { MatchRoom } from '../../../../../shared/domain/room/room';
+import type { ScoreEntry } from '../../../../../shared/domain/score/score';
 import {
   WAITING_ROOM_TTL_MS,
-  authErrorMessage,
-  bestScoreFor,
   filterGamesByDevice,
   findMeta,
-  formatScore,
-  isNamedPlayer,
   isOwnRoom,
   playTarget,
   roomErrorMessage,
@@ -117,38 +115,11 @@ describe('rooms', () => {
 });
 
 describe('players and scores', () => {
-  it('formats scores with thousands separators', () => {
-    expect(formatScore(4200)).toBe('4,200');
-    expect(formatScore(7)).toBe('7');
-  });
-
-  it('tells named players from the default guest', () => {
-    expect(isNamedPlayer('GuestPlayer')).toBe(false);
-    expect(isNamedPlayer('  ')).toBe(false);
-    expect(isNamedPlayer('NeonFox')).toBe(true);
-  });
-
-  it('finds the best score of a player, ignoring case', () => {
-    const rows = [score('Neo', 900), score('vlad', 300), score('Vlad', 4200)];
-    expect(bestScoreFor(rows, 'VLAD')).toBe(4200);
-    expect(bestScoreFor(rows, 'nobody')).toBeNull();
-    expect(bestScoreFor([], 'Vlad')).toBeNull();
-  });
-
   it('offers an empty spot only when the board has room and the player is missing', () => {
     const rows = [score('Neo', 900), score('Vlad', 300)];
     expect(showEmptySpot(rows, 'Fox')).toBe(true);
     expect(showEmptySpot(rows, 'vlad')).toBe(false);
     expect(showEmptySpot([], 'Fox')).toBe(true);
     expect(showEmptySpot([1, 2, 3, 4, 5].map((n) => score('P' + n, n)), 'Fox')).toBe(false);
-  });
-
-  it('turns auth errors into next steps', () => {
-    expect(authErrorMessage('Invalid username or password.')).toBe("That username and password don't match. Check them, or create an account.");
-    expect(authErrorMessage('Username already exists.')).toBe("That username is taken. Try another one, or sign in if it's yours.");
-    expect(authErrorMessage('Enter a username and password.')).toBe('Fill in both your username and your password.');
-    expect(authErrorMessage('Username and password are required.')).toBe('Fill in both your username and your password.');
-    expect(authErrorMessage('Server unavailable.')).toBe("We can't reach the server. Try again in a moment, or pick a name and play as a guest.");
-    expect(authErrorMessage('boom')).toBe('Something went wrong. Wait a moment and try again.');
   });
 });

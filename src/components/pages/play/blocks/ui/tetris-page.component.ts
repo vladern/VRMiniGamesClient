@@ -14,9 +14,10 @@ import {
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ensureArcadeModelTintComponent } from '../../../../shared/aframe/aframe-model-tint.helper';
-import { GraphqlGateway } from '../../../../../legacy/graphql.gateway';
-import { MultiplayerRoomService } from '../../../../../shared/application/match/match-session';
-import { SoundService } from '../../../../../shared/infrastructure/audio/web-audio-sound-player';
+import { LeaderboardFinder } from '../../../../../shared/application/scores/leaderboard-finder';
+import { ScoreSubmitter } from '../../../../../shared/application/scores/score-submitter';
+import { MatchSession } from '../../../../../shared/application/match/match-session';
+import { SOUND_PLAYER } from '../../../../../shared/di/sound-player.token';
 import { readXrThumbstick } from '../../../../../shared/utils/vr-controller.helper';
 import { RoomSocialPanelComponent } from '../../../../shared/room-social-panel/room-social-panel.component';
 import {
@@ -24,7 +25,7 @@ import {
   type GameboyDirection,
   prefersHandheldLayout,
 } from '../../../../shared/gameboy-shell/gameboy-shell.component';
-import type { ScoreEntry } from '../../../../../legacy/models';
+import type { ScoreEntry } from '../../../../../shared/domain/score/score';
 import {
   BOARD_COLS,
   BOARD_ROWS,
@@ -1511,10 +1512,11 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
   @ViewChild('vrLaserLeft') vrLaserLeft?: ElementRef<AFrameLaserLike>;
   @ViewChild('vrLaserRight') vrLaserRight?: ElementRef<AFrameLaserLike>;
 
-  private readonly gateway = inject(GraphqlGateway);
+  private readonly leaderboardFinder = inject(LeaderboardFinder);
+  private readonly scoreSubmitter = inject(ScoreSubmitter);
   private readonly route = inject(ActivatedRoute);
-  readonly mp = inject(MultiplayerRoomService);
-  private readonly sound = inject(SoundService);
+  readonly mp = inject(MatchSession);
+  private readonly sound = inject(SOUND_PLAYER);
   private readonly engine = new TetrisEngine();
   private rafId: number | null = null;
   private xrRafId: number | null = null;
@@ -1692,7 +1694,7 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
       }
     }, 60);
 
-    this.leaderboard.set(await this.gateway.getLeaderboard('neon-tetris', 5));
+    this.leaderboard.set(await this.leaderboardFinder.run('neon-tetris', 5));
   }
 
   ngOnDestroy(): void {
@@ -2074,10 +2076,10 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
     if (this.score() <= 0) return;
     this.submitting.set(true);
     try {
-      const saved = await this.gateway.submitScore('neon-tetris', this.score(), this.level());
+      const saved = await this.scoreSubmitter.run('neon-tetris', this.score(), this.level());
       if (saved) {
         this.submitted.set(true);
-        this.leaderboard.set(await this.gateway.getLeaderboard('neon-tetris', 5));
+        this.leaderboard.set(await this.leaderboardFinder.run('neon-tetris', 5));
       }
     } finally {
       this.submitting.set(false);

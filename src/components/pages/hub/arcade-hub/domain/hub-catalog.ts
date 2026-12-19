@@ -1,4 +1,4 @@
-import type { IconName } from '../../../../shared/icon/icon.component';
+import type { IconName } from '../../../../../shared/utils/icon-name';
 
 export type DeviceTag = 'vr' | 'pc' | 'mobile';
 export type DeviceFilter = 'all' | 'vr' | 'mobile';

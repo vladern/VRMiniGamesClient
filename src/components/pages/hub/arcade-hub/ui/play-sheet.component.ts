@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, output, signal, viewChild } from '@angular/core';
-import type { GameInfo, ScoreEntry } from '../../../../../legacy/models';
-import { GraphqlGateway } from '../../../../../legacy/graphql.gateway';
+import type { GameInfo } from '../../../../../shared/domain/game/game';
+import { LeaderboardFinder } from '../../../../../shared/application/scores/leaderboard-finder';
+import { type ScoreEntry, formatScore } from '../../../../../shared/domain/score/score';
 import { IconComponent } from '../../../../shared/icon/icon.component';
 import { ModalDialogComponent } from '../../../../shared/modal-dialog/modal-dialog.component';
 import type { HubGameMeta, PlayModeId } from '../domain/hub-catalog';
-import { formatScore } from '../domain/hub-rules';
 import { DeviceTagsComponent } from './game-card.component';
 
 type XrNavigator = Navigator & { xr?: { isSessionSupported?(mode: string): Promise<boolean> } };
@@ -125,7 +125,7 @@ type XrNavigator = Navigator & { xr?: { isSessionSupported?(mode: string): Promi
   `],
 })
 export class PlaySheetComponent implements OnInit {
-  private readonly gateway = inject(GraphqlGateway);
+  private readonly leaderboardFinder = inject(LeaderboardFinder);
 
   readonly game = input.required<GameInfo>();
   readonly meta = input.required<HubGameMeta>();
@@ -151,7 +151,7 @@ export class PlaySheetComponent implements OnInit {
 
   ngOnInit(): void {
     void this.detectHeadset();
-    void this.gateway.getLeaderboard(this.game().id, 1).then((rows) => this.topScore.set(rows[0] ?? null));
+    void this.leaderboardFinder.run(this.game().id, 1).then((rows) => this.topScore.set(rows[0] ?? null));
   }
 
   protected pickView(view: 'screen' | 'vr'): void {

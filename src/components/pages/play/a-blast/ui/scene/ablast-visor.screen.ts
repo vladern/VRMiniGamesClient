@@ -1,7 +1,7 @@
 import { VISOR_H, VISOR_W, type VisorModel, drawVisor } from './ablast-visor';
 
 /** THREE comes from the A-Frame global, without types. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+ 
 type Three = any;
 
 const RADIUS = 2;

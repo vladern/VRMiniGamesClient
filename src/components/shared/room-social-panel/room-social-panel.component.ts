@@ -1,7 +1,7 @@
 import { Component, ElementRef, ViewChild, effect, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { MultiplayerRoomService } from '../../../shared/application/match/match-session';
-import { SoundService } from '../../../shared/infrastructure/audio/web-audio-sound-player';
+import { MatchSession } from '../../../shared/application/match/match-session';
+import { SOUND_PLAYER } from '../../../shared/di/sound-player.token';
 
 const QUICK_EMOTES = ['👋 Hi!', '🔥 Nice!', '😂 Haha', '😱 Close!', '💪 GG', '☕ Chill'] as const;
 
@@ -244,8 +244,8 @@ const QUICK_EMOTES = ['👋 Hi!', '🔥 Nice!', '😂 Haha', '😱 Close!', '�
   `],
 })
 export class RoomSocialPanelComponent {
-  readonly mp = inject(MultiplayerRoomService);
-  private readonly sound = inject(SoundService);
+  readonly mp = inject(MatchSession);
+  private readonly sound = inject(SOUND_PLAYER);
 
   @ViewChild('chatLog') private chatLog?: ElementRef<HTMLDivElement>;
   @ViewChild('chatInput') private chatInput?: ElementRef<HTMLInputElement>;

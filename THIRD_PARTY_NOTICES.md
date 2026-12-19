@@ -27,7 +27,7 @@ Each folder includes the license text, `OFL.txt`, taken from [google/fonts](http
 - License: MIT, Copyright © 2015-2016 A-Frame authors. Full text: [`public/ablast/LICENSE`](public/ablast/LICENSE)
 - Soundtrack by José Manuel Pérez Paredes AKA [JosSs](https://soundcloud.com/josss-1/tracks)
 
-The game in `src/app/games/ablast/` is based on A-Blast. These files come from it (models converted to `.glb`
+The game in `src/components/pages/play/a-blast/` is based on A-Blast. These files come from it (models converted to `.glb`
 with `scripts/convert_ablast_assets.py`):
 
 - `public/ablast/sky.jpg`
@@ -65,7 +65,7 @@ No third-party samples, meshes or textures.
 | `public/models/tetris/pieza-*.glb`, `next-hologram.glb` | `scripts/generate_tetris_pieces.py`, run with Blender 4.5 |
 | `public/models/pong/*.glb`, `public/models/shared/cyber-avatar.glb`, `public/models/tetris/telemetry-monolith.glb` | `scripts/generate_arcade_models.py` |
 | `public/models/volley/volley-{table,paddle-cyan,paddle-pink,ball}.glb` | Modeled in Blender 4.5 for this project, to the game's exact sizes, following the Cyber Volley concept pictures listed under "AI-generated models" (made with Nano Banana, see below) |
-| Cyber Volley crowd cheer (no file) | Synthesized at runtime with Web Audio by `src/app/core/infrastructure/sound.service.ts` |
+| Cyber Volley crowd cheer (no file) | Synthesized at runtime with Web Audio by `src/shared/infrastructure/audio/web-audio-sound-player.ts` |
 | `public/models/volley/volley-sign.glb` | Modeled in Blender 4.5 for this project: the CYBER VOLLEY letters were traced by hand as neon tubes (no font used), following the approved sign concept picture made with Nano Banana (see below) |
 
 ## AI-generated images

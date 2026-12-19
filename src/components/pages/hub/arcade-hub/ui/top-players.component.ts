@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { IconComponent } from '../../../../shared/icon/icon.component';
-import type { ScoreEntry } from '../../../../../legacy/models';
+import { isNamedPlayer } from '../../../../../shared/domain/player/player';
+import { type ScoreEntry, formatScore } from '../../../../../shared/domain/score/score';
 import { HUB_CATALOG, type HubGameMeta } from '../domain/hub-catalog';
-import { formatScore, isNamedPlayer, showEmptySpot } from '../domain/hub-rules';
+import { showEmptySpot } from '../domain/hub-rules';
 
 @Component({
   selector: 'vrmg-top-players',

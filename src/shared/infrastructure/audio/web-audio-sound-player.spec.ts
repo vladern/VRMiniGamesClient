@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { SoundService, clampStereoPan } from './web-audio-sound-player';
+import { angularReactivity } from '../reactivity/angular-reactivity';
+import { WebAudioSoundPlayer, clampStereoPan } from './web-audio-sound-player';
 
-describe('SoundService', () => {
+describe('WebAudioSoundPlayer', () => {
   it('clamps stereo pan values into [-1, 1]', () => {
     expect(clampStereoPan(-4)).toBe(-1);
     expect(clampStereoPan(0.35)).toBeCloseTo(0.35);
@@ -9,7 +10,7 @@ describe('SoundService', () => {
   });
 
   it('toggles SFX and Music signals cleanly without throwing in headless test environment', () => {
-    const service = new SoundService();
+    const service = new WebAudioSoundPlayer(angularReactivity);
     expect(service.sfxEnabled()).toBe(true);
     expect(service.musicEnabled()).toBe(true);
 
@@ -24,7 +25,7 @@ describe('SoundService', () => {
   it('tracks scene music active state and stops cleanly when disabled or paused', () => {
     vi.useFakeTimers();
     try {
-      const service = new SoundService();
+      const service = new WebAudioSoundPlayer(angularReactivity);
       service.setSceneActive(true);
       expect(service.sceneActive()).toBe(true);
 
@@ -37,7 +38,7 @@ describe('SoundService', () => {
   });
 
   it('executes spatial SFX methods safely when AudioContext is unavailable', () => {
-    const service = new SoundService();
+    const service = new WebAudioSoundPlayer(angularReactivity);
     expect(() => {
       service.playMove(-0.5);
       service.playRotate(0);
@@ -90,7 +91,7 @@ describe('SoundService', () => {
     const previous = g.AudioContext;
     g.AudioContext = FakeAudioContext;
     try {
-      const service = new SoundService();
+      const service = new WebAudioSoundPlayer(angularReactivity);
       service.sfxEnabled.set(true);
       service.playCrowdCheer(0.2);
       const small = started;

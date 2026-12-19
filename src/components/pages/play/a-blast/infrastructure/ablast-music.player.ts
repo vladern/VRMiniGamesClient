@@ -1,4 +1,4 @@
-import type { AblastTrack } from '../ui/scene/ablast-sectors';
+import type { AblastMusic, AblastTrack } from '../domain/ports/music-player.port';
 
 const VOLUME = 0.42;
 const FADE_S = 1.2;
@@ -13,14 +13,13 @@ interface Deck {
  * Plays each track as two loops locked to the same clock: a base layer that always sounds and an
  * intense one whose volume follows the fight. Changing track crossfades.
  */
-export class AblastMusicPlayer {
+export class AblastMusicPlayer implements AblastMusic {
   private ctx: AudioContext | null = null;
   private readonly buffers = new Map<AblastTrack, Promise<AudioBuffer[]>>();
   private deck: Deck | null = null;
   private wanted: AblastTrack | null = null;
   private level = 0;
 
-  /** Starts (or crossfades to) a track and preloads the next one. Call it from a user gesture the first time. */
   play(track: AblastTrack, next?: AblastTrack): void {
     if (this.wanted === track) return;
     const ctx = this.context();

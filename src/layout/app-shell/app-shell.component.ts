@@ -2,19 +2,19 @@ import { ViewportScroller } from '@angular/common';
 import { Component, ElementRef, computed, effect, inject, signal, viewChild, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
-import { GraphqlGateway } from '../../legacy/graphql.gateway';
-import { SoundService } from '../../shared/infrastructure/audio/web-audio-sound-player';
-import { HUB_CATALOG } from '../../components/pages/hub/arcade-hub/domain/hub-catalog';
-import { bestScoreFor, formatScore, isNamedPlayer } from '../../components/pages/hub/arcade-hub/domain/hub-rules';
+import { BestScoreFinder } from '../../shared/application/scores/best-score-finder';
+import { ArcadeState } from '../../shared/application/arcade-state';
+import { SOUND_PLAYER } from '../../shared/di/sound-player.token';
+import { isNamedPlayer } from '../../shared/domain/player/player';
+import { formatScore } from '../../shared/domain/score/score';
 import { ProfileDialogComponent } from '../../components/shared/profile-dialog/profile-dialog.component';
 import { IconComponent } from '../../components/shared/icon/icon.component';
 
 /** Keeps anchored sections clear of the sticky top bar. */
 const TOPBAR_OFFSET = 92;
-const LEADERBOARD_LOOKUP = 50;
 
 @Component({
-  selector: 'vrmg-root',
+  selector: 'vrmg-app-shell',
   standalone: true,
   imports: [RouterOutlet, RouterLink, IconComponent, ProfileDialogComponent],
   template: `
@@ -98,9 +98,10 @@ const LEADERBOARD_LOOKUP = 50;
   changeDetection: ChangeDetectionStrategy.Eager,
   host: { '(document:pointerdown)': 'onDocumentPointerDown($event)' },
 })
-export class AppComponent {
-  readonly sound = inject(SoundService);
-  private readonly gateway = inject(GraphqlGateway);
+export class AppShellComponent {
+  readonly sound = inject(SOUND_PLAYER);
+  private readonly state = inject(ArcadeState);
+  private readonly bestScoreFinder = inject(BestScoreFinder);
   private readonly router = inject(Router);
   private readonly soundMenu = viewChild.required<ElementRef<HTMLElement>>('soundMenu');
   private readonly soundButton = viewChild.required<ElementRef<HTMLElement>>('soundButton');
@@ -119,8 +120,8 @@ export class AppComponent {
   protected readonly profileOpen = signal(false);
   protected readonly bestScore = signal<number | null>(null);
   protected readonly player = computed(() => {
-    const user = this.gateway.currentUser();
-    const name = (user?.username ?? this.gateway.playerName()).trim();
+    const user = this.state.currentUser();
+    const name = (user?.username ?? this.state.playerName()).trim();
     if (!user && !isNamedPlayer(name)) return { name: 'Guest', sub: 'Pick a name', initial: '' };
     const best = this.bestScore();
     const sub = !user ? 'Guest' : best === null ? 'Signed in' : `Best ${formatScore(best)}`;
@@ -135,7 +136,7 @@ export class AppComponent {
       this.section.set(url.root.hasChildren() ? null : (url.fragment ?? 'games'));
     });
     effect(() => {
-      const user = this.gateway.currentUser();
+      const user = this.state.currentUser();
       // Re-read on every return to the hub, so a score set in a game shows up.
       if (!user || this.onHub()) void this.loadBestScore(user?.username ?? null);
     });
@@ -187,7 +188,7 @@ export class AppComponent {
       this.bestScore.set(null);
       return;
     }
-    const boards = await Promise.all(HUB_CATALOG.map((game) => this.gateway.getLeaderboard(game.id, LEADERBOARD_LOOKUP)));
-    if (seq === this.bestScoreSeq) this.bestScore.set(bestScoreFor(boards.flat(), username));
+    const best = await this.bestScoreFinder.run(username);
+    if (seq === this.bestScoreSeq) this.bestScore.set(best);
   }
 }

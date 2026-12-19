@@ -1,8 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import type { IconName } from '../../../shared/utils/icon-name';
 
-export type IconName =
-  | 'play' | 'pause' | 'users' | 'user' | 'vr' | 'screen' | 'phone' | 'bot' | 'globe'
-  | 'gamepad' | 'trophy' | 'plus' | 'close' | 'sound' | 'sound-off';
 
 @Component({
   selector: 'vrmg-icon',

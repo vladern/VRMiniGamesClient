@@ -1,101 +1,73 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
-import type { MatchRoom } from '../../../legacy/models';
-import { GraphqlGateway, normalizeRoomCode } from '../../../legacy/graphql.gateway';
-
-export type MultiplayerGameId = 'neon-tetris' | 'cyber-pong';
-export type MultiplayerRole = 'host' | 'guest';
-export type MultiplayerStatus = 'idle' | 'waiting' | 'connected' | 'finished';
-export type MultiplayerTransport = 'idle' | 'local-tab' | 'webrtc' | 'graphql';
-
-export interface RoomChatMessage {
-  id: string;
-  senderRole: MultiplayerRole;
-  senderName: string;
-  text: string;
-  kind: 'chat' | 'emote' | 'system';
-  createdAt: number;
-}
-
-export interface FloatingReaction {
-  id: string;
-  senderRole: MultiplayerRole;
-  senderName: string;
-  text: string;
-  kind: 'chat' | 'emote';
-  expiresAt: number;
-}
-
-interface SocialEnvelope {
-  chat?: RoomChatMessage[];
-  rematchBy?: MultiplayerRole | null;
-  rematchRound?: number;
-}
-
-interface ChannelPacket {
-  kind: 'join' | 'join-ack' | 'ping' | 'state' | 'leave' | 'chat' | 'rematch';
-  senderRole: MultiplayerRole;
-  name?: string;
-  payload?: Record<string, unknown>;
-  score?: number;
-  finished?: boolean;
-  message?: RoomChatMessage;
-  rematchAccepted?: boolean;
-  rematchRound?: number;
-}
-
-const ICE_CONFIG: RTCConfiguration = {
-  iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
-};
+import type { PeerLink, PeerLinks } from '../../domain/ports/peer-links.port';
+import type { TabChannel, TabChannels } from '../../domain/ports/tab-channels.port';
+import type { Cell, ReadCell, Reactivity } from '../../domain/reactivity';
+import type {
+  FloatingReaction,
+  MatchPacket,
+  MultiplayerGameId,
+  MultiplayerRole,
+  MultiplayerStatus,
+  MultiplayerTransport,
+  RoomChatMessage,
+  SocialEnvelope,
+} from '../../domain/room/match';
+import { type MatchRoom, isLocalRoom, normalizeRoomCode } from '../../domain/room/room';
+import type { ArcadeState } from '../arcade-state';
+import type { RoomCreator } from '../rooms/room-creator';
+import type { RoomFinder } from '../rooms/room-finder';
+import type { RoomJoiner } from '../rooms/room-joiner';
+import type { RoomSynchronizer } from '../rooms/room-synchronizer';
 
 /** Well inside the server's 10-minute limit for waiting rooms. */
 export const ROOM_KEEP_ALIVE_MS = 60_000;
 /** One miss can be a server restart or another instance answering, so wait before calling a room gone. */
 export const ROOM_GONE_AFTER_MS = 10_000;
 
-@Injectable({ providedIn: 'root' })
-export class MultiplayerRoomService {
-  private readonly gateway = inject(GraphqlGateway);
+/** How long another tab has to answer before we give up on finding the host there. */
+const TAB_PROBE_MS = 350;
 
-  readonly roomId = signal<string | null>(null);
-  readonly gameId = signal<MultiplayerGameId | null>(null);
-  readonly role = signal<MultiplayerRole | null>(null);
-  readonly status = signal<MultiplayerStatus>('idle');
-  readonly transport = signal<MultiplayerTransport>('idle');
-  readonly hostName = signal<string>('');
-  readonly guestName = signal<string | null>(null);
-  readonly opponentState = signal<Record<string, unknown> | null>(null);
-  readonly error = signal<string | null>(null);
-  readonly messages = signal<RoomChatMessage[]>([]);
-  readonly myReaction = signal<FloatingReaction | null>(null);
-  readonly opponentReaction = signal<FloatingReaction | null>(null);
-  readonly hostWins = signal<number>(0);
-  readonly guestWins = signal<number>(0);
-  readonly rematchRequestedBy = signal<MultiplayerRole | null>(null);
-  readonly rematchRound = signal<number>(0);
-  private readonly roomMissing = signal(false);
+export interface MatchSessionDeps {
+  reactivity: Reactivity;
+  state: ArcadeState;
+  roomCreator: Pick<RoomCreator, 'run'>;
+  roomJoiner: Pick<RoomJoiner, 'run'>;
+  roomFinder: Pick<RoomFinder, 'run' | 'fetch'>;
+  roomSynchronizer: Pick<RoomSynchronizer, 'syncState' | 'postSignal'>;
+  tabChannels: TabChannels;
+  peerLinks: PeerLinks;
+}
+
+/**
+ * One online match: who plays, how the two sides talk and what they said. Packets travel over the
+ * fastest link available (WebRTC, then another tab, then polling the room on the server).
+ */
+export class MatchSession {
+  readonly roomId: Cell<string | null>;
+  readonly gameId: Cell<MultiplayerGameId | null>;
+  readonly role: Cell<MultiplayerRole | null>;
+  readonly status: Cell<MultiplayerStatus>;
+  readonly transport: Cell<MultiplayerTransport>;
+  readonly hostName: Cell<string>;
+  readonly guestName: Cell<string | null>;
+  readonly opponentState: Cell<Record<string, unknown> | null>;
+  readonly error: Cell<string | null>;
+  readonly messages: Cell<RoomChatMessage[]>;
+  readonly myReaction: Cell<FloatingReaction | null>;
+  readonly opponentReaction: Cell<FloatingReaction | null>;
+  readonly hostWins: Cell<number>;
+  readonly guestWins: Cell<number>;
+  readonly rematchRequestedBy: Cell<MultiplayerRole | null>;
+  readonly rematchRound: Cell<number>;
+  private readonly roomMissing: Cell<boolean>;
   /** The host is still waiting, but the server no longer has the room, so nobody can join it. */
-  readonly roomExpired = computed(() => this.roomMissing() && this.role() === 'host' && this.status() === 'waiting');
+  readonly roomExpired: ReadCell<boolean>;
+  readonly localName: ReadCell<string>;
+  readonly opponentName: ReadCell<string>;
+  readonly myWins: ReadCell<number>;
+  readonly opponentWins: ReadCell<number>;
 
-  readonly localName = computed(() => {
-    if (this.role() === 'host') {
-      return this.hostName() || 'Host';
-    }
-    return this.guestName() || this.gateway.playerName().trim() || 'Guest';
-  });
-
-  readonly opponentName = computed(() => {
-    if (this.role() === 'host') {
-      return this.guestName() || 'Waiting...';
-    }
-    return this.hostName() || 'Host';
-  });
-
-  readonly myWins = computed(() => (this.role() === 'host' ? this.hostWins() : this.guestWins()));
-  readonly opponentWins = computed(() => (this.role() === 'host' ? this.guestWins() : this.hostWins()));
-
-  private channel: BroadcastChannel | null = null;
-  private peerConnection: RTCPeerConnection | null = null;
-  private dataChannel: RTCDataChannel | null = null;
+  private channel: TabChannel | null = null;
+  private peerLink: PeerLink | null = null;
   private pollTimer: ReturnType<typeof setInterval> | null = null;
   private keepAliveTimer: ReturnType<typeof setInterval> | null = null;
   private missingSince: number | null = null;
@@ -113,10 +85,42 @@ export class MultiplayerRoomService {
   private messageSeq = 0;
   private awaitingRematchServerReset = false;
 
+  constructor(private readonly deps: MatchSessionDeps) {
+    const { cell, derived } = deps.reactivity;
+    this.roomId = cell<string | null>(null);
+    this.gameId = cell<MultiplayerGameId | null>(null);
+    this.role = cell<MultiplayerRole | null>(null);
+    this.status = cell<MultiplayerStatus>('idle');
+    this.transport = cell<MultiplayerTransport>('idle');
+    this.hostName = cell('');
+    this.guestName = cell<string | null>(null);
+    this.opponentState = cell<Record<string, unknown> | null>(null);
+    this.error = cell<string | null>(null);
+    this.messages = cell<RoomChatMessage[]>([]);
+    this.myReaction = cell<FloatingReaction | null>(null);
+    this.opponentReaction = cell<FloatingReaction | null>(null);
+    this.hostWins = cell(0);
+    this.guestWins = cell(0);
+    this.rematchRequestedBy = cell<MultiplayerRole | null>(null);
+    this.rematchRound = cell(0);
+    this.roomMissing = cell(false);
+    this.roomExpired = derived(() => this.roomMissing() && this.role() === 'host' && this.status() === 'waiting');
+    this.localName = derived(() =>
+      this.role() === 'host'
+        ? this.hostName() || 'Host'
+        : this.guestName() || this.deps.state.playerName().trim() || 'Guest'
+    );
+    this.opponentName = derived(() =>
+      this.role() === 'host' ? this.guestName() || 'Waiting...' : this.hostName() || 'Host'
+    );
+    this.myWins = derived(() => (this.role() === 'host' ? this.hostWins() : this.guestWins()));
+    this.opponentWins = derived(() => (this.role() === 'host' ? this.guestWins() : this.hostWins()));
+  }
+
   async hostMatch(gameId: MultiplayerGameId): Promise<MatchRoom> {
     this.leave();
     this.error.set(null);
-    const room = await this.gateway.createRoom(gameId);
+    const room = await this.deps.roomCreator.run(gameId);
     this.startSession(room.id, gameId, 'host', room.hostName, room.guestName);
     return room;
   }
@@ -129,15 +133,15 @@ export class MultiplayerRoomService {
     }
     this.leave();
     this.error.set(null);
-    const room = await this.gateway.joinRoom(cleanId, gameId);
+    const room = await this.deps.roomJoiner.run(cleanId, gameId);
     if (room) {
       this.startSession(room.id, gameId, 'guest', room.hostName, room.guestName);
       return room;
     }
 
-    const ackHost = await this.probeBroadcastHost(cleanId);
+    const ackHost = await this.probeTabHost(cleanId);
     if (ackHost) {
-      const guestName = this.gateway.playerName().trim() || 'GuestPlayer';
+      const guestName = this.deps.state.playerHandle();
       const fallbackRoom: MatchRoom = {
         id: cleanId,
         gameId,
@@ -152,7 +156,7 @@ export class MultiplayerRoomService {
       return fallbackRoom;
     }
 
-    this.error.set(this.gateway.lastRoomError() || `Could not join room ${cleanId}.`);
+    this.error.set(this.deps.state.lastRoomError() || `Could not join room ${cleanId}.`);
     return null;
   }
 
@@ -164,8 +168,8 @@ export class MultiplayerRoomService {
     }
     this.leave();
     this.error.set(null);
-    const fetched = await this.gateway.getRoom(cleanId);
-    const fallbackName = this.gateway.playerName().trim() || 'GuestPlayer';
+    const fetched = await this.deps.roomFinder.run(cleanId);
+    const fallbackName = this.deps.state.playerHandle();
     const hostName = fetched?.hostName ?? (role === 'host' ? fallbackName : 'Host');
     const guestName = fetched?.guestName ?? (role === 'guest' ? fallbackName : null);
     this.startSession(cleanId, gameId, role, hostName, guestName);
@@ -187,7 +191,7 @@ export class MultiplayerRoomService {
     this.lastSentScore = score;
     this.lastSentFinished = finished;
 
-    const packet: ChannelPacket = {
+    const packet: MatchPacket = {
       kind: 'state',
       senderRole: activeRole,
       payload: state,
@@ -204,11 +208,11 @@ export class MultiplayerRoomService {
         ? 140
         : 250;
 
-    if (!activeRoom.startsWith('LOCAL-') && (finished || now - this.lastGraphqlSyncAt >= minInterval)) {
+    if (!isLocalRoom(activeRoom) && (finished || now - this.lastGraphqlSyncAt >= minInterval)) {
       this.lastGraphqlSyncAt = now;
       const roomStatus = finished ? 'FINISHED' : undefined;
       const snapshotPayload = this.buildGraphqlStatePayload(state);
-      void this.gateway.syncRoomState(activeRoom, activeRole, JSON.stringify(snapshotPayload), score, roomStatus);
+      void this.deps.roomSynchronizer.syncState(activeRoom, activeRole, JSON.stringify(snapshotPayload), score, roomStatus);
     }
   }
 
@@ -266,8 +270,8 @@ export class MultiplayerRoomService {
     const activeRole = this.role();
     if (this.channel && activeRoom && activeRole) {
       try {
-        const bye: ChannelPacket = { kind: 'leave', senderRole: activeRole };
-        this.channel.postMessage(bye);
+        const bye: MatchPacket = { kind: 'leave', senderRole: activeRole };
+        this.channel.post(bye);
       } catch {
         // ignore
       }
@@ -320,48 +324,43 @@ export class MultiplayerRoomService {
     this.hostName.set(hostName);
     this.guestName.set(guestName);
     this.status.set(role === 'guest' || Boolean(guestName) ? 'connected' : 'waiting');
-    this.transport.set(roomId.startsWith('LOCAL-') ? 'local-tab' : 'graphql');
+    this.transport.set(isLocalRoom(roomId) ? 'local-tab' : 'graphql');
 
-    this.openBroadcastChannel(roomId, role);
+    this.openTabChannel(roomId, role);
 
-    if (!roomId.startsWith('LOCAL-')) {
+    if (!isLocalRoom(roomId)) {
       this.startPolling(roomId, gameId);
       if (role === 'host') {
         this.startKeepAlive();
-        void this.initiateWebRtcOffer(roomId);
+        void this.offerPeerLink(roomId);
       }
     }
   }
 
-  private openBroadcastChannel(roomId: string, role: MultiplayerRole): void {
-    if (typeof BroadcastChannel === 'undefined') return;
+  private openTabChannel(roomId: string, role: MultiplayerRole): void {
+    this.channel = this.deps.tabChannels.open(roomId, (packet) => {
+      if (packet.senderRole !== role) this.handlePeerPacket(packet);
+    });
     try {
-      const ch = new BroadcastChannel(`vrmg-room-${roomId}`);
-      this.channel = ch;
-      ch.onmessage = (ev: MessageEvent<ChannelPacket>) => {
-        const msg = ev.data;
-        if (!msg || msg.senderRole === role) return;
-        this.handlePeerPacket(msg);
-      };
-      const hello: ChannelPacket = {
+      this.channel?.post({
         kind: 'join',
         senderRole: role,
-        name: this.gateway.playerName().trim() || (role === 'host' ? 'Host' : 'Guest'),
-      };
-      ch.postMessage(hello);
+        name: this.deps.state.playerName().trim() || (role === 'host' ? 'Host' : 'Guest'),
+      });
     } catch {
       this.channel = null;
     }
   }
 
-  private probeBroadcastHost(roomId: string): Promise<string | null> {
-    if (typeof BroadcastChannel === 'undefined') return Promise.resolve(null);
+  /** Looks for the host in another tab of this browser. */
+  private probeTabHost(roomId: string): Promise<string | null> {
     return new Promise((resolve) => {
-      let settled = false;
-      let probe: BroadcastChannel | null = null;
+      const probe = this.deps.tabChannels.open(roomId, (packet) => {
+        if (packet.senderRole === 'host' && (packet.kind === 'join-ack' || packet.kind === 'join')) {
+          finish(packet.name || 'Host');
+        }
+      });
       const finish = (host: string | null) => {
-        if (settled) return;
-        settled = true;
         clearTimeout(timer);
         try {
           probe?.close();
@@ -370,28 +369,20 @@ export class MultiplayerRoomService {
         }
         resolve(host);
       };
-      const timer = setTimeout(() => finish(null), 350);
+      const timer = setTimeout(() => finish(null), TAB_PROBE_MS);
+      if (!probe) {
+        finish(null);
+        return;
+      }
       try {
-        probe = new BroadcastChannel(`vrmg-room-${roomId}`);
-        probe.onmessage = (ev: MessageEvent<ChannelPacket>) => {
-          const msg = ev.data;
-          if (msg && msg.senderRole === 'host' && (msg.kind === 'join-ack' || msg.kind === 'join')) {
-            finish(msg.name || 'Host');
-          }
-        };
-        const ping: ChannelPacket = {
-          kind: 'ping',
-          senderRole: 'guest',
-          name: this.gateway.playerName().trim() || 'GuestPlayer',
-        };
-        probe.postMessage(ping);
+        probe.post({ kind: 'ping', senderRole: 'guest', name: this.deps.state.playerHandle() });
       } catch {
         finish(null);
       }
     });
   }
 
-  private handlePeerPacket(msg: ChannelPacket): void {
+  private handlePeerPacket(msg: MatchPacket): void {
     if (this.transport() !== 'webrtc') {
       this.transport.set('local-tab');
     }
@@ -406,12 +397,12 @@ export class MultiplayerRoomService {
       }
       if (this.role() === 'host' && this.channel) {
         try {
-          const ack: ChannelPacket = {
+          const ack: MatchPacket = {
             kind: 'join-ack',
             senderRole: 'host',
-            name: this.hostName() || this.gateway.playerName().trim() || 'Host',
+            name: this.hostName() || this.deps.state.playerName().trim() || 'Host',
           };
-          this.channel.postMessage(ack);
+          this.channel.post(ack);
         } catch {
           // ignore
         }
@@ -481,7 +472,7 @@ export class MultiplayerRoomService {
   }
 
   private async pollOnce(roomId: string): Promise<void> {
-    const room = await this.gateway.fetchRoom(roomId);
+    const room = await this.deps.roomFinder.fetch(roomId);
     if (room === undefined || this.roomId() !== roomId) return;
     this.trackMissingRoom(room === null);
     if (room) this.ingestRoomSnapshot(room);
@@ -521,13 +512,13 @@ export class MultiplayerRoomService {
     const myRole = this.role();
     if (!myRole) return;
 
-    // Handle WebRTC signaling exchange
+    // Swap the signals that open the direct link
     if (myRole === 'host' && room.guestSignal && room.guestSignal !== this.appliedRemoteSignal) {
       this.appliedRemoteSignal = room.guestSignal;
-      void this.acceptWebRtcAnswer(room.guestSignal);
+      void this.acceptPeerAnswer(room.guestSignal);
     } else if (myRole === 'guest' && room.hostSignal && !this.rtcStarted && room.hostSignal !== this.appliedRemoteSignal) {
       this.appliedRemoteSignal = room.hostSignal;
-      void this.acceptWebRtcOfferAndAnswer(room.id, room.hostSignal);
+      void this.answerPeerOffer(room.id, room.hostSignal);
     }
 
     // Apply opponent state and social envelope from GraphQL snapshots
@@ -641,10 +632,10 @@ export class MultiplayerRoomService {
   private syncSocialSnapshotToGraphql(explicitStatus?: 'PLAYING' | 'FINISHED'): void {
     const activeRoom = this.roomId();
     const activeRole = this.role();
-    if (!activeRoom || !activeRole || activeRoom.startsWith('LOCAL-')) return;
+    if (!activeRoom || !activeRole || isLocalRoom(activeRoom)) return;
     this.lastGraphqlSyncAt = Date.now();
     const payload = this.buildGraphqlStatePayload(this.lastSentState);
-    void this.gateway.syncRoomState(
+    void this.deps.roomSynchronizer.syncState(
       activeRoom,
       activeRole,
       JSON.stringify(payload),
@@ -653,120 +644,75 @@ export class MultiplayerRoomService {
     );
   }
 
-  private broadcastPacket(packet: ChannelPacket): void {
-    if (this.dataChannel && this.dataChannel.readyState === 'open') {
-      try {
-        this.dataChannel.send(JSON.stringify(packet));
-      } catch {
-        // fallback below
-      }
+  private broadcastPacket(packet: MatchPacket): void {
+    try {
+      this.peerLink?.send(packet);
+    } catch {
+      // fallback below
     }
 
     if (this.channel) {
       try {
-        this.channel.postMessage(packet);
+        this.channel.post(packet);
       } catch {
         // ignore channel closed
       }
     }
   }
 
-  private async initiateWebRtcOffer(roomId: string): Promise<void> {
-    if (typeof RTCPeerConnection === 'undefined' || this.rtcStarted) return;
+  private offerPeerLink(roomId: string): Promise<void> {
+    return this.startPeerLink(roomId, 'host', (link) => link.createOffer());
+  }
+
+  private answerPeerOffer(roomId: string, hostSignal: string): Promise<void> {
+    return this.startPeerLink(roomId, 'guest', (link) => link.answerOffer(hostSignal));
+  }
+
+  private async startPeerLink(
+    roomId: string,
+    role: MultiplayerRole,
+    negotiate: (link: PeerLink) => Promise<string | null>
+  ): Promise<void> {
+    if (this.rtcStarted || !this.deps.peerLinks.isSupported()) return;
     this.rtcStarted = true;
     try {
-      const pc = new RTCPeerConnection(ICE_CONFIG);
-      this.peerConnection = pc;
-      const dc = pc.createDataChannel('vrmg-sync', { ordered: false, maxRetransmits: 0 });
-      this.bindDataChannel(dc);
-
-      const offer = await pc.createOffer();
-      await pc.setLocalDescription(offer);
-      await this.waitForIceComplete(pc);
-
-      if (this.roomId() !== roomId || !pc.localDescription) return;
-      await this.gateway.postRoomSignal(roomId, 'host', JSON.stringify(pc.localDescription));
+      const link = this.createPeerLink();
+      this.peerLink = link;
+      const signal = await negotiate(link);
+      if (this.roomId() !== roomId || !signal) return;
+      await this.deps.roomSynchronizer.postSignal(roomId, role, signal);
     } catch {
       // GraphQL polling fallback stays active
     }
   }
 
-  private async acceptWebRtcOfferAndAnswer(roomId: string, hostSignalJson: string): Promise<void> {
-    if (typeof RTCPeerConnection === 'undefined' || this.rtcStarted) return;
-    this.rtcStarted = true;
+  private async acceptPeerAnswer(guestSignal: string): Promise<void> {
     try {
-      const pc = new RTCPeerConnection(ICE_CONFIG);
-      this.peerConnection = pc;
-      pc.ondatachannel = (ev) => {
-        this.bindDataChannel(ev.channel);
-      };
-
-      const remoteDesc = JSON.parse(hostSignalJson) as RTCSessionDescriptionInit;
-      await pc.setRemoteDescription(remoteDesc);
-      const answer = await pc.createAnswer();
-      await pc.setLocalDescription(answer);
-      await this.waitForIceComplete(pc);
-
-      if (this.roomId() !== roomId || !pc.localDescription) return;
-      await this.gateway.postRoomSignal(roomId, 'guest', JSON.stringify(pc.localDescription));
-    } catch {
-      // GraphQL polling fallback stays active
-    }
-  }
-
-  private async acceptWebRtcAnswer(guestSignalJson: string): Promise<void> {
-    if (!this.peerConnection) return;
-    try {
-      const remoteDesc = JSON.parse(guestSignalJson) as RTCSessionDescriptionInit;
-      if (this.peerConnection.signalingState === 'have-local-offer') {
-        await this.peerConnection.setRemoteDescription(remoteDesc);
-      }
+      await this.peerLink?.acceptAnswer(guestSignal);
     } catch {
       // ignore invalid/duplicate answer
     }
   }
 
-  private bindDataChannel(dc: RTCDataChannel): void {
-    this.dataChannel = dc;
-    dc.onopen = () => {
-      this.transport.set('webrtc');
-      if (this.status() === 'waiting') {
-        this.status.set('connected');
-      }
-    };
-    dc.onmessage = (ev: MessageEvent<string>) => {
-      try {
-        const msg = JSON.parse(ev.data) as ChannelPacket;
-        if (msg.senderRole !== this.role()) {
+  private createPeerLink(): PeerLink {
+    return this.deps.peerLinks.create({
+      onOpen: () => {
+        this.transport.set('webrtc');
+        if (this.status() === 'waiting') {
+          this.status.set('connected');
+        }
+      },
+      onPacket: (packet) => {
+        if (packet.senderRole !== this.role()) {
           this.transport.set('webrtc');
-          this.handlePeerPacket(msg);
+          this.handlePeerPacket(packet);
         }
-      } catch {
-        // ignore bad packet
-      }
-    };
-    dc.onclose = () => {
-      if (this.transport() === 'webrtc' && this.roomId()) {
-        this.transport.set('graphql');
-      }
-    };
-  }
-
-  private waitForIceComplete(pc: RTCPeerConnection): Promise<void> {
-    if (pc.iceGatheringState === 'complete') return Promise.resolve();
-    return new Promise((resolve) => {
-      const timer = setTimeout(() => {
-        pc.removeEventListener('icegatheringstatechange', onChange);
-        resolve();
-      }, 1200);
-      const onChange = () => {
-        if (pc.iceGatheringState === 'complete') {
-          clearTimeout(timer);
-          pc.removeEventListener('icegatheringstatechange', onChange);
-          resolve();
+      },
+      onClose: () => {
+        if (this.transport() === 'webrtc' && this.roomId()) {
+          this.transport.set('graphql');
         }
-      };
-      pc.addEventListener('icegatheringstatechange', onChange);
+      },
     });
   }
 
@@ -785,13 +731,9 @@ export class MultiplayerRoomService {
       this.channel.close();
       this.channel = null;
     }
-    if (this.dataChannel) {
-      this.dataChannel.close();
-      this.dataChannel = null;
-    }
-    if (this.peerConnection) {
-      this.peerConnection.close();
-      this.peerConnection = null;
+    if (this.peerLink) {
+      this.peerLink.close();
+      this.peerLink = null;
     }
   }
 }

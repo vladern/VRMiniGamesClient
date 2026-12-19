@@ -1,8 +1,17 @@
-import { Injector, runInInjectionContext } from '@angular/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MatchRoom } from '../../../legacy/models';
-import { GraphqlGateway } from '../../../legacy/graphql.gateway';
-import { MultiplayerRoomService, ROOM_GONE_AFTER_MS, ROOM_KEEP_ALIVE_MS } from './match-session';
+import { createArcadeContainer } from '../../../app/composition-root';
+import type { PeerLinkEvents } from '../../domain/ports/peer-links.port';
+import type { MatchRoom } from '../../domain/room/room';
+import { angularReactivity } from '../../infrastructure/reactivity/angular-reactivity';
+import { ArcadeState } from '../arcade-state';
+import { MatchSession, ROOM_GONE_AFTER_MS, ROOM_KEEP_ALIVE_MS } from './match-session';
+
+/** A browser with its own state, joined to the others only through the stubbed channels. */
+function arcadeFor(name: string) {
+  const arcade = createArcadeContainer();
+  arcade.state.playerName.set(name);
+  return arcade.matchSession;
+}
 
 class MockBroadcastChannel {
   private static readonly peers = new Map<string, Set<MockBroadcastChannel>>();
@@ -29,24 +38,14 @@ class MockBroadcastChannel {
   }
 }
 
-describe('MultiplayerRoomService', () => {
+describe('MatchSession', () => {
   it('syncs host and guest state over BroadcastChannel and cleans up on leave', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
     vi.stubGlobal('BroadcastChannel', MockBroadcastChannel);
     try {
-      const hostGw = new GraphqlGateway();
-      hostGw.playerName.set('HostAlice');
-      const hostInjector = Injector.create({
-        providers: [{ provide: GraphqlGateway, useValue: hostGw }],
-      });
-      const hostService = runInInjectionContext(hostInjector, () => new MultiplayerRoomService());
+      const hostService = arcadeFor('HostAlice');
 
-      const guestGw = new GraphqlGateway();
-      guestGw.playerName.set('GuestBob');
-      const guestInjector = Injector.create({
-        providers: [{ provide: GraphqlGateway, useValue: guestGw }],
-      });
-      const guestService = runInInjectionContext(guestInjector, () => new MultiplayerRoomService());
+      const guestService = arcadeFor('GuestBob');
 
       const room = await hostService.hostMatch('neon-tetris');
       expect(hostService.status()).toBe('waiting');
@@ -77,19 +76,9 @@ describe('MultiplayerRoomService', () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
     vi.stubGlobal('BroadcastChannel', MockBroadcastChannel);
     try {
-      const hostGw = new GraphqlGateway();
-      hostGw.playerName.set('HostOne');
-      const hostInjector = Injector.create({
-        providers: [{ provide: GraphqlGateway, useValue: hostGw }],
-      });
-      const hostService = runInInjectionContext(hostInjector, () => new MultiplayerRoomService());
+      const hostService = arcadeFor('HostOne');
 
-      const guestGw = new GraphqlGateway();
-      guestGw.playerName.set('GuestTwo');
-      const guestInjector = Injector.create({
-        providers: [{ provide: GraphqlGateway, useValue: guestGw }],
-      });
-      const guestService = runInInjectionContext(guestInjector, () => new MultiplayerRoomService());
+      const guestService = arcadeFor('GuestTwo');
 
       const room = await hostService.hostMatch('cyber-pong');
       const joined = await guestService.joinMatch(room.id, 'cyber-pong');
@@ -124,19 +113,9 @@ describe('MultiplayerRoomService', () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
     vi.stubGlobal('BroadcastChannel', MockBroadcastChannel);
     try {
-      const hostGw = new GraphqlGateway();
-      hostGw.playerName.set('Alice');
-      const hostService = runInInjectionContext(
-        Injector.create({ providers: [{ provide: GraphqlGateway, useValue: hostGw }] }),
-        () => new MultiplayerRoomService()
-      );
+      const hostService = arcadeFor('Alice');
 
-      const guestGw = new GraphqlGateway();
-      guestGw.playerName.set('Bob');
-      const guestService = runInInjectionContext(
-        Injector.create({ providers: [{ provide: GraphqlGateway, useValue: guestGw }] }),
-        () => new MultiplayerRoomService()
-      );
+      const guestService = arcadeFor('Bob');
 
       const room = await hostService.hostMatch('neon-tetris');
       await guestService.joinMatch(room.id, 'neon-tetris');
@@ -182,28 +161,46 @@ describe('waiting room keep-alive and expiry', () => {
     ({ id: 'ROOM-AB12', gameId: 'neon-tetris', hostName: 'Alice', guestName, status: guestName ? 'PLAYING' : 'WAITING' }) as MatchRoom;
 
   function setup() {
+    const state = new ArcadeState(angularReactivity, null);
+    state.playerName.set('Alice');
     const gateway = {
-      playerName: () => 'Alice',
       createRoom: vi.fn(async () => room()),
       fetchRoom: vi.fn(async (): Promise<MatchRoom | null | undefined> => room()),
       syncRoomState: vi.fn(async () => null),
       postRoomSignal: vi.fn(async () => null),
     };
-    const service = runInInjectionContext(
-      Injector.create({ providers: [{ provide: GraphqlGateway, useValue: gateway }] }),
-      () => new MultiplayerRoomService()
-    );
-    return { gateway, service };
+    const peerLink = {
+      createOffer: vi.fn(async () => 'offer'),
+      answerOffer: vi.fn(async () => 'answer'),
+      acceptAnswer: vi.fn(async () => undefined),
+      send: vi.fn(),
+      close: vi.fn(),
+    };
+    const peer = { link: peerLink, events: null as PeerLinkEvents | null, supported: false };
+    const service = new MatchSession({
+      reactivity: angularReactivity,
+      state,
+      roomCreator: { run: gateway.createRoom },
+      roomJoiner: { run: async () => room('Bob') },
+      roomFinder: { run: async () => room(), fetch: gateway.fetchRoom },
+      roomSynchronizer: { syncState: gateway.syncRoomState, postSignal: gateway.postRoomSignal },
+      tabChannels: { open: () => null },
+      peerLinks: {
+        isSupported: () => peer.supported,
+        create: (events) => {
+          peer.events = events;
+          return peerLink;
+        },
+      },
+    });
+    return { gateway, service, peer };
   }
 
   beforeEach(() => {
     vi.useFakeTimers();
-    vi.stubGlobal('BroadcastChannel', undefined);
-    vi.stubGlobal('RTCPeerConnection', undefined);
   });
   afterEach(() => {
     vi.useRealTimers();
-    vi.unstubAllGlobals();
   });
 
   it('pings about once a minute while the host waits, without changing the room status', async () => {
@@ -263,6 +260,41 @@ describe('waiting room keep-alive and expiry', () => {
     gateway.fetchRoom.mockResolvedValue(undefined);
     await vi.advanceTimersByTimeAsync(ROOM_GONE_AFTER_MS * 3);
     expect(service.roomExpired()).toBe(false);
+    service.leave();
+  });
+
+  it('opens the direct link with the signals swapped through the room, and falls back to the server when it drops', async () => {
+    const { gateway, service, peer } = setup();
+    peer.supported = true;
+    await service.hostMatch('cyber-pong');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(gateway.postRoomSignal).toHaveBeenCalledWith('ROOM-AB12', 'host', 'offer');
+
+    gateway.fetchRoom.mockResolvedValue({ ...room('Bob'), guestSignal: 'answer' });
+    await vi.advanceTimersByTimeAsync(300);
+    expect(peer.link.acceptAnswer).toHaveBeenCalledExactlyOnceWith('answer');
+
+    peer.events!.onOpen();
+    expect(service.transport()).toBe('webrtc');
+    service.sendState({ ballX: 1 });
+    expect(peer.link.send).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'state', payload: { ballX: 1 } }));
+    peer.events!.onPacket({ kind: 'state', senderRole: 'guest', payload: { guestX: 2 } });
+    expect(service.opponentState()).toEqual({ guestX: 2 });
+
+    peer.events!.onClose();
+    expect(service.transport()).toBe('graphql');
+    service.leave();
+    expect(peer.link.close).toHaveBeenCalledOnce();
+  });
+
+  it('answers the host offer once when joining as guest', async () => {
+    const { gateway, service, peer } = setup();
+    peer.supported = true;
+    gateway.fetchRoom.mockResolvedValue({ ...room('Bob'), hostSignal: 'offer' });
+    await service.joinMatch('AB12', 'cyber-pong');
+    await vi.advanceTimersByTimeAsync(600);
+    expect(peer.link.answerOffer).toHaveBeenCalledExactlyOnceWith('offer');
+    expect(gateway.postRoomSignal).toHaveBeenCalledExactlyOnceWith('ROOM-AB12', 'guest', 'answer');
     service.leave();
   });
 });
