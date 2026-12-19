@@ -9,48 +9,69 @@ import {
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { LeaderboardFinder } from '../../../../../../shared/application/scores/leaderboard-finder';
+import { ScoreSubmitter } from '../../../../../../shared/application/scores/score-submitter';
 import { SOUND_PLAYER } from '../../../../../../shared/di/sound-player.token';
 import { isTyping } from '../../../../../../shared/utils/dom-events';
 import { clearAframeFullscreen } from '../../../../../shared/aframe/clear-fullscreen';
 import { XrFrameLoop } from '../../../../../shared/aframe/xr-frame-loop';
+import { GameLeaderboard } from '../../../../../shared/leaderboard/game-leaderboard';
 import { PocketAceEngine } from '../../domain/pocket-ace.engine';
-import type { PocketAceEvent, PocketAceState } from '../../domain/pocket-ace.types';
-import { bannerText, hudLine } from '../feedback/pocket-ace-hud';
+import type { PocketAceEvent, PocketAceState, RunMode } from '../../domain/pocket-ace.types';
+import { POCKET_ACE_MUSIC, POCKET_ACE_SAMPLES, providePocketAce } from '../composition-root';
+import { EVENT_HAPTICS } from '../feedback/pocket-ace-haptics.constants';
+import { hudLine, wallLine, wallTitle } from '../feedback/pocket-ace-hud';
+import { PocketAceMusicDirector } from '../feedback/pocket-ace-music-director';
 import { PocketAceSounds } from '../feedback/pocket-ace-sounds';
+import { menuFor } from '../menu/menu-for';
+import type { Menu, MenuAction } from '../menu/menu.types';
 import { PocketAceSceneComponent } from '../pocket-ace-scene/pocket-ace-scene.component';
+import { BAR_COUNT } from '../scene/dome/dome-shader.constants';
 import { SHIP_SMOOTHING_S } from '../scene/ship-hold.constants';
 
 /** Seconds after a run ends before the trigger can start another, so a held trigger can't skip the result. */
 const RESTART_LOCK_S = 1.5;
+const TOP_SCORES = 5;
 
-/** Pocket Ace page: joins the engine with the hand, the scene and the sounds. Grey-box prototype. */
+/** Pocket Ace page: joins the engine with the hand, the scene, the menu and the sounds. */
 @Component({
   selector: 'vrmg-pocket-ace-page',
   imports: [RouterLink, PocketAceSceneComponent],
   templateUrl: './pocket-ace-page.component.html',
   styleUrl: './pocket-ace-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [providePocketAce()],
 })
 export class PocketAcePageComponent implements AfterViewInit, OnDestroy {
   readonly sound = inject(SOUND_PLAYER);
   private readonly scene = viewChild(PocketAceSceneComponent);
   private readonly engine = new PocketAceEngine(Date.now() % 100000);
-  private readonly sounds = new PocketAceSounds(this.sound);
+  private readonly samples = inject(POCKET_ACE_SAMPLES);
+  private readonly sounds = new PocketAceSounds(this.sound, this.samples);
+  private readonly music = new PocketAceMusicDirector(this.sound, inject(POCKET_ACE_MUSIC));
   private readonly frames = new XrFrameLoop(
     () => this.scene()?.scene,
     (time) => this.onFrame(time)
   );
   private lastTime = 0;
   private restartLockS = 0;
+  private menuKey = '';
 
-  readonly status = signal<PocketAceState['status']>('menu');
+  readonly modes: readonly RunMode[] = ['campaign', 'arcade'];
+  /** One board for each mode, because their scores can't be compared. */
+  readonly boards: Record<RunMode, GameLeaderboard> = {
+    campaign: this.board('pocket-ace'),
+    arcade: this.board('pocket-ace-arcade'),
+  };
+  readonly isPaused = signal(false);
+  readonly isPlaying = signal(false);
   readonly hud = signal(hudLine(this.engine.getState()));
-  readonly banner = signal(bannerText(this.engine.getState()));
-  readonly wave = signal('');
+  readonly menu = signal<Menu | null>(null);
 
   constructor() {
     this.sound.setSceneActive(false);
     clearAframeFullscreen();
+    for (const board of Object.values(this.boards)) void board.load();
   }
 
   ngAfterViewInit(): void {
@@ -59,33 +80,90 @@ export class PocketAcePageComponent implements AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.frames.stop();
+    this.music.dispose();
+    this.samples.dispose();
     clearAframeFullscreen();
   }
 
   onVrChange(): void {
-    if (!this.scene()?.inVr()) clearAframeFullscreen();
+    if (!this.scene()?.inVr()) {
+      clearAframeFullscreen();
+      this.setPaused(true);
+    }
     this.startFrames();
   }
 
-  start(): void {
-    this.sound.unlockAudio();
-    this.restartLockS = 0;
-    this.react(this.engine.startGame());
+  choose(action: MenuAction): void {
+    this.wakeAudio();
+    switch (action) {
+      case 'campaign':
+        return this.start('campaign');
+      case 'arcade':
+        return this.start('arcade');
+      case 'retry':
+        return this.start('campaign', this.engine.getState().sector);
+      case 'resume':
+        return this.setPaused(false);
+      case 'music':
+        return this.sound.toggleMusic();
+      case 'sound':
+        return this.sound.toggleSfx();
+      case 'leave-vr':
+        return this.scene()?.leaveVr();
+      case 'menu':
+        this.isPaused.set(false);
+        return this.engine.quit();
+    }
   }
 
-  /** Trigger, click or Space: starts a run, or fires the overdrive during one. */
+  /** Trigger, click or Space: picks an option of the headset menu, or fires the special attack during a run. */
   onTrigger(): void {
-    const { status } = this.engine.getState();
-    if (status === 'playing') this.react(this.engine.overdrive());
-    else if (this.restartLockS <= 0) this.start();
+    this.wakeAudio();
+    const menu = this.menu();
+    if (!menu) return this.react(this.engine.special());
+    const option = menu.options[this.scene()?.hoveredOption() ?? -1];
+    if (option && this.restartLockS <= 0) this.choose(option.action);
+  }
+
+  onPause(): void {
+    this.setPaused(!this.isPaused());
+  }
+
+  @HostListener('document:visibilitychange')
+  onVisibilityChange(): void {
+    if (document.hidden) this.setPaused(true);
   }
 
   @HostListener('window:keydown', ['$event'])
   onKeyDown(event: KeyboardEvent): void {
     if (isTyping(event) || event.repeat) return;
-    if (event.key !== ' ' && event.key !== 'Enter') return;
+    if (event.key === 'p' || event.key === 'P' || event.key === 'Escape') return this.onPause();
+    // With a menu open these keys press its focused button.
+    if ((event.key !== ' ' && event.key !== 'Enter') || this.menu()) return;
     event.preventDefault();
     this.onTrigger();
+  }
+
+  private board(gameId: string): GameLeaderboard {
+    return new GameLeaderboard(gameId, TOP_SCORES, inject(LeaderboardFinder), inject(ScoreSubmitter));
+  }
+
+  private wakeAudio(): void {
+    this.sound.unlockAudio();
+    this.samples.wake();
+  }
+
+  private start(mode: RunMode, sector = 0): void {
+    this.restartLockS = 0;
+    this.isPaused.set(false);
+    this.boards[mode].startRun();
+    this.react(this.engine.startGame(mode, sector));
+  }
+
+  private setPaused(isPaused: boolean): void {
+    if (this.engine.getState().status !== 'playing' || isPaused === this.isPaused()) return;
+    this.isPaused.set(isPaused);
+    if (!isPaused) this.engine.resume();
   }
 
   private startFrames(): void {
@@ -98,11 +176,22 @@ export class PocketAcePageComponent implements AfterViewInit, OnDestroy {
     this.lastTime = time;
     this.followHand(dt);
     this.engine.setHead(this.scene()?.headPosition() ?? null);
-    this.react(this.engine.step(dt));
+    if (!this.isPaused()) this.react(this.engine.step(dt));
     this.restartLockS = Math.max(0, this.restartLockS - dt);
     const state = this.engine.getState();
-    this.scene()?.draw(state, time / 1000, dt);
+    this.music.sync(state, this.isPaused());
     this.publish(state);
+    this.scene()?.draw(
+      {
+        state,
+        nowS: time / 1000,
+        dt: this.isPaused() ? 0 : dt * this.engine.timeScale(),
+        levels: this.music.levels(BAR_COUNT),
+        hud: wallLine(state),
+        title: wallTitle(state, this.isPaused()),
+      },
+      this.menu()
+    );
   }
 
   /** Eases the ship towards the hand, so tremor doesn't shake it but it never lags behind. */
@@ -122,22 +211,32 @@ export class PocketAcePageComponent implements AfterViewInit, OnDestroy {
   /** Updates the texts only when they change, so Angular does no work on most frames. */
   private publish(state: PocketAceState): void {
     const hud = hudLine(state);
-    const banner = bannerText(state);
-    const wave = `${state.wave + 1} / ${state.waveCount}`;
     if (hud !== this.hud()) this.hud.set(hud);
-    if (banner !== this.banner()) this.banner.set(banner);
-    if (wave !== this.wave()) this.wave.set(wave);
-    if (state.status !== this.status()) this.status.set(state.status);
+    this.isPlaying.set(state.status === 'playing');
+    const menu = menuFor({
+      state,
+      isPaused: this.isPaused(),
+      isMusicOn: this.sound.musicEnabled(),
+      isSoundOn: this.sound.sfxEnabled(),
+      isInVr: this.scene()?.inVr() ?? false,
+    });
+    const key = JSON.stringify(menu);
+    if (key === this.menuKey) return;
+    this.menuKey = key;
+    this.menu.set(menu);
   }
 
   private react(events: PocketAceEvent[]): void {
     if (events.length === 0) return;
     this.scene()?.react(events);
+    const state = this.engine.getState();
     for (const event of events) {
-      this.sounds.play(event);
-      if (event.type === 'ship-hit') this.scene()?.pulse(1, 160);
-      if (event.type === 'graze') this.scene()?.pulse(0.15, 20);
-      if (event.type === 'gameover' || event.type === 'victory') this.restartLockS = RESTART_LOCK_S;
+      this.sounds.play(event, state.head);
+      const haptic = EVENT_HAPTICS[event.type];
+      if (haptic) this.scene()?.pulse(haptic.intensity, haptic.durationMs);
+      if (event.type !== 'gameover' && event.type !== 'victory') continue;
+      this.restartLockS = RESTART_LOCK_S;
+      void this.boards[state.mode].submit(state.score, state.wave + 1);
     }
   }
 }

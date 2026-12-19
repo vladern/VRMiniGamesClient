@@ -3,34 +3,57 @@
     <div class="left-group">
       <a routerLink="/" class="btn btn-ghost">← Hub</a>
       <div>
-        <h1 class="mono title">POCKET ACE <span class="badge">PROTOTYPE</span></h1>
-        <p class="sub">Hold the ship in your right hand and dodge. It fires by itself. Trigger fires the overdrive.</p>
+        <h1 class="mono title">POCKET ACE</h1>
+        <p class="sub">The ship sits in your right hand and fires by itself. Dodge, and pull the trigger for the special attack.</p>
       </div>
     </div>
     <div class="actions">
-      <button type="button" class="btn btn-ghost" (click)="sound.toggleSfx()">
-        SFX: {{ sound.sfxEnabled() ? 'ON' : 'OFF' }}
-      </button>
-      <button type="button" class="btn btn-primary" (click)="start()">
-        {{ status() === 'playing' ? 'Restart' : 'Start' }}
-      </button>
+      @if (isPlaying() && !isPaused()) {
+        <button type="button" class="btn btn-ghost" (click)="onPause()">Pause (P)</button>
+      }
     </div>
   </header>
 
-  <p class="hud mono">{{ hud() }} · WAVE {{ wave() }}</p>
+  <p class="hud mono">{{ hud() }}</p>
 
   <section class="card stage-card">
-    <vrmg-pocket-ace-scene [hud]="hud()" [banner]="banner()" (trigger)="onTrigger()" (vrChange)="onVrChange()" />
-    @if (status() !== 'playing') {
+    <vrmg-pocket-ace-scene (trigger)="onTrigger()" (pause)="onPause()" (vrChange)="onVrChange()" />
+    @if (menu(); as open) {
       <div class="overlay">
-        <h2 class="mono">{{ status() === 'victory' ? 'SECTOR CLEAR' : status() === 'gameover' ? 'GAME OVER' : 'POCKET ACE' }}</h2>
-        <p class="muted">
-          Only the red core of the ship can be hit. Bullets that pass close score a graze. Collect 4 yellow charges for the
-          overdrive beam.
-        </p>
-        <p class="muted">Flat screen: move the mouse to fly, click or Space for the overdrive. Headset: enter VR with the button.</p>
-        <button type="button" class="btn btn-primary" (click)="start()">{{ status() === 'menu' ? 'Start' : 'Play again' }}</button>
+        <h2 class="mono">{{ open.title }}</h2>
+        <p class="muted">{{ open.note }}</p>
+        <div class="options">
+          @for (option of open.options; track option.action; let first = $first) {
+            <button type="button" class="btn" [class.btn-primary]="first" [class.btn-ghost]="!first" (click)="choose(option.action)">
+              {{ option.label }}
+            </button>
+          }
+        </div>
+        @if (!isPlaying()) {
+          <p class="muted">
+            Only the red core can be hit. Flat screen: the mouse moves the ship, click or Space for the special attack, P to pause.
+            Headset: enter VR with the button, X on the left controller to pause.
+          </p>
+        }
       </div>
     }
   </section>
+
+  <div class="boards">
+    @for (mode of modes; track mode) {
+      <section class="card board">
+        <h2 class="mono">{{ mode === 'campaign' ? 'Campaign records' : 'Arcade records' }}</h2>
+        <ol>
+          @for (entry of boards[mode].entries(); track entry.id) {
+            <li>
+              <span>{{ entry.playerName }}</span>
+              <span class="mono">{{ entry.score }}</span>
+            </li>
+          } @empty {
+            <li class="muted">No records yet.</li>
+          }
+        </ol>
+      </section>
+    }
+  </div>
 </div>

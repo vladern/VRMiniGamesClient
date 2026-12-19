@@ -6,7 +6,7 @@ import type { ModelKind } from './pocket-ace-models.types';
 
 /** Loads the .glb models. Until one is ready, or if it fails, the game draws its simple mesh instead. */
 export class PocketAceModels {
-  private readonly ready = new Map<ModelKind, ThreeObject>();
+  private readonly ready = new Map<ModelKind | EnemyKind, ThreeObject>();
   private readonly environment: ThreeObject;
   private isDisposed = false;
 
@@ -24,6 +24,11 @@ export class PocketAceModels {
         (error: unknown) => console.warn(`Pocket Ace: could not load the ${kind} model`, error)
       );
     }
+  }
+
+  /** What metal reflects in the dome. */
+  get reflections(): ThreeObject {
+    return this.environment.texture;
   }
 
   /** The loaded model, shared by every copy; null until it is ready. */

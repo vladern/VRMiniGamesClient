@@ -1,26 +1,10 @@
 import type { Three, ThreeObject } from '../../../../../shared/aframe/three.types';
-import type { EnemyKind } from '../../domain/pocket-ace.types';
-import { ENEMY_COLOR, PALETTE } from './pocket-ace-palette.constants';
+import { PALETTE } from './pocket-ace-palette.constants';
 
 /* Simple meshes, built in code; the ships stand in until their models load. Every model points its nose along +Z, as `lookAt` expects. */
 
 function glowMaterial(T: Three, color: string, intensity = 0.6): ThreeObject {
   return new T.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: intensity, flatShading: true, roughness: 0.6 });
-}
-
-/** Dark dome of triangular panels around the player, and a ring on the floor. */
-export function buildArena(T: Three): ThreeObject {
-  const group = new T.Group();
-  const shell = new T.Mesh(new T.SphereGeometry(4.05, 24, 16), new T.MeshBasicMaterial({ color: PALETTE.night, side: T.BackSide }));
-  const panels = new T.LineSegments(
-    new T.EdgesGeometry(new T.IcosahedronGeometry(4, 2)),
-    new T.LineBasicMaterial({ color: PALETTE.domeLines, transparent: true, opacity: 0.55 })
-  );
-  const floor = new T.Mesh(new T.RingGeometry(0.5, 1.4, 24), new T.MeshBasicMaterial({ color: PALETTE.floor, side: T.DoubleSide }));
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.y = 0.01;
-  group.add(shell, panels, floor);
-  return group;
 }
 
 /** The drone in the hand: a dart-shaped hull, two rotors and the red core that can be hit. */
@@ -41,33 +25,6 @@ export function buildShip(T: Three): ThreeObject {
   core.renderOrder = 10;
   group.add(hull, core);
   return group;
-}
-
-/** One enemy, with its own material so it can flash and glow on its own. */
-export function buildEnemy(T: Three, kind: EnemyKind): ThreeObject {
-  const material = glowMaterial(T, ENEMY_COLOR[kind]);
-  switch (kind) {
-    case 'spark': {
-      const mesh = new T.Mesh(new T.ConeGeometry(0.04, 0.12, 3), material);
-      mesh.geometry.rotateX(Math.PI / 2);
-      return mesh;
-    }
-    case 'bloom':
-      return new T.Mesh(new T.IcosahedronGeometry(0.13, 0), material);
-    case 'fan': {
-      const mesh = new T.Mesh(new T.CylinderGeometry(0.16, 0.16, 0.06, 7, 1, false, 0, Math.PI), material);
-      mesh.geometry.rotateX(Math.PI / 2);
-      return mesh;
-    }
-    case 'hive': {
-      const group = new T.Group();
-      const core = new T.Mesh(new T.IcosahedronGeometry(0.26, 0), material);
-      const halo = new T.Mesh(new T.TorusGeometry(0.45, 0.06, 5, 10), material);
-      group.add(core, halo);
-      group.userData['material'] = material;
-      return group;
-    }
-  }
 }
 
 /** Many copies of one small mesh, drawn in a single call. */
@@ -100,11 +57,11 @@ export function buildBeam(T: Three): ThreeObject {
   return beam;
 }
 
-/** Health bar that floats over the boss. */
+/** Health bar that floats over the boss, in its color. */
 export function buildBossBar(T: Three): ThreeObject {
   const group = new T.Group();
   const back = new T.Mesh(new T.PlaneGeometry(1, 0.05), new T.MeshBasicMaterial({ color: '#33111a' }));
-  const fill = new T.Mesh(new T.PlaneGeometry(1, 0.05), new T.MeshBasicMaterial({ color: ENEMY_COLOR.hive }));
+  const fill = new T.Mesh(new T.PlaneGeometry(1, 0.05), new T.MeshBasicMaterial({ color: '#ffffff' }));
   fill.position.z = 0.001;
   group.add(back, fill);
   group.userData['fill'] = fill;

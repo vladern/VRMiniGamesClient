@@ -1,5 +1,6 @@
 import type { ThreeObject } from '../../../../../shared/aframe/three.types';
 import { TELEGRAPH_S } from '../../domain/pocket-ace.constants';
+import { isBoss } from '../../domain/engine/is-boss';
 import type { PocketAceEnemy } from '../../domain/pocket-ace.types';
 import {
   ENTER_S,
@@ -12,6 +13,7 @@ import {
   RING_SPEED,
   RING_WARNING_SPEED,
 } from './animation.constants';
+import { isAboutToFire } from './enemy-look';
 import { clamp, follow, popIn, settle } from './easing';
 import { buildRig, posePart } from './model-rig';
 import type { ModelRig } from './model-rig.types';
@@ -32,10 +34,10 @@ export class EnemyAnimator {
     // The countdown only goes up when a volley has just left.
     this.sinceShotS = enemy.fireS > this.lastFireS ? 0 : this.sinceShotS + dt;
     this.lastFireS = enemy.fireS;
-    const warning = enemy.kind === 'spark' ? 0 : clamp(1 - enemy.fireS / TELEGRAPH_S, 0, 1);
+    const warning = isAboutToFire(enemy) ? clamp(1 - enemy.fireS / TELEGRAPH_S, 0, 1) : 0;
     const recoil = settle(this.sinceShotS / RECOIL_S);
 
-    const swell = enemy.kind === 'hive' ? 0.04 : 0.08;
+    const swell = isBoss(enemy.kind) ? 0.04 : 0.08;
     const grown = Math.max(0.01, popIn(enemy.ageS / ENTER_S));
     this.mesh.scale.setScalar(grown * (1 - warning * swell + recoil * swell));
 

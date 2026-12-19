@@ -1,0 +1,95 @@
+import type { Three, ThreeObject } from '../../../../../../shared/aframe/three.types';
+import { prefersReducedMotion } from '../../../../../../../shared/utils/prefers-reduced-motion';
+import type { PocketAceEvent, PocketAceState } from '../../../domain/pocket-ace.types';
+import { follow } from '../easing';
+import { PALETTE } from '../pocket-ace-palette.constants';
+import { buildCabinets } from './cabinets';
+import { domeTint } from './dome-colors';
+import { BAR_COUNT, DOME_FRAGMENT, DOME_VERTEX, FLOOR_FRAGMENT, FLOOR_VERTEX } from './dome-shader.constants';
+import { idleLevels } from './idle-levels';
+import { LED_COLUMNS, LED_ROWS, paintLeds } from './led-text';
+
+const WAVE_S = 1.6;
+/** Bars of someone who asked for less motion stay at this height. */
+const STILL_LEVEL = 0.3;
+
+/** The room: a glass dome with an LED wall, the floor, and giant arcade machines outside. */
+export class DomeStage {
+  readonly group: ThreeObject;
+  private readonly leds = new Uint8Array(LED_COLUMNS * LED_ROWS);
+  private readonly texture: ThreeObject;
+  private readonly dome: ThreeObject;
+  private readonly floor: ThreeObject;
+  private readonly tint: ThreeObject;
+  private readonly wanted: ThreeObject;
+  private readonly isStill = prefersReducedMotion();
+  private written = '';
+  private waveS = 0;
+
+  constructor(T: Three) {
+    this.texture = new T.DataTexture(this.leds, LED_COLUMNS, LED_ROWS, T.RedFormat);
+    this.tint = new T.Color('#3a5bff');
+    this.wanted = new T.Color();
+    const shared = { tint: { value: this.tint }, timeS: { value: 0 } };
+    this.dome = new T.ShaderMaterial({
+      vertexShader: DOME_VERTEX,
+      fragmentShader: DOME_FRAGMENT,
+      side: T.BackSide,
+      transparent: true,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+      uniforms: {
+        ...shared,
+        leds: { value: this.texture },
+        ledCount: { value: new T.Vector2(LED_COLUMNS, LED_ROWS) },
+        hudInk: { value: new T.Color(PALETTE.shield) },
+        titleInk: { value: new T.Color('#ff5cc8') },
+        bars: { value: new Array(BAR_COUNT).fill(0) },
+        wave: { value: 0 },
+      },
+    });
+    this.floor = new T.ShaderMaterial({
+      vertexShader: FLOOR_VERTEX,
+      fragmentShader: FLOOR_FRAGMENT,
+      uniforms: { ...shared, bass: { value: 0 } },
+    });
+    const shell = new T.Mesh(new T.SphereGeometry(4.05, 40, 28), this.dome);
+    const ground = new T.Mesh(new T.CircleGeometry(4.05, 40), this.floor);
+    ground.rotation.x = -Math.PI / 2;
+    this.group = new T.Group();
+    this.group.add(buildCabinets(T), ground, shell);
+    shell.renderOrder = -1;
+  }
+
+  /** Texts of the LED wall. */
+  write(hud: string, title: string): void {
+    const key = `${hud}|${title}`;
+    if (key === this.written) return;
+    this.written = key;
+    paintLeds(this.leds, hud, title);
+    this.texture.needsUpdate = true;
+  }
+
+  react(events: readonly PocketAceEvent[]): void {
+    if (events.some(({ type }) => type === 'boss-down' || type === 'victory' || type === 'bomb')) this.waveS = WAVE_S;
+  }
+
+  /** `levels` are the volumes of the music, low notes first, from 0 to 1; null without music. */
+  draw(state: PocketAceState, levels: readonly number[] | null, nowS: number, dt: number): void {
+    this.waveS = Math.max(0, this.waveS - dt);
+    this.tint.lerp(this.wanted.set(domeTint(state)), follow(2.5, dt));
+    const { bars, wave, timeS } = this.dome.uniforms;
+    const heard = levels ?? idleLevels(nowS);
+    for (let i = 0; i < BAR_COUNT; i++) {
+      const level = this.isStill ? STILL_LEVEL : (heard[i] ?? 0);
+      bars.value[i] += (level - bars.value[i]) * follow(level > bars.value[i] ? 30 : 8, dt);
+    }
+    wave.value = this.isStill ? 0 : this.waveS / WAVE_S;
+    timeS.value = this.isStill ? 0 : nowS;
+    this.floor.uniforms['bass'].value = (bars.value[0] + bars.value[1]) / 2;
+  }
+
+  dispose(): void {
+    this.texture.dispose();
+  }
+}

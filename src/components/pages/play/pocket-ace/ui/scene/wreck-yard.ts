@@ -1,4 +1,5 @@
 import type { ThreeObject } from '../../../../../shared/aframe/three.types';
+import { isBoss } from '../../domain/engine/is-boss';
 import type { EnemyKind, Vec3 } from '../../domain/pocket-ace.types';
 import { BOSS_WRECK_S, WRECK_S } from './animation.constants';
 import type { BurstYard } from './burst-yard';
@@ -22,9 +23,9 @@ export class WreckYard {
   ) {}
 
   add(mesh: ThreeObject, rig: ModelRig, kind: EnemyKind): void {
-    const isBoss = kind === 'hive';
-    this.debris.throwFrom(mesh.position, ENEMY_COLOR[kind], isBoss ? 70 : 18, isBoss ? 2.2 : 1);
-    this.wrecks.push({ mesh, rig, kind, lifeS: isBoss ? BOSS_WRECK_S : WRECK_S, ageS: 0, nextBlastS: BLAST_EVERY_S });
+    const isBig = isBoss(kind);
+    this.debris.throwFrom(mesh.position, ENEMY_COLOR[kind], isBig ? 70 : 18, isBig ? 2.2 : 1);
+    this.wrecks.push({ mesh, rig, kind, lifeS: isBig ? BOSS_WRECK_S : WRECK_S, ageS: 0, nextBlastS: BLAST_EVERY_S });
   }
 
   draw(dt: number, viewer: Vec3): void {
@@ -35,7 +36,7 @@ export class WreckYard {
         this.fallApart(wreck, wreck.ageS / wreck.lifeS, dt);
         return true;
       }
-      if (wreck.kind === 'hive') this.blast(wreck.mesh.position, 5);
+      if (isBoss(wreck.kind)) this.blast(wreck.mesh.position, 5, wreck.kind);
       this.remove(wreck.mesh);
       return false;
     });
@@ -52,12 +53,12 @@ export class WreckYard {
     mesh.rotateX(pace * 1.5);
     mesh.rotateZ(pace * 2);
     mesh.position.y -= pace * 0.25 * t;
-    mesh.scale.setScalar(kind === 'hive' ? 1 : Math.max(0.01, 1 - t ** 3));
+    mesh.scale.setScalar(isBoss(kind) ? 1 : Math.max(0.01, 1 - t ** 3));
     const material = mesh.material ?? mesh.userData['material'];
     // White hot at first, then it goes dark.
     material.emissiveIntensity = 4 * (1 - t);
     if (mesh.userData['isModel']) material.color.setScalar(Math.max(0.15, 5 * (1 - t * 3)));
-    if (kind === 'hive' && wreck.ageS > wreck.nextBlastS) this.blastNearby(wreck);
+    if (isBoss(kind) && wreck.ageS > wreck.nextBlastS) this.blastNearby(wreck);
   }
 
   private throwPart({ node, restPosition }: RigPart, index: number, pace: number): void {
@@ -71,11 +72,11 @@ export class WreckYard {
     wreck.nextBlastS += BLAST_EVERY_S;
     const { x, y, z } = wreck.mesh.position;
     const near = () => (Math.random() - 0.5) * 0.8;
-    this.blast({ x: x + near(), y: y + near(), z: z + near() / 2 }, 1.4);
+    this.blast({ x: x + near(), y: y + near(), z: z + near() / 2 }, 1.4, wreck.kind);
   }
 
-  private blast(at: Vec3, size: number): void {
-    this.debris.throwFrom(at, ENEMY_COLOR.hive, Math.round(12 * size), Math.min(2.5, size));
+  private blast(at: Vec3, size: number, kind: EnemyKind): void {
+    this.debris.throwFrom(at, ENEMY_COLOR[kind], Math.round(12 * size), Math.min(2.5, size));
     this.bursts.add(at, size, this.viewer);
   }
 }

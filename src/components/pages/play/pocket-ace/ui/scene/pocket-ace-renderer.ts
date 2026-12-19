@@ -1,26 +1,40 @@
 import type { Three, ThreeObject } from '../../../../../shared/aframe/three.types';
-import { OVERDRIVE_LENGTH, OVERDRIVE_S } from '../../domain/pocket-ace.constants';
+import { isBoss } from '../../domain/engine/is-boss';
+import { BOMB_R, MAX_BULLETS, OVERDRIVE_LENGTH, OVERDRIVE_S } from '../../domain/pocket-ace.constants';
 import type { PocketAceEnemy, PocketAceEvent, PocketAceState, Vec3 } from '../../domain/pocket-ace.types';
 import { prefersReducedMotion } from '../../../../../../shared/utils/prefers-reduced-motion';
 import { BurstYard } from './burst-yard';
 import { DebrisSwarm } from './debris-swarm';
+import { DomeStage } from './dome/dome-stage';
 import { popIn } from './easing';
+import { buildBullets } from './effects/build-bullets';
+import { ArrivalMarks } from './effects/arrival-marks';
+import { LaserBeams } from './effects/laser-beams';
+import { ShieldBubbles } from './effects/shield-bubbles';
+import { ShipBadges } from './effects/ship-badges';
+import { Trails } from './effects/trails';
+import { buildEnemy } from './enemies/build-enemy';
 import { EnemyAnimator } from './enemy-animator';
 import { aimEnemy, lightEnemy } from './enemy-look';
 import { FlameSwarm } from './flame-swarm';
-import { buildArena, buildBeam, buildBossBar, buildEnemy, buildModelSwarm, buildShip, buildSwarm } from './pocket-ace-meshes';
+import { buildBeam, buildBossBar, buildModelSwarm, buildShip, buildSwarm } from './pocket-ace-meshes';
 import { PocketAceModels } from './pocket-ace-models';
 import { ENEMY_COLOR, PALETTE } from './pocket-ace-palette.constants';
+import type { PocketAceFrame } from './pocket-ace-renderer.types';
 import { ShipAnimator } from './ship-animator';
 import { TwinShots } from './twin-shots';
 import { WreckYard } from './wreck-yard';
 
-const MAX_BULLETS = 900;
 const MAX_PICKUPS = 40;
 /** A spark that vanishes this close to the ship has crashed into it; any other just flew away. */
 const CRASH_R = 0.2;
 /** Size of the flash for each kind of explosion, as a multiple of the base mesh. */
-const BURST_SIZE: Partial<Record<PocketAceEvent['type'], number>> = { 'enemy-down': 1, 'boss-down': 6, 'ship-hit': 0.4 };
+const BURST_SIZE: Partial<Record<PocketAceEvent['type'], number>> = {
+  'enemy-down': 1,
+  'boss-down': 6,
+  'ship-hit': 0.4,
+  bomb: BOMB_R * 2.5,
+};
 
 /**
  * Draws the whole game straight with three.js, so hundreds of bullets cost a few draw calls
@@ -44,6 +58,12 @@ export class PocketAceRenderer {
   private readonly wrecks: WreckYard;
   private readonly flames: FlameSwarm;
   private readonly shipAnimator: ShipAnimator;
+  private readonly stage: DomeStage;
+  private readonly lasers: LaserBeams;
+  private readonly arrivals: ArrivalMarks;
+  private readonly shields: ShieldBubbles;
+  private readonly trails: Trails;
+  private readonly badges: ShipBadges;
   private readonly reducedMotion = prefersReducedMotion();
   private head: Vec3 = { x: 0, y: 1.6, z: 0 };
   private readonly dummy: ThreeObject;
@@ -62,19 +82,26 @@ export class PocketAceRenderer {
     this.debris = new DebrisSwarm(T);
     this.wrecks = new WreckYard(this.debris, this.bursts, (mesh) => this.discard(mesh));
     this.flames = new FlameSwarm(T);
-    this.bullets = buildSwarm(T, new T.IcosahedronGeometry(1, 1), PALETTE.bullet, MAX_BULLETS);
+    this.bullets = buildBullets(T, MAX_BULLETS);
     this.shots = new TwinShots(T);
     this.pickups = [buildSwarm(T, new T.OctahedronGeometry(0.035, 0), PALETTE.charge, MAX_PICKUPS)];
     this.beam = buildBeam(T);
     this.bossBar = buildBossBar(T);
-    this.root.add(buildArena(T), this.ship, this.bullets, this.shots.mesh, ...this.pickups, this.beam, this.bossBar);
-    this.root.add(this.debris.mesh, this.flames.mesh);
+    this.stage = new DomeStage(T);
+    this.lasers = new LaserBeams(T);
+    this.arrivals = new ArrivalMarks(T);
+    this.shields = new ShieldBubbles(T);
+    this.trails = new Trails(T);
+    this.badges = new ShipBadges(T);
+    this.root.add(this.stage.group, this.ship, this.bullets, this.shots.mesh, ...this.pickups, this.beam, this.bossBar);
+    this.root.add(this.debris.mesh, this.flames.mesh, this.lasers.mesh, this.arrivals.mesh, this.shields.mesh);
+    this.root.add(this.trails.mesh, this.badges.group);
     scene.add(this.root);
     this.dummy = new T.Object3D();
     this.up = new T.Vector3(0, 1, 0);
   }
 
-  draw(state: PocketAceState, nowS: number, dt: number): void {
+  draw({ state, nowS, dt, gaze, levels, hud, title }: PocketAceFrame): void {
     this.swapInModels();
     this.head = state.head;
     this.flames.begin();
@@ -88,15 +115,25 @@ export class PocketAceRenderer {
     this.wrecks.draw(dt, state.head);
     this.debris.draw(dt);
     this.bursts.draw(dt);
+    this.lasers.draw(state.lasers, nowS);
+    this.arrivals.draw(state.arrivals, state.head);
+    this.shields.draw(state.enemies, nowS, dt);
+    this.trails.draw(state, dt);
+    this.badges.draw(state, gaze, nowS);
+    this.stage.write(hud, title);
+    this.stage.draw(state, levels, nowS, dt);
   }
 
   /** Effects for what just happened. */
   react(events: PocketAceEvent[]): void {
+    this.stage.react(events);
+    this.shields.react(events);
     for (const event of events) {
       if (!event.at) continue;
       const size = BURST_SIZE[event.type];
       if (size) this.bursts.add(event.at, size, this.head);
       if (event.type === 'ship-hit') this.hitShip(event.at, events);
+      if (event.type === 'graze') this.debris.throwFrom(event.at, PALETTE.bullet, 4, 0.35);
     }
   }
 
@@ -107,6 +144,8 @@ export class PocketAceRenderer {
       node.material?.dispose?.();
     });
     this.models.dispose();
+    this.stage.dispose();
+    this.badges.dispose();
   }
 
   /** Replaces the simple ship and charges as soon as their models are loaded. */
@@ -160,7 +199,7 @@ export class PocketAceRenderer {
       lightEnemy(drawn.mesh, enemy);
       const speed = Math.hypot(enemy.vel.x, enemy.vel.y, enemy.vel.z);
       for (const { node } of drawn.animator.rig.flame) this.flames.add(node, 1.5 + speed * 2, ENEMY_COLOR[enemy.kind]);
-      if (enemy.kind === 'hive') boss = enemy;
+      if (isBoss(enemy.kind)) boss = enemy;
     }
     for (const [id, { mesh, animator, enemy }] of this.enemies) {
       if (seen.has(id)) continue;
@@ -173,7 +212,7 @@ export class PocketAceRenderer {
   }
 
   private addEnemy(enemy: PocketAceEnemy): { mesh: ThreeObject; animator: EnemyAnimator; enemy: PocketAceEnemy } {
-    const mesh = this.models.enemy(enemy.kind) ?? buildEnemy(this.T, enemy.kind);
+    const mesh = this.models.enemy(enemy.kind) ?? buildEnemy(this.T, enemy.kind, this.models.reflections);
     this.root.add(mesh);
     const drawn = { mesh, animator: new EnemyAnimator(mesh), enemy };
     this.enemies.set(enemy.id, drawn);
@@ -195,6 +234,7 @@ export class PocketAceRenderer {
     this.bossBar.position.set(boss.pos.x, boss.pos.y + 0.7, boss.pos.z);
     const ratio = Math.max(0, boss.hp / boss.maxHp);
     const fill = this.bossBar.userData['fill'];
+    fill.material.color.set(ENEMY_COLOR[boss.kind]);
     fill.scale.x = Math.max(0.001, ratio);
     fill.position.x = (ratio - 1) / 2;
   }

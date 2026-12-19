@@ -4,7 +4,6 @@ import {
   Component,
   type ElementRef,
   type OnDestroy,
-  input,
   output,
   signal,
   viewChild,
@@ -12,8 +11,12 @@ import {
 import type { AframeEntity, AframeScene } from '../../../../../shared/aframe/aframe.types';
 import { controllerGamepad } from '../../../../../shared/aframe/controller-gamepad';
 import { getThree } from '../../../../../shared/aframe/three-global';
-import type { PocketAceEvent, PocketAceShip, PocketAceState, Vec3 } from '../../domain/pocket-ace.types';
+import type { ThreeObject } from '../../../../../shared/aframe/three.types';
+import type { PocketAceEvent, PocketAceShip, Vec3 } from '../../domain/pocket-ace.types';
+import { MenuPanel } from '../menu/menu-panel';
+import type { Menu } from '../menu/menu.types';
 import { PocketAceRenderer } from '../scene/pocket-ace-renderer';
+import type { PocketAceFrame } from '../scene/pocket-ace-renderer.types';
 import { DESKTOP_REACH_M, HAND_POINTING, HAND_UP, SHIP_REACH_M } from '../scene/ship-hold.constants';
 
 /** The dome around the player, the ship in the right hand and everything that flies. */
@@ -29,18 +32,17 @@ import { DESKTOP_REACH_M, HAND_POINTING, HAND_UP, SHIP_REACH_M } from '../scene/
   },
 })
 export class PocketAceSceneComponent implements OnDestroy {
-  /** Score, shields and charges, written on the dome. */
-  readonly hud = input.required<string>();
-  /** Big text in the middle of the dome; empty hides it. */
-  readonly banner = input.required<string>();
   readonly trigger = output<void>();
+  readonly pause = output<void>();
   readonly vrChange = output<void>();
 
   readonly inVr = signal(false);
   private readonly sceneRef = viewChild.required<ElementRef<AframeScene>>('scene');
   private readonly cameraRef = viewChild.required<ElementRef<AframeEntity>>('camera');
   private readonly rightRef = viewChild.required<ElementRef<AframeEntity>>('right');
+  private readonly leftRef = viewChild.required<ElementRef<AframeEntity>>('left');
   private renderer: PocketAceRenderer | null = null;
+  private panel: MenuPanel | null = null;
   /** Mouse position on the stage, from -1 to 1 on each axis. */
   private pointer = { x: 0.15, y: -0.3 };
 
@@ -50,10 +52,26 @@ export class PocketAceSceneComponent implements OnDestroy {
 
   ngOnDestroy(): void {
     this.renderer?.dispose();
+    this.panel?.dispose();
   }
 
-  draw(state: PocketAceState, nowS: number, dt: number): void {
-    this.ensureRenderer()?.draw(state, nowS, dt);
+  /** `menu` is only drawn in the headset; the flat page has its own. */
+  draw(frame: Omit<PocketAceFrame, 'gaze'>, menu: Menu | null): void {
+    this.ensureRenderer()?.draw({ ...frame, gaze: this.gaze() });
+    if (!this.panel) return;
+    const { ship, head, status } = frame.state;
+    const isInVr = this.inVr();
+    this.panel.group.visible = isInVr;
+    this.panel.draw(isInVr ? menu : null, ship, head, isInVr && status === 'playing' ? this.handPosition() : null);
+  }
+
+  /** Option of the headset menu the ship points at, or -1. */
+  hoveredOption(): number {
+    return this.panel?.hoveredOption() ?? -1;
+  }
+
+  leaveVr(): void {
+    void (this.scene as AframeEntity & { exitVR?: () => unknown }).exitVR?.();
   }
 
   react(events: PocketAceEvent[]): void {
@@ -101,6 +119,24 @@ export class PocketAceSceneComponent implements OnDestroy {
     if (event.button === 0 && !this.inVr()) this.trigger.emit();
   }
 
+  /** Where the left controller is, or null when it is not on. */
+  private handPosition(): Vec3 | null {
+    const three = getThree();
+    const hand = this.leftRef().nativeElement.object3D;
+    if (!three || !hand?.visible) return null;
+    const { x, y, z } = hand.getWorldPosition(new three.Vector3());
+    return { x, y, z };
+  }
+
+  private gaze(): Vec3 {
+    const three = getThree();
+    const camera: ThreeObject = this.cameraRef().nativeElement.object3D;
+    if (!three || !camera) return { x: 0, y: 0, z: -1 };
+    const { x, y, z } = camera.getWorldDirection(new three.Vector3());
+    // A-Frame turns the camera's holder, which looks the other way.
+    return { x: -x, y: -y, z: -z };
+  }
+
   private handShip(): PocketAceShip | null {
     const three = getThree();
     const hand = this.rightRef().nativeElement.object3D;
@@ -131,9 +167,13 @@ export class PocketAceSceneComponent implements OnDestroy {
 
   private ensureRenderer(): PocketAceRenderer | null {
     const three = getThree();
-    const world = (this.scene as AframeEntity).object3D;
+    const world: ThreeObject = (this.scene as AframeEntity).object3D;
     const webgl = this.scene.renderer;
-    if (!this.renderer && three && world && webgl) this.renderer = new PocketAceRenderer(three, world, webgl);
+    if (!this.renderer && three && world && webgl) {
+      this.renderer = new PocketAceRenderer(three, world, webgl);
+      this.panel = new MenuPanel(three);
+      world.add(this.panel.group);
+    }
     return this.renderer;
   }
 }
