@@ -288,6 +288,23 @@ describe('waiting room keep-alive and expiry', () => {
     expect(peer.link.close).toHaveBeenCalledOnce();
   });
 
+  it('does not send the end of the last round again when a rematch starts', async () => {
+    const { gateway, service } = setup();
+    await service.hostMatch('neon-tetris');
+    const guestState = JSON.stringify({ _social: { rematchBy: 'guest', rematchRound: 0 } });
+    gateway.fetchRoom.mockResolvedValue({ ...room('Bob'), guestState });
+    service.sendState({ gameOver: true }, 300, true);
+    await vi.advanceTimersByTimeAsync(300);
+    expect(service.rematchRequestedBy()).toBe('guest');
+
+    service.requestRematch();
+    expect(service.rematchRound()).toBe(1);
+    const [, , json, , status] = gateway.syncRoomState.mock.lastCall as unknown[];
+    expect(status).toBe('PLAYING');
+    expect(JSON.parse(json as string)).toEqual({ _social: { chat: [], rematchBy: null, rematchRound: 1 } });
+    service.leave();
+  });
+
   it('answers the host offer once when joining as guest', async () => {
     const { gateway, service, peer } = setup();
     peer.supported = true;

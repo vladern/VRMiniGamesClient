@@ -237,6 +237,8 @@ export class MatchSession extends MatchState {
     this.rematchRound.set(round);
     this.rematchRequestedBy.set(null);
     this.awaitingServerReset = true;
+    // Don't send the end of the last round again, or a rival who only sees the server would take it as this one's.
+    this.lastSent = { state: {} };
     this.status.set('connected');
   }
 
