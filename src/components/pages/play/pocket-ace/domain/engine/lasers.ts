@@ -3,7 +3,7 @@ import type { LaserSweep, PocketAceEnemy, PocketAceLaser, Vec3 } from '../pocket
 import { add, basis, distance, dot, normalize, scale, sub } from './vec';
 
 const DEG = Math.PI / 180;
-const LASER_LENGTH = 5;
+const LASER_LENGTH = 3.6;
 const LASER_WARNING_S = 1;
 /** The first laser starts this far from the ship, so there is time to leave its plane. */
 const START_RAD = -75 * DEG;

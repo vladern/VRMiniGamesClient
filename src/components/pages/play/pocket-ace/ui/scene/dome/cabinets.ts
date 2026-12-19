@@ -36,9 +36,9 @@ export function buildCabinets(T: Three): ThreeObject {
   const color = new T.Color();
   for (let i = 0; i < COUNT; i++) {
     const turn = FRONT_GAP / 2 + 0.2 + (i / (COUNT - 1)) * (Math.PI * 2 - FRONT_GAP - 0.4);
-    pose.position.set(Math.sin(turn) * 11, -3.2, -Math.cos(turn) * 11);
-    pose.lookAt(0, -3.2, 0);
-    pose.scale.setScalar(9 + ((i * 7) % 4));
+    pose.position.set(Math.sin(turn) * 7.5, -2.2, -Math.cos(turn) * 7.5);
+    pose.lookAt(0, -2.2, 0);
+    pose.scale.setScalar(6 + ((i * 7) % 4) * 0.7);
     pose.updateMatrix();
     machines.setMatrixAt(i, pose.matrix);
     machines.setColorAt(i, color.set(SCREEN_COLORS[i % SCREEN_COLORS.length]).multiplyScalar(LIGHT));

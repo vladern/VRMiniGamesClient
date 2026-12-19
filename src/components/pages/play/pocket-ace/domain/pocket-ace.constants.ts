@@ -14,19 +14,23 @@ export const HIT_CLEAR_R = 0.5;
 
 export const SHOT_EVERY_S = 1 / 8;
 export const SHOT_SPEED = 8;
-export const SHOT_LIFE_S = 0.8;
+export const SHOT_LIFE_S = 0.45;
 export const SHOT_DAMAGE = 1;
 
 export const OVERDRIVE_CHARGES = 4;
 export const OVERDRIVE_S = 3;
 export const OVERDRIVE_DPS = 40;
-export const OVERDRIVE_LENGTH = 6;
+export const OVERDRIVE_LENGTH = 3.6;
 export const OVERDRIVE_WIDTH = 0.06;
 
+/** Bullets fly at this part of the speed of their pattern: the dome is small, and there must be time to see them come. */
+export const BULLET_PACE = 0.7;
 export const BULLET_LIFE_S = 9;
 /** Bullets disappear before they reach the face. */
 export const HEAD_CLEAR_R = 0.28;
-export const ARENA_R = 4;
+/** The dome is a ball cut by the floor: its center is above it. Small, so the fight stays around the player. */
+export const ARENA_R = 2.4;
+export const ARENA_CENTER: Vec3 = { x: 0, y: 0.9, z: 0 };
 
 export const PICKUP_CHANCE = 0.3;
 export const PICKUP_LIFE_S = 10;
@@ -59,7 +63,7 @@ export const RESUME_SAFE_S = 1;
 /** Arcade. */
 export const MAX_MULTIPLIER = 10;
 export const BOMB_MIN_MULTIPLIER = 2;
-export const BOMB_R = 1.5;
+export const BOMB_R = 1;
 /** The bomb destroys every enemy with this life or less. */
 export const BOMB_KILL_HP = 12;
 
@@ -80,18 +84,18 @@ export const ENEMY_STATS: Record<EnemyKind, EnemyStats> = {
   warden: { hp: 30, radius: 0.2, points: 600, fireEveryS: 1.6 },
   mine: { hp: 2, radius: 0.05, points: 20, fireEveryS: 0 },
   pod: { hp: 16, radius: 0.12, points: 250, fireEveryS: 0 },
-  plate: { hp: 20, radius: 0.17, points: 300, fireEveryS: 0 },
-  hive: { hp: 220, radius: 0.36, points: 0, fireEveryS: 2 },
-  prism: { hp: 260, radius: 0.36, points: 0, fireEveryS: 5 },
-  reactor: { hp: 420, radius: 0.36, points: 0, fireEveryS: 1.9 },
+  plate: { hp: 20, radius: 0.14, points: 300, fireEveryS: 0 },
+  hive: { hp: 220, radius: 0.29, points: 0, fireEveryS: 2 },
+  prism: { hp: 260, radius: 0.29, points: 0, fireEveryS: 5 },
+  reactor: { hp: 420, radius: 0.29, points: 0, fireEveryS: 1.9 },
 };
 
 /** Parts that turn around a boss when it appears, at `ringR` metres and `aheadM` in front of it. */
 export const BOSS_PARTS: Record<BossKind, { kind: EnemyKind; count: number; ringR: number; aheadM: number } | null> = {
-  hive: { kind: 'pod', count: 4, ringR: 0.52, aheadM: 0.06 },
+  hive: { kind: 'pod', count: 4, ringR: 0.42, aheadM: 0.05 },
   prism: null,
   // Close together in front of the core, like the petals of an iris.
-  reactor: { kind: 'plate', count: 5, ringR: 0.3, aheadM: 0.3 },
+  reactor: { kind: 'plate', count: 5, ringR: 0.24, aheadM: 0.24 },
 };
 
 /** Seconds before a volley in which the enemy glows as a warning. */

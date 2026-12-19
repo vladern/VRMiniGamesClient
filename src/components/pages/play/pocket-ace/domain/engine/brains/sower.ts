@@ -8,7 +8,7 @@ import { countdown } from './countdown';
 
 const DEG = Math.PI / 180;
 /** It crosses in front of the player on an arc, this far away, from edge to edge. */
-const ARC_R = 1.35;
+const ARC_R = 1.1;
 const ARC_EDGE_RAD = 65 * DEG;
 const ARC_SPEED = 22 * DEG;
 const LAY_EVERY_S = 0.7;

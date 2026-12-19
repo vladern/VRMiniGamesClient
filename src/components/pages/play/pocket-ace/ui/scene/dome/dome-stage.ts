@@ -1,5 +1,6 @@
 import type { Three, ThreeObject } from '../../../../../../shared/aframe/three.types';
 import { prefersReducedMotion } from '../../../../../../../shared/utils/prefers-reduced-motion';
+import { ARENA_CENTER, ARENA_R } from '../../../domain/pocket-ace.constants';
 import type { PocketAceEvent, PocketAceState } from '../../../domain/pocket-ace.types';
 import { follow } from '../easing';
 import { PALETTE } from '../pocket-ace-palette.constants';
@@ -10,6 +11,8 @@ import { idleLevels } from './idle-levels';
 import { LED_COLUMNS, LED_ROWS, paintLeds } from './led-text';
 
 const WAVE_S = 1.6;
+/** The glass is just behind the line where bullets vanish. */
+const WALL_R = ARENA_R + 0.04;
 /** Bars of someone who asked for less motion stay at this height. */
 const STILL_LEVEL = 0.3;
 
@@ -53,8 +56,9 @@ export class DomeStage {
       fragmentShader: FLOOR_FRAGMENT,
       uniforms: { ...shared, bass: { value: 0 } },
     });
-    const shell = new T.Mesh(new T.SphereGeometry(4.05, 40, 28), this.dome);
-    const ground = new T.Mesh(new T.CircleGeometry(4.05, 40), this.floor);
+    const shell = new T.Mesh(new T.SphereGeometry(WALL_R, 40, 28), this.dome);
+    const ground = new T.Mesh(new T.CircleGeometry(Math.sqrt(WALL_R ** 2 - ARENA_CENTER.y ** 2), 40), this.floor);
+    shell.position.set(ARENA_CENTER.x, ARENA_CENTER.y, ARENA_CENTER.z);
     ground.rotation.x = -Math.PI / 2;
     this.group = new T.Group();
     this.group.add(buildCabinets(T), ground, shell);

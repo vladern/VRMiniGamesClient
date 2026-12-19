@@ -1,4 +1,4 @@
-import { ARENA_R, BULLET_HIT_SCALE, BULLET_LIFE_S, GRAZE_R, HEAD_CLEAR_R, HITBOX_R } from '../pocket-ace.constants';
+import { ARENA_CENTER, ARENA_R, BULLET_HIT_SCALE, BULLET_LIFE_S, GRAZE_R, HEAD_CLEAR_R, HITBOX_R } from '../pocket-ace.constants';
 import type { PocketAceState, Vec3 } from '../pocket-ace.types';
 import type { BulletContact } from './move-bullets.types';
 
@@ -23,7 +23,9 @@ export function moveBullets(s: PocketAceState, lastShip: Vec3, dt: number): Bull
     pos.y += vel.y * dt;
     pos.z += vel.z * dt;
     const toHead = Math.hypot(pos.x - head.x, pos.y - head.y, pos.z - head.z);
-    if (bullet.ageS > BULLET_LIFE_S || toHead < HEAD_CLEAR_R || toHead > ARENA_R) continue;
+    if (bullet.ageS > BULLET_LIFE_S || toHead < HEAD_CLEAR_R) continue;
+    // The wall of the dome stops it.
+    if (Math.hypot(pos.x - ARENA_CENTER.x, pos.y - ARENA_CENTER.y, pos.z - ARENA_CENTER.z) > ARENA_R) continue;
     const x = pos.x - lastShip.x;
     const y = pos.y - lastShip.y;
     const z = pos.z - lastShip.z;

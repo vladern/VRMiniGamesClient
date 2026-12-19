@@ -1,11 +1,11 @@
 import type { PocketAceEnemy, Vec3 } from '../pocket-ace.types';
 import { add, distance, lerp, normalize, scale, sub } from './vec';
 
-const SPARK_SPEED = 1.1;
+const SPARK_SPEED = 0.8;
 /** How fast a spark turns towards the ship, per second. Lower is easier to dodge. */
 const SPARK_TURN = 1.6;
 /** Closer than this a spark stops steering and flies straight, so one sharp dodge beats it. */
-const SPARK_COMMIT_R = 0.8;
+const SPARK_COMMIT_R = 0.6;
 /** Seconds an enemy takes to fly in. */
 export const ENTRY_S = 1.8;
 

@@ -1,10 +1,12 @@
 import {
+  ARENA_CENTER,
   ARENA_R,
   ARRIVAL_S,
   BANNER_S,
   BOMB_KILL_HP,
   BOMB_MIN_MULTIPLIER,
   BOMB_R,
+  BULLET_PACE,
   BOSS_PARTS,
   COUNT_S,
   DEFAULT_HEAD,
@@ -365,7 +367,7 @@ export class PocketAceEngine {
       if (isSpent) spent.add(enemy);
     }
     // A spark that missed flies out of the dome and is gone.
-    s.enemies = s.enemies.filter((e) => !spent.has(e) && (e.kind !== 'spark' || distance(e.pos, s.head) < ARENA_R));
+    s.enemies = s.enemies.filter((e) => !spent.has(e) && (e.kind !== 'spark' || distance(e.pos, ARENA_CENTER) < ARENA_R));
     s.lasers = s.enemies.flatMap((e) => lasersOf(e, s.head));
   }
 
@@ -377,7 +379,7 @@ export class PocketAceEngine {
   private addBullet({ pos, vel, radius }: BulletLaunch): void {
     const { bullets, ship, pace } = this.state;
     if (bullets.length >= MAX_BULLETS || distance(pos, ship.pos) < MIN_BIRTH_R) return;
-    bullets.push({ id: this.nextId++, pos, vel: scale(vel, pace), radius, ageS: 0, grazed: false });
+    bullets.push({ id: this.nextId++, pos, vel: scale(vel, pace * BULLET_PACE), radius, ageS: 0, grazed: false });
   }
 
   private touchBullets(dt: number, events: PocketAceEvent[]): void {
