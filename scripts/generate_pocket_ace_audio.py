@@ -226,7 +226,8 @@ def blast(size: float) -> np.ndarray:
 
 
 SOUNDS = {
-    "shot": lambda: stack((0, sweep(2100, 620, 0.09, 0.02, 0.028, 0.4)), (0, 0.25 * hiss(0.03, 4000, 12000, 0.008))),
+    # The "pew" of an arcade laser: a sharp start and a long slide down.
+    "shot": lambda: stack((0, sweep(3000, 480, 0.2, 0.05, 0.065, 0.3)), (0, 0.4 * sweep(4500, 720, 0.14, 0.04, 0.035)), (0, 0.2 * hiss(0.02, 4000, 12000, 0.005))),
     "graze": lambda: room(stack((0, 0.6 * chime(96, 0.16)), (0, 0.5 * hiss(0.12, 5000, 14000, 0.03, 0.02))), 0.2, 0.2),
     "arrival": lambda: room(sweep(260, 900, 0.42, 0.25, 0.16, 0.2) * np.sin(np.pi * times(0.42) / 0.42), 0.5, 0.4),
     "enemy-hit": lambda: stack((0, sweep(900, 420, 0.05, 0.012, 0.018, 0.5)), (0, 0.5 * hiss(0.04, 1800, 8000, 0.01))),

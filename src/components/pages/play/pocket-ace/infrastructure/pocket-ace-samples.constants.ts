@@ -2,7 +2,7 @@ import type { PocketAceSample } from '../domain/ports/pocket-ace-audio.port';
 
 /** How each effect plays: shortest time between two, volume, and how much its pitch changes each time. */
 export const SAMPLES: Record<PocketAceSample, { gapS: number; gain: number; detune: number }> = {
-  shot: { gapS: 0.09, gain: 0.16, detune: 0.06 },
+  shot: { gapS: 0.09, gain: 0.42, detune: 0.05 },
   graze: { gapS: 0.05, gain: 0.45, detune: 0.2 },
   arrival: { gapS: 0.12, gain: 0.35, detune: 0.1 },
   'enemy-hit': { gapS: 0.06, gain: 0.25, detune: 0.2 },

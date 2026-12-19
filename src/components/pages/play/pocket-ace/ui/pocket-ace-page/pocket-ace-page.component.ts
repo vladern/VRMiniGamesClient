@@ -19,10 +19,10 @@ import { GameLeaderboard } from '../../../../../shared/leaderboard/game-leaderbo
 import { PocketAceEngine } from '../../domain/pocket-ace.engine';
 import type { PocketAceEvent, PocketAceState, RunMode } from '../../domain/pocket-ace.types';
 import { POCKET_ACE_MUSIC, POCKET_ACE_SAMPLES, providePocketAce } from '../composition-root';
-import { EVENT_HAPTICS } from '../feedback/pocket-ace-haptics.constants';
 import { hudLine, wallLine, wallTitle } from '../feedback/pocket-ace-hud';
 import { PocketAceMusicDirector } from '../feedback/pocket-ace-music-director';
 import { PocketAceSounds } from '../feedback/pocket-ace-sounds';
+import { ShipHaptics } from '../feedback/ship-haptics';
 import { menuFor } from '../menu/menu-for';
 import type { Menu, MenuAction } from '../menu/menu.types';
 import { PocketAceSceneComponent } from '../pocket-ace-scene/pocket-ace-scene.component';
@@ -49,6 +49,7 @@ export class PocketAcePageComponent implements AfterViewInit, OnDestroy {
   private readonly samples = inject(POCKET_ACE_SAMPLES);
   private readonly sounds = new PocketAceSounds(this.sound, this.samples);
   private readonly music = new PocketAceMusicDirector(this.sound, inject(POCKET_ACE_MUSIC));
+  private readonly haptics = new ShipHaptics();
   private readonly frames = new XrFrameLoop(
     () => this.scene()?.scene,
     (time) => this.onFrame(time)
@@ -179,6 +180,8 @@ export class PocketAcePageComponent implements AfterViewInit, OnDestroy {
     if (!this.isPaused()) this.react(this.engine.step(dt));
     this.restartLockS = Math.max(0, this.restartLockS - dt);
     const state = this.engine.getState();
+    const pulse = this.haptics.next(state.ship.pos, state.status === 'playing' && !this.isPaused(), dt);
+    if (pulse) this.scene()?.pulse(pulse.intensity, pulse.durationMs);
     this.music.sync(state, this.isPaused());
     this.publish(state);
     this.scene()?.draw(
@@ -232,8 +235,7 @@ export class PocketAcePageComponent implements AfterViewInit, OnDestroy {
     const state = this.engine.getState();
     for (const event of events) {
       this.sounds.play(event, state.head);
-      const haptic = EVENT_HAPTICS[event.type];
-      if (haptic) this.scene()?.pulse(haptic.intensity, haptic.durationMs);
+      this.haptics.hit(event.type);
       if (event.type !== 'gameover' && event.type !== 'victory') continue;
       this.restartLockS = RESTART_LOCK_S;
       void this.boards[state.mode].submit(state.score, state.wave + 1);
