@@ -1,0 +1,9 @@
+<button type="button" class="btn btn-pink" [disabled]="mp.rematchRequestedBy() === mp.role()" (click)="request($event)">
+  @if (mp.rematchRequestedBy() === mp.role()) {
+    Waiting for Opponent...
+  } @else if (mp.rematchRequestedBy()) {
+    Accept Rematch!
+  } @else {
+    Request Rematch
+  }
+</button>

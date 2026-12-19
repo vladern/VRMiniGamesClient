@@ -1,0 +1,91 @@
+<div #stage class="stage" (pointermove)="onPointerMove($event)" (pointerleave)="aim.emit(null)">
+  <a-scene
+    #vrScene
+    embedded
+    renderer="antialias: true; colorManagement: true; powerPreference: high-performance"
+    vr-mode-ui="enabled: true"
+    background="color: #050816"
+    (enter-vr)="onVrChange(true)"
+    (exit-vr)="onVrChange(false)"
+  >
+    <a-sky color="#04030c" radius="200"></a-sky>
+    <a-entity vrmgVolleyArena></a-entity>
+    <a-entity vrmgVolleyScoreboard position="0 6 -8.6" [stats]="stats()" [mode]="mode()"></a-entity>
+
+    <!-- The table: everything inside is in table space (y = 0 is the table top) -->
+    <a-entity [attr.position]="'0 ' + tableTopY() + ' ' + tableCenterZ">
+      <!-- Arcade table model: playing surface at y = 0, legs 0.8 m long, stretched to the set height -->
+      <a-entity
+        gltf-model="url(/models/volley/volley-table.glb)"
+        [attr.scale]="'1 ' + (tableTopY() / 0.8) + ' 1'"
+      ></a-entity>
+
+      @if (mp.myReaction(); as myRx) {
+        <a-entity [attr.position]="'0 0.7 ' + (-tableHalfL - 0.05)">
+          <a-plane width="1.2" height="0.16" material="color: #081826; opacity: 0.92; transparent: true"></a-plane>
+          <a-text [attr.value]="mp.localName() + ': ' + myRx.text" align="center" color="#ffffff" width="1.4" position="0 0 0.01"></a-text>
+        </a-entity>
+      }
+
+      <a-light type="point" color="#ffd6ec" intensity="0.7" distance="1.6" [attr.position]="'0 0.6 ' + (opponentZ + 0.7)"></a-light>
+      <a-entity
+        vrmgVolleyOpponent
+        [attr.position]="'0 0 ' + opponentZ"
+        [name]="opponentName()"
+        [speech]="speech()"
+      ></a-entity>
+
+      <!-- Shot / point callout floating over the center line -->
+      @if (feedback().callout(); as cb) {
+        <a-entity position="0 0.3 -0.2">
+          <a-plane width="0.9" height="0.14" material="color: #070b1a; opacity: 0.88; transparent: true; depthWrite: false"></a-plane>
+          <a-box width="0.92" height="0.01" depth="0.01" position="0 0.07 0.005" [attr.material]="'color: ' + cb.color + '; emissive: ' + cb.color + '; emissiveIntensity: 1.2'"></a-box>
+          <a-text [attr.value]="cb.text" align="center" [attr.color]="cb.color" width="1.5" position="0 0 0.01"></a-text>
+        </a-entity>
+      }
+
+      <a-entity #rivalPaddle vrmgVolleyPaddle [color]="'pink'" [flash]="feedback().p2Flash()"></a-entity>
+      <a-entity #ownPaddle vrmgVolleyPaddle [color]="'cyan'" [flash]="feedback().p1Flash()"></a-entity>
+
+      <!-- Light tether from your paddle up to your hand (headset only) -->
+      <a-box
+        #tether
+        width="0.006"
+        height="1"
+        depth="0.006"
+        visible="false"
+        material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 1; opacity: 0.45; transparent: true; depthWrite: false"
+      ></a-box>
+
+      <a-entity vrmgVolleyBall [shotTag]="stats().shotTag()"></a-entity>
+
+      <!-- In-scene status panel: HTML overlays are not visible in a headset or a fullscreen canvas -->
+      @if (showPanel()) {
+        <a-entity position="0 0.38 -0.1" rotation="-20 0 0">
+          <a-plane width="1.1" height="0.36" material="color: #070b1a; opacity: 0.92; transparent: true; depthWrite: false"></a-plane>
+          <a-box width="1.12" height="0.012" depth="0.01" position="0 0.18 0.005" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 1"></a-box>
+          <a-text [attr.value]="panelHeading()" align="center" color="#ffffff" width="1.9" position="0 0.06 0.01"></a-text>
+          <a-text [attr.value]="panelHint()" align="center" color="#ffb703" width="1.05" position="0 -0.08 0.01"></a-text>
+        </a-entity>
+      }
+    </a-entity>
+
+    <!-- Camera: a fixed seat behind the table on desktop; the headset drives it in VR -->
+    <a-entity>
+      <a-camera
+        [attr.fov]="camera().fovDeg"
+        [attr.position]="immersive() ? '0 1.6 0' : '0 ' + camera().y + ' ' + camera().z"
+        [attr.rotation]="immersive() ? '0 0 0' : camera().pitchDeg + ' 0 0'"
+        look-controls="enabled: false"
+        wasd-controls="enabled: false"
+      ></a-camera>
+    </a-entity>
+  </a-scene>
+</div>
+<p class="vr-tip mono">
+  @if (mode() === 'ai') {
+    Mouse or WASD/Arrows move your paddle · push forward on contact = SMASH, sweep sideways = CURVE · VR: your hand is the paddle · Grip: set table height · A/X Pause · B/Y Reset
+  } @else {
+    2P Local: Player 1 moves the near cyan paddle with Mouse or W/A/S/D · Player 2 moves the far pink paddle with the Arrow Keys
+  }
+</p>

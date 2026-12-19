@@ -17,10 +17,8 @@ import { LeaderboardFinder } from '../../../../../../shared/application/scores/l
 import { ScoreSubmitter } from '../../../../../../shared/application/scores/score-submitter';
 import { SOUND_PLAYER } from '../../../../../../shared/di/sound-player.token';
 import { readXrThumbstick } from '../../../../../../shared/utils/vr-controller.helper';
-import {
-  type GameboyDpadEvent,
-  GameboyShellComponent,
-} from '../../../../../shared/gameboy-shell/gameboy-shell.component';
+import type { GameboyDpadEvent } from '../../../../../shared/gameboy-shell/dpad-tracker.types';
+import { GameboyShellComponent } from '../../../../../shared/gameboy-shell/gameboy-shell.component';
 import { AblastEngine } from '../../domain/ablast.engine';
 import { AblastWeaponAnimator } from '../scene/ablast-weapon-anim.helper';
 import { drawAblastFrame } from '../scene/ablast-canvas-renderer';

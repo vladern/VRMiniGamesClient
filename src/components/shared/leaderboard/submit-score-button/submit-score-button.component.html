@@ -1,0 +1,16 @@
+<button
+  type="button"
+  class="btn btn-primary"
+  [disabled]="board().submitting() || board().submitted() || score() <= 0"
+  (click)="submitScore.emit()"
+>
+  @if (board().submitted()) {
+    Score Saved ✓
+  } @else if (board().submitting()) {
+    Saving...
+  } @else if (score() <= 0) {
+    Score ≥ 1 pt to Submit
+  } @else {
+    {{ label() }}
+  }
+</button>

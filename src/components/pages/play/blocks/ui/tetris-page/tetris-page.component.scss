@@ -5,12 +5,6 @@ h1 { margin: 0; font-size: 1.7rem; display: flex; align-items: center; gap: 0.65
 .vr-tag { font-size: 0.72rem; padding: 0.25rem 0.55rem; border-radius: 6px; background: rgba(0, 245, 212, 0.14); color: var(--neon-cyan); border: 1px solid rgba(0, 245, 212, 0.35); }
 .header-actions { display: flex; gap: 0.45rem; flex-wrap: wrap; }
 .mobile-stats { display: none; }
-.vs-bar { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; padding: 0.55rem 0.85rem; margin-bottom: 0.85rem; font-size: 0.78rem; }
-.vs-title { color: var(--neon-cyan); font-weight: 700; letter-spacing: 0.06em; }
-.vs-pill { padding: 0.16rem 0.5rem; border-radius: 999px; background: rgba(0, 245, 212, 0.12); border: 1px solid rgba(0, 245, 212, 0.35); }
-.vs-input { background: #0a0c14; border: 1px solid var(--border-subtle); border-radius: 6px; padding: 0.32rem 0.55rem; color: var(--text-primary); font-size: 0.78rem; width: 150px; }
-.vs-err { color: var(--neon-pink); }
-.btn-sm { padding: 0.32rem 0.65rem; font-size: 0.76rem; }
 .game-grid { display: grid; grid-template-columns: 1fr 290px; gap: 1.25rem; align-items: start; }
 .stage-card { position: relative; padding: 0.9rem; overflow: hidden; }
 .board-2d { display: flex; justify-content: center; align-items: flex-start; gap: 0.65rem; padding: 0.35rem; }
@@ -28,12 +22,6 @@ h1 { margin: 0; font-size: 1.7rem; display: flex; align-items: center; gap: 0.65
 .rival-canvas { border-color: rgba(255, 46, 151, 0.38); }
 .rival-canvas.danger { border-color: #ff3355; box-shadow: 0 0 22px rgba(255, 51, 85, 0.4); }
 .game-canvas { background: #060811; border-radius: 10px; border: 1px solid rgba(0, 245, 212, 0.25); box-shadow: 0 0 30px rgba(0, 245, 212, 0.08); max-width: 100%; height: auto; }
-.overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(6, 8, 17, 0.84); border-radius: var(--radius-lg); padding: 1rem; z-index: 10; }
-.overlay-box { text-align: center; padding: 1.4rem; max-width: 300px; width: 100%; }
-.eyebrow { font-size: 0.72rem; color: var(--neon-pink); letter-spacing: 0.12em; margin: 0 0 0.35rem; }
-.pause-sub { font-size: 0.8rem; color: var(--text-muted); margin: 0.4rem 0 1.1rem; }
-.final-score { font-size: 1.25rem; color: var(--neon-cyan); margin: 0.5rem 0 1.2rem; }
-.overlay-actions { display: flex; flex-direction: column; gap: 0.6rem; }
 .hud-column { display: flex; flex-direction: column; gap: 0.9rem; }
 .hud-card { padding: 0.95rem 1.1rem; }
 .stat-row { display: flex; justify-content: space-between; align-items: center; padding: 0.28rem 0; }

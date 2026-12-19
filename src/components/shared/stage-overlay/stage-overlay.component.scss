@@ -1,0 +1,15 @@
+:host { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(6, 8, 17, 0.84); border-radius: var(--radius-lg); padding: 1rem; z-index: 10; }
+.box { text-align: center; padding: 1.4rem; max-width: 320px; width: 100%; }
+.eyebrow { font-size: 0.72rem; color: var(--neon-pink); letter-spacing: 0.12em; margin: 0 0 0.35rem; }
+.note { font-size: 0.8rem; color: var(--text-muted); margin: 0.4rem 0 1.1rem; }
+.result { font-size: 1.15rem; color: var(--neon-cyan); margin: 0.5rem 0 1.2rem; }
+:host(.pink) .eyebrow { color: var(--neon-cyan); }
+:host(.pink) .result { color: var(--neon-pink); }
+.actions { display: flex; flex-direction: column; gap: 0.6rem; }
+@media (max-width: 680px) {
+  .box { padding: 0.65rem; }
+  h2 { margin: 0.15rem 0; font-size: 1.05rem; }
+  .result { margin: 0.25rem 0 0.45rem; font-size: 0.85rem; }
+  .note { margin: 0.25rem 0 0.45rem; }
+  .actions { gap: 0.35rem; }
+}

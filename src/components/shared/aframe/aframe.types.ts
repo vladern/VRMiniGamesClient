@@ -29,6 +29,18 @@ export interface AframeLaser extends HTMLElement {
   components?: { raycaster?: { intersections?: unknown[] } };
 }
 
+export interface Vector3 {
+  x: number;
+  y: number;
+  z: number;
+  set: (x: number, y: number, z: number) => void;
+}
+
+export interface AframeEntity extends HTMLElement {
+  object3D?: { position: Vector3; rotation: Vector3; scale: Vector3; visible: boolean };
+  components?: Record<string, unknown>;
+}
+
 export interface AframeScene extends HTMLElement {
   is?: (state: string) => boolean;
   canvas?: HTMLCanvasElement;

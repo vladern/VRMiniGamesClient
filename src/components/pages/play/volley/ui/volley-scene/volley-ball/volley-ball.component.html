@@ -1,0 +1,38 @@
+<!-- Where the incoming ball will cross your paddle line -->
+<a-entity #reticle visible="false">
+  <a-box width="0.07" height="0.003" depth="0.008" material="color: #ffb703; emissive: #ffb703; emissiveIntensity: 1; shader: flat"></a-box>
+</a-entity>
+
+<!-- Square ball trail -->
+@for (item of trail; track $index) {
+  <a-box
+    #trailBox
+    [attr.width]="item.size"
+    [attr.height]="item.size"
+    [attr.depth]="item.size"
+    [attr.material]="'color: ' + palette().trailColor + '; emissive: ' + palette().trailEmissive + '; emissiveIntensity: 0.9; opacity: ' + item.opacity + '; transparent: true; depthWrite: false'"
+  ></a-box>
+}
+
+<!-- The square ball -->
+<a-entity #ball>
+  <a-entity gltf-model="url(/models/volley/volley-ball.glb)"></a-entity>
+  <!-- Shot-colored halo: curve and smash tint the glow around the white cube -->
+  <a-box
+    [attr.width]="haloSize"
+    [attr.height]="haloSize"
+    [attr.depth]="haloSize"
+    [attr.material]="'color: ' + palette().haloColor + '; emissive: ' + palette().haloEmissive + '; emissiveIntensity: 0.8; opacity: ' + (shotTag() ? 0.4 : 0.12) + '; transparent: true; depthWrite: false'"
+  ></a-box>
+  <a-light type="point" [attr.color]="palette().lightColor" intensity="0.9" distance="0.9"></a-light>
+</a-entity>
+
+<!-- Hit shockwave, flat on the table -->
+<a-entity #wave visible="false">
+  <a-ring
+    rotation="-90 0 0"
+    radius-inner="0.04"
+    radius-outer="0.06"
+    [attr.material]="'color: ' + waveColor() + '; emissive: ' + waveColor() + '; emissiveIntensity: 1.0; opacity: 0.88; transparent: true; side: double; depthWrite: false'"
+  ></a-ring>
+</a-entity>

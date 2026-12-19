@@ -1,0 +1,25 @@
+@if (mp.roomExpired()) {
+  <vrmg-stage-overlay
+    [accent]="accent()"
+    [eyebrow]="eyebrow()"
+    heading="This room has expired"
+    [note]="'Your friend can\'t join ' + mp.roomId() + ' anymore. Create a new room and send them the new code.'"
+    [isAlert]="true"
+  >
+    <button type="button" class="btn btn-primary" (click)="hostRoom.emit()">Create a new room</button>
+    <button type="button" class="btn btn-ghost" (click)="leaveRoom.emit()">Play without a room</button>
+  </vrmg-stage-overlay>
+} @else if (mp.status() === 'waiting') {
+  <vrmg-stage-overlay
+    [accent]="accent()"
+    [eyebrow]="eyebrow()"
+    heading="Waiting for Opponent"
+    [roomCode]="mp.roomId()"
+    note="Share this room code or open another tab to join"
+  >
+    <button type="button" class="btn btn-primary" (click)="copy($event)">
+      {{ invite().copied() ? 'Invite Link Copied!' : 'Copy Invite Link' }}
+    </button>
+    <button type="button" class="btn btn-ghost" (click)="leaveRoom.emit()">Cancel Room</button>
+  </vrmg-stage-overlay>
+}

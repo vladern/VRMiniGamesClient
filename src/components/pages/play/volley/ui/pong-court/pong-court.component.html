@@ -1,0 +1,33 @@
+@if (mp.status() !== 'idle') {
+  <div class="pong-presence-strip mono">
+    <div class="presence-side left">
+      <span class="p-dot cyan-bg">H</span>
+      <span>{{ mp.hostName() || 'Host' }}</span>
+      @if ((mp.role() === 'host' ? mp.myReaction() : mp.opponentReaction()); as leftRx) {
+        <span class="pong-bubble cyan-b">{{ leftRx.text }}</span>
+      }
+    </div>
+    <span class="amber">{{ mp.hostWins() }} - {{ mp.guestWins() }}</span>
+    <div class="presence-side right">
+      @if ((mp.role() === 'guest' ? mp.myReaction() : mp.opponentReaction()); as rightRx) {
+        <span class="pong-bubble pink-b">{{ rightRx.text }}</span>
+      }
+      <span>{{ mp.guestName() || 'Waiting...' }}</span>
+      <span class="p-dot pink-bg">G</span>
+    </div>
+  </div>
+}
+<canvas
+  #canvas
+  [width]="width"
+  [height]="height"
+  class="court-canvas"
+  (pointermove)="onPointerMove($event)"
+></canvas>
+<p class="vr-tip mono">
+  @if (mode() === 'ai') {
+    2D Classic: Move mouse/finger over court or press W / S / Up / Down Arrows · Space to Pause
+  } @else {
+    2D Classic 2P Local: Player 1 (W / S or Mouse) · Player 2 (Up / Down Arrows) · Space to Pause
+  }
+</p>

@@ -1,0 +1,8 @@
+:host { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; padding: 0.55rem 0.85rem; margin-bottom: 0.75rem; font-size: 0.78rem; }
+.title { color: var(--neon-cyan); font-weight: 700; letter-spacing: 0.06em; }
+:host(.pink-title) .title { color: var(--neon-pink); }
+.room { padding: 0.16rem 0.5rem; border-radius: 999px; color: var(--neon-cyan); background: rgba(0, 245, 212, 0.12); border: 1px solid rgba(0, 245, 212, 0.35); }
+.code { background: #0a0c14; border: 1px solid var(--border-subtle); border-radius: 6px; padding: 0.32rem 0.55rem; color: var(--text-primary); font-size: 0.78rem; width: 178px; }
+.error, .rival { color: var(--neon-pink); }
+.amber { color: var(--neon-amber); }
+.btn-sm { padding: 0.32rem 0.65rem; font-size: 0.76rem; }

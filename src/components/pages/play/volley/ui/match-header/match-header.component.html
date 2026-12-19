@@ -1,0 +1,47 @@
+<div class="score-side">
+  <span class="mono label desktop-label">
+    @if (mp.role()) {
+      {{ mp.role() === 'host' ? (mp.hostName() || 'HOST') + ' · CYAN' : (mp.guestName() || 'YOU') + (view() === 'vr' ? ' · CYAN' : ' (P1 ' + mp.hostName() + ')') }}
+    } @else {
+      {{ view() === 'vr' ? 'YOU · CYAN PADDLE (MOUSE / WASD)' : 'PLAYER 1 · CYAN (MOUSE / W-S)' }}
+    }
+  </span>
+  <span class="mono label mobile-label">P1 (CYAN)</span>
+  <strong class="mono score cyan">{{ stats().p1Score() }}</strong>
+</div>
+<div class="rally-box">
+  <span class="mono label">RALLY · FIRST TO {{ winScore }}</span>
+  <strong class="mono rally">{{ stats().rally() }} (Best: {{ stats().bestRally() }})</strong>
+  <span class="status-pill mono" [class.incoming]="stats().approaching() && view() === 'vr' && !stats().winner() && !stats().paused()">
+    @if (stats().winner()) {
+      MATCH COMPLETE
+    } @else if (stats().paused()) {
+      PAUSED
+    } @else if (stats().serving()) {
+      GET READY...
+    } @else if (stats().shotTag() === 'curve') {
+      CURVE SHOT ⚡
+    } @else if (stats().shotTag() === 'smash') {
+      POWER SMASH 🔥
+    } @else if (view() === 'vr') {
+      @if (stats().approaching()) {
+        INCOMING BALL ↓
+      } @else {
+        {{ mode() === 'ai' ? 'BALL GOING TO AI ↑' : 'BALL GOING TO P2 ↑' }}
+      }
+    } @else {
+      2D ARCADE ACTIVE
+    }
+  </span>
+</div>
+<div class="score-side right">
+  <span class="mono label desktop-label">
+    @if (mp.role()) {
+      {{ mp.role() === 'host' ? (mp.guestName() || 'GUEST') + ' · PINK' : (mp.hostName() || 'HOST') + ' · PINK' }}
+    } @else {
+      {{ mode() === 'ai' ? 'OPPONENT · CYBER AI (PINK)' : 'PLAYER 2 · PINK (ARROWS)' }}
+    }
+  </span>
+  <span class="mono label mobile-label">{{ mode() === 'ai' ? 'CYBER AI' : 'P2 (PINK)' }}</span>
+  <strong class="mono score pink">{{ stats().p2Score() }}</strong>
+</div>

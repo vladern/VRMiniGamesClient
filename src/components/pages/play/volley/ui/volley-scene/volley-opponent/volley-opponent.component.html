@@ -1,0 +1,18 @@
+<a-entity
+  gltf-model="url(/models/volley/volley-opponent-rigged.glb)"
+  (model-loaded)="onModelLoaded($event)"
+></a-entity>
+<a-text
+  [attr.value]="name()"
+  align="center"
+  color="#ff85c0"
+  width="1.6"
+  position="0 0.72 0"
+></a-text>
+@if (speech(); as text) {
+  <a-entity position="0 0.9 0">
+    <a-plane width="1.2" height="0.2" material="color: #190721; opacity: 0.94; transparent: true"></a-plane>
+    <a-box width="1.22" height="0.014" depth="0.01" position="0 0.1 0.005" material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 1.2"></a-box>
+    <a-text [attr.value]="text" align="center" color="#ffffff" width="1.5" position="0 0 0.01"></a-text>
+  </a-entity>
+}

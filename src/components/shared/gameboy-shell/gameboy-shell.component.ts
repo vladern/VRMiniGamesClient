@@ -14,7 +14,6 @@ import type { DirectionState, GameboyDirection, GameboyDpadEvent } from './dpad-
 import type { GameboyViewMode } from './gameboy-shell.types';
 import { createInitialDirectionState } from './direction-state';
 
-export type { GameboyDirection, GameboyDpadEvent };
 
 /**
  * Wraps the game viewport and projects a tactile Cyberpunk GameBoy handheld

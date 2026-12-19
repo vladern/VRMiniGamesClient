@@ -37,37 +37,16 @@
     <span>LVL <strong class="pink">{{ stats.level() }}</strong></span>
   </div>
 
-  <div class="vs-bar card mono">
-    @if (mp.status() === 'idle') {
-      <span class="vs-title">ONLINE VS</span>
-      <button type="button" class="btn btn-primary btn-sm" (click)="hostVsRoom($event)">+ Host VS Room</button>
-      <input
-        type="text"
-        [(ngModel)]="roomCodeInput"
-        (keydown.enter)="joinVsRoom($event)"
-        placeholder="Room code (ROOM-XXXX)"
-        class="vs-input mono"
-      />
-      <button type="button" class="btn btn-pink btn-sm" (click)="joinVsRoom($event)">Join</button>
-      @if (mp.error()) {
-        <span class="vs-err">{{ mp.error() }}</span>
-      }
-    } @else {
-      <span class="vs-pill cyan">{{ mp.roomId() }}</span>
-      <span>{{ mp.role() === 'host' ? 'HOST' : 'GUEST' }} · {{ mp.transport().toUpperCase() }}</span>
-      @if (mp.roomExpired()) {
-        <span class="amber">Room expired</span>
-      } @else if (mp.status() === 'waiting') {
-        <span class="amber">Waiting for opponent...</span>
-        <button type="button" class="btn btn-primary btn-sm" (click)="copyInviteLink($event)">
-          {{ copiedInvite() ? 'Copied!' : 'Copy Invite' }}
-        </button>
-      } @else {
-        <span>VS <strong class="pink">{{ mp.opponentName() }}</strong> · {{ opponent.score() }} pts · <span class="amber">Series {{ mp.myWins() }}-{{ mp.opponentWins() }}</span></span>
-      }
-      <button type="button" class="btn btn-ghost btn-sm" (click)="leaveVsRoom($event)">Leave VS</button>
-    }
-  </div>
+  <vrmg-online-room-bar
+    heading="ONLINE VS"
+    hostLabel="+ Host VS Room"
+    leaveLabel="Leave VS"
+    [rivalNote]="opponent.score() + ' pts'"
+    [invite]="invite"
+    (hostRoom)="hostRoom()"
+    (joinRoom)="joinRoom($event)"
+    (leaveRoom)="leaveRoom()"
+  />
 
   <div class="game-grid">
     <vrmg-gameboy-shell
@@ -147,109 +126,29 @@
         </div>
       }
 
-      @if (mp.roomExpired()) {
-        <div class="overlay">
-          <div class="overlay-box card" role="alert">
-            <p class="eyebrow mono">ONLINE VS LOBBY</p>
-            <h2>This room has expired</h2>
-            <p class="pause-sub mono">Your friend can't join {{ mp.roomId() }} anymore. Create a new room and send them the new code.</p>
-            <div class="overlay-actions">
-              <button type="button" class="btn btn-primary" (click)="hostVsRoom($event)">Create a new room</button>
-              <button type="button" class="btn btn-ghost" (click)="leaveVsRoom($event)">Play without a room</button>
-            </div>
-          </div>
-        </div>
-      } @else if (mp.status() === 'waiting') {
-        <div class="overlay">
-          <div class="overlay-box card">
-            <p class="eyebrow mono">ONLINE VS LOBBY</p>
-            <h2>Waiting for Opponent</h2>
-            <p class="final-score mono">{{ mp.roomId() }}</p>
-            <p class="pause-sub mono">Share this room code or open another tab to join</p>
-            <div class="overlay-actions">
-              <button type="button" class="btn btn-primary" (click)="copyInviteLink($event)">
-                {{ copiedInvite() ? 'Invite Link Copied!' : 'Copy Invite Link' }}
-              </button>
-              <button type="button" class="btn btn-ghost" (click)="leaveVsRoom($event)">Cancel Room</button>
-            </div>
-          </div>
-        </div>
-      }
+      <vrmg-room-overlay eyebrow="ONLINE VS LOBBY" [invite]="invite" (hostRoom)="hostRoom()" (leaveRoom)="leaveRoom()" />
 
       @if (stats.paused() && !stats.gameOver() && !vsResult() && mp.status() !== 'waiting') {
-        <div class="overlay">
-          <div class="overlay-box card">
-            <p class="eyebrow mono">GAME PAUSED</p>
-            <h2>Paused</h2>
-            <p class="pause-sub mono">Press P or click below to resume stacking</p>
-            <div class="overlay-actions">
-              <button type="button" class="btn btn-primary" (click)="togglePause($event)">
-                Resume Game
-              </button>
-              <button type="button" class="btn btn-ghost" (click)="restart($event)">Restart</button>
-            </div>
-          </div>
-        </div>
+        <vrmg-stage-overlay eyebrow="GAME PAUSED" heading="Paused" note="Press P or click below to resume stacking">
+          <button type="button" class="btn btn-primary" (click)="togglePause($event)">Resume Game</button>
+          <button type="button" class="btn btn-ghost" (click)="restart($event)">Restart</button>
+        </vrmg-stage-overlay>
       }
 
       @if (stats.gameOver() || vsResult()) {
-        <div class="overlay">
-          <div class="overlay-box card">
-            <p class="eyebrow mono">{{ vsResult() ? 'ONLINE VS COMPLETE' : 'SESSION COMPLETE' }}</p>
-            <h2>
-              @if (vsResult() === 'win') {
-                Victory!
-              } @else if (vsResult() === 'lose') {
-                Defeat
-              } @else {
-                Game Over
-              }
-            </h2>
-            @if (vsResult()) {
-              <p class="pause-sub mono">
-                {{ vsResult() === 'win' ? mp.opponentName() + ' topped out' : mp.opponentName() + ' wins the round' }}
-                · Series {{ mp.myWins() }} - {{ mp.opponentWins() }}
-              </p>
-            }
-            <p class="final-score mono">{{ stats.score() }} pts · Lvl {{ stats.level() }}</p>
-            <div class="overlay-actions">
-              <button
-                type="button"
-                class="btn btn-primary"
-                [disabled]="submitting() || submitted() || stats.score() <= 0"
-                (click)="submitScore()"
-              >
-                @if (submitted()) {
-                  Score Saved ✓
-                } @else if (submitting()) {
-                  Saving...
-                } @else if (stats.score() <= 0) {
-                  Score ≥ 1 pt to Submit
-                } @else {
-                  Submit to Leaderboard
-                }
-              </button>
-              @if (mp.role()) {
-                <button
-                  type="button"
-                  class="btn btn-pink"
-                  [disabled]="mp.rematchRequestedBy() === mp.role()"
-                  (click)="requestVsRematch($event)"
-                >
-                  @if (mp.rematchRequestedBy() === mp.role()) {
-                    Waiting for Opponent...
-                  } @else if (mp.rematchRequestedBy()) {
-                    Accept Rematch!
-                  } @else {
-                    Request Rematch
-                  }
-                </button>
-              } @else {
-                <button type="button" class="btn btn-ghost" (click)="restart($event)">Play Again</button>
-              }
-            </div>
-          </div>
-        </div>
+        <vrmg-stage-overlay
+          [eyebrow]="vsResult() ? 'ONLINE VS COMPLETE' : 'SESSION COMPLETE'"
+          [heading]="resultHeading()"
+          [note]="resultNote()"
+          [result]="stats.score() + ' pts · Lvl ' + stats.level()"
+        >
+          <vrmg-submit-score-button [board]="leaderboard" [score]="stats.score()" (submitScore)="submitScore()" />
+          @if (mp.role()) {
+            <vrmg-rematch-button />
+          } @else {
+            <button type="button" class="btn btn-ghost" (click)="restart($event)">Play Again</button>
+          }
+        </vrmg-stage-overlay>
       }
       </div>
 
@@ -300,11 +199,11 @@
 
       <div class="card hud-card">
         <span class="label mono">TOP SCORES</span>
-        @if (leaderboard().length === 0) {
+        @if (leaderboard.entries().length === 0) {
           <p class="hint">No scores yet.</p>
         } @else {
           <ol class="mini-board">
-            @for (entry of leaderboard(); track entry.id) {
+            @for (entry of leaderboard.entries(); track entry.id) {
               <li>
                 <span>{{ entry.playerName }}</span>
                 <strong class="mono cyan">{{ entry.score }}</strong>

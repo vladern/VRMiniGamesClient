@@ -1,0 +1,9 @@
+<a-entity [attr.gltf-model]="'url(/models/volley/volley-paddle-' + color() + '.glb)'"></a-entity>
+<a-box
+  [attr.visible]="flash()"
+  [attr.width]="width"
+  height="0.04"
+  [attr.depth]="depth"
+  position="0 0.02 0"
+  [attr.material]="'color: #ffffff; emissive: ' + glow() + '; emissiveIntensity: 1.4; opacity: 0.5; transparent: true; depthWrite: false'"
+></a-box>

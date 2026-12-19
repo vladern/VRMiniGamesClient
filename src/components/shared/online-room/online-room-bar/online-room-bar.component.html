@@ -1,0 +1,35 @@
+@if (mp.status() === 'idle') {
+  <span class="title">{{ heading() }}</span>
+  <button type="button" class="btn btn-primary btn-sm" (click)="host($event)">{{ hostLabel() }}</button>
+  <input
+    type="text"
+    [(ngModel)]="code"
+    (keydown.enter)="join($event)"
+    placeholder="Room code (ROOM-XXXX)"
+    class="code mono"
+  />
+  <button type="button" class="btn btn-pink btn-sm" (click)="join($event)">Join</button>
+  @if (mp.error()) {
+    <span class="error">{{ mp.error() }}</span>
+  }
+} @else {
+  <span class="room">{{ mp.roomId() }}</span>
+  <span>{{ mp.role() === 'host' ? 'HOST' : 'GUEST' }} · {{ mp.transport().toUpperCase() }}</span>
+  @if (mp.roomExpired()) {
+    <span class="amber">Room expired</span>
+  } @else if (mp.status() === 'waiting') {
+    <span class="amber">Waiting for opponent...</span>
+    <button type="button" class="btn btn-primary btn-sm" (click)="copy($event)">
+      {{ invite().copied() ? 'Copied!' : 'Copy Invite' }}
+    </button>
+  } @else {
+    <span
+      >VS <strong class="rival">{{ mp.opponentName() }}</strong> ·
+      @if (rivalNote()) {
+        {{ rivalNote() }} ·
+      }
+      <span class="amber">Series {{ mp.myWins() }}-{{ mp.opponentWins() }}</span></span
+    >
+  }
+  <button type="button" class="btn btn-ghost btn-sm" (click)="leave($event)">{{ leaveLabel() }}</button>
+}

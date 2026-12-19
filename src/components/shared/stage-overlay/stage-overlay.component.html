@@ -1,0 +1,14 @@
+<div class="box card" [attr.role]="isAlert() ? 'alert' : null">
+  <p class="eyebrow mono">{{ eyebrow() }}</p>
+  <h2>{{ heading() }}</h2>
+  @if (roomCode()) {
+    <p class="result mono">{{ roomCode() }}</p>
+  }
+  @if (note()) {
+    <p class="note mono">{{ note() }}</p>
+  }
+  @if (result()) {
+    <p class="result mono">{{ result() }}</p>
+  }
+  <div class="actions"><ng-content /></div>
+</div>

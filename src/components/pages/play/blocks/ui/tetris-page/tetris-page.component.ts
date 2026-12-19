@@ -11,22 +11,25 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { MatchSession } from '../../../../../../shared/application/match/match-session';
 import { LeaderboardFinder } from '../../../../../../shared/application/scores/leaderboard-finder';
 import { ScoreSubmitter } from '../../../../../../shared/application/scores/score-submitter';
 import { SOUND_PLAYER } from '../../../../../../shared/di/sound-player.token';
-import type { ScoreEntry } from '../../../../../../shared/domain/score/score.types';
 import { isTyping, notifyResize, releaseFocus } from '../../../../../../shared/utils/dom-events';
-import { copyInviteLink } from '../../../../../../shared/utils/invite-link';
 import { ensureResponsiveViewportMeta } from '../../../../../../shared/utils/viewport-meta';
 import { XrFrameLoop } from '../../../../../shared/aframe/xr-frame-loop';
-import { FlashSignal } from '../../../../../shared/flash-signal/flash-signal';
 import type { GameboyDirection } from '../../../../../shared/gameboy-shell/dpad-tracker.types';
 import { GameboyShellComponent } from '../../../../../shared/gameboy-shell/gameboy-shell.component';
 import { prefersHandheldLayout } from '../../../../../shared/gameboy-shell/prefers-handheld-layout';
+import { GameLeaderboard } from '../../../../../shared/leaderboard/game-leaderboard';
+import { SubmitScoreButtonComponent } from '../../../../../shared/leaderboard/submit-score-button/submit-score-button.component';
+import { InviteLink } from '../../../../../shared/online-room/invite-link';
+import { OnlineRoomBarComponent } from '../../../../../shared/online-room/online-room-bar/online-room-bar.component';
+import { RematchButtonComponent } from '../../../../../shared/online-room/rematch-button/rematch-button.component';
+import { RoomOverlayComponent } from '../../../../../shared/online-room/room-overlay/room-overlay.component';
 import { RoomSocialPanelComponent } from '../../../../../shared/room-social-panel/room-social-panel.component';
+import { StageOverlayComponent } from '../../../../../shared/stage-overlay/stage-overlay.component';
 import { BOARD_COLS, BOARD_ROWS } from '../../domain/tetris.constants';
 import { TetrisEngine } from '../../domain/tetris.engine';
 import { calculateGarbageToSend } from '../../domain/tetris-board';
@@ -46,7 +49,17 @@ const HEARTBEAT_MS = 650;
 /** Cyber Blocks page: joins the engine with input, sound, the two views and the online match. */
 @Component({
   selector: 'vrmg-tetris-page',
-  imports: [RouterLink, FormsModule, GameboyShellComponent, RoomSocialPanelComponent, TetrisSceneComponent],
+  imports: [
+    RouterLink,
+    GameboyShellComponent,
+    OnlineRoomBarComponent,
+    RematchButtonComponent,
+    RoomOverlayComponent,
+    RoomSocialPanelComponent,
+    StageOverlayComponent,
+    SubmitScoreButtonComponent,
+    TetrisSceneComponent,
+  ],
   templateUrl: './tetris-page.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './tetris-page.component.scss',
@@ -57,8 +70,6 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
   private readonly opponentCanvas = viewChild<ElementRef<HTMLCanvasElement>>('opponentCanvas');
   private readonly vrScene = viewChild(TetrisSceneComponent);
 
-  private readonly leaderboardFinder = inject(LeaderboardFinder);
-  private readonly scoreSubmitter = inject(ScoreSubmitter);
   private readonly route = inject(ActivatedRoute);
   private readonly sound = inject(SOUND_PLAYER);
   readonly mp = inject(MatchSession);
@@ -88,12 +99,8 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
   readonly opponent = new TetrisOpponent();
   readonly viewMode = signal<'vr' | '2d'>(prefersHandheldLayout() ? '2d' : 'vr');
   readonly vsResult = signal<'win' | 'lose' | null>(null);
-  readonly submitting = signal(false);
-  readonly submitted = signal(false);
-  readonly leaderboard = signal<ScoreEntry[]>([]);
-  private readonly inviteFlash = new FlashSignal(false);
-  readonly copiedInvite = this.inviteFlash.value;
-  roomCodeInput = '';
+  readonly leaderboard = new GameLeaderboard(GAME_ID, 5, inject(LeaderboardFinder), inject(ScoreSubmitter));
+  readonly invite = new InviteLink('/play/blocks', () => this.mp.roomId());
 
   constructor() {
     effect(() => {
@@ -130,7 +137,7 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
       notifyResize();
     }, 60);
 
-    this.leaderboard.set(await this.leaderboardFinder.run(GAME_ID, 5));
+    await this.leaderboard.load();
   }
 
   ngOnDestroy(): void {
@@ -141,7 +148,7 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
     if (this.heartbeat) clearInterval(this.heartbeat);
     this.sceneView.clearEffects();
     this.opponent.dispose();
-    this.inviteFlash.clear();
+    this.invite.clear();
   }
 
   onVrChange(): void {
@@ -236,49 +243,39 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
     this.startRound();
   }
 
-  async submitScore(): Promise<void> {
-    if (this.stats.score() <= 0) return;
-    this.submitting.set(true);
-    try {
-      if (await this.scoreSubmitter.run(GAME_ID, this.stats.score(), this.stats.level())) {
-        this.submitted.set(true);
-        this.leaderboard.set(await this.leaderboardFinder.run(GAME_ID, 5));
-      }
-    } finally {
-      this.submitting.set(false);
-    }
+  submitScore(): void {
+    void this.leaderboard.submit(this.stats.score(), this.stats.level());
+  }
+
+  resultHeading(): string {
+    const result = this.vsResult();
+    if (!result) return 'Game Over';
+    return result === 'win' ? 'Victory!' : 'Defeat';
+  }
+
+  resultNote(): string {
+    const result = this.vsResult();
+    if (!result) return '';
+    const outcome = result === 'win' ? 'topped out' : 'wins the round';
+    return `${this.mp.opponentName()} ${outcome} · Series ${this.mp.myWins()} - ${this.mp.opponentWins()}`;
   }
 
   // Online match
 
-  async hostVsRoom(event?: Event): Promise<void> {
-    releaseFocus(event);
+  async hostRoom(): Promise<void> {
     this.resetVsTracking();
     await this.mp.hostMatch(GAME_ID);
   }
 
-  async joinVsRoom(event?: Event): Promise<void> {
-    releaseFocus(event);
+  async joinRoom(code: string): Promise<void> {
     this.resetVsTracking();
-    if (await this.mp.joinMatch(this.roomCodeInput, GAME_ID)) this.roomCodeInput = '';
+    await this.mp.joinMatch(code, GAME_ID);
   }
 
-  leaveVsRoom(event?: Event): void {
-    releaseFocus(event);
-    this.inviteFlash.clear();
+  leaveRoom(): void {
+    this.invite.clear();
     this.mp.leave();
     this.resetVsTracking();
-  }
-
-  async copyInviteLink(event?: Event): Promise<void> {
-    releaseFocus(event);
-    const room = this.mp.roomId();
-    if (room && (await copyInviteLink('/play/blocks', { room, role: 'guest' }))) this.inviteFlash.show(true, 2000);
-  }
-
-  requestVsRematch(event?: Event): void {
-    releaseFocus(event);
-    this.mp.requestRematch();
   }
 
   private async joinRoomFromUrl(): Promise<void> {
@@ -347,7 +344,7 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
   private startRound(): void {
     this.engine.reset();
     this.wasGameOver = false;
-    this.submitted.set(false);
+    this.leaderboard.startRun();
     this.lastTick = performance.now();
     this.refresh();
     this.sendState();

@@ -1,0 +1,25 @@
+<a-entity [attr.vrmg-volley-scoreboard]="'left: ' + stats().p1Score() + '; right: ' + stats().p2Score()"></a-entity>
+<a-text
+  [attr.value]="mp.role() ? mp.localName() : 'YOU'"
+  font="exo2bold"
+  align="center"
+  color="#00f5d4"
+  width="9"
+  position="-1.55 1.55 0.2"
+></a-text>
+<a-text
+  [attr.value]="mp.role() ? mp.opponentName() : mode() === 'ai' ? 'CYBER AI' : 'P2'"
+  font="exo2bold"
+  align="center"
+  color="#ff2e97"
+  width="9"
+  position="1.55 1.55 0.2"
+></a-text>
+<a-text
+  [attr.value]="mp.role() ? ('RALLY ' + stats().rally() + '   SERIES ' + mp.myWins() + ' - ' + mp.opponentWins()) : ('RALLY ' + stats().rally() + '   BEST ' + stats().bestRally())"
+  font="exo2bold"
+  align="center"
+  color="#ffb703"
+  width="6"
+  position="0 -1.5 0.2"
+></a-text>
