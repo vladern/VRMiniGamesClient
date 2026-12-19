@@ -2,7 +2,7 @@ import type { Three, ThreeObject } from '../../../../../shared/aframe/three.type
 import type { EnemyKind } from '../../domain/pocket-ace.types';
 import { ENEMY_COLOR, PALETTE } from './pocket-ace-palette.constants';
 
-/* Low-poly placeholder meshes, built in code. Every model points its nose along +Z, as `lookAt` expects. */
+/* Simple meshes, built in code; the ships stand in until their models load. Every model points its nose along +Z, as `lookAt` expects. */
 
 function glowMaterial(T: Three, color: string, intensity = 0.6): ThreeObject {
   return new T.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: intensity, flatShading: true, roughness: 0.6 });
@@ -76,6 +76,20 @@ export function buildSwarm(T: Three, geometry: ThreeObject, color: string, max: 
   mesh.count = 0;
   mesh.frustumCulled = false;
   return mesh;
+}
+
+/** Many copies of a loaded model: one instanced mesh for each of its materials. */
+export function buildModelSwarm(T: Three, model: ThreeObject, max: number): ThreeObject[] {
+  const parts: ThreeObject[] = [];
+  model.updateMatrixWorld(true);
+  model.traverse((node: ThreeObject) => {
+    if (!node.isMesh) return;
+    const part = new T.InstancedMesh(node.geometry.clone().applyMatrix4(node.matrixWorld), node.material, max);
+    part.count = 0;
+    part.frustumCulled = false;
+    parts.push(part);
+  });
+  return parts;
 }
 
 /** The overdrive beam: a thin cylinder one metre long, stretched along Y when drawn. */

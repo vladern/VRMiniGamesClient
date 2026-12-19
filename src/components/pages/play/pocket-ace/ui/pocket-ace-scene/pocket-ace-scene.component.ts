@@ -127,7 +127,8 @@ export class PocketAceSceneComponent implements OnDestroy {
   private ensureRenderer(): PocketAceRenderer | null {
     const three = getThree();
     const world = (this.scene as AframeEntity).object3D;
-    if (!this.renderer && three && world) this.renderer = new PocketAceRenderer(three, world);
+    const webgl = this.scene.renderer;
+    if (!this.renderer && three && world && webgl) this.renderer = new PocketAceRenderer(three, world, webgl);
     return this.renderer;
   }
 }

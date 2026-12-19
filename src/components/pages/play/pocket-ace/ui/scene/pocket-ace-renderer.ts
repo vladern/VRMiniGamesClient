@@ -1,7 +1,9 @@
 import type { Three, ThreeObject } from '../../../../../shared/aframe/three.types';
-import { OVERDRIVE_LENGTH, TELEGRAPH_S } from '../../domain/pocket-ace.constants';
+import { OVERDRIVE_LENGTH } from '../../domain/pocket-ace.constants';
 import type { PocketAceEnemy, PocketAceEvent, PocketAceState, Vec3 } from '../../domain/pocket-ace.types';
-import { buildArena, buildBeam, buildBossBar, buildBurst, buildEnemy, buildShip, buildSwarm } from './pocket-ace-meshes';
+import { aimEnemy, lightEnemy } from './enemy-look';
+import { buildArena, buildBeam, buildBossBar, buildBurst, buildEnemy, buildModelSwarm, buildShip, buildSwarm } from './pocket-ace-meshes';
+import { PocketAceModels } from './pocket-ace-models';
 import { PALETTE } from './pocket-ace-palette.constants';
 
 const MAX_BULLETS = 900;
@@ -21,7 +23,11 @@ export class PocketAceRenderer {
   private readonly enemies = new Map<number, ThreeObject>();
   private readonly bullets: ThreeObject;
   private readonly shots: ThreeObject;
-  private readonly pickups: ThreeObject;
+  /** One instanced mesh per part of the charge. */
+  private pickups: ThreeObject[];
+  private readonly models: PocketAceModels;
+  private hasShipModel = false;
+  private hasChargeModel = false;
   private readonly beam: ThreeObject;
   private readonly bossBar: ThreeObject;
   private readonly bursts: { mesh: ThreeObject; ageS: number }[] = [];
@@ -31,16 +37,18 @@ export class PocketAceRenderer {
 
   constructor(
     private readonly T: Three,
-    private readonly scene: ThreeObject
+    private readonly scene: ThreeObject,
+    webgl: ThreeObject
   ) {
+    this.models = new PocketAceModels(T, webgl);
     this.root = new T.Group();
     this.ship = buildShip(T);
     this.bullets = buildSwarm(T, new T.IcosahedronGeometry(1, 1), PALETTE.bullet, MAX_BULLETS);
     this.shots = buildSwarm(T, new T.BoxGeometry(0.014, 0.014, 0.12), PALETTE.shot, MAX_SHOTS);
-    this.pickups = buildSwarm(T, new T.OctahedronGeometry(0.035, 0), PALETTE.charge, MAX_PICKUPS);
+    this.pickups = [buildSwarm(T, new T.OctahedronGeometry(0.035, 0), PALETTE.charge, MAX_PICKUPS)];
     this.beam = buildBeam(T);
     this.bossBar = buildBossBar(T);
-    this.root.add(buildArena(T), this.ship, this.bullets, this.shots, this.pickups, this.beam, this.bossBar);
+    this.root.add(buildArena(T), this.ship, this.bullets, this.shots, ...this.pickups, this.beam, this.bossBar);
     scene.add(this.root);
     this.dummy = new T.Object3D();
     this.forward = new T.Vector3(0, 0, 1);
@@ -48,8 +56,9 @@ export class PocketAceRenderer {
   }
 
   draw(state: PocketAceState, nowS: number, dt: number): void {
+    this.swapInModels();
     this.drawShip(state, nowS);
-    this.drawEnemies(state.enemies, nowS);
+    this.drawEnemies(state, nowS);
     this.drawBullets(state);
     this.drawShots(state);
     this.drawPickups(state, nowS);
@@ -72,6 +81,24 @@ export class PocketAceRenderer {
       node.geometry?.dispose?.();
       node.material?.dispose?.();
     });
+    this.models.dispose();
+  }
+
+  /** Replaces the simple ship and charges as soon as their models are loaded. */
+  private swapInModels(): void {
+    const ship = this.hasShipModel ? null : this.models.get('ship');
+    if (ship) {
+      this.hasShipModel = true;
+      this.ship.clear();
+      this.ship.add(ship);
+    }
+    const charge = this.hasChargeModel ? null : this.models.get('charge');
+    if (charge) {
+      this.hasChargeModel = true;
+      this.root.remove(...this.pickups);
+      this.pickups = buildModelSwarm(this.T, charge, MAX_PICKUPS);
+      this.root.add(...this.pickups);
+    }
   }
 
   private drawShip({ ship, invulnerableS, status }: PocketAceState, nowS: number): void {
@@ -83,32 +110,27 @@ export class PocketAceRenderer {
     this.ship.visible = status !== 'gameover' && !blink;
   }
 
-  private drawEnemies(list: PocketAceEnemy[], nowS: number): void {
+  private drawEnemies({ enemies, ship }: PocketAceState, nowS: number): void {
     const seen = new Set<number>();
     let boss: PocketAceEnemy | null = null;
-    for (const enemy of list) {
+    for (const enemy of enemies) {
       seen.add(enemy.id);
       let mesh = this.enemies.get(enemy.id);
       if (!mesh) {
-        mesh = buildEnemy(this.T, enemy.kind);
+        mesh = this.models.enemy(enemy.kind) ?? buildEnemy(this.T, enemy.kind);
         this.enemies.set(enemy.id, mesh);
         this.root.add(mesh);
       }
-      const { pos, vel } = enemy;
-      mesh.position.set(pos.x, pos.y, pos.z);
-      if (enemy.kind === 'spark') mesh.lookAt(pos.x + vel.x, pos.y + vel.y, pos.z + vel.z);
-      else mesh.rotation.set(nowS * 0.6, nowS * (enemy.kind === 'hive' ? 0.4 : 1.1), 0);
-      const material = mesh.material ?? mesh.userData['material'];
-      // Glows just before it fires, and flashes white when hit.
-      const warning = enemy.kind !== 'spark' && enemy.fireS < TELEGRAPH_S ? 2.4 : 0.6;
-      material.emissiveIntensity = enemy.flashS > 0 ? 4 : warning;
+      aimEnemy(mesh, enemy, ship.pos, nowS);
+      lightEnemy(mesh, enemy);
       if (enemy.kind === 'hive') boss = enemy;
     }
     for (const [id, mesh] of this.enemies) {
       if (seen.has(id)) continue;
       this.root.remove(mesh);
       mesh.traverse((node: ThreeObject) => {
-        node.geometry?.dispose?.();
+        // Copies of a model share its geometry with the next ones.
+        if (!mesh.userData['isModel']) node.geometry?.dispose?.();
         node.material?.dispose?.();
       });
       this.enemies.delete(id);
@@ -152,10 +174,10 @@ export class PocketAceRenderer {
   private drawPickups({ pickups }: PocketAceState, nowS: number): void {
     const count = Math.min(pickups.length, MAX_PICKUPS);
     for (let i = 0; i < count; i++) {
-      this.place(pickups[i].pos, 1, nowS * 3);
-      this.pickups.setMatrixAt(i, this.dummy.matrix);
+      this.place(pickups[i].pos, 1, nowS * 2);
+      for (const part of this.pickups) part.setMatrixAt(i, this.dummy.matrix);
     }
-    this.finish(this.pickups, count);
+    for (const part of this.pickups) this.finish(part, count);
   }
 
   private drawBeam({ overdriveS, ship }: PocketAceState): void {
@@ -194,7 +216,7 @@ export class PocketAceRenderer {
 
   private place(pos: Vec3, size: number, spin = 0): void {
     this.dummy.position.set(pos.x, pos.y, pos.z);
-    this.dummy.rotation.set(spin, spin * 0.7, 0);
+    this.dummy.rotation.set(0, spin, 0);
     this.dummy.scale.setScalar(size);
     this.dummy.updateMatrix();
   }
