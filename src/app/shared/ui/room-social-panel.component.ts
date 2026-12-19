@@ -1,4 +1,4 @@
-import { Component, ElementRef, ViewChild, effect, inject } from '@angular/core';
+import { Component, ElementRef, ViewChild, effect, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MultiplayerRoomService } from '../../core/infrastructure/multiplayer-room.service';
 import { SoundService } from '../../core/infrastructure/sound.service';
@@ -70,6 +70,7 @@ const QUICK_EMOTES = ['👋 Hi!', '🔥 Nice!', '😂 Haha', '😱 Close!', '�
       </form>
     </section>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: [`
     .lounge-card {
       padding: 0.85rem 0.95rem;

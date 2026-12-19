@@ -1,5 +1,5 @@
 import { ViewportScroller } from '@angular/common';
-import { Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, computed, effect, inject, signal, viewChild, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { GraphqlGateway } from './core/infrastructure/graphql.gateway';
@@ -95,6 +95,7 @@ const LEADERBOARD_LOOKUP = 50;
     @media (max-width: 860px) { .topbar-inner { gap: 16px; } nav { gap: 12px; } .player-text { display: none; } .vm-player { padding: 0 6px; } }
     @media (max-width: 680px) { .topbar-inner { padding: 6px 16px; } nav { display: none; } .tools { gap: 8px; } }
   `],
+  changeDetection: ChangeDetectionStrategy.Eager,
   host: { '(document:pointerdown)': 'onDocumentPointerDown($event)' },
 })
 export class AppComponent {

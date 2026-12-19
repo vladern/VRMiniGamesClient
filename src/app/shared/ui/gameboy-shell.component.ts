@@ -1,4 +1,4 @@
-import { Component, EventEmitter, HostListener, Input, OnDestroy, Output, signal } from '@angular/core';
+import { Component, EventEmitter, HostListener, Input, OnDestroy, Output, signal, ChangeDetectionStrategy } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   DpadStateTracker,
@@ -210,6 +210,7 @@ export function prefersHandheldLayout(): boolean {
       </div>
     </div>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: [`
     :host { display: block; }
     .gb-frame, .gb-bezel, .gb-screen-well { display: contents; }

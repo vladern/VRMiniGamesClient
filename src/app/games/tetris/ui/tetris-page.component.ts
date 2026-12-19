@@ -9,6 +9,7 @@ import {
   effect,
   inject,
   signal,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -1407,6 +1408,7 @@ function ensureResponsiveViewportMeta(): void {
       </div>
     </div>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: [`
     .game-shell { max-width: 1120px; margin: 0 auto; padding: 1.25rem 1.25rem 3rem; scroll-margin-top: 4.5rem; }
     .game-header { display: flex; justify-content: space-between; align-items: flex-end; gap: 0.85rem; margin-bottom: 1rem; flex-wrap: wrap; }

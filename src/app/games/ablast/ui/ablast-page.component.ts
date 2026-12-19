@@ -9,6 +9,7 @@ import {
   computed,
   inject,
   signal,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { ScoreEntry } from '../../../core/domain/models';
@@ -546,6 +547,7 @@ const GUN_PITCH: Record<AblastWeaponId, number> = { pulse: 1, spread: 0.72, rapi
       </div>
     </div>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: [`
     :host { --ab-cyan: #00f5d4; --ab-laser: #38e8ff; --ab-amber: #ffb703; --ab-orange: #ff7a1a; --ab-magenta: #ff2e97; --ab-danger: #ff4d6d; --ab-glass: rgba(8, 12, 24, 0.78); --ab-line: rgba(0, 245, 212, 0.28); }
     .game-shell { max-width: 1280px; margin: 0 auto; padding: 1rem 1.25rem 2rem; }
