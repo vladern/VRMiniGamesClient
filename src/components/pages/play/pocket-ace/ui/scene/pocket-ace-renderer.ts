@@ -7,9 +7,9 @@ import { BurstYard } from './burst-yard';
 import { DebrisSwarm } from './debris-swarm';
 import { DomeStage } from './dome/dome-stage';
 import { popIn } from './easing';
-import { buildBullets } from './effects/build-bullets';
 import { ArrivalMarks } from './effects/arrival-marks';
 import { LaserBeams } from './effects/laser-beams';
+import { PlasmaBullets } from './effects/plasma-bullets';
 import { ShieldBubbles } from './effects/shield-bubbles';
 import { ShipBadges } from './effects/ship-badges';
 import { Trails } from './effects/trails';
@@ -44,7 +44,7 @@ export class PocketAceRenderer {
   private readonly root: ThreeObject;
   private readonly ship: ThreeObject;
   private readonly enemies = new Map<number, { mesh: ThreeObject; animator: EnemyAnimator; enemy: PocketAceEnemy }>();
-  private readonly bullets: ThreeObject;
+  private readonly bullets: PlasmaBullets;
   private readonly shots: TwinShots;
   /** One instanced mesh per part of the charge. */
   private pickups: ThreeObject[];
@@ -82,7 +82,7 @@ export class PocketAceRenderer {
     this.debris = new DebrisSwarm(T);
     this.wrecks = new WreckYard(this.debris, this.bursts, (mesh) => this.discard(mesh));
     this.flames = new FlameSwarm(T);
-    this.bullets = buildBullets(T, MAX_BULLETS);
+    this.bullets = new PlasmaBullets(T, MAX_BULLETS);
     this.shots = new TwinShots(T);
     this.pickups = [buildSwarm(T, new T.OctahedronGeometry(0.035, 0), PALETTE.charge, MAX_PICKUPS)];
     this.beam = buildBeam(T);
@@ -93,7 +93,7 @@ export class PocketAceRenderer {
     this.shields = new ShieldBubbles(T);
     this.trails = new Trails(T);
     this.badges = new ShipBadges(T);
-    this.root.add(this.stage.group, this.ship, this.bullets, this.shots.mesh, ...this.pickups, this.beam, this.bossBar);
+    this.root.add(this.stage.group, this.ship, this.bullets.mesh, this.shots.mesh, ...this.pickups, this.beam, this.bossBar);
     this.root.add(this.debris.mesh, this.flames.mesh, this.lasers.mesh, this.arrivals.mesh, this.shields.mesh);
     this.root.add(this.trails.mesh, this.badges.group);
     scene.add(this.root);
@@ -108,7 +108,7 @@ export class PocketAceRenderer {
     this.drawShip(state, nowS, dt);
     this.drawEnemies(state, nowS, dt);
     this.flames.end();
-    this.drawBullets(state);
+    this.bullets.draw(state.bullets, state.head, nowS);
     this.shots.draw(state, () => this.shipAnimator.gunTips());
     this.drawPickups(state, nowS);
     this.drawBeam(state);
@@ -143,6 +143,7 @@ export class PocketAceRenderer {
       node.geometry?.dispose?.();
       node.material?.dispose?.();
     });
+    this.bullets.dispose();
     this.models.dispose();
     this.stage.dispose();
     this.badges.dispose();
@@ -237,16 +238,6 @@ export class PocketAceRenderer {
     fill.material.color.set(ENEMY_COLOR[boss.kind]);
     fill.scale.x = Math.max(0.001, ratio);
     fill.position.x = (ratio - 1) / 2;
-  }
-
-  private drawBullets({ bullets }: PocketAceState): void {
-    const count = Math.min(bullets.length, MAX_BULLETS);
-    for (let i = 0; i < count; i++) {
-      const { pos, radius } = bullets[i];
-      this.place(pos, radius);
-      this.bullets.setMatrixAt(i, this.dummy.matrix);
-    }
-    this.finish(this.bullets, count);
   }
 
   private drawPickups({ pickups }: PocketAceState, nowS: number): void {

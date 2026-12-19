@@ -9,6 +9,7 @@ export const PALETTE = {
   core: '#ff2a3d',
   shot: '#5ff3ff',
   bullet: '#ff3fa4',
+  bulletDeep: '#5a0a6e',
   charge: '#ffd23f',
   beam: '#fff27a',
   burst: '#ffb347',
