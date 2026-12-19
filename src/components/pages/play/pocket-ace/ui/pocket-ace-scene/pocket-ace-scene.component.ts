@@ -94,7 +94,8 @@ export class PocketAceSceneComponent implements OnDestroy {
 
   pulse(intensity: number, durationMs: number): void {
     if (!this.inVr()) return;
-    const gamepad = controllerGamepad(this.rightRef().nativeElement, 'meta-touch-controls');
+    // A-Frame keeps the connected controller in this component, not in meta-touch-controls.
+    const gamepad = controllerGamepad(this.rightRef().nativeElement, 'tracked-controls');
     try {
       void gamepad?.hapticActuators?.[0]?.pulse?.(Math.min(1, intensity), durationMs);
     } catch {
