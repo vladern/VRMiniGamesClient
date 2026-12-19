@@ -18,11 +18,13 @@ export const PULSE_MS = 60;
 /** Hum of the engines with the ship still. */
 export const IDLE_HUM = 0.1;
 /** Extra hum at full speed. */
-export const SPEED_HUM = 0.3;
-export const FULL_SPEED = 1.2;
+export const SPEED_HUM = 0.6;
+export const FULL_SPEED = 0.8;
 /** Extra push when the ship starts, stops or turns sharply. */
-export const THRUST_HUM = 0.25;
+export const THRUST_HUM = 0.35;
 export const FULL_THRUST = 14;
+/** A knock is at least this much stronger than the engines, so it is felt in full flight too. */
+export const KNOCK_OVER_HUM = 0.25;
 /** How much the hum shakes, and its beats per second with the ship still and at full speed. */
 export const FLUTTER = 0.35;
 export const IDLE_BEATS = 7;

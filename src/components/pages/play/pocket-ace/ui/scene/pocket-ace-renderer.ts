@@ -231,7 +231,7 @@ export class PocketAceRenderer {
   private drawBossBar(boss: PocketAceEnemy | null): void {
     this.bossBar.visible = boss !== null;
     if (!boss) return;
-    this.bossBar.position.set(boss.pos.x, boss.pos.y + 0.62, boss.pos.z);
+    this.bossBar.position.set(boss.pos.x, boss.pos.y + 0.52, boss.pos.z);
     const ratio = Math.max(0, boss.hp / boss.maxHp);
     const fill = this.bossBar.userData['fill'];
     fill.material.color.set(ENEMY_COLOR[boss.kind]);

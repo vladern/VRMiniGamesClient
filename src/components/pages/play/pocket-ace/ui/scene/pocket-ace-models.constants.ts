@@ -14,9 +14,9 @@ export const MODEL_SPECS: Record<ModelKind, ModelSpec> = {
   warden: { url: '/models/pocket-ace/warden.glb', sizeM: 0.48, pivot: CENTER },
   mine: { url: '/models/pocket-ace/mine.glb', sizeM: 0.13, pivot: CENTER },
   pod: { url: '/models/pocket-ace/pod.glb', sizeM: 0.24, pivot: CENTER },
-  plate: { url: '/models/pocket-ace/plate.glb', sizeM: 0.29, pivot: CENTER },
-  hive: { url: '/models/pocket-ace/hive.glb', sizeM: 0.8, pivot: CENTER },
-  prism: { url: '/models/pocket-ace/prism.glb', sizeM: 0.8, pivot: CENTER },
-  reactor: { url: '/models/pocket-ace/reactor.glb', sizeM: 0.8, pivot: CENTER },
+  plate: { url: '/models/pocket-ace/plate.glb', sizeM: 0.25, pivot: CENTER },
+  hive: { url: '/models/pocket-ace/hive.glb', sizeM: 0.7, pivot: CENTER },
+  prism: { url: '/models/pocket-ace/prism.glb', sizeM: 0.7, pivot: CENTER },
+  reactor: { url: '/models/pocket-ace/reactor.glb', sizeM: 0.7, pivot: CENTER },
   charge: { url: '/models/pocket-ace/charge.glb', sizeM: 0.09, pivot: CENTER },
 };

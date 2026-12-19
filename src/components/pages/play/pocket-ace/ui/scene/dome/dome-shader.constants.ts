@@ -87,18 +87,18 @@ uniform float timeS;
 varying vec2 vAt;
 void main() {
   float far = length(vAt);
-  vec2 plate = vAt / 0.35;
+  vec2 plate = vAt / 0.3;
   vec2 edge = abs(fract(plate) - 0.5);
   vec2 wide = fwidth(plate);
   vec2 line = smoothstep(0.485 - wide, vec2(0.5), edge);
   float grid = max(line.x, line.y) / (1.0 + max(wide.x, wide.y) * 12.0);
-  float ring = 1.0 - smoothstep(0.0, 0.35, abs(far - fract(timeS * 0.5) * 2.6));
+  float ring = 1.0 - smoothstep(0.0, 0.35, abs(far - fract(timeS * 0.5) * 2.0));
   vec2 id = floor(plate);
   float worn = fract(sin(dot(id, vec2(12.99, 78.23))) * 43758.5);
   vec3 metal = vec3(0.012, 0.015, 0.032) * (0.7 + worn * 0.6);
   vec3 color = metal + tint * grid * (0.12 + bass * 0.5 + ring * bass * 0.6);
-  color += tint * (1.0 - smoothstep(0.0, 0.03, abs(far - 0.8))) * (0.2 + bass * 0.5);
-  color *= 1.0 - smoothstep(1.3, 2.3, far) * 0.8;
+  color += tint * (1.0 - smoothstep(0.0, 0.03, abs(far - 0.65))) * (0.2 + bass * 0.5);
+  color *= 1.0 - smoothstep(1.0, 1.75, far) * 0.8;
   gl_FragColor = vec4(color, 1.0);
   #include <colorspace_fragment>
 }`;

@@ -8,6 +8,7 @@ import {
   FULL_THRUST,
   IDLE_BEATS,
   IDLE_HUM,
+  KNOCK_OVER_HUM,
   PULSE_EVERY_S,
   PULSE_MS,
   SPEED_BEATS,
@@ -48,7 +49,7 @@ export class ShipHaptics {
     this.waitS = PULSE_EVERY_S;
     const push = IDLE_HUM + SPEED_HUM * speed + THRUST_HUM * this.thrust;
     const hum = isFlying ? push * (1 + FLUTTER * Math.sin(this.beat * Math.PI * 2)) : 0;
-    return { intensity: Math.min(1, Math.max(knock, hum)), durationMs: PULSE_MS };
+    return { intensity: Math.min(1, knock > 0 ? Math.max(knock, hum + KNOCK_OVER_HUM) : hum), durationMs: PULSE_MS };
   }
 
   private measure(pos: Vec3, dt: number): void {
