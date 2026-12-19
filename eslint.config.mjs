@@ -23,7 +23,8 @@ const ONE_THING_PER_FILE = [
     message: 'Put the markup in a .component.html file and the styles in a .component.scss file.',
   },
   {
-    selector: 'Program:has(> ExportNamedDeclaration > ClassDeclaration) > :matches(FunctionDeclaration, ExportNamedDeclaration > FunctionDeclaration)',
+    selector:
+      'Program:has(ClassDeclaration) > FunctionDeclaration, Program:has(ClassDeclaration) > ExportNamedDeclaration > FunctionDeclaration',
     message: 'Put functions in their own file, not next to a class.',
   },
 ];

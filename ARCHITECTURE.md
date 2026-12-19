@@ -41,6 +41,32 @@ ui -> application -> domain <- infrastructure
 `npm run lint` enforces these rules (`eslint.config.mjs`). Specs are exempt, because some of them wire real adapters
 to the code they test.
 
+## One thing per file
+
+- **Component:** its own folder with `<name>.component.ts`, `<name>.component.html` and, if it has styles,
+  `<name>.component.scss`. Never an inline `template` or `styles`.
+- **Types:** `*.types.ts`. A port keeps its own types in its `*.port.ts`.
+- **Constants** that other files use: `*.constants.ts`. Small private ones stay above the code that uses them.
+- **Functions:** a file per topic, never next to a class.
+- **A-Frame components:** `*.aframe.ts`, with the meshes they draw in separate files.
+
+`npm run lint` checks the markup, styles, types and functions, and that no file grows past 400 lines of code.
+
+A game page component only joins the engine with its views. Inside `ui/` of a section:
+
+```text
+<game>-page/      Page: starts the game, moves it each frame and passes state to the views
+<game>-scene/     VR scene, cut into components placed on real A-Frame entities: <a-entity vrmgName>
+scene/            A-Frame components, meshes and calculations of the scene
+canvas/           Flat 2D view, where the game has one
+input/            Keyboard, touch, pointer and VR controllers
+feedback/         Sounds, messages and effects
+online/           What the game sends to the rival and reads from them
+```
+
+Pages share the online bar and overlays (`online-room`), the leaderboard (`leaderboard`), the pause and end overlay
+(`stage-overlay`) and the A-Frame helpers (`aframe`) from `src/components/shared`.
+
 ## Difference from the create-fe-arch template
 
 The template only has `domain` and `utils` in `src/shared`. This app also has `application`, `infrastructure` and
