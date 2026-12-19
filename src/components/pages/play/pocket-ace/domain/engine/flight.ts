@@ -39,11 +39,11 @@ export function moveTo(enemy: PocketAceEnemy, next: Vec3, dt: number): void {
 }
 
 /** Puts a pod or plate on the ring of its boss. */
-export function orbitOwner(part: PocketAceEnemy, owner: PocketAceEnemy, ringR: number, dt: number): void {
+export function orbitOwner(part: PocketAceEnemy, owner: PocketAceEnemy, ringR: number, aheadM: number, dt: number): void {
   part.ageS += dt;
   part.flashS = Math.max(0, part.flashS - dt);
   part.orbit += 0.5 * dt;
   const grown = Math.min(1, part.ageS / ENTRY_S) * ringR;
-  const at = { x: Math.cos(part.orbit) * grown, y: Math.sin(part.orbit) * grown, z: 0.06 };
+  const at = { x: Math.cos(part.orbit) * grown, y: Math.sin(part.orbit) * grown, z: aheadM };
   moveTo(part, add(owner.pos, at), dt);
 }

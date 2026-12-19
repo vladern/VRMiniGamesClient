@@ -42,6 +42,8 @@ export function aimEnemy(mesh: ThreeObject, enemy: PocketAceEnemy, ship: Vec3, n
   mesh.lookAt(ship.x, ship.y, ship.z);
   if (kind === 'fan') mesh.rotateX(FAN_TILT_RAD);
   if (kind === 'bloom') mesh.rotateZ(nowS * 0.9);
+  // Its narrow side points at the core.
+  if (kind === 'plate') mesh.rotateZ(enemy.orbit - Math.PI / 2);
 }
 
 /** Glows just before it fires, and flashes when hit. The flash fades between shots, so steady fire makes it flicker. */

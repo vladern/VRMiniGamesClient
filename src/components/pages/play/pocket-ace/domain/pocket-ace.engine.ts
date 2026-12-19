@@ -354,8 +354,8 @@ export class PocketAceEngine {
     for (const enemy of [...s.enemies]) {
       if (enemy.ownerId !== null) continue;
       const parts = s.enemies.filter((e) => e.ownerId === enemy.id);
-      const ringR = isBoss(enemy.kind) ? (BOSS_PARTS[enemy.kind]?.ringR ?? 0) : 0;
-      for (const part of parts) orbitOwner(part, enemy, ringR, dt);
+      const ring = isBoss(enemy.kind) ? BOSS_PARTS[enemy.kind] : null;
+      if (ring) for (const part of parts) orbitOwner(part, enemy, ring.ringR, ring.aheadM, dt);
       const view = { ship: s.ship.pos, pace: s.pace, rng: this.rng, parts: parts.map(({ pos }) => pos) };
       const { bullets, spawns, isSpent, isLaserOn } = stepEnemy(enemy, view, dt);
       for (const launch of bullets) this.addBullet(launch);

@@ -86,11 +86,12 @@ export const ENEMY_STATS: Record<EnemyKind, EnemyStats> = {
   reactor: { hp: 420, radius: 0.36, points: 0, fireEveryS: 1.9 },
 };
 
-/** Parts that turn around a boss when it appears. */
-export const BOSS_PARTS: Record<BossKind, { kind: EnemyKind; count: number; ringR: number } | null> = {
-  hive: { kind: 'pod', count: 4, ringR: 0.52 },
+/** Parts that turn around a boss when it appears, at `ringR` metres and `aheadM` in front of it. */
+export const BOSS_PARTS: Record<BossKind, { kind: EnemyKind; count: number; ringR: number; aheadM: number } | null> = {
+  hive: { kind: 'pod', count: 4, ringR: 0.52, aheadM: 0.06 },
   prism: null,
-  reactor: { kind: 'plate', count: 5, ringR: 0.5 },
+  // Close together in front of the core, like the petals of an iris.
+  reactor: { kind: 'plate', count: 5, ringR: 0.3, aheadM: 0.3 },
 };
 
 /** Seconds before a volley in which the enemy glows as a warning. */

@@ -4,6 +4,8 @@ import { buildEnvironment } from './pocket-ace-environment';
 import { MODEL_SPECS } from './pocket-ace-models.constants';
 import type { ModelKind } from './pocket-ace-models.types';
 
+const TEXTURES = ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'metalnessMap'] as const;
+
 /** Loads the .glb models. Until one is ready, or if it fails, the game draws its simple mesh instead. */
 export class PocketAceModels {
   private readonly ready = new Map<ModelKind | EnemyKind, ThreeObject>();
@@ -12,7 +14,7 @@ export class PocketAceModels {
 
   constructor(
     private readonly T: Three,
-    webgl: ThreeObject
+    private readonly webgl: ThreeObject
   ) {
     this.environment = buildEnvironment(T, webgl);
     const loader = new T.GLTFLoader();
@@ -67,7 +69,10 @@ export class PocketAceModels {
     }
     const { sizeM, pivot } = MODEL_SPECS[kind];
     model.traverse((node: ThreeObject) => {
-      if (node.isMesh) node.material.envMap = this.environment.texture;
+      if (!node.isMesh) return;
+      node.material.envMap = this.environment.texture;
+      // Sent to the GPU now, so the first ship of each kind doesn't make the game stutter.
+      for (const key of TEXTURES) if (node.material[key]) this.webgl.initTexture(node.material[key]);
     });
     model.scale.setScalar(sizeM);
     model.position.set(-pivot.x * sizeM, -pivot.y * sizeM, -pivot.z * sizeM);
@@ -80,7 +85,7 @@ export class PocketAceModels {
     model.traverse((node: ThreeObject) => {
       if (!node.isMesh) return;
       node.geometry.dispose();
-      for (const key of ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'metalnessMap']) node.material[key]?.dispose();
+      for (const key of TEXTURES) node.material[key]?.dispose();
       node.material.dispose();
     });
   }

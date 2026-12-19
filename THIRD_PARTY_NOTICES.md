@@ -60,6 +60,7 @@ No third-party samples, meshes or textures.
 | Files | How |
 | --- | --- |
 | `public/ablast/music/*.ogg` | Composed and synthesized by `scripts/generate_ablast_music.py` |
+| `public/pocket-ace/{music,sounds}/*.ogg` | Composed and synthesized by `scripts/generate_pocket_ace_audio.py`; no samples |
 | `public/models/ablast/arena-{deck,rail,arch}.glb` | `scripts/generate_ablast_arena.py` |
 | `public/favicon.ico` | Original VR visor icon drawn by `scripts/generate_favicon.py` |
 | `public/models/tetris/pieza-*.glb`, `next-hologram.glb` | `scripts/generate_tetris_pieces.py`, run with Blender 4.5 |
@@ -68,7 +69,7 @@ No third-party samples, meshes or textures.
 | `public/models/volley/volley-{table,paddle-cyan,paddle-pink,ball}.glb` | Modeled in Blender 4.5 for this project, to the game's exact sizes, following the Cyber Volley concept pictures listed under "AI-generated models" (made with Nano Banana, see below) |
 | Cyber Volley crowd cheer (no file) | Synthesized at runtime with Web Audio by `src/shared/infrastructure/audio/web-audio-sound-player.ts` |
 | `public/models/volley/volley-sign.glb` | Modeled in Blender 4.5 for this project: the CYBER VOLLEY letters were traced by hand as neon tubes (no font used), following the approved sign concept picture made with Nano Banana (see below) |
-| `public/models/pocket-ace/*.glb` | Modeled part by part with own Blender 4.5 scripts, including the baked textures, which come from an own generated detail map. Scripts kept in `D:\AI\outputs\pocket-ace\v4` (and `v2` for the charge) on the author's PC. They follow concept pictures made on 2026-12-19 with Nano Banana 3 in Google AI Studio, under the Google terms below; prompts kept in `D:\AI\concepts\pocket-ace-*\*-prompts.md` |
+| `public/models/pocket-ace/*.glb` | Modeled part by part with own Blender 4.5 scripts, including the baked textures, which come from an own generated detail map. Scripts kept in `D:\AI\outputs\pocket-ace\v4` (`v2` for the charge, `v6` for scissor, sower, warden, mine, pod, plate, prism and reactor) on the author's PC. They follow concept pictures made on 2026-12-19 with Nano Banana 3 in Google AI Studio, under the Google terms below; prompts kept in `D:\AI\concepts\pocket-ace-*\*-prompts.md` |
 
 ## AI-generated images
 
