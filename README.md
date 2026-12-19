@@ -10,18 +10,16 @@ Modern **Angular 22 (Standalone + Signals)** + **A-Frame 1.8.0 (WebXR)** arcade 
 ```mermaid
 flowchart LR
   subgraph Client["VRMiniGamesClient (Angular 22 + Signals)"]
-    Hub["Arcade Hub & Auth"]
-    TetrisUI["Cyber Blocks Canvas UI"]
-    PongUI["Cyber Volley Canvas UI"]
-    TetrisCore["Pure TS Blocks Engine (Vitest)"]
-    PongCore["Pure TS Volley Engine (Vitest)"]
-    Gateway["GraphqlGateway (Online / Local Fallback)"]
+    UI["UI: hub and game pages"]
+    Engines["Domain: pure TS game engines and rules"]
+    UseCases["Application: account, scores, rooms, match"]
+    Ports["Domain ports"]
+    Adapters["Infrastructure: GraphQL, WebRTC, tabs, storage, audio"]
 
-    TetrisUI --> TetrisCore
-    PongUI --> PongCore
-    Hub --> Gateway
-    TetrisUI --> Gateway
-    PongUI --> Gateway
+    UI --> Engines
+    UI --> UseCases
+    UseCases --> Ports
+    Adapters -. implements .-> Ports
   end
 
   subgraph Server["VRMiniGameServer (GraphQL Yoga v5)"]
@@ -30,8 +28,10 @@ flowchart LR
     API --> Resolvers
   end
 
-  Gateway -- "GraphQL over HTTPS" --> API
+  Adapters -- "GraphQL over HTTPS" --> API
 ```
+
+The folders, the dependency rule and how to add a game are in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Playable Minigames & WebXR Features
 
@@ -41,7 +41,7 @@ flowchart LR
 2. **Cyber Volley (`/play/volley`):**
    - **True Stereoscopic 3D Corridor (`Pong3dEngine`):** 10-meter Z-depth neon tunnel (`Z = -2.2m` to `-12.2m`) with a **see-through foreground cyan energy shield**, dynamic Z-depth tracking slice frame, predicted landing target reticle, 6-sphere 3D comet trail, expanding 3D impact shockwaves, and intuitive aiming via **Mouse/Touch pointer, WebXR Laser Controllers, or WASD/Arrows**.
    - **Modes:** **VR 3D Corridor** and **2D Classic**, **1P vs Adaptive AI** and **2P Local**, rally combo counter, first-to-7 match rules, and leaderboard submission.
-3. **Procedural Synthwave Music & Spatial Stereo SFX (`SoundService`):**
+3. **Procedural Synthwave Music & Spatial Stereo SFX (`WebAudioSoundPlayer`):**
    - Zero-dependency **Web Audio API** synthesizer with ambient synthwave arpeggio + sub-bass loop, stereo-panned (`StereoPannerNode`) spatial arcade SFX, persistent top-bar `Music ON/OFF` & `SFX ON/OFF` controls, and `prefers-reduced-motion` accessibility support.
 
 ## Local Development
@@ -59,7 +59,8 @@ npm start     # http://localhost:4200
 ## Verification & Build
 
 ```bash
+npm run lint      # ESLint, including the architecture boundaries
 npm run typecheck # Strict TypeScript check
-npm test          # Vitest unit tests for the game engines
+npm test          # Vitest unit tests for engines, rules, use cases and adapters
 npm run build     # Production Angular build (dist/vr-mini-games-client/browser)
 ```
