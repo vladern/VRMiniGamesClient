@@ -6,3 +6,5 @@ export const FONT = '"JetBrains Mono", ui-monospace, Consolas, monospace';
 export const WARN = '#ff4d6d';
 export const INK = '#e9feff';
 export const GOLD = '#ffb703';
+/** Draw order of the visor; effects on the guns use a higher one. */
+export const VISOR_ORDER = 900;

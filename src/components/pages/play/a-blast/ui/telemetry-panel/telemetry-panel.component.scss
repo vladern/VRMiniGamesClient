@@ -1,0 +1,12 @@
+:host { display: block; padding: 1.1rem; border-color: var(--ab-line); }
+h3 { margin: 0 0 0.75rem; font-size: 0.8rem; letter-spacing: 0.16em; color: var(--ab-cyan); padding-bottom: 0.45rem; border-bottom: 1px solid var(--ab-line); }
+.board-title { margin-top: 1.25rem !important; }
+.stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.55rem; }
+.stat-grid div { background: rgba(0, 245, 212, 0.04); border: 1px solid rgba(0, 245, 212, 0.12); border-radius: 10px; padding: 0.55rem 0.65rem; display: flex; flex-direction: column; gap: 0.2rem; }
+.stat-grid strong { color: #e9feff; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.lbl { font-size: 0.64rem; letter-spacing: 0.12em; color: var(--text-muted); }
+.board-list { margin: 0; padding-left: 1.3rem; display: flex; flex-direction: column; gap: 0.5rem; font-size: 0.88rem; }
+.board-list li { display: flex; justify-content: space-between; gap: 0.5rem; }
+.board-list li::marker { color: var(--ab-cyan); }
+.score { color: var(--ab-cyan); }
+.muted { color: var(--text-muted); font-size: 0.85rem; }

@@ -1,0 +1,21 @@
+<h3 class="mono">TELEMETRY</h3>
+<div class="stat-grid mono">
+  <div><span class="lbl">ACCURACY</span><strong>{{ accuracy() }}%</strong></div>
+  <div><span class="lbl">KILLS</span><strong>{{ state().enemiesKilled }}</strong></div>
+  <div><span class="lbl">SHOTS</span><strong>{{ state().shotsFired }}</strong></div>
+  <div><span class="lbl">HITS</span><strong>{{ state().shotsHit }}</strong></div>
+</div>
+
+<h3 class="mono board-title">TOP BLASTERS</h3>
+@if (scores().length === 0) {
+  <p class="muted">No scores yet. Launch Wave 1!</p>
+} @else {
+  <ol class="board-list">
+    @for (row of scores(); track row.id) {
+      <li>
+        <span>{{ row.playerName }}</span>
+        <span class="mono score">{{ row.score }} pts · W{{ row.level }}</span>
+      </li>
+    }
+  </ol>
+}

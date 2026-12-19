@@ -1,0 +1,11 @@
+<a-sky [attr.src]="'url(' + sector().sky + ')'" [attr.rotation]="'0 ' + sector().skyYaw + ' 0'"></a-sky>
+@if (sector().prop; as prop) {
+  @for (at of spots; track $index) {
+    <a-entity
+      #prop
+      [attr.gltf-model]="'url(' + prop + ')'"
+      [attr.position]="at[0] + ' ' + at[1] + ' ' + at[2]"
+      [attr.scale]="at[3] + ' ' + at[3] + ' ' + at[3]"
+    ></a-entity>
+  }
+}

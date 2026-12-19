@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { AIM, BARREL_AXIS, BARREL_PITCH_RAD, GUNS, MUZZLE, muzzleShift } from './ablast-guns';
+import { muzzleShift } from './ablast-guns';
+import { AIM, BARREL_AXIS, BARREL_PITCH_RAD, GUNS, MUZZLE } from './ablast-guns.constants';
 import { WEAPONS } from '../../domain/ablast-weapons.constants';
 
 /** Furthest point of a GLB along the barrel, from its POSITION accessors (models have no node transforms). */

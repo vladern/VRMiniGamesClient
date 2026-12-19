@@ -1,3 +1,5 @@
+import type { ThreeObject } from './three.types';
+
 /* The parts of A-Frame, three.js and WebXR the games use. They load from a global script without types. */
 
 export interface XrGamepad {
@@ -36,8 +38,22 @@ export interface Vector3 {
   set: (x: number, y: number, z: number) => void;
 }
 
+export interface AframeObject3D {
+  position: Vector3;
+  rotation: Vector3;
+  scale: Vector3;
+  visible: boolean;
+  lookAt: (x: number, y: number, z: number) => void;
+  traverse: (visit: (node: ThreeObject) => void) => void;
+  updateWorldMatrix: (updateParents: boolean, updateChildren: boolean) => void;
+  getWorldPosition: (target: ThreeObject) => ThreeObject;
+  getWorldQuaternion: (target: ThreeObject) => ThreeObject;
+  worldToLocal: (point: ThreeObject) => ThreeObject;
+}
+
 export interface AframeEntity extends HTMLElement {
-  object3D?: { position: Vector3; rotation: Vector3; scale: Vector3; visible: boolean };
+  object3D?: AframeObject3D;
+  getObject3D?: (name: string) => ThreeObject;
   components?: Record<string, unknown>;
 }
 

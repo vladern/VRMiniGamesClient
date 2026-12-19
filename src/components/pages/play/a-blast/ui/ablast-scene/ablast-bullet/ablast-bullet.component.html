@@ -1,0 +1,27 @@
+@if (bullet().fromPlayer) {
+  <a-entity
+    [attr.geometry]="'primitive: cylinder; radius: ' + size().core.radius + '; height: ' + size().core.length + '; segmentsRadial: 6'"
+    rotation="90 0 0"
+    material="shader: flat; color: #e9feff"
+  ></a-entity>
+  <a-entity
+    [attr.geometry]="'primitive: cylinder; radius: ' + size().glow.radius + '; height: ' + size().glow.length + '; segmentsRadial: 8; openEnded: true'"
+    rotation="90 0 0"
+    [attr.material]="'shader: flat; color: ' + glow() + '; transparent: true; opacity: 0.5; depthWrite: false; blending: additive'"
+  ></a-entity>
+} @else {
+  <a-entity
+    geometry="primitive: sphere; radius: 0.09; segmentsWidth: 10; segmentsHeight: 8"
+    material="shader: flat; color: #fff1e0"
+  ></a-entity>
+  <a-entity
+    geometry="primitive: sphere; radius: 0.22; segmentsWidth: 12; segmentsHeight: 8"
+    material="shader: flat; color: #ff2e97; transparent: true; opacity: 0.55; depthWrite: false; blending: additive"
+  ></a-entity>
+  <a-entity
+    position="0 0 -0.45"
+    rotation="-90 0 0"
+    geometry="primitive: cone; radiusBottom: 0.11; radiusTop: 0.005; height: 0.8; segmentsRadial: 10; openEnded: true"
+    material="shader: flat; color: #ff7a1a; transparent: true; opacity: 0.32; depthWrite: false; blending: additive; side: double"
+  ></a-entity>
+}

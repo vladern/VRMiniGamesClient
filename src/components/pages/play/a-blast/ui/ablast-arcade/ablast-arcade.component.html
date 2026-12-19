@@ -1,0 +1,10 @@
+<canvas #canvas [width]="width" [height]="height"></canvas>
+@if (state().status === 'playing' && state().waveBannerTimer > 0) {
+  <div class="wave-banner mono">WAVE {{ state().wave }}</div>
+}
+@if (boss(); as boss) {
+  <div class="boss-bar mono" [class.shielded]="boss.shielded">
+    <span>{{ boss.name }}@if (boss.shielded) { · SHIELDED }</span>
+    <i [style.width.%]="boss.health * 100"></i>
+  </div>
+}

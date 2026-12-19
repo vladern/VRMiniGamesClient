@@ -1,0 +1,18 @@
+<a-ring
+  [attr.radius-inner]="rings().core.radiusInner"
+  [attr.radius-outer]="rings().core.radiusOuter"
+  [attr.material]="'shader: flat; color: ' + explosion().color + '; transparent: true; opacity: ' + rings().core.opacity + '; side: double; depthWrite: false; blending: additive'"
+></a-ring>
+<a-ring
+  [attr.radius-inner]="rings().shock.radiusInner"
+  [attr.radius-outer]="rings().shock.radiusOuter"
+  segments-theta="48"
+  [attr.material]="'shader: flat; color: #00f5d4; transparent: true; opacity: ' + rings().shock.opacity + '; side: double; depthWrite: false; blending: additive'"
+></a-ring>
+@for (spark of sparks(); track $index) {
+  <a-entity
+    [attr.position]="spark.x + ' ' + spark.y + ' ' + spark.z"
+    [attr.geometry]="'primitive: sphere; radius: ' + spark.size + '; segmentsWidth: 6; segmentsHeight: 4'"
+    [attr.material]="'shader: flat; color: ' + ($index % 3 === 0 ? '#ffffff' : explosion().color) + '; transparent: true; opacity: ' + spark.opacity + '; depthWrite: false; blending: additive'"
+  ></a-entity>
+}

@@ -1,0 +1,24 @@
+<div class="hud-cell">
+  <span class="hud-lbl">WAVE</span>
+  <strong>{{ state().wave || 1 }}<small>/{{ state().maxWaves }}@if (state().status === 'playing') { · {{ state().waveEnemiesLeft }} left }</small></strong>
+</div>
+<div class="hud-cell">
+  <span class="hud-lbl">SCORE</span>
+  <strong class="hud-score" [style.transform]="'scale(' + scoreScale() + ')'">{{ state().score }}</strong>
+</div>
+<div class="hud-cell">
+  <span class="hud-lbl">COMBO</span>
+  <strong [class.hot]="combo() > 1">x{{ combo() }}</strong>
+</div>
+<div class="hud-cell weapon-cell" [style.--weapon-color]="weapon().color">
+  <span class="hud-lbl">WEAPON</span>
+  <strong>{{ weapon().label }}@if (weaponSeconds() > 0) { <small>{{ weaponSeconds() }}s</small> }</strong>
+</div>
+<div class="hud-cell hp-cell" [class.danger]="state().health <= 2">
+  <span class="hud-lbl">SHIELD {{ state().health }}/{{ state().maxHealth }}</span>
+  <span class="hp-bar" aria-hidden="true">
+    @for (on of shield(); track $index) {
+      <i [class.on]="on"></i>
+    }
+  </span>
+</div>

@@ -1,6 +1,4 @@
-/** THREE comes from the A-Frame global, without types. */
- 
-type Three = any;
+import type { Three, ThreeObject } from '../../../../../shared/aframe/three.types';
 
 const STREAKS = 260;
 const LENGTH = 120;
@@ -8,13 +6,13 @@ const WARP_S = 3.4;
 
 /** Jump between sectors: light streaks rush past the platform and a flash hides the sky swap. */
 export class AblastWarpFx {
-  private readonly lines: Three;
-  private readonly shell: Three;
-  private readonly group: Three;
+  private readonly lines: ThreeObject;
+  private readonly shell: ThreeObject;
+  private readonly group: ThreeObject;
   private t = WARP_S;
   private swap: (() => void) | null = null;
 
-  constructor(T: Three, readonly scene: Three, private readonly reducedMotion: boolean) {
+  constructor(T: Three, readonly scene: ThreeObject, private readonly reducedMotion: boolean) {
     const pos = new Float32Array(STREAKS * 6);
     for (let i = 0; i < STREAKS; i++) {
       const a = Math.random() * Math.PI * 2;
@@ -64,6 +62,7 @@ export class AblastWarpFx {
   }
 
   dispose(): void {
+    this.finishSwap();
     this.scene.remove(this.group);
     for (const o of [this.lines, this.shell]) {
       o.geometry.dispose();

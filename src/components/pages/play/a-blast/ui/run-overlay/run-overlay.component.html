@@ -1,0 +1,32 @@
+<div class="overlay-card">
+  @switch (state().status) {
+    @case ('victory') {
+      <h2 class="mono">MISSION COMPLETE</h2>
+      <p class="muted">The Hive Mother is destroyed and the three sectors are safe.</p>
+    }
+    @case ('gameover') {
+      <h2 class="mono">SHIELDS DEPLETED</h2>
+      <p class="muted">You fell in {{ sectorName() }}, wave {{ state().wave }} of {{ state().maxWaves }}.</p>
+    }
+    @default {
+      <img class="overlay-cover" src="/games/a-blast-vr.jpg" alt="" width="1280" height="720" />
+      <h2 class="mono">A-BLAST · NEON ORBIT</h2>
+      <p class="muted">
+        Three sectors, three bosses. Blast the swarm, shoot down plasma fire, and dodge with WASD or VR thumbsticks.
+      </p>
+    }
+  }
+  @if (state().status !== 'menu') {
+    <div class="report mono">
+      @for (row of report(); track row[0]) {
+        <span>{{ row[0] }}</span><strong>{{ row[1] }}</strong>
+      }
+      @if (state().status === 'victory') {
+        <span>RANK</span><strong class="rank">{{ rank() }}</strong>
+      }
+    </div>
+  }
+  <button type="button" class="btn btn-primary launch" (click)="launch.emit()">
+    {{ state().status === 'menu' ? 'Launch Wave 1' : 'Play Again' }}
+  </button>
+</div>

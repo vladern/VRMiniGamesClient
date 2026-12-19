@@ -1,0 +1,16 @@
+<a-entity #gun>
+  <a-entity vrmgAblastGunModel [weapon]="weapon()" position="0 0.015 0.03"></a-entity>
+  <!-- Longer guns push the muzzle forward along the same barrel axis -->
+  <a-entity [attr.position]="muzzleShift()">
+    <a-entity #muzzle position="0 -0.18 -0.12"></a-entity>
+    <a-entity #aim position="0 -1.9688 -1.0144"></a-entity>
+    <a-entity [attr.line]="'start: 0 -0.18 -0.12; end: 0 -16.28 -8.17; color: ' + sightColor() + '; opacity: 0.82'"></a-entity>
+    <a-entity
+      vrmgAblastMuzzleFlash
+      [weapon]="weapon()"
+      pulseColor="#00f5d4"
+      position="0 -0.18 -0.12"
+      visible="false"
+    ></a-entity>
+  </a-entity>
+</a-entity>

@@ -1,42 +1,24 @@
+import type { Three, ThreeObject } from '../../../../../shared/aframe/three.types';
 import { drawVisor } from './ablast-visor';
 import type { VisorModel } from './ablast-visor.types';
-import { VISOR_H, VISOR_W } from './ablast-visor.constants';
-
-/** THREE comes from the A-Frame global, without types. */
- 
-type Three = any;
+import { VISOR_H, VISOR_ORDER, VISOR_W } from './ablast-visor.constants';
+import { pinDepth } from './visor-depth';
 
 const RADIUS = 2;
 const ARC = (72 * Math.PI) / 180;
 const MIN_REDRAW_S = 0.08;
-/** Things closer than this (the held guns) cover the visor; the world behind never does. */
-const COVER_M = 1.2;
-/** Draw order of the visor; effects on the guns use a higher one. */
-export const VISOR_ORDER = 900;
-
-/** Draws the screen at its real place but depth-tests it as if it were COVER_M away. */
-function pinDepth(vertexShader: string): string {
-  const chunk = '#include <logdepthbuf_vertex>';
-  if (!vertexShader.includes(chunk)) throw new Error('visor: unexpected vertex shader');
-  return vertexShader.replace(chunk, `${chunk}
-    vec4 cover = projectionMatrix * vec4(0.0, 0.0, -${COVER_M.toFixed(2)}, 1.0);
-    gl_Position.z = cover.z / cover.w * gl_Position.w;
-    #if defined(USE_LOGDEPTHBUF) || defined(USE_LOGARITHMIC_DEPTH_BUFFER)
-      vFragDepth = 1.0 + cover.w;
-    #endif`);
-}
 
 /** Curved screen in front of the eyes that shows the visor drawing and trails head turns a little. */
 export class AblastVisorScreen {
   private readonly canvas = document.createElement('canvas');
   private readonly ctx = this.canvas.getContext('2d')!;
-  private readonly texture: Three;
-  private readonly mesh: Three;
-  private readonly lagged: Three;
+  private readonly texture: ThreeObject;
+  private readonly mesh: ThreeObject;
+  private readonly lagged: ThreeObject;
   private key = '';
   private sinceDraw = 1;
 
-  constructor(T: Three, readonly camera: Three, private readonly lag: boolean) {
+  constructor(T: Three, readonly camera: ThreeObject, private readonly lag: boolean) {
     this.canvas.width = VISOR_W;
     this.canvas.height = VISOR_H;
     this.texture = new T.CanvasTexture(this.canvas);

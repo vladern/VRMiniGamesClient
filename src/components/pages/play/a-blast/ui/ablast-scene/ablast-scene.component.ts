@@ -1,0 +1,232 @@
+import {
+  CUSTOM_ELEMENTS_SCHEMA,
+  ChangeDetectionStrategy,
+  Component,
+  type ElementRef,
+  type OnDestroy,
+  computed,
+  input,
+  output,
+  signal,
+  viewChild,
+  viewChildren,
+} from '@angular/core';
+import { prefersReducedMotion } from '../../../../../../shared/utils/prefers-reduced-motion';
+import type { AframeEntity, AframeObject3D, AframeScene } from '../../../../../shared/aframe/aframe.types';
+import { getThree } from '../../../../../shared/aframe/three-global';
+import type { Three } from '../../../../../shared/aframe/three.types';
+import type { AblastState, Vec3 } from '../../domain/ablast.types';
+import type { AimRay, ScreenPoint } from '../input/aim.types';
+import { PointerAimDirective } from '../input/pointer-aim.directive';
+import { SECTORS } from '../scene/ablast-sectors.constants';
+import { edgeCue, hitCueOpacity } from '../scene/ablast-threat';
+import type { ThreatCue } from '../scene/ablast-threat.types';
+import { AblastVisorScreen } from '../scene/ablast-visor.screen';
+import { AblastWarpFx } from '../scene/ablast-warp.fx';
+import { ThreatWatch } from '../scene/threat-watch';
+import { visorModel } from '../scene/visor-model';
+import { AblastBulletComponent } from './ablast-bullet/ablast-bullet.component';
+import { AblastDesktopGunComponent } from './ablast-desktop-gun/ablast-desktop-gun.component';
+import { AblastEnemyComponent } from './ablast-enemy/ablast-enemy.component';
+import { AblastExplosionComponent } from './ablast-explosion/ablast-explosion.component';
+import { AblastHandComponent } from './ablast-hand/ablast-hand.component';
+import { AblastPickupComponent } from './ablast-pickup/ablast-pickup.component';
+import { AblastPlatformComponent } from './ablast-platform/ablast-platform.component';
+import type { AblastFrame, HandSide } from './ablast-scene.types';
+import { AblastSectorComponent } from './ablast-sector/ablast-sector.component';
+import { AblastThreatCuesComponent } from './ablast-threat-cues/ablast-threat-cues.component';
+
+/** Flat screens use a wide camera that makes the visor look small. */
+const FLAT_VISOR_ZOOM = 1.5;
+
+/** The 3D arena around the player, on a flat screen or in a headset. */
+@Component({
+  selector: 'vrmg-ablast-scene',
+  imports: [
+    AblastBulletComponent,
+    AblastDesktopGunComponent,
+    AblastEnemyComponent,
+    AblastExplosionComponent,
+    AblastHandComponent,
+    AblastPickupComponent,
+    AblastPlatformComponent,
+    AblastSectorComponent,
+    AblastThreatCuesComponent,
+  ],
+  hostDirectives: [{ directive: PointerAimDirective, outputs: ['aimAt', 'fire', 'ceaseFire'] }],
+  schemas: [CUSTOM_ELEMENTS_SCHEMA],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './ablast-scene.component.html',
+  styleUrl: './ablast-scene.component.scss',
+})
+export class AblastSceneComponent implements OnDestroy {
+  readonly state = input.required<AblastState>();
+  /** Index of the sector on screen. */
+  readonly scenery = input.required<number>();
+  readonly reticle = input.required<ScreenPoint>();
+  readonly isLocked = input.required<boolean>();
+  readonly vrChange = output<void>();
+  readonly handPress = output<HandSide>();
+  readonly handRelease = output<HandSide>();
+  readonly threat = output<ThreatCue>();
+
+  readonly inVr = signal(false);
+  protected readonly sectors = SECTORS;
+  protected readonly rigPosition = computed(
+    () => `${this.state().playerX.toFixed(3)} 0 ${this.state().playerZ.toFixed(3)}`
+  );
+  protected readonly hurtOpacity = computed(() => Math.min(0.65, this.state().hurtFlash * 1.1).toFixed(2));
+
+  private readonly sceneRef = viewChild.required<ElementRef<AframeScene>>('scene');
+  private readonly cameraRef = viewChild.required<ElementRef<AframeEntity>>('camera');
+  private readonly rig = viewChild.required<ElementRef<AframeEntity>>('rig');
+  private readonly leftHand = viewChild.required<AblastHandComponent>('left');
+  private readonly rightHand = viewChild.required<AblastHandComponent>('right');
+  private readonly desktopGun = viewChild(AblastDesktopGunComponent);
+  private readonly threatCues = viewChild.required(AblastThreatCuesComponent);
+  private readonly sectorViews = viewChildren(AblastSectorComponent);
+  private readonly enemies = viewChildren(AblastEnemyComponent);
+  private readonly pickups = viewChildren(AblastPickupComponent);
+  private readonly bullets = viewChildren(AblastBulletComponent);
+
+  private readonly reducedMotion = prefersReducedMotion();
+  private readonly threatWatch = new ThreatWatch();
+  private visor: AblastVisorScreen | null = null;
+  private warp: AblastWarpFx | null = null;
+
+  get scene(): AframeScene {
+    return this.sceneRef().nativeElement;
+  }
+
+  ngOnDestroy(): void {
+    this.visor?.dispose();
+    this.warp?.dispose();
+  }
+
+  update(frame: AblastFrame): void {
+    const { state, nowS, dt, guns } = frame;
+    // The player moves without a new snapshot, so the rig follows the live state every frame.
+    this.rig().nativeElement.object3D?.position.set(state.playerX, 0, state.playerZ);
+    this.syncActors(state, nowS);
+    this.desktopGun()?.apply(guns.getPose('desktop'));
+    this.leftHand().apply(guns.getPose('left'));
+    this.rightHand().apply(guns.getPose('right'));
+    if (!this.reducedMotion) this.sectorViews().at(this.scenery())?.spin(nowS);
+
+    const three = getThree();
+    const camera = this.cameraRef().nativeElement.object3D;
+    if (!three || !camera) return;
+    this.syncThreats(frame, three, camera);
+    this.createEffects(three, camera);
+    this.warp?.update(dt);
+    this.syncVisor(frame);
+  }
+
+  /** Light-speed jump; `swapScenery` runs while the flash hides the sky. */
+  jump(color: string, swapScenery: () => void): void {
+    if (this.warp) this.warp.start(color, swapScenery);
+    else swapScenery();
+  }
+
+  cancelJump(): void {
+    this.warp?.cancel();
+  }
+
+  /** Line of fire through a point of the screen. */
+  pointerRay({ x, y }: ScreenPoint): AimRay | null {
+    const three = getThree();
+    const camera = this.cameraRef().nativeElement.getObject3D?.('camera');
+    if (!three || !camera) return null;
+    const raycaster = new three.Raycaster();
+    raycaster.setFromCamera({ x: (x / 100) * 2 - 1, y: 1 - (y / 100) * 2 }, camera);
+    return { origin: toVec3(raycaster.ray.origin), dir: toVec3(raycaster.ray.direction) };
+  }
+
+  /** Line of fire through the center of the view. */
+  centerRay(): AimRay | null {
+    const three = getThree();
+    const camera = this.cameraRef().nativeElement.object3D;
+    if (!three || !camera) return null;
+    const turn = camera.getWorldQuaternion(new three.Quaternion());
+    const ahead = new three.Vector3(0, 0, -1).applyQuaternion(turn).normalize();
+    return { origin: toVec3(camera.getWorldPosition(new three.Vector3())), dir: toVec3(ahead) };
+  }
+
+  handRay(side: HandSide): AimRay | null {
+    return this.hand(side).ray();
+  }
+
+  /** Real position of the headset, so moving the body dodges shots. Null on a flat screen. */
+  headPosition(): Vec3 | null {
+    const three = getThree();
+    const camera = this.cameraRef().nativeElement.object3D;
+    if (!this.inVr() || !three || !camera) return null;
+    return toVec3(camera.getWorldPosition(new three.Vector3()));
+  }
+
+  /** Both thumbsticks added up. */
+  sticks(): { x: number; y: number } {
+    const left = this.leftHand().stick();
+    const right = this.rightHand().stick();
+    return { x: left.x + right.x, y: left.y + right.y };
+  }
+
+  pulse(side: HandSide, intensity: number, durationMs: number): void {
+    if (this.inVr()) this.hand(side).pulse(intensity, durationMs);
+  }
+
+  protected onVrChange(inVr: boolean): void {
+    this.inVr.set(inVr);
+    this.vrChange.emit();
+  }
+
+  private hand(side: HandSide): AblastHandComponent {
+    return side === 'left' ? this.leftHand() : this.rightHand();
+  }
+
+  /** The components belong to the last snapshot; move each one to where its actor is now. */
+  private syncActors(state: AblastState, nowS: number): void {
+    for (const view of this.enemies()) {
+      const enemy = state.enemies.find((e) => e.id === view.enemy().id);
+      if (enemy) view.sync(enemy, state.playerX, state.playerZ, nowS);
+    }
+    for (const view of this.pickups()) {
+      const pickup = state.pickups.find((p) => p.id === view.pickup().id);
+      if (pickup) view.sync(pickup, nowS);
+    }
+    for (const view of this.bullets()) {
+      const bullet = state.bullets.find((b) => b.id === view.bullet().id);
+      if (bullet) view.sync(bullet);
+    }
+  }
+
+  private syncThreats({ state, nowS, lastHit }: AblastFrame, three: Three, camera: AframeObject3D): void {
+    const toView = ({ x, y, z }: Vec3): Vec3 => toVec3(camera.worldToLocal(new three.Vector3(x, y, z)));
+    const head = toVec3(camera.getWorldPosition(new three.Vector3()));
+    const cues = state.status === 'playing' ? this.threatWatch.cues(state.bullets, head, toView) : [];
+    for (const warning of this.threatWatch.newWarnings(cues, state.bullets)) this.threat.emit(warning);
+    this.threatCues().showArrows(cues, nowS);
+
+    const showsHit = lastHit && (state.status === 'playing' || state.status === 'gameover');
+    const opacity = showsHit ? hitCueOpacity(nowS - lastHit.atS) : 0;
+    this.threatCues().showHit(lastHit && opacity > 0 ? edgeCue(toView(lastHit.from), 0, 0).angle : 0, opacity);
+  }
+
+  private createEffects(three: Three, camera: AframeObject3D): void {
+    const world = (this.scene as AframeEntity).object3D;
+    if (this.visor || !world) return;
+    this.visor = new AblastVisorScreen(three, camera, !this.reducedMotion);
+    this.warp = new AblastWarpFx(three, world, this.reducedMotion);
+  }
+
+  private syncVisor({ state, dt, visor }: AblastFrame): void {
+    const inVr = this.inVr();
+    const accent = SECTORS[this.scenery()].accent;
+    const model = visorModel(state, { ...visor, inVr, accent, reducedMotion: this.reducedMotion });
+    this.visor?.update(model, dt, inVr ? 1 : FLAT_VISOR_ZOOM);
+  }
+}
+
+function toVec3({ x, y, z }: Vec3): Vec3 {
+  return { x, y, z };
+}

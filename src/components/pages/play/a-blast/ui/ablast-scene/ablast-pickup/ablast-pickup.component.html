@@ -1,0 +1,23 @@
+<a-entity #crate>
+  <a-entity
+    geometry="primitive: octahedron; radius: 0.2"
+    [attr.material]="'shader: flat; color: ' + weapon().color"
+  ></a-entity>
+  <a-entity
+    geometry="primitive: box; width: 0.52; height: 0.52; depth: 0.52"
+    [attr.material]="'shader: flat; color: ' + weapon().color + '; transparent: true; opacity: 0.22; depthWrite: false; blending: additive; side: double'"
+  ></a-entity>
+  <a-entity
+    geometry="primitive: torus; radius: 0.42; radiusTubular: 0.018; segmentsRadial: 6; segmentsTubular: 36"
+    rotation="90 0 0"
+    [attr.material]="'shader: flat; color: ' + weapon().color + '; transparent: true; opacity: 0.85; depthWrite: false; blending: additive'"
+  ></a-entity>
+</a-entity>
+<a-text
+  [attr.value]="weapon().label"
+  align="center"
+  position="0 0.62 0"
+  [attr.color]="weapon().color"
+  width="3.2"
+  look-at="[camera]"
+></a-text>

@@ -6,7 +6,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './stage-overlay.component.html',
   styleUrl: './stage-overlay.component.scss',
-  host: { '[class.pink]': "accent() === 'pink'" },
+  host: { '[class.pink-result]': "accent() === 'pink'" },
 })
 export class StageOverlayComponent {
   /** Color of the result; the small title takes the other one. */

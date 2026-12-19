@@ -1,0 +1,3 @@
+@for (gun of guns; track gun.weapon) {
+  <a-entity [attr.gltf-model]="gun.model" [attr.visible]="weapon() === gun.weapon"></a-entity>
+}

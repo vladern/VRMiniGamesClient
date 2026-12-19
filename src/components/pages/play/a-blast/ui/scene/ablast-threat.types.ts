@@ -15,6 +15,9 @@ export interface ThreatOptions {
   max?: number;
 }
 
+/** A threat and where it is on the view. */
+export type ThreatCue = Threat & EdgeCue;
+
 export interface EdgeCue {
   /** True when the point is comfortably inside the view, so no edge arrow is needed. */
   inView: boolean;

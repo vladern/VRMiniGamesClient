@@ -3,8 +3,8 @@
 .eyebrow { font-size: 0.72rem; color: var(--neon-pink); letter-spacing: 0.12em; margin: 0 0 0.35rem; }
 .note { font-size: 0.8rem; color: var(--text-muted); margin: 0.4rem 0 1.1rem; }
 .result { font-size: 1.15rem; color: var(--neon-cyan); margin: 0.5rem 0 1.2rem; }
-:host(.pink) .eyebrow { color: var(--neon-cyan); }
-:host(.pink) .result { color: var(--neon-pink); }
+:host(.pink-result) .eyebrow { color: var(--neon-cyan); }
+:host(.pink-result) .result { color: var(--neon-pink); }
 .actions { display: flex; flex-direction: column; gap: 0.6rem; }
 @media (max-width: 680px) {
   .box { padding: 0.65rem; }

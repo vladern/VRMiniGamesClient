@@ -1,0 +1,20 @@
+@for (slot of slots; track slot) {
+  <a-entity #arrow visible="false">
+    <a-entity
+      geometry="primitive: cone; radiusBottom: 0.022; radiusTop: 0.001; height: 0.05; segmentsRadial: 3"
+      material="shader: flat; color: #ff2e97; transparent: true; opacity: 0.9; depthTest: false; depthWrite: false"
+    ></a-entity>
+    <a-entity
+      position="0 -0.032 0"
+      geometry="primitive: plane; width: 0.03; height: 0.012"
+      material="shader: flat; color: #ffb703; transparent: true; opacity: 0.9; depthTest: false; depthWrite: false"
+    ></a-entity>
+  </a-entity>
+}
+<a-entity
+  #hitArc
+  position="0 0 -0.5"
+  visible="false"
+  geometry="primitive: ring; radiusInner: 0.19; radiusOuter: 0.23; thetaLength: 70; segmentsTheta: 16"
+  [attr.material]="'shader: flat; color: #ff4d6d; transparent: true; opacity: ' + hitOpacity() + '; side: double; depthTest: false; depthWrite: false'"
+></a-entity>

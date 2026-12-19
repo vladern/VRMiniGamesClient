@@ -1,0 +1,15 @@
+:host { position: absolute; inset: 0; display: grid; place-items: center; background: radial-gradient(ellipse at center, rgba(5, 7, 15, 0.35) 0%, rgba(5, 7, 15, 0.82) 75%); backdrop-filter: blur(3px); z-index: 4; padding: 1rem; }
+.overlay-card { text-align: center; padding: 0 0 1.4rem; background: rgba(8, 12, 24, 0.9); border: 1px solid var(--ab-line); border-radius: 16px; max-width: 440px; width: 100%; overflow: hidden; box-shadow: 0 0 40px rgba(0, 245, 212, 0.18); }
+.overlay-card > :not(.overlay-cover) { margin-left: 1.6rem; margin-right: 1.6rem; }
+.overlay-cover { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-bottom: 1px solid var(--ab-line); margin-bottom: 1rem; }
+.overlay-card h2 { margin: 1.2rem 1.6rem 0.5rem; letter-spacing: 0.1em; color: var(--ab-cyan); text-shadow: 0 0 14px rgba(0, 245, 212, 0.55); }
+.overlay-cover + h2 { margin-top: 0; }
+:host(.won) { background: radial-gradient(ellipse at center, rgba(5, 7, 15, 0.2) 0%, rgba(5, 7, 15, 0.55) 80%); backdrop-filter: none; }
+:host(.won) .overlay-card { border-color: var(--ab-amber); box-shadow: 0 0 60px rgba(255, 183, 3, 0.4); }
+:host(.won) h2 { color: var(--ab-amber); text-shadow: 0 0 18px rgba(255, 183, 3, 0.7); font-size: 1.9rem; }
+.report { display: grid; grid-template-columns: 1fr auto; gap: 0.35rem 1rem; text-align: left; margin-bottom: 1.2rem; font-size: 0.9rem; align-items: baseline; }
+.report span { color: var(--text-muted); }
+.report strong { text-align: right; color: #e9feff; }
+.report .rank { font-size: 2rem; color: var(--ab-amber); }
+.launch { min-width: 200px; min-height: 44px; letter-spacing: 0.06em; }
+.muted { color: var(--text-muted); font-size: 0.85rem; }
