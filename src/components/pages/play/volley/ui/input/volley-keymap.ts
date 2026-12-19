@@ -1,6 +1,5 @@
 import type { TablePongInput } from '../../domain/table-pong.types';
-
-type Control = keyof TablePongInput;
+import type { Control } from './volley-keymap.types';
 
 const P1_KEYS: Record<string, Control> = { w: 'p1Up', s: 'p1Down', a: 'p1Left', d: 'p1Right' };
 const ARROWS: Record<string, { p1: Control; p2: Control }> = {

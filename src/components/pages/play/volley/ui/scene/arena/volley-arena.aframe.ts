@@ -5,14 +5,7 @@ import { ArenaCrowd } from './arena-crowd';
 import { buildSkyline } from './arena-skyline';
 import { buildStands } from './arena-stands';
 import { buildStars } from './arena-stars';
-
-interface ArenaContext {
-  el: { setObject3D: (name: string, object: unknown) => void; removeObject3D: (name: string) => void };
-  data: { centerX: number; centerZ: number; reducedMotion: boolean };
-  owned: Disposables;
-  crowd: ArenaCrowd;
-  skipFrame: boolean;
-}
+import type { ArenaContext } from './arena.types';
 
 /** `vrmg-volley-arena`: stands with an animated crowd, city skyline and stars. */
 export function volleyArenaDefinition(three: Three): Record<string, unknown> {

@@ -15,6 +15,23 @@ const SHARED_CORE = ['shared-domain', 'shared-utils'];
 /** What anything drawn on screen may use from `src/shared`; never its infrastructure. */
 const SHARED_FOR_UI = [...SHARED_CORE, 'shared-application', 'shared-di'];
 
+const TYPE_DECLARATIONS = ['TSInterfaceDeclaration', 'TSTypeAliasDeclaration'];
+/** One thing per file: markup, styles, types, functions and classes don't share one. */
+const ONE_THING_PER_FILE = [
+  {
+    selector: "Decorator > CallExpression[callee.name='Component'] > ObjectExpression > Property[key.name=/^(template|styles)$/]",
+    message: 'Put the markup in a .component.html file and the styles in a .component.scss file.',
+  },
+  {
+    selector: 'Program:has(> ExportNamedDeclaration > ClassDeclaration) > :matches(FunctionDeclaration, ExportNamedDeclaration > FunctionDeclaration)',
+    message: 'Put functions in their own file, not next to a class.',
+  },
+];
+const TYPES_APART = TYPE_DECLARATIONS.map((type) => ({
+  selector: `Program > ${type}, Program > ExportNamedDeclaration > ${type}`,
+  message: 'Put types in a .types.ts file, or in the port they belong to.',
+}));
+
 export default tseslint.config(
   { ignores: ['dist/**', 'coverage/**', 'node_modules/**', '.angular/**', 'public/**'] },
   {
@@ -104,5 +121,18 @@ export default tseslint.config(
         })),
       ],
     },
+  },
+  {
+    files: ['src/**/*.ts'],
+    ignores: ['src/**/*.spec.ts'],
+    rules: {
+      'max-classes-per-file': ['error', 1],
+      'max-lines': ['error', { max: 400, skipBlankLines: true, skipComments: true }],
+      'no-restricted-syntax': ['error', ...ONE_THING_PER_FILE, ...TYPES_APART],
+    },
+  },
+  {
+    files: ['src/**/*.types.ts', 'src/**/*.port.ts'],
+    rules: { 'no-restricted-syntax': ['error', ...ONE_THING_PER_FILE] },
   }
 );

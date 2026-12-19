@@ -1,7 +1,7 @@
 import type { SoundPlayer } from '../../../../../../shared/domain/ports/sound-player.port';
-import { isBossType } from '../../domain/ablast-bosses';
 import type { AblastWeaponId } from '../../domain/ablast-weapons.types';
-import type { AblastEnemyType, AblastEvent } from '../../domain/ablast.types';
+import type { AblastEvent } from '../../domain/ablast.types';
+import { enemyShotClip } from './enemy-shot-clip';
 
 const FOLDER = '/ablast/sounds/';
 /** Each weapon fires the same clip at its own pitch. */
@@ -62,10 +62,4 @@ export class AblastSounds {
       // The game goes on without the sound.
     }
   }
-}
-
-function enemyShotClip(type?: AblastEnemyType): string {
-  if (type && isBossType(type)) return 'enemy3shoot';
-  if (type === 'heavy') return 'enemy2shoot';
-  return type === 'striker' ? 'enemy1shoot' : 'enemy0shoot';
 }

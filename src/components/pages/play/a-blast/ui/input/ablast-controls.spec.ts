@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { AblastControls, isFireKey } from './ablast-controls';
+import { AblastControls } from './ablast-controls';
+import { isFireKey } from './is-fire-key';
 
 describe('AblastControls', () => {
   it('adds up keys and pad, counting keys that mean the same once', () => {

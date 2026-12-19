@@ -35,6 +35,7 @@ import { AblastPlatformComponent } from './ablast-platform/ablast-platform.compo
 import type { AblastFrame, HandSide } from './ablast-scene.types';
 import { AblastSectorComponent } from './ablast-sector/ablast-sector.component';
 import { AblastThreatCuesComponent } from './ablast-threat-cues/ablast-threat-cues.component';
+import { toVec3 } from '../scene/to-vec3';
 
 /** Flat screens use a wide camera that makes the visor look small. */
 const FLAT_VISOR_ZOOM = 1.5;
@@ -225,8 +226,4 @@ export class AblastSceneComponent implements OnDestroy {
     const model = visorModel(state, { ...visor, inVr, accent, reducedMotion: this.reducedMotion });
     this.visor?.update(model, dt, inVr ? 1 : FLAT_VISOR_ZOOM);
   }
-}
-
-function toVec3({ x, y, z }: Vec3): Vec3 {
-  return { x, y, z };
 }

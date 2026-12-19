@@ -1,7 +1,6 @@
 import { Directive, output } from '@angular/core';
 import type { ScreenPoint } from './aim.types';
-
-const EDGE = 5;
+import { insideEdges } from './inside-edges';
 
 /** Turns the pointer over a game view into an aim point and a trigger. */
 @Directive({
@@ -31,8 +30,4 @@ export class PointerAimDirective {
     this.move(event);
     this.fire.emit();
   }
-}
-
-function insideEdges(percent: number): number {
-  return Math.max(EDGE, Math.min(100 - EDGE, percent));
 }

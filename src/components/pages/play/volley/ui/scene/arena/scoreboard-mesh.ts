@@ -1,14 +1,13 @@
 import type { Disposables } from '../../../../../../shared/aframe/disposables';
 import type { Three, ThreeObject } from '../../../../../../shared/aframe/three.types';
-import { digitSegmentBoxes, scoreDigits, segmentsForDigit } from '../volley-scoreboard';
+import { digitSegmentBoxes, scoreDigits } from '../volley-scoreboard';
+import type { Digit } from './arena.types';
+import { light } from './light-digit';
 
 const WIDTH = 6.4;
 const HEIGHT = 2.4;
 const CYAN = 0x00f5d4;
 const PINK = 0xff2e97;
-
-/** One seven-segment digit: the box of each segment by its name. */
-type Digit = Map<string, ThreeObject>;
 
 /** Dark screen with an amber trim on two legs, and two digits per side. */
 export class ScoreboardMesh {
@@ -77,9 +76,4 @@ export class ScoreboardMesh {
     this.group.add(box);
     return box;
   }
-}
-
-function light(digit: Digit, value: number | null): void {
-  const lit: readonly string[] = value === null ? [] : segmentsForDigit(value);
-  for (const [segment, box] of digit) box.visible = lit.includes(segment);
 }

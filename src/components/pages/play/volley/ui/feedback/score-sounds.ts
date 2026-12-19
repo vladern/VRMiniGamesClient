@@ -1,7 +1,5 @@
 import type { SoundPlayer } from '../../../../../../shared/domain/ports/sound-player.port';
-import type { PongMatchMeta } from '../../domain/pong.types';
-
-type Totals = Pick<PongMatchMeta, 'p1Score' | 'p2Score'> & { rally: number };
+import type { Totals } from './volley-feedback.types';
 
 /** Sounds for a match that only reports its totals: each change since the last look is a hit or a point. */
 export class ScoreSounds {

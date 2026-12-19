@@ -1,11 +1,7 @@
 import type { Three } from '../../../../../../shared/aframe/three.types';
 import { volleyArenaDefinition } from './volley-arena.aframe';
 import { volleyScoreboardDefinition } from './volley-scoreboard.aframe';
-
-interface AframeGlobal {
-  components: Record<string, unknown>;
-  registerComponent: (name: string, definition: Record<string, unknown>) => void;
-}
+import type { AframeGlobal } from './arena.types';
 
 /** Registers the A-Frame components of the arena. Safe to call more than once. */
 export function registerVolleyComponents(): void {

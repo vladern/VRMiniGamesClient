@@ -2,8 +2,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, ViewChild, effect, inje
 import { FormsModule } from '@angular/forms';
 import { MatchSession } from '../../../shared/application/match/match-session';
 import { SOUND_PLAYER } from '../../../shared/di/sound-player.token';
-
-const QUICK_EMOTES = ['👋 Hi!', '🔥 Nice!', '😂 Haha', '😱 Close!', '💪 GG', '☕ Chill'] as const;
+import { QUICK_EMOTES } from './room-social-panel.constants';
 
 @Component({
   selector: 'vrmg-room-social-panel',

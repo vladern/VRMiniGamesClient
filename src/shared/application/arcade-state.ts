@@ -1,6 +1,6 @@
 import { DEFAULT_GAMES } from '../domain/game/game-catalog';
 import { GUEST_HANDLE } from '../domain/player/player';
-import type { Cell, Reactivity } from '../domain/reactivity';
+import type { Cell, Reactivity } from '../domain/ports/reactivity.port';
 import type { ServerStatus } from './arcade-state.types';
 import type { GameInfo } from '../domain/game/game.types';
 import type { AuthUser, StoredSession } from '../domain/player/player.types';

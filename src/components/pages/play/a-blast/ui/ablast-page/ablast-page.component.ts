@@ -33,7 +33,7 @@ import { AblastAnnouncer } from '../feedback/ablast-announcer';
 import { EVENT_HAPTICS } from '../feedback/ablast-haptics';
 import { AblastMusicDirector } from '../feedback/ablast-music-director';
 import { AblastSounds } from '../feedback/ablast-sounds';
-import { AblastControls, isFireKey } from '../input/ablast-controls';
+import { AblastControls } from '../input/ablast-controls';
 import { assistAim, isOnTarget } from '../input/aim-assist';
 import type { AimRay, ScreenPoint } from '../input/aim.types';
 import { RunOverlayComponent } from '../run-overlay/run-overlay.component';
@@ -42,6 +42,7 @@ import type { ThreatCue } from '../scene/ablast-threat.types';
 import { AblastWeaponAnimator } from '../scene/ablast-weapon-anim.helper';
 import type { BlasterSlot } from '../scene/ablast-weapon-anim.types';
 import { TelemetryPanelComponent } from '../telemetry-panel/telemetry-panel.component';
+import { isFireKey } from '../input/is-fire-key';
 
 const GAME_ID = 'a-blast';
 const TOP_SCORES = 8;

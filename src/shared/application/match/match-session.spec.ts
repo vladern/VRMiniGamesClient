@@ -3,7 +3,8 @@ import { createArcadeContainer } from '../../../app/composition-root';
 import type { PeerLinkEvents } from '../../domain/ports/peer-links.port';
 import { angularReactivity } from '../../infrastructure/reactivity/angular-reactivity';
 import { ArcadeState } from '../arcade-state';
-import { MatchSession, ROOM_GONE_AFTER_MS, ROOM_KEEP_ALIVE_MS } from './match-session';
+import { MatchSession } from './match-session';
+import { ROOM_GONE_AFTER_MS, ROOM_KEEP_ALIVE_MS } from './match-session.constants';
 import type { MatchRoom } from '../../domain/room/room.types';
 
 /** A browser with its own state, joined to the others only through the stubbed channels. */

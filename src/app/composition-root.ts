@@ -15,7 +15,7 @@ import { BestScoreFinder } from '../shared/application/scores/best-score-finder'
 import { LeaderboardFinder } from '../shared/application/scores/leaderboard-finder';
 import { ScoreSubmitter } from '../shared/application/scores/score-submitter';
 import { SOUND_PLAYER } from '../shared/di/sound-player.token';
-import type { Reactivity } from '../shared/domain/reactivity';
+import type { Reactivity } from '../shared/domain/ports/reactivity.port';
 import { WebAudioSoundPlayer } from '../shared/infrastructure/audio/web-audio-sound-player';
 import { GraphqlAccountRepository } from '../shared/infrastructure/graphql/graphql-account.repository';
 import { GraphqlClient } from '../shared/infrastructure/graphql/graphql-client';
@@ -27,6 +27,7 @@ import { BroadcastTabChannels } from '../shared/infrastructure/realtime/broadcas
 import { WebRtcPeerLinks } from '../shared/infrastructure/realtime/webrtc-peer-links';
 import { LocalScoresStorage } from '../shared/infrastructure/storage/local-scores.storage';
 import { LocalSessionStorage } from '../shared/infrastructure/storage/local-session.storage';
+import type { ArcadeContainer } from './arcade-container.types';
 
 /** On localhost the local server goes first, then the deployed one. */
 function graphqlEndpoints(): string[] {
@@ -78,8 +79,6 @@ export function createArcadeContainer(reactivity: Reactivity = angularReactivity
     }),
   };
 }
-
-export type ArcadeContainer = ReturnType<typeof createArcadeContainer>;
 
 const ARCADE_CONTAINER = new InjectionToken<ArcadeContainer>('ARCADE_CONTAINER');
 

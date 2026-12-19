@@ -9,7 +9,7 @@ import {
 import { prefersReducedMotion } from '../../../../../../../shared/utils/prefers-reduced-motion';
 import type { AframeEntity } from '../../../../../../shared/aframe/aframe.types';
 import type { RobotRig } from '../../scene/robot-rig';
-import { createRobotRig, robotBodyPosition } from '../../scene/robot-rig';
+import { createRobotRig, robotBodyPosition } from '../../scene/robot-pose';
 
 /** The robot behind the far end, with its name and what it says. Its arm follows the paddle. */
 @Component({

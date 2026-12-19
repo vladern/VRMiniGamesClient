@@ -1,13 +1,6 @@
 import { gridTexture } from './block-textures';
 import type { MaterialComponent } from './tetris-aframe.types';
-
-interface QuadGridData {
-  cols: number;
-  rows: number;
-  color: string;
-  opacity: number;
-  intensity: number;
-}
+import type { QuadGridData } from './quad-grid.types';
 
 /** Glowing grid for the floor and the walls of the well. */
 export const QUAD_GRID: MaterialComponent<QuadGridData> = {

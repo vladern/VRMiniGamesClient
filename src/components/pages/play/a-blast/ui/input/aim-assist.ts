@@ -1,7 +1,5 @@
-import type { AblastState, Vec3 } from '../../domain/ablast.types';
-import type { AimRay } from './aim.types';
-
-type Targets = Pick<AblastState, 'enemies' | 'pickups' | 'bullets'>;
+import type { Vec3 } from '../../domain/ablast.types';
+import type { AimRay, Targets } from './aim.types';
 
 const MIN_DISTANCE = 0.5;
 /** How far from its edge a target still attracts the shot, as a factor of its radius. */

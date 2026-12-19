@@ -1,13 +1,7 @@
 import { Disposables } from '../../../../../../shared/aframe/disposables';
 import type { Three } from '../../../../../../shared/aframe/three.types';
 import { ScoreboardMesh } from './scoreboard-mesh';
-
-interface ScoreboardContext {
-  el: { setObject3D: (name: string, object: unknown) => void; removeObject3D: (name: string) => void };
-  data: { left: number; right: number };
-  owned: Disposables;
-  board: ScoreboardMesh;
-}
+import type { ScoreboardContext } from './arena.types';
 
 /** `vrmg-volley-scoreboard`: giant blocky seven-segment scoreboard. */
 export function volleyScoreboardDefinition(three: Three): Record<string, unknown> {

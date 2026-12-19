@@ -17,8 +17,7 @@ import { DeviceTagsComponent } from '../device-tags/device-tags.component';
 import type { HubGameMeta, PlayModeId } from '../../domain/hub-catalog.types';
 import type { GameInfo } from '../../../../../../shared/domain/game/game.types';
 import type { ScoreEntry } from '../../../../../../shared/domain/score/score.types';
-
-type XrNavigator = Navigator & { xr?: { isSessionSupported?(mode: string): Promise<boolean> } };
+import type { XrNavigator } from './play-sheet.types';
 
 @Component({
   selector: 'vrmg-play-sheet',

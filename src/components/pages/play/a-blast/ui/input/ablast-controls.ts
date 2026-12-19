@@ -1,6 +1,5 @@
 import type { GameboyDpadEvent } from '../../../../../shared/gameboy-shell/dpad-tracker.types';
-
-type Trigger = 'pointer' | 'left' | 'right';
+import type { Trigger } from './ablast-controls.types';
 
 const MOVE_KEYS: Record<string, { x: number; z: number }> = {
   a: { x: -1, z: 0 },
@@ -70,8 +69,4 @@ export class AblastControls {
     this.triggers.clear();
     this.pad.up = this.pad.down = this.pad.left = this.pad.right = false;
   }
-}
-
-export function isFireKey(key: string): boolean {
-  return key === ' ' || key.toLowerCase() === 'f';
 }

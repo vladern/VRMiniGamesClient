@@ -1,4 +1,4 @@
-import type { ReadCell } from '../reactivity';
+import type { ReadCell } from './reactivity.port';
 
 /** Arcade sound effects and background music. `pan` goes from -1 (left) to 1 (right). */
 export interface SoundPlayer {

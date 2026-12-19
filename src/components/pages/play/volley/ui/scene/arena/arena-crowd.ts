@@ -1,15 +1,13 @@
 import type { Disposables } from '../../../../../../shared/aframe/disposables';
 import type { Three, ThreeObject } from '../../../../../../shared/aframe/three.types';
 import { ARENA_BODY_COLORS, ARENA_STICK_COLORS } from '../volley-arena-layout.constants';
-import type { ArenaLayout } from '../volley-arena-layout.types';
 import { MatrixComposer } from './matrix-composer';
+import type { Seat } from './arena.types';
 
 const CALM = 0.25;
 const MAX_EXCITEMENT = 1.2;
 const CALM_DOWN_PER_SECOND = 0.35;
 const BODY_HEIGHT = 0.62;
-
-type Seat = ArenaLayout['seats'][number];
 
 /** Instanced bodies, heads and light sticks that hop and wave, harder after a point. */
 export class ArenaCrowd {
