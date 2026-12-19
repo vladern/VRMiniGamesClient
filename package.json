@@ -2,7 +2,7 @@
   "name": "vr-mini-games-client",
   "version": "2.0.0",
   "private": true,
-  "description": "Modern Angular 19 + Signals VR Arcade client with playable Cyber Blocks & Cyber Volley connected to VRMiniGameServer GraphQL API.",
+  "description": "Modern Angular 22 + Signals VR Arcade client with playable Cyber Blocks & Cyber Volley connected to VRMiniGameServer GraphQL API.",
   "scripts": {
     "start": "ng serve",
     "build": "ng build --configuration production",
@@ -16,16 +16,19 @@
     "@angular/forms": "^22.3.4",
     "@angular/platform-browser": "^22.3.4",
     "@angular/router": "^22.3.4",
-    "rxjs": "~7.8.0",
-    "tslib": "^2.8.0",
-    "zone.js": "~0.15.0"
+    "rxjs": "~7.8.2",
+    "tslib": "^2.9.1",
+    "zone.js": "^0.16.4"
   },
   "devDependencies": {
     "@angular/build": "^22.3.2",
     "@angular/cli": "^22.3.2",
     "@angular/compiler-cli": "^22.3.4",
-    "@types/node": "^22.15.0",
+    "@types/node": "^26.6.12",
     "typescript": "~6.0.3",
-    "vitest": "^4.1.12"
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": "^22.22.3 || ^24.15.0 || >=26.0.0"
   }
 }

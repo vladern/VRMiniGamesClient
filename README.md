@@ -1,6 +1,6 @@
 # VR MiniGames Client
 
-Modern **Angular 19 (Standalone + Signals)** + **A-Frame 1.7.0 (WebXR)** arcade client paired with [VRMiniGameServer](https://github.com/vladern/VRMiniGameServer) — featuring **2 real playable 3D VR + PC minigames** (**Cyber Blocks** and **Cyber Volley**), Hexagonal separation of pure TypeScript game engines, live GraphQL leaderboards/rooms, and automatic offline fallback.
+Modern **Angular 22 (Standalone + Signals)** + **A-Frame 1.7.0 (WebXR)** arcade client paired with [VRMiniGameServer](https://github.com/vladern/VRMiniGameServer) — featuring **2 real playable 3D VR + PC minigames** (**Cyber Blocks** and **Cyber Volley**), Hexagonal separation of pure TypeScript game engines, live GraphQL leaderboards/rooms, and automatic offline fallback.
 
 - **Live Demo (VR + PC):** https://vr-mini-games.vercel.app/
 - **GraphQL API:** https://vr-mini-game-server.vercel.app/graphql
@@ -9,7 +9,7 @@ Modern **Angular 19 (Standalone + Signals)** + **A-Frame 1.7.0 (WebXR)** arcade 
 
 ```mermaid
 flowchart LR
-  subgraph Client["VRMiniGamesClient (Angular 19 + Signals)"]
+  subgraph Client["VRMiniGamesClient (Angular 22 + Signals)"]
     Hub["Arcade Hub & Auth"]
     TetrisUI["Cyber Blocks Canvas UI"]
     PongUI["Cyber Volley Canvas UI"]
@@ -51,7 +51,7 @@ flowchart LR
 npm install
 npm run dev   # http://localhost:3333/graphql
 
-# 2. Start the Angular 19 client (in VRMiniGamesClient)
+# 2. Start the Angular 22 client (in VRMiniGamesClient)
 npm install
 npm start     # http://localhost:4200
 ```
