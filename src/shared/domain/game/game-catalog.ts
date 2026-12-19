@@ -55,12 +55,12 @@ export const DEFAULT_GAMES: GameInfo[] = [
     description: 'VR bullet dodger—your hand flies a pocket-sized ship while enemy craft attack from all around.',
     category: 'WebXR Shooter',
     players: 'Solo',
-    controls: 'Move your hand or the mouse to fly · Trigger, click or Space for the overdrive',
+    controls: 'Move your hand or the mouse to fly · Trigger, click or Space for the special attack',
     accentColor: '#9b5de5',
     coverImage: '/games/pocket-ace.jpg',
     coverAlt: 'Pocket Ace: a small white gunship fires at a ring-shaped boss surrounded by pink bullets',
     modeBadge: 'WEBXR 3D · PC',
-    highlights: ['Ship in Your Hand', 'Bullet Dodging', 'Overdrive Beam'],
+    highlights: ['Ship in Your Hand', 'Three Bosses', 'Endless Arcade'],
   },
 ];
 

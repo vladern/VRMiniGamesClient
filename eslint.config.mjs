@@ -99,7 +99,7 @@ export default tseslint.config(
             },
             {
               from: { element: { type: 'section-ui' }, file: { categories: 'composition-root' } },
-              allow: { to: section('section-infrastructure') },
+              allow: { to: [section('section-infrastructure'), shared('shared-infrastructure')] },
             },
           ],
         },

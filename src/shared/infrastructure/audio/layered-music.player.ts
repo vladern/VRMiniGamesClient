@@ -1,5 +1,5 @@
-import type { AblastMusic, AblastTrack } from '../domain/ports/music-player.port';
-import type { Deck } from './ablast-music.types';
+import type { LayeredMusic } from '../../domain/ports/layered-music.port';
+import type { Deck } from './layered-music.types';
 
 const VOLUME = 0.42;
 const FADE_S = 1.2;
@@ -8,15 +8,22 @@ const FADE_S = 1.2;
  * Plays each track as two loops locked to the same clock: a base layer that always sounds and an
  * intense one whose volume follows the fight. Changing track crossfades.
  */
-export class AblastMusicPlayer implements AblastMusic {
+export class LayeredMusicPlayer<Track extends string> implements LayeredMusic<Track> {
   private ctx: AudioContext | null = null;
-  private readonly buffers = new Map<AblastTrack, Promise<AudioBuffer[]>>();
+  private readonly buffers = new Map<Track, Promise<AudioBuffer[]>>();
   private deck: Deck | null = null;
-  private wanted: AblastTrack | null = null;
+  private wanted: Track | null = null;
+  private analyser: AnalyserNode | null = null;
+  private spectrum = new Uint8Array(0);
   private level = 0;
+  /** Tracks that could not be loaded; they are not asked for again. */
+  private readonly missing = new Set<Track>();
 
-  play(track: AblastTrack, next?: AblastTrack): void {
-    if (this.wanted === track) return;
+  /** `folder` holds `<track>-base.ogg` and `<track>-intense.ogg` for each track. */
+  constructor(private readonly folder: string) {}
+
+  play(track: Track, next?: Track): void {
+    if (this.wanted === track || this.missing.has(track)) return;
     const ctx = this.context();
     if (!ctx) return;
     this.wanted = track;
@@ -32,6 +39,7 @@ export class AblastMusicPlayer implements AblastMusic {
       })
       .catch(() => {
         // A missing or undecodable track leaves the game without music, nothing else.
+        this.missing.add(track);
         if (this.wanted === track) this.wanted = null;
       });
   }
@@ -44,6 +52,19 @@ export class AblastMusicPlayer implements AblastMusic {
     if (this.deck && this.ctx) this.deck.intense.gain.setTargetAtTime(v, this.ctx.currentTime, rising ? 0.5 : 1.6);
   }
 
+  levels(count: number): readonly number[] | null {
+    if (!this.deck || !this.analyser) return null;
+    this.analyser.getByteFrequencyData(this.spectrum);
+    const { length } = this.spectrum;
+    // Each band is wider than the one before, as the ear hears them.
+    const edge = (i: number) => Math.floor(length ** (i / count));
+    return Array.from({ length: count }, (_, i) => {
+      const from = edge(i) + i / 2;
+      const band = this.spectrum.subarray(Math.floor(from), Math.max(Math.floor(from) + 1, edge(i + 1)));
+      return Math.max(0, ...band) / 255;
+    });
+  }
+
   stop(fade = 0.5): void {
     this.wanted = null;
     this.fadeOut(fade);
@@ -54,20 +75,27 @@ export class AblastMusicPlayer implements AblastMusic {
     this.buffers.clear();
     const ctx = this.ctx;
     this.ctx = null;
+    this.analyser = null;
     if (ctx) setTimeout(() => void ctx.close().catch(() => undefined), 200);
   }
 
   private context(): AudioContext | null {
-    if (!this.ctx && typeof AudioContext !== 'undefined') this.ctx = new AudioContext();
+    if (!this.ctx && typeof AudioContext !== 'undefined') {
+      this.ctx = new AudioContext();
+      this.analyser = this.ctx.createAnalyser();
+      this.analyser.fftSize = 512;
+      this.spectrum = new Uint8Array(this.analyser.frequencyBinCount);
+      this.analyser.connect(this.ctx.destination);
+    }
     return this.ctx;
   }
 
-  private load(ctx: AudioContext, track: AblastTrack): Promise<AudioBuffer[]> {
+  private load(ctx: AudioContext, track: Track): Promise<AudioBuffer[]> {
     const cached = this.buffers.get(track);
     if (cached) return cached;
     const p = Promise.all(
       ['base', 'intense'].map(async (layer) => {
-        const res = await fetch(`/ablast/music/${track}-${layer}.ogg`);
+        const res = await fetch(`${this.folder}/${track}-${layer}.ogg`);
         if (!res.ok) throw new Error(`music ${track}-${layer}: ${res.status}`);
         return ctx.decodeAudioData(await res.arrayBuffer());
       })
@@ -82,7 +110,7 @@ export class AblastMusicPlayer implements AblastMusic {
     const out = ctx.createGain();
     out.gain.setValueAtTime(0, now);
     out.gain.linearRampToValueAtTime(VOLUME, now + 0.4);
-    out.connect(ctx.destination);
+    out.connect(this.analyser ?? ctx.destination);
     const intense = ctx.createGain();
     intense.gain.value = this.level;
     intense.connect(out);
