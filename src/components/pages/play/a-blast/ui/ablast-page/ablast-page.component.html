@@ -1,0 +1,421 @@
+<div class="game-shell">
+  <header class="topbar">
+    <div class="left-group">
+      <a routerLink="/" class="btn btn-ghost">← Hub</a>
+      <div>
+        <h1 class="mono title"><span class="title-glow">A-BLAST</span> <span class="badge">NEON ORBIT</span></h1>
+        <p class="sub">
+          Aim &amp; Hold/Click (or Space) to blast · WASD to dodge · Dual VR blasters in WebXR
+        </p>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button type="button" class="btn btn-ghost" (click)="sound.toggleSfx()">
+        SFX: {{ sound.sfxEnabled() ? 'ON' : 'OFF' }}
+      </button>
+      <button type="button" class="btn btn-ghost" (click)="toggleMusic()">
+        Music: {{ sound.musicEnabled() ? 'ON' : 'OFF' }}
+      </button>
+      <button type="button" class="btn btn-ghost" (click)="toggleViewMode()">
+        {{ viewMode() === '3d' ? '2D Arcade' : '3D WebXR' }}
+      </button>
+      <button type="button" class="btn btn-primary" (click)="startOrRestart()">
+        {{ snapshot().status === 'playing' ? 'Restart' : 'Start Wave' }}
+      </button>
+    </div>
+  </header>
+
+  <div class="hud-strip mono" aria-label="Game status">
+    <div class="hud-cell">
+      <span class="hud-lbl">WAVE</span>
+      <strong>{{ snapshot().wave || 1 }}<small>/{{ snapshot().maxWaves }}@if (snapshot().status === 'playing') { · {{ snapshot().waveEnemiesLeft }} left }</small></strong>
+    </div>
+    <div class="hud-cell">
+      <span class="hud-lbl">SCORE</span>
+      <strong class="hud-score" [style.transform]="'scale(' + scorePop() + ')'">{{ snapshot().score }}</strong>
+    </div>
+    <div class="hud-cell">
+      <span class="hud-lbl">COMBO</span>
+      <strong [class.hot]="snapshot().combo > 1">x{{ Math.max(1, snapshot().combo) }}</strong>
+    </div>
+    <div class="hud-cell weapon-cell" [style.--weapon-color]="weaponColor()">
+      <span class="hud-lbl">WEAPON</span>
+      <strong>{{ weaponLabel() }}@if (snapshot().weaponTimer > 0) { <small>{{ Math.ceil(snapshot().weaponTimer) }}s</small> }</strong>
+    </div>
+    <div class="hud-cell hp-cell" [class.danger]="snapshot().health <= 2">
+      <span class="hud-lbl">SHIELD {{ snapshot().health }}/{{ snapshot().maxHealth }}</span>
+      <span class="hp-bar" aria-hidden="true">
+        @for (on of hpSegments(); track $index) {
+          <i [class.on]="on"></i>
+        }
+      </span>
+    </div>
+  </div>
+
+  <div class="arena-grid">
+    <section class="card stage-card">
+      @if (viewMode() === '3d') {
+        <div
+          class="vr-wrap"
+          (pointermove)="onPointerMove($event)"
+          (pointerdown)="onPointerDown($event)"
+          (pointerup)="onPointerUp()"
+          (pointerleave)="onPointerUp()"
+        >
+          <a-scene
+            #sceneEl
+            embedded
+            renderer="antialias: true; colorManagement: true; powerPreference: high-performance"
+            vr-mode-ui="enabled: true"
+            class="vr-scene"
+            (enter-vr)="onEnterVr()"
+            (exit-vr)="onExitVr()"
+          >
+            <!-- One sky and one set of distant props per sector; the warp hides the swap -->
+            @for (sec of SECTORS; track $index) {
+              <a-sky [attr.src]="'url(' + sec.sky + ')'" [attr.rotation]="'0 ' + sec.skyYaw + ' 0'" [attr.visible]="scenery() === $index"></a-sky>
+              @if (sec.prop) {
+                <a-entity [attr.data-props]="$index" [attr.visible]="scenery() === $index">
+                  @for (at of PROP_SPOTS; track $index) {
+                    <a-entity [attr.gltf-model]="'url(' + sec.prop + ')'" [attr.position]="at[0] + ' ' + at[1] + ' ' + at[2]" [attr.scale]="at[3] + ' ' + at[3] + ' ' + at[3]"></a-entity>
+                  }
+                </a-entity>
+              }
+            }
+            <a-light type="ambient" color="#4a5a86" intensity="0.6"></a-light>
+            <a-entity [attr.light]="'type: hemisphere; color: ' + SECTORS[scenery()].fill + '; groundColor: #1b1030; intensity: 0.85'"></a-entity>
+            <a-light type="directional" color="#ffffff" intensity="1.15" position="1 6 5"></a-light>
+            <a-light type="directional" [attr.color]="SECTORS[scenery()].accent" intensity="0.9" position="0 4 -9"></a-light>
+            <a-light type="point" color="#ff2e97" intensity="0.7" distance="16" position="-7 3 -8"></a-light>
+
+            <!-- Orbital deck, railing and background arches (scripts/generate_ablast_arena.py) -->
+            <a-entity data-trim gltf-model="url(/models/ablast/arena-deck.glb)"></a-entity>
+            <a-entity position="0 -1.2 0" rotation="-90 0 0" geometry="primitive: ring; radiusInner: 0.95; radiusOuter: 1.15; segmentsTheta: 32" material="shader: flat; color: #00f5d4; side: double"></a-entity>
+            <a-entity position="0 -2.2 0" geometry="primitive: cone; radiusTop: 0.7; radiusBottom: 0.05; height: 1.9; segmentsRadial: 16; openEnded: true" material="shader: flat; color: #38e8ff; transparent: true; opacity: 0.35; depthWrite: false; blending: additive; side: double"></a-entity>
+            <a-entity data-trim gltf-model="url(/models/ablast/arena-rail.glb)"></a-entity>
+            <!-- Canopy arches: feet land on the railing pillars at 202.5/337.5 deg and 22.5/157.5 deg -->
+            <a-entity data-trim gltf-model="url(/models/ablast/arena-arch.glb)" position="0 0 -1.82" scale="0.488 0.488 0.488"></a-entity>
+            <a-entity data-trim gltf-model="url(/models/ablast/arena-arch.glb)" position="0 0 1.82" scale="0.488 0.488 0.488"></a-entity>
+
+            <!-- Player Rig + Camera + Dual VR Guns -->
+            <a-entity #playerRig [attr.position]="playerRigPos()">
+              <a-camera
+                #cameraEl
+                fov="82"
+                position="0 1.6 0"
+                look-controls="mouseEnabled: false; touchEnabled: false"
+                wasd-controls="enabled: false"
+              >
+                @if (!inVr()) {
+                  <a-entity #desktopGun position="0.26 -0.24 -0.46">
+                    @for (g of GUNS; track g.weapon) {
+                      <a-entity
+                        [attr.gltf-model]="g.model"
+                        [attr.visible]="snapshot().weapon === g.weapon"
+                        rotation="46 0 0"
+                        scale="0.85 0.85 0.85"
+                      ></a-entity>
+                    }
+                    <!-- Same tilt and scale as the models, so the flash sits on the visible barrel -->
+                    <a-entity rotation="46 0 0" scale="0.85 0.85 0.85">
+                      <a-entity [attr.position]="muzzleShift()">
+                        <a-entity #desktopFlash position="0 -0.195 -0.15" visible="false">
+                          <a-cone radius-bottom="0.075" radius-top="0.005" height="0.28" position="0 0 -0.14" rotation="-90 0 0" material="color: #24caff; emissive: #24caff; shader: flat; transparent: true; opacity: 0.9; depthWrite: false"></a-cone>
+                          <a-ring radius-inner="0.025" radius-outer="0.11" material="color: #ffffff; emissive: #24caff; shader: flat; side: double; transparent: true; opacity: 0.92; depthWrite: false"></a-ring>
+                        </a-entity>
+                      </a-entity>
+                    </a-entity>
+                  </a-entity>
+                }
+                <a-sphere
+                  radius="0.45"
+                  position="0 0 -0.15"
+                  [attr.material]="hurtSphereMaterial()"
+                ></a-sphere>
+                <!-- Spider sense: edge arrows for incoming shots outside the view, red arc towards the last hit -->
+                <a-entity #threatCues>
+                  @for (slot of THREAT_SLOTS; track slot) {
+                    <a-entity [attr.data-threat]="slot" visible="false">
+                      <a-entity
+                        geometry="primitive: cone; radiusBottom: 0.022; radiusTop: 0.001; height: 0.05; segmentsRadial: 3"
+                        material="shader: flat; color: #ff2e97; transparent: true; opacity: 0.9; depthTest: false; depthWrite: false"
+                      ></a-entity>
+                      <a-entity
+                        position="0 -0.032 0"
+                        geometry="primitive: plane; width: 0.03; height: 0.012"
+                        material="shader: flat; color: #ffb703; transparent: true; opacity: 0.9; depthTest: false; depthWrite: false"
+                      ></a-entity>
+                    </a-entity>
+                  }
+                  <a-entity
+                    #hitArc
+                    position="0 0 -0.5"
+                    visible="false"
+                    geometry="primitive: ring; radiusInner: 0.19; radiusOuter: 0.23; thetaLength: 70; segmentsTheta: 16"
+                    material="shader: flat; color: #ff4d6d; transparent: true; opacity: 0; side: double; depthTest: false; depthWrite: false"
+                  ></a-entity>
+                </a-entity>
+              </a-camera>
+
+              <a-entity
+                #leftHand
+                meta-touch-controls="hand: left; model: false"
+                (triggerdown)="onHandTriggerDown('left')"
+                (triggerup)="onHandTriggerUp('left')"
+              >
+                <a-entity #leftGun>
+                  @for (g of GUNS; track g.weapon) {
+                    <a-entity [attr.gltf-model]="g.model" [attr.visible]="snapshot().weapon === g.weapon" position="0 0.015 0.03"></a-entity>
+                  }
+                  <!-- Longer guns push the muzzle forward along the same barrel axis -->
+                  <a-entity [attr.position]="muzzleShift()">
+                    <a-entity #leftMuzzle position="0 -0.18 -0.12"></a-entity>
+                    <a-entity #leftAim position="0 -1.9688 -1.0144"></a-entity>
+                    <a-entity line="start: 0 -0.18 -0.12; end: 0 -16.28 -8.17; color: #24caff; opacity: 0.82"></a-entity>
+                    <a-entity #leftFlash position="0 -0.18 -0.12" visible="false">
+                      <a-cone radius-bottom="0.075" radius-top="0.005" height="0.28" position="0 0 -0.14" rotation="-90 0 0" material="color: #24caff; emissive: #24caff; shader: flat; transparent: true; opacity: 0.92; depthWrite: false"></a-cone>
+                      <a-ring radius-inner="0.025" radius-outer="0.11" material="color: #ffffff; emissive: #24caff; shader: flat; side: double; transparent: true; opacity: 0.95; depthWrite: false"></a-ring>
+                    </a-entity>
+                  </a-entity>
+                </a-entity>
+              </a-entity>
+
+              <a-entity
+                #rightHand
+                meta-touch-controls="hand: right; model: false"
+                (triggerdown)="onHandTriggerDown('right')"
+                (triggerup)="onHandTriggerUp('right')"
+              >
+                <a-entity #rightGun>
+                  @for (g of GUNS; track g.weapon) {
+                    <a-entity [attr.gltf-model]="g.model" [attr.visible]="snapshot().weapon === g.weapon" position="0 0.015 0.03"></a-entity>
+                  }
+                  <!-- Longer guns push the muzzle forward along the same barrel axis -->
+                  <a-entity [attr.position]="muzzleShift()">
+                    <a-entity #rightMuzzle position="0 -0.18 -0.12"></a-entity>
+                    <a-entity #rightAim position="0 -1.9688 -1.0144"></a-entity>
+                    <a-entity line="start: 0 -0.18 -0.12; end: 0 -16.28 -8.17; color: #00f5d4; opacity: 0.82"></a-entity>
+                    <a-entity #rightFlash position="0 -0.18 -0.12" visible="false">
+                      <a-cone radius-bottom="0.075" radius-top="0.005" height="0.28" position="0 0 -0.14" rotation="-90 0 0" material="color: #00f5d4; emissive: #00f5d4; shader: flat; transparent: true; opacity: 0.92; depthWrite: false"></a-cone>
+                      <a-ring radius-inner="0.025" radius-outer="0.11" material="color: #ffffff; emissive: #00f5d4; shader: flat; side: double; transparent: true; opacity: 0.95; depthWrite: false"></a-ring>
+                    </a-entity>
+                  </a-entity>
+                </a-entity>
+              </a-entity>
+            </a-entity>
+
+            @if (snapshot().status === 'menu') {
+              <a-entity
+                gltf-model="url(/models/ablast/drone.glb)"
+                position="0 1.65 -6.5"
+                [attr.rotation]="'0 ' + DRONE_YAW + ' 0'"
+                scale="1.3 1.3 1.3"
+              ></a-entity>
+            }
+
+            <!-- Enemies (updated via object3D in tick) -->
+            @for (enemy of snapshot().enemies; track enemy.id) {
+              <a-entity [attr.data-eid]="enemy.id" [attr.position]="enemy.x + ' ' + enemy.y + ' ' + enemy.z">
+                <a-entity [attr.data-epivot]="enemy.id">
+                  <a-entity
+                    [attr.gltf-model]="enemyModelUrl(enemy.type)"
+                    [attr.rotation]="'0 ' + DRONE_YAW + ' 0'"
+                    [attr.scale]="enemyScale(enemy)"
+                  ></a-entity>
+                  <a-entity [attr.data-eflame]="enemy.id" [attr.position]="enemy.radius > 1 ? '0 ' + -enemy.radius * 0.95 + ' -0.12' : '0 -0.42 -0.12'">
+                    <a-entity rotation="180 0 0" geometry="primitive: cone; radiusBottom: 0.13; radiusTop: 0.01; height: 0.5; segmentsRadial: 10; openEnded: true" position="0 -0.25 0" [attr.material]="'shader: flat; color: ' + enemyAccent(enemy.type) + '; transparent: true; opacity: 0.75; depthWrite: false; blending: additive; side: double'"></a-entity>
+                    <a-entity geometry="primitive: sphere; radius: 0.1; segmentsWidth: 8; segmentsHeight: 6" material="shader: flat; color: #ffffff; transparent: true; opacity: 0.9; depthWrite: false; blending: additive"></a-entity>
+                  </a-entity>
+                </a-entity>
+                @if (enemy.invulnerable) {
+                  <!-- Warden shield: gone as soon as its last node dies -->
+                  <a-entity [attr.geometry]="'primitive: icosahedron; detail: 2; radius: ' + enemy.radius * 1.3" material="shader: flat; color: #9b5de5; transparent: true; opacity: 0.2; depthWrite: false; blending: additive"></a-entity>
+                }
+                @if (enemy.hitFlash > 0 || enemy.isCharging) {
+                  <a-ring
+                    [attr.radius-inner]="enemyHaloRadius(enemy)"
+                    [attr.radius-outer]="enemyHaloRadius(enemy) * 1.19"
+                    segments-theta="40"
+                    [attr.material]="enemyHalo(enemy)"
+                  ></a-ring>
+                }
+              </a-entity>
+            }
+
+            <!-- Weapon cores: spinning hologram crate, shoot to equip (updated via object3D in tick) -->
+            @for (p of snapshot().pickups; track p.id) {
+              <a-entity [attr.data-pid]="p.id" [attr.position]="p.x + ' ' + p.y + ' ' + p.z">
+                <a-entity [attr.data-pspin]="p.id">
+                  <a-entity geometry="primitive: octahedron; radius: 0.2" [attr.material]="'shader: flat; color: ' + pickupColor(p.weapon)"></a-entity>
+                  <a-entity geometry="primitive: box; width: 0.52; height: 0.52; depth: 0.52" [attr.material]="'shader: flat; color: ' + pickupColor(p.weapon) + '; transparent: true; opacity: 0.22; depthWrite: false; blending: additive; side: double'"></a-entity>
+                  <a-entity geometry="primitive: torus; radius: 0.42; radiusTubular: 0.018; segmentsRadial: 6; segmentsTubular: 36" rotation="90 0 0" [attr.material]="'shader: flat; color: ' + pickupColor(p.weapon) + '; transparent: true; opacity: 0.85; depthWrite: false; blending: additive'"></a-entity>
+                </a-entity>
+                <a-text [attr.value]="pickupLabel(p.weapon)" align="center" position="0 0.62 0" [attr.color]="pickupColor(p.weapon)" width="3.2" look-at="[camera]"></a-text>
+              </a-entity>
+            }
+
+            <!-- Bullets (updated via object3D in tick) -->
+            @for (b of snapshot().bullets; track b.id) {
+              @if (b.fromPlayer) {
+                <!-- Cyan laser bolt: long axis on +Z, aimed along velocity by lookAt in syncThreeObjects -->
+                <a-entity
+                  [attr.data-bid]="b.id"
+                  [attr.position]="b.x + ' ' + b.y + ' ' + b.z"
+                  [attr.rotation]="bulletRotationAttr(b)"
+                >
+                  <a-entity [attr.geometry]="'primitive: cylinder; radius: ' + (b.pierce ? 0.05 : 0.03) + '; height: ' + (b.pierce ? 1.8 : 0.9) + '; segmentsRadial: 6'" rotation="90 0 0" material="shader: flat; color: #e9feff"></a-entity>
+                  <a-entity [attr.geometry]="'primitive: cylinder; radius: ' + (b.pierce ? 0.16 : 0.1) + '; height: ' + (b.pierce ? 2 : 1.05) + '; segmentsRadial: 8; openEnded: true'" rotation="90 0 0" [attr.material]="'shader: flat; color: ' + boltGlow(b.color) + '; transparent: true; opacity: 0.5; depthWrite: false; blending: additive'"></a-entity>
+                </a-entity>
+              } @else {
+                <a-entity
+                  [attr.data-bid]="b.id"
+                  [attr.position]="b.x + ' ' + b.y + ' ' + b.z"
+                  [attr.rotation]="bulletRotationAttr(b)"
+                >
+                  <a-entity geometry="primitive: sphere; radius: 0.09; segmentsWidth: 10; segmentsHeight: 8" material="shader: flat; color: #fff1e0"></a-entity>
+                  <a-entity geometry="primitive: sphere; radius: 0.22; segmentsWidth: 12; segmentsHeight: 8" material="shader: flat; color: #ff2e97; transparent: true; opacity: 0.55; depthWrite: false; blending: additive"></a-entity>
+                  <a-entity position="0 0 -0.45" rotation="-90 0 0" geometry="primitive: cone; radiusBottom: 0.11; radiusTop: 0.005; height: 0.8; segmentsRadial: 10; openEnded: true" material="shader: flat; color: #ff7a1a; transparent: true; opacity: 0.32; depthWrite: false; blending: additive; side: double"></a-entity>
+                </a-entity>
+              }
+            }
+
+            <!-- Explosions: hot core ring + faster cyan shock ring -->
+            @for (exp of snapshot().explosions; track exp.id) {
+              @let rings = explosionRings(exp.age, exp.maxAge, exp.scale);
+              <a-entity [attr.position]="exp.x + ' ' + exp.y + ' ' + exp.z">
+                <a-ring
+                  [attr.radius-inner]="rings.core.radiusInner"
+                  [attr.radius-outer]="rings.core.radiusOuter"
+                  [attr.material]="'shader: flat; color: ' + exp.color + '; transparent: true; opacity: ' + rings.core.opacity + '; side: double; depthWrite: false; blending: additive'"
+                ></a-ring>
+                <a-ring
+                  [attr.radius-inner]="rings.shock.radiusInner"
+                  [attr.radius-outer]="rings.shock.radiusOuter"
+                  segments-theta="48"
+                  [attr.material]="'shader: flat; color: #00f5d4; transparent: true; opacity: ' + rings.shock.opacity + '; side: double; depthWrite: false; blending: additive'"
+                ></a-ring>
+                @for (sp of explosionSparks(exp.age, exp.maxAge, exp.scale, exp.id, reducedMotion ? 0 : 10); track $index) {
+                  <a-entity
+                    [attr.position]="sp.x + ' ' + sp.y + ' ' + sp.z"
+                    [attr.geometry]="'primitive: sphere; radius: ' + sp.size + '; segmentsWidth: 6; segmentsHeight: 4'"
+                    [attr.material]="'shader: flat; color: ' + ($index % 3 === 0 ? '#ffffff' : exp.color) + '; transparent: true; opacity: ' + sp.opacity + '; depthWrite: false; blending: additive'"
+                  ></a-entity>
+                }
+              </a-entity>
+            }
+          </a-scene>
+
+          <div
+            class="crosshair"
+            [class.locked]="targetLocked()"
+            [style.left.%]="reticleX()"
+            [style.top.%]="reticleY()"
+            aria-hidden="true"
+          >
+            <span class="reticle-dot"></span>
+          </div>
+        </div>
+      } @else {
+        <div class="canvas-wrap">
+          <canvas
+            #arcadeCanvas
+            width="760"
+            height="460"
+            class="arcade-canvas"
+            (pointermove)="onPointerMove($event)"
+            (pointerdown)="onPointerDown($event)"
+            (pointerup)="onPointerUp()"
+            (pointerleave)="onPointerUp()"
+          ></canvas>
+        </div>
+      }
+
+      @if (snapshot().status !== 'playing') {
+        <div class="overlay" [class.won]="snapshot().status === 'victory'">
+          <div class="overlay-card">
+            @if (snapshot().status === 'menu') {
+              <img class="overlay-cover" src="/games/a-blast-vr.jpg" alt="" width="1280" height="720" />
+            }
+            <h2 class="mono">
+              @if (snapshot().status === 'victory') {
+                MISSION COMPLETE
+              } @else if (snapshot().status === 'gameover') {
+                SHIELDS DEPLETED
+              } @else {
+                A-BLAST · NEON ORBIT
+              }
+            </h2>
+            @if (snapshot().status === 'menu') {
+              <p class="muted">
+                Three sectors, three bosses. Blast the swarm, shoot down plasma fire, and dodge with WASD or VR thumbsticks.
+              </p>
+            } @else {
+              <p class="muted">
+                @if (snapshot().status === 'victory') {
+                  The Hive Mother is destroyed and the three sectors are safe.
+                } @else {
+                  You fell in {{ SECTORS[snapshot().sector].name }}, wave {{ snapshot().wave }} of {{ snapshot().maxWaves }}.
+                }
+              </p>
+              <div class="report mono">
+                @for (row of report(); track row[0]) {
+                  <span>{{ row[0] }}</span><strong>{{ row[1] }}</strong>
+                }
+                @if (snapshot().status === 'victory') {
+                  <span>RANK</span><strong class="rank">{{ rank() }}</strong>
+                }
+              </div>
+            }
+            <button type="button" class="btn btn-primary launch" (click)="startOrRestart()">
+              {{ snapshot().status === 'menu' ? 'Launch Wave 1' : 'Play Again' }}
+            </button>
+          </div>
+        </div>
+      } @else if (viewMode() === '2d' && snapshot().waveBannerTimer > 0) {
+        <div class="wave-banner mono">WAVE {{ snapshot().wave }}</div>
+      }
+      @if (viewMode() === '2d' ? bossInfo() : null; as boss) {
+        <div class="boss-bar mono" [class.shielded]="boss.shielded">
+          <span>{{ boss.name }}@if (boss.shielded) { · SHIELDED }</span>
+          <i [style.width.%]="boss.pct"></i>
+        </div>
+      }
+
+      @if (showHandheldDeck()) {
+        <vrmg-gameboy-shell
+          [viewMode]="viewMode() === '3d' ? 'vr' : '2d'"
+          (viewChange)="viewMode.set($event === 'vr' ? '3d' : '2d')"
+          (dpadChange)="onHandheldDpad($event)"
+          (pressA)="fireCenterShot()"
+          (pressB)="fireCenterShot()"
+          (pressStart)="startOrRestart()"
+        />
+      }
+    </section>
+
+    <aside class="card side-panel">
+      <h3 class="mono">TELEMETRY</h3>
+      <div class="stat-grid mono">
+        <div><span class="lbl">ACCURACY</span><strong>{{ accuracyPct() }}%</strong></div>
+        <div><span class="lbl">KILLS</span><strong>{{ snapshot().enemiesKilled }}</strong></div>
+        <div><span class="lbl">SHOTS</span><strong>{{ snapshot().shotsFired }}</strong></div>
+        <div><span class="lbl">HITS</span><strong>{{ snapshot().shotsHit }}</strong></div>
+      </div>
+
+      <h3 class="mono board-title">TOP BLASTERS</h3>
+      @if (leaderboard().length === 0) {
+        <p class="muted">No scores yet. Launch Wave 1!</p>
+      } @else {
+        <ol class="board-list">
+          @for (row of leaderboard(); track row.id) {
+            <li>
+              <span>{{ row.playerName }}</span>
+              <span class="mono score">{{ row.score }} pts · W{{ row.level }}</span>
+            </li>
+          }
+        </ol>
+      }
+    </aside>
+  </div>
+</div>

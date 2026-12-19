@@ -1,0 +1,17 @@
+:host { display: block; }
+.vm-game { height: 100%; }
+.vm-game__body { flex: 1; }
+.vm-game__meta { margin-top: auto; }
+.vm-btn--sm { min-height: 44px; }
+
+@media (max-width: 680px) {
+  .vm-game { flex-direction: row; align-items: center; gap: 12px; padding: 8px; border-radius: var(--radius-md); }
+  .vm-game__cover { width: 104px; flex: none; border-radius: var(--radius-sm); overflow: hidden; }
+  .vm-game__cover::after, .vm-game__tags, .vm-game__tagline { display: none; }
+  .vm-game__body { display: grid; align-items: center; gap: 0 12px; padding: 0; min-width: 0; grid-template-columns: 1fr auto; }
+  .vm-game__title { font-size: 17px; line-height: 22px; }
+  .vm-game__meta { display: contents; }
+  .vm-game__players { grid-row: 2; }
+  .vm-game__players vrmg-icon { display: none; }
+  .vm-btn { grid-column: 2; grid-row: 1 / span 2; width: 44px; padding: 0; font-size: 0; gap: 0; }
+}

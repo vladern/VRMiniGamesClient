@@ -1,0 +1,70 @@
+<vrmg-modal-dialog labelledBy="play-sheet-title" width="1040px" (closed)="closed.emit()">
+  <div class="sheet" [style.--accent]="meta().accent">
+    <div class="info">
+      <img [src]="game().coverImage" [alt]="game().coverAlt ?? game().title" width="1280" height="720" />
+      <div class="info-body">
+        <div class="tags"><vrmg-device-tags [devices]="meta().devices" /></div>
+        <p>{{ meta().sheetBlurb }}</p>
+        <div class="controls">
+          <h2 class="vm-label">Controls</h2>
+          @for (control of meta().controls; track control.icon) {
+            <div class="control"><vrmg-icon [name]="control.icon" /><span>{{ control.text }}</span></div>
+          }
+        </div>
+        @if (topScore(); as top) {
+          <div class="best">
+            <vrmg-icon name="trophy" />
+            <span>Top score: <strong>{{ formatScore(top.score) }}</strong> by {{ top.playerName }}</span>
+          </div>
+        }
+      </div>
+    </div>
+
+    <form class="main" (submit)="$event.preventDefault(); submit()">
+      <div class="head">
+        <div>
+          <span class="vm-label accent">{{ game().title }}</span>
+          <h1 id="play-sheet-title">Choose how to play</h1>
+        </div>
+        <button type="button" class="vm-btn vm-btn--secondary vm-btn--icon" aria-label="Close" (click)="dialog().close()">
+          <vrmg-icon name="close" />
+        </button>
+      </div>
+
+      <fieldset>
+        <legend class="vm-label">Mode</legend>
+        @for (option of meta().modes; track option.id; let first = $first) {
+          <label class="vm-mode" [style.--accent]="meta().accent">
+            <input
+              type="radio"
+              name="play-mode"
+              [value]="option.id"
+              [checked]="option.id === mode()"
+              [attr.data-autofocus]="first ? '' : null"
+              (change)="mode.set(option.id)"
+            />
+            <span class="vm-mode__icon"><vrmg-icon [name]="option.icon" /></span>
+            <span>
+              <span class="vm-mode__title">{{ option.title }}</span>
+              <span class="vm-mode__desc">{{ option.description }}</span>
+            </span>
+          </label>
+        }
+      </fieldset>
+
+      <div class="foot">
+        <div class="view">
+          <span class="vm-label" id="play-on-label">Play on</span>
+          <div class="vm-seg" role="radiogroup" aria-labelledby="play-on-label" aria-describedby="play-on-hint">
+            <label><input type="radio" name="play-on" [checked]="view() === 'screen'" (change)="pickView('screen')" /><vrmg-icon name="screen" /> Screen</label>
+            <label><input type="radio" name="play-on" [checked]="view() === 'vr'" (change)="pickView('vr')" /><vrmg-icon name="vr" /> VR headset</label>
+          </div>
+        </div>
+        <button type="submit" class="vm-btn vm-btn--primary vm-btn--lg play" [style.--accent]="meta().accent" [disabled]="busy()">
+          <vrmg-icon name="play" /> {{ busy() ? 'Creating room…' : 'Play' }}
+        </button>
+        <p id="play-on-hint" class="hint" aria-live="polite">{{ viewHint() }}</p>
+      </div>
+    </form>
+  </div>
+</vrmg-modal-dialog>

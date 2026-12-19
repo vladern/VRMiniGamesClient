@@ -1,0 +1,17 @@
+:host { display: flex; flex-direction: column; gap: 20px; }
+
+.head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+
+.gold { color: var(--neon-amber); }
+
+h2 { margin: 6px 0 0; font: 700 26px/30px var(--font-display); }
+
+ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+
+.empty { grid-column: 3 / -1; color: var(--text-muted); font-size: 15px; padding: 8px 0; }
+
+.muted { margin: 0; color: var(--text-muted); font-size: 14px; }
+
+.vm-btn { align-self: flex-start; }
+
+@media (max-width: 680px) { .vm-seg { display: flex; width: 100%; } .vm-seg label { flex: 1; justify-content: center; } .vm-rank { padding: 0 8px; } }

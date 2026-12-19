@@ -1,0 +1,59 @@
+<section class="card lounge-card" aria-label="Room lounge and text chat">
+  <div class="lounge-head">
+    <div class="lounge-title-row">
+      <span class="label mono">ROOM LOUNGE</span>
+      <span class="badge mono" [class.fast]="mp.transport() === 'webrtc' || mp.transport() === 'local-tab'">
+        {{ transportBadge() }}
+      </span>
+      <span class="series-pill mono" title="Session wins">
+        {{ mp.myWins() }} - {{ mp.opponentWins() }}
+      </span>
+    </div>
+    <span class="voice-pill mono" title="Voice chat coming in a future update">Voice soon</span>
+  </div>
+
+  <div class="emote-row" role="group" aria-label="Quick reactions">
+    @for (emote of quickEmotes; track emote) {
+      <button type="button" class="emote-btn mono" (click)="sendEmote(emote, $event)">
+        {{ emote }}
+      </button>
+    }
+  </div>
+
+  <div #chatLog class="chat-log" role="log" aria-live="polite" aria-label="Room chat">
+    @if (mp.messages().length === 0) {
+      <p class="chat-empty">
+        Say hi or tap a quick emote while you play together.
+      </p>
+    } @else {
+      @for (msg of mp.messages(); track msg.id) {
+        <div
+          class="chat-msg"
+          [class.mine]="msg.senderRole === mp.role()"
+          [class.emote]="msg.kind === 'emote'"
+        >
+          <div class="msg-meta mono">
+            <span class="msg-author">{{ msg.senderRole === mp.role() ? 'You' : msg.senderName }}</span>
+            <span class="msg-time">{{ formatTime(msg.createdAt) }}</span>
+          </div>
+          <p class="msg-body">{{ msg.text }}</p>
+        </div>
+      }
+    }
+  </div>
+
+  <form class="chat-form" (submit)="submitChat($event)">
+    <input
+      #chatInput
+      type="text"
+      [(ngModel)]="draft"
+      name="roomChatDraft"
+      maxlength="120"
+      autocomplete="off"
+      placeholder="Message friend... (Esc to play)"
+      class="chat-input"
+      (keydown.escape)="blurInput($event)"
+    />
+    <button type="submit" class="btn btn-primary btn-sm" [disabled]="!draft.trim()">Send</button>
+  </form>
+</section>

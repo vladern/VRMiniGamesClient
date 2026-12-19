@@ -9,21 +9,7 @@ import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, input, o
   selector: 'vrmg-modal-dialog',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <dialog
-      #dialog
-      role="dialog"
-      aria-modal="true"
-      class="vm-root vm-dialog"
-      [attr.aria-labelledby]="labelledBy()"
-      [style.width]="width()"
-      (close)="closed.emit()"
-      (mousedown)="onMouseDown($event)"
-      (keydown)="$event.stopPropagation()"
-    >
-      <ng-content />
-    </dialog>
-  `,
+  templateUrl: './modal-dialog.component.html',
 })
 export class ModalDialogComponent implements AfterViewInit {
   readonly labelledBy = input.required<string>();

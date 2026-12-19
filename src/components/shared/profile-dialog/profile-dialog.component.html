@@ -1,0 +1,93 @@
+<vrmg-modal-dialog labelledBy="profile-title" (closed)="closed.emit()">
+  <div class="body">
+    <div class="head">
+      <div class="who">
+        @if (state.currentUser(); as user) {
+          <span class="vm-avatar vm-avatar--lg avatar" aria-hidden="true">{{ user.username.charAt(0).toUpperCase() }}</span>
+          <div>
+            <h1 id="profile-title">{{ user.username }}</h1>
+            <p>
+              @if (bestScore() !== null) { Your best: <strong>{{ formatScore(bestScore()!) }}</strong> } @else { No scores yet. Play a round! }
+            </p>
+          </div>
+        } @else {
+          <span class="vm-avatar vm-avatar--lg vm-avatar--empty avatar" aria-hidden="true">?</span>
+          <div>
+            <h1 id="profile-title">Who's playing?</h1>
+            <p>Pick a name. That's all you need to play.</p>
+          </div>
+        }
+      </div>
+      <button type="button" class="vm-btn vm-btn--secondary vm-btn--icon" aria-label="Close" (click)="dialog().close()">
+        <vrmg-icon name="close" />
+      </button>
+    </div>
+
+    @if (state.currentUser()) {
+      <button type="button" class="vm-btn vm-btn--secondary" (click)="signOut()">Sign out</button>
+    } @else {
+      <form class="vm-field" [class.vm-field--error]="nameError()" (ngSubmit)="saveName()">
+        <label for="guest-name">Player name</label>
+        <div class="row">
+          <input
+            id="guest-name"
+            name="guestName"
+            class="vm-input"
+            maxlength="20"
+            autocomplete="nickname"
+            data-autofocus
+            [(ngModel)]="guestName"
+            [attr.aria-invalid]="nameError() ? true : null"
+            [attr.aria-describedby]="nameError() ? 'guest-name-error' : null"
+          />
+          <button type="submit" class="vm-btn vm-btn--primary">Save</button>
+        </div>
+        @if (nameError()) {
+          <span id="guest-name-error" class="vm-field__msg" role="alert">Type a name first, then save it.</span>
+        }
+      </form>
+
+      <div class="divider">Keep your scores on every device</div>
+
+      <div class="vm-seg" role="radiogroup" aria-label="Account">
+        <label><input type="radio" name="account-tab" [checked]="tab() === 'sign-in'" (change)="pickTab('sign-in')" />Sign in</label>
+        <label><input type="radio" name="account-tab" [checked]="tab() === 'create'" (change)="pickTab('create')" />Create account</label>
+      </div>
+
+      <form class="account" (ngSubmit)="submitAccount()">
+        <div class="vm-field" [class.vm-field--error]="authError()">
+          <label for="account-username">Username</label>
+          <input
+            id="account-username"
+            name="username"
+            class="vm-input"
+            autocomplete="username"
+            autocapitalize="none"
+            spellcheck="false"
+            [(ngModel)]="username"
+            [attr.aria-describedby]="authError() ? 'account-error' : null"
+          />
+        </div>
+        <div class="vm-field" [class.vm-field--error]="authError()">
+          <label for="account-password">Password</label>
+          <input
+            id="account-password"
+            name="password"
+            type="password"
+            class="vm-input"
+            [attr.autocomplete]="tab() === 'create' ? 'new-password' : 'current-password'"
+            [(ngModel)]="password"
+            [attr.aria-describedby]="authError() ? 'account-error' : null"
+          />
+        </div>
+        @if (authError(); as message) {
+          <span id="account-error" class="vm-field__msg" role="alert">{{ message }}</span>
+        }
+        <button type="submit" class="vm-btn vm-btn--primary vm-btn--lg" [disabled]="busy()">
+          {{ busy() ? 'One moment…' : tab() === 'create' ? 'Create account' : 'Sign in' }}
+        </button>
+      </form>
+      <p class="note">No email needed. Guests can play everything.</p>
+    }
+  </div>
+</vrmg-modal-dialog>

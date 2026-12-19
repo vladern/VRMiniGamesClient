@@ -1,0 +1,18 @@
+.body { display: flex; flex-direction: column; gap: 24px; padding: 32px; }
+.head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.who { display: flex; gap: 16px; align-items: center; min-width: 0; }
+.who > div { min-width: 0; }
+.avatar { flex: none; width: 56px; height: 56px; font-size: 24px; }
+h1 { margin: 0; font: 700 28px/32px var(--font-display); overflow-wrap: anywhere; }
+p { margin: 4px 0 0; color: var(--text-muted); font-size: 14px; line-height: 20px; }
+p strong { color: var(--text-primary); font-family: var(--font-mono); }
+.row { display: flex; gap: 8px; }
+.row input { flex: 1; min-width: 0; }
+.divider { display: flex; align-items: center; gap: 12px; color: var(--text-muted); font-size: 13px; }
+.divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--border-subtle); }
+.vm-seg { display: flex; }
+.vm-seg label { flex: 1; justify-content: center; }
+.account { display: flex; flex-direction: column; gap: 14px; }
+.account .vm-btn { margin-top: 10px; }
+.note { margin: -8px 0 0; text-align: center; font-size: 13px; }
+@media (max-width: 680px) { .body { padding: 16px; gap: 20px; } h1 { font-size: 24px; line-height: 28px; } }

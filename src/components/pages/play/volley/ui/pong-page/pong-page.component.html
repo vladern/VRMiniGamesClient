@@ -1,0 +1,631 @@
+<div class="game-shell">
+  <div class="game-header">
+    <div>
+      <a routerLink="/" class="back-link mono">← Back to Arcade Hub</a>
+      <h1>Cyber Volley <span class="vr-tag mono">VR Table + 2D Classic</span></h1>
+    </div>
+    <div class="header-actions">
+      <button
+        type="button"
+        class="btn"
+        [class.btn-primary]="viewMode() === 'vr'"
+        [class.btn-ghost]="viewMode() !== 'vr'"
+        (click)="setViewMode('vr', $event)"
+      >
+        VR Table
+      </button>
+      <button
+        type="button"
+        class="btn"
+        [class.btn-primary]="viewMode() === '2d'"
+        [class.btn-ghost]="viewMode() !== '2d'"
+        (click)="setViewMode('2d', $event)"
+      >
+        2D Classic
+      </button>
+      <button
+        type="button"
+        class="btn"
+        [class.btn-pink]="mode() === 'ai'"
+        [class.btn-ghost]="mode() !== 'ai'"
+        (click)="setMode('ai', $event)"
+      >
+        1P vs AI
+      </button>
+      <button
+        type="button"
+        class="btn"
+        [class.btn-primary]="mode() === '2p'"
+        [class.btn-ghost]="mode() !== '2p'"
+        (click)="setMode('2p', $event)"
+      >
+        2P Local
+      </button>
+      @if (mode() === 'ai' && !mp.role()) {
+        <span class="diff-group mono" role="group" aria-label="AI Difficulty">
+          <button type="button" class="btn btn-sm" [class.btn-primary]="aiDifficulty() === 'chill'" [class.btn-ghost]="aiDifficulty() !== 'chill'" (click)="setDifficulty('chill', $event)">Chill</button>
+          <button type="button" class="btn btn-sm" [class.btn-primary]="aiDifficulty() === 'arcade'" [class.btn-ghost]="aiDifficulty() !== 'arcade'" (click)="setDifficulty('arcade', $event)">Arcade</button>
+          <button type="button" class="btn btn-sm" [class.btn-primary]="aiDifficulty() === 'pro'" [class.btn-ghost]="aiDifficulty() !== 'pro'" (click)="setDifficulty('pro', $event)">Pro</button>
+        </span>
+      }
+      <button type="button" class="btn btn-ghost" (click)="togglePause($event)">
+        {{ paused() ? 'Resume' : 'Pause' }}
+      </button>
+      <button type="button" class="btn btn-ghost" (click)="restart($event)">Reset</button>
+    </div>
+  </div>
+
+  <div class="online-bar card mono">
+    @if (mp.status() === 'idle') {
+      <span class="online-title">ONLINE 2P</span>
+      <button type="button" class="btn btn-primary btn-sm" (click)="hostOnlineRoom($event)">+ Host Online</button>
+      <input
+        type="text"
+        [(ngModel)]="roomCodeInput"
+        (keydown.enter)="joinOnlineRoom($event)"
+        placeholder="Room code (ROOM-XXXX)"
+        class="online-input mono"
+      />
+      <button type="button" class="btn btn-pink btn-sm" (click)="joinOnlineRoom($event)">Join</button>
+      @if (mp.error()) {
+        <span class="online-err">{{ mp.error() }}</span>
+      }
+    } @else {
+      <span class="online-pill cyan">{{ mp.roomId() }}</span>
+      <span>{{ mp.role() === 'host' ? 'HOST' : 'GUEST' }} · {{ mp.transport().toUpperCase() }}</span>
+      @if (mp.roomExpired()) {
+        <span class="amber">Room expired</span>
+      } @else if (mp.status() === 'waiting') {
+        <span class="amber">Waiting for opponent...</span>
+        <button type="button" class="btn btn-primary btn-sm" (click)="copyInviteLink($event)">
+          {{ copiedInvite() ? 'Copied!' : 'Copy Invite' }}
+        </button>
+      } @else {
+        <span>VS <strong class="pink">{{ mp.opponentName() }}</strong> · <span class="amber">Series {{ mp.myWins() }}-{{ mp.opponentWins() }}</span></span>
+      }
+      <button type="button" class="btn btn-ghost btn-sm" (click)="leaveOnlineRoom($event)">Leave Online</button>
+    }
+  </div>
+
+  <div class="scoreboard card">
+    <div class="score-side">
+      <span class="mono label desktop-label">
+        @if (mp.role()) {
+          {{ mp.role() === 'host' ? (mp.hostName() || 'HOST') + ' · CYAN' : (mp.guestName() || 'YOU') + (viewMode() === 'vr' ? ' · CYAN' : ' (P1 ' + mp.hostName() + ')') }}
+        } @else {
+          {{ viewMode() === 'vr' ? 'YOU · CYAN PADDLE (MOUSE / WASD)' : 'PLAYER 1 · CYAN (MOUSE / W-S)' }}
+        }
+      </span>
+      <span class="mono label mobile-label">P1 (CYAN)</span>
+      <strong class="mono score cyan">{{ p1Score() }}</strong>
+    </div>
+    <div class="rally-box">
+      <span class="mono label">RALLY · FIRST TO {{ winScore }}</span>
+      <strong class="mono rally">{{ rally() }} (Best: {{ bestRally() }})</strong>
+      <span class="status-pill mono" [class.incoming]="approaching() && viewMode() === 'vr' && !winner() && !paused()">
+        @if (winner()) {
+          MATCH COMPLETE
+        } @else if (paused()) {
+          PAUSED
+        } @else if (serving()) {
+          GET READY...
+        } @else if (shotTag() === 'curve') {
+          CURVE SHOT ⚡
+        } @else if (shotTag() === 'smash') {
+          POWER SMASH 🔥
+        } @else if (viewMode() === 'vr') {
+          @if (approaching()) {
+            INCOMING BALL ↓
+          } @else {
+            {{ mode() === 'ai' ? 'BALL GOING TO AI ↑' : 'BALL GOING TO P2 ↑' }}
+          }
+        } @else {
+          2D ARCADE ACTIVE
+        }
+      </span>
+    </div>
+    <div class="score-side right">
+      <span class="mono label desktop-label">
+        @if (mp.role()) {
+          {{ mp.role() === 'host' ? (mp.guestName() || 'GUEST') + ' · PINK' : (mp.hostName() || 'HOST') + ' · PINK' }}
+        } @else {
+          {{ mode() === 'ai' ? 'OPPONENT · CYBER AI (PINK)' : 'PLAYER 2 · PINK (ARROWS)' }}
+        }
+      </span>
+      <span class="mono label mobile-label">{{ mode() === 'ai' ? 'CYBER AI' : 'P2 (PINK)' }}</span>
+      <strong class="mono score pink">{{ p2Score() }}</strong>
+    </div>
+  </div>
+
+  <vrmg-gameboy-shell
+    accent="pink"
+    gameTitle="CYBER VOLLEY"
+    [modeTag]="viewMode() === 'vr' ? 'VR 3D' : '2D'"
+    [subTag]="mode() === 'ai' ? '1P AI' : '2P'"
+    [horizontalEnabled]="viewMode() === 'vr'"
+    bLabel="RESET"
+    aLabel="1P / 2P"
+    selectLabel="MUSIC"
+    [startLabel]="paused() ? 'RESUME' : 'PAUSE'"
+    [paused]="paused()"
+    [viewMode]="viewMode()"
+    (viewChange)="setViewMode($event)"
+    (dpadChange)="onGameboyDpad($event)"
+    (pressB)="restart()"
+    (pressA)="togglePlayerMode()"
+    (pressSelect)="toggleMusic()"
+    (pressStart)="togglePause()"
+  >
+    <div gbScreen class="court-card card">
+    @if (viewMode() === 'vr') {
+      <div
+        #vrStage
+        class="vr-stage"
+        (pointermove)="onStagePointerMove($event)"
+        (pointerleave)="onStagePointerLeave()"
+      >
+        <a-scene
+          #vrScene
+          embedded
+          renderer="antialias: true; colorManagement: true; powerPreference: high-performance"
+          vr-mode-ui="enabled: true"
+          background="color: #050816"
+          (enter-vr)="onEnterVr()"
+          (exit-vr)="onExitVr()"
+        >
+          <a-sky color="#04030c" radius="200"></a-sky>
+
+          <!-- 3D rooftop arena: stands with an animated crowd, city skyline and stars -->
+          <a-entity
+            #vrArena
+            [attr.vrmg-volley-arena]="'centerX: 0; centerZ: ' + tableCenterZ + '; reducedMotion: ' + reducedMotion()"
+          ></a-entity>
+
+          <!-- Giant blocky scoreboard over the far stands -->
+          <a-entity position="0 6 -8.6">
+            <a-entity [attr.vrmg-volley-scoreboard]="'left: ' + p1Score() + '; right: ' + p2Score()"></a-entity>
+            <a-text
+              [attr.value]="mp.role() ? mp.localName() : 'YOU'"
+              font="exo2bold"
+              align="center"
+              color="#00f5d4"
+              width="9"
+              position="-1.55 1.55 0.2"
+            ></a-text>
+            <a-text
+              [attr.value]="mp.role() ? mp.opponentName() : mode() === 'ai' ? 'CYBER AI' : 'P2'"
+              font="exo2bold"
+              align="center"
+              color="#ff2e97"
+              width="9"
+              position="1.55 1.55 0.2"
+            ></a-text>
+            <a-text
+              [attr.value]="mp.role() ? ('RALLY ' + rally() + '   SERIES ' + mp.myWins() + ' - ' + mp.opponentWins()) : ('RALLY ' + rally() + '   BEST ' + bestRally())"
+              font="exo2bold"
+              align="center"
+              color="#ffb703"
+              width="6"
+              position="0 -1.5 0.2"
+            ></a-text>
+          </a-entity>
+          <a-light type="ambient" color="#d0dcff" intensity="0.78"></a-light>
+          <a-light type="directional" color="#8fa8ff" intensity="0.55" position="0 5 3"></a-light>
+
+          <!-- Arcade arena: glossy floor, light beams over the table, neon pillars and the CYBER VOLLEY sign -->
+          <a-circle
+            radius="5.5"
+            rotation="-90 0 0"
+            position="0 0.001 -1.5"
+            material="color: #05060d; metalness: 0.7; roughness: 0.22"
+          ></a-circle>
+          <a-plane
+            position="0 0.004 -1.5"
+            rotation="-90 0 0"
+            width="14"
+            height="14"
+            segments-width="14"
+            segments-height="14"
+            material="color: #00f5d4; wireframe: true; opacity: 0.07; transparent: true; depthWrite: false"
+          ></a-plane>
+          <a-ring
+            radius-inner="1.55"
+            radius-outer="1.6"
+            rotation="-90 0 0"
+            [attr.position]="'0 0.006 ' + tableCenterZ"
+            material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 1; shader: flat; opacity: 0.55; transparent: true"
+          ></a-ring>
+
+          <!-- Spotlight over the table, with a soft visible beam -->
+          <a-light type="spot" color="#e6f7ff" intensity="0.6" angle="38" penumbra="0.6" distance="7" [attr.position]="'0 3.6 ' + tableCenterZ" rotation="-90 0 0"></a-light>
+
+          <!-- Neon pillars around the arena -->
+          @for (pillar of arenaPillars; track $index) {
+            <a-entity [attr.position]="pillar.x + ' 0 ' + pillar.z">
+              <a-box width="0.22" height="3.2" depth="0.22" position="0 1.6 0" material="color: #0b0f22; metalness: 0.5; roughness: 0.4"></a-box>
+              <a-box width="0.04" height="3.0" depth="0.235" position="0 1.6 0" [attr.material]="'color: ' + pillar.color + '; emissive: ' + pillar.color + '; emissiveIntensity: 1.2; shader: flat'"></a-box>
+              <a-box width="0.235" height="3.0" depth="0.04" position="0 1.6 0" [attr.material]="'color: ' + pillar.color + '; emissive: ' + pillar.color + '; emissiveIntensity: 1.2; shader: flat'"></a-box>
+            </a-entity>
+          }
+
+          <!-- Background light beams sweeping the arena -->
+          @for (beam of arenaBeams; track $index) {
+            <a-entity [attr.position]="beam.x + ' 0 ' + beam.z" [attr.rotation]="'0 0 ' + beam.tilt">
+              <a-cone
+                radius-bottom="0.5"
+                radius-top="0.03"
+                height="6"
+                open-ended="true"
+                position="0 3 0"
+                [attr.material]="'color: ' + beam.color + '; shader: flat; opacity: 0.07; transparent: true; side: double; depthWrite: false'"
+                [attr.animation]="reducedMotion() ? null : 'property: rotation; from: 0 0 -' + beam.swing + '; to: 0 0 ' + beam.swing + '; dir: alternate; loop: true; dur: ' + beam.dur + '; easing: easeInOutSine'"
+              ></a-cone>
+            </a-entity>
+          }
+
+          <!-- CYBER VOLLEY neon sign over the far end; the model origin is its bottom center. Placed so the flat-screen camera sees all of it -->
+          <a-entity position="0 1.44 -6" scale="0.73 0.73 0.73">
+            <a-entity gltf-model="url(/models/volley/volley-sign.glb)"></a-entity>
+            <a-light type="point" color="#ff2e97" intensity="0.8" distance="3.5" position="0.8 0.45 0.7"></a-light>
+            <a-light type="point" color="#16dcea" intensity="0.8" distance="3.5" position="-0.8 1.3 0.7"></a-light>
+          </a-entity>
+
+          <!-- The table: everything inside is in table space (y = 0 is the table top) -->
+          <a-entity #vrTable [attr.position]="'0 ' + tableTopY() + ' ' + tableCenterZ">
+            <!-- Arcade table model: playing surface at y = 0, legs 0.8 m long, stretched to the set height -->
+            <a-entity
+              gltf-model="url(/models/volley/volley-table.glb)"
+              [attr.scale]="'1 ' + (tableTopY() / 0.8) + ' 1'"
+            ></a-entity>
+
+            @if (mp.myReaction(); as myRx) {
+              <a-entity [attr.position]="'0 0.7 ' + (-tableHalfL - 0.05)">
+                <a-plane width="1.2" height="0.16" material="color: #081826; opacity: 0.92; transparent: true"></a-plane>
+                <a-text [attr.value]="mp.localName() + ': ' + myRx.text" align="center" color="#ffffff" width="1.4" position="0 0 0.01"></a-text>
+              </a-entity>
+            }
+
+            <!-- Opponent avatar behind the far end -->
+            <a-light type="point" color="#ffd6ec" intensity="0.7" distance="1.6" [attr.position]="'0 0.6 ' + (opponentZ + 0.7)"></a-light>
+            <a-entity #vrOpponentAvatar [attr.position]="'0 ' + opponentBaseY + ' ' + opponentZ">
+              <a-entity
+                gltf-model="url(/models/volley/volley-opponent-rigged.glb)"
+                (model-loaded)="onOpponentModelLoaded($event)"
+              ></a-entity>
+              <a-text
+                [attr.value]="mp.role() ? mp.opponentName() : mode() === 'ai' ? ('CYBER AI · ' + aiDifficulty().toUpperCase()) : 'PLAYER 2'"
+                align="center"
+                color="#ff85c0"
+                width="1.6"
+                position="0 0.72 0"
+              ></a-text>
+              @if (mp.opponentReaction()?.text || aiQuip(); as bubbleText) {
+                <a-entity position="0 0.9 0">
+                  <a-plane width="1.2" height="0.2" material="color: #190721; opacity: 0.94; transparent: true"></a-plane>
+                  <a-box width="1.22" height="0.014" depth="0.01" position="0 0.1 0.005" material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 1.2"></a-box>
+                  <a-text [attr.value]="bubbleText" align="center" color="#ffffff" width="1.5" position="0 0 0.01"></a-text>
+                </a-entity>
+              }
+            </a-entity>
+
+            <!-- Shot / point callout floating over the center line -->
+            @if (calloutBanner(); as cb) {
+              <a-entity position="0 0.3 -0.2">
+                <a-plane width="0.9" height="0.14" material="color: #070b1a; opacity: 0.88; transparent: true; depthWrite: false"></a-plane>
+                <a-box width="0.92" height="0.01" depth="0.01" position="0 0.07 0.005" [attr.material]="'color: ' + cb.color + '; emissive: ' + cb.color + '; emissiveIntensity: 1.2'"></a-box>
+                <a-text [attr.value]="cb.text" align="center" [attr.color]="cb.color" width="1.5" position="0 0 0.01"></a-text>
+              </a-entity>
+            }
+
+            <!-- Where the incoming ball will cross your paddle line -->
+            <a-entity #vrReticle visible="false">
+              <a-box width="0.07" height="0.003" depth="0.008" material="color: #ffb703; emissive: #ffb703; emissiveIntensity: 1; shader: flat"></a-box>
+            </a-entity>
+
+            <!-- Rival paddle -->
+            <a-entity #vrP2>
+              <a-entity gltf-model="url(/models/volley/volley-paddle-pink.glb)"></a-entity>
+              <a-box
+                [attr.visible]="p2Flash()"
+                [attr.width]="paddleLen + 0.01"
+                height="0.04"
+                [attr.depth]="paddleDepth + 0.01"
+                position="0 0.02 0"
+                material="color: #ffffff; emissive: #ff2e97; emissiveIntensity: 1.4; opacity: 0.5; transparent: true; depthWrite: false"
+              ></a-box>
+            </a-entity>
+
+            <!-- Your paddle -->
+            <a-entity #vrP1>
+              <a-entity gltf-model="url(/models/volley/volley-paddle-cyan.glb)"></a-entity>
+              <a-box
+                [attr.visible]="p1Flash()"
+                [attr.width]="paddleLen + 0.01"
+                height="0.04"
+                [attr.depth]="paddleDepth + 0.01"
+                position="0 0.02 0"
+                material="color: #ffffff; emissive: #00f5d4; emissiveIntensity: 1.4; opacity: 0.5; transparent: true; depthWrite: false"
+              ></a-box>
+            </a-entity>
+
+            <!-- Light tether from your paddle up to your hand (headset only) -->
+            <a-box
+              #vrTether
+              width="0.006"
+              height="1"
+              depth="0.006"
+              visible="false"
+              material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 1; opacity: 0.45; transparent: true; depthWrite: false"
+            ></a-box>
+
+            <!-- Square ball trail -->
+            @for (item of trailSpecs; track item.idx) {
+              <a-box
+                #vrTrail
+                [attr.width]="item.size"
+                [attr.height]="item.size"
+                [attr.depth]="item.size"
+                [attr.material]="'color: ' + ballPalette().trailColor + '; emissive: ' + ballPalette().trailEmissive + '; emissiveIntensity: 0.9; opacity: ' + item.opacity + '; transparent: true; depthWrite: false'"
+              ></a-box>
+            }
+
+            <!-- The square ball -->
+            <a-entity #vrBall>
+              <a-entity gltf-model="url(/models/volley/volley-ball.glb)"></a-entity>
+              <!-- Shot-colored halo: curve and smash tint the glow around the white cube -->
+              <a-box
+                [attr.width]="ballSize * 1.35"
+                [attr.height]="ballSize * 1.35"
+                [attr.depth]="ballSize * 1.35"
+                [attr.material]="'color: ' + ballPalette().haloColor + '; emissive: ' + ballPalette().haloEmissive + '; emissiveIntensity: 0.8; opacity: ' + (shotTag() ? 0.4 : 0.12) + '; transparent: true; depthWrite: false'"
+              ></a-box>
+              <a-light type="point" [attr.color]="ballPalette().lightColor" intensity="0.9" distance="0.9"></a-light>
+            </a-entity>
+
+            <!-- Hit shockwave, flat on the table -->
+            <a-entity #vrShockwave visible="false">
+              <a-ring
+                rotation="-90 0 0"
+                radius-inner="0.04"
+                radius-outer="0.06"
+                [attr.material]="'color: ' + shockwaveColor() + '; emissive: ' + shockwaveColor() + '; emissiveIntensity: 1.0; opacity: 0.88; transparent: true; side: double; depthWrite: false'"
+              ></a-ring>
+            </a-entity>
+
+            <!-- In-scene status panel: HTML overlays are not visible in a headset or a fullscreen canvas -->
+            @if (immersive() && (paused() || winner() || mp.status() === 'waiting' || mp.roomExpired())) {
+              <a-entity position="0 0.38 -0.1" rotation="-20 0 0">
+                <a-plane width="1.1" height="0.36" material="color: #070b1a; opacity: 0.92; transparent: true; depthWrite: false"></a-plane>
+                <a-box width="1.12" height="0.012" depth="0.01" position="0 0.18 0.005" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 1"></a-box>
+                <a-text [attr.value]="immersiveHeading()" align="center" color="#ffffff" width="1.9" position="0 0.06 0.01"></a-text>
+                <a-text [attr.value]="immersiveHint()" align="center" color="#ffb703" width="1.05" position="0 -0.08 0.01"></a-text>
+              </a-entity>
+            }
+          </a-entity>
+
+          <!-- Camera: a fixed seat behind the table on desktop; the headset drives it in VR -->
+          <a-entity>
+            <a-camera
+              [attr.fov]="cameraPose().fovDeg"
+              [attr.position]="immersive() ? '0 1.6 0' : '0 ' + cameraPose().y + ' ' + cameraPose().z"
+              [attr.rotation]="immersive() ? '0 0 0' : cameraPose().pitchDeg + ' 0 0'"
+              look-controls="enabled: false"
+              wasd-controls="enabled: false"
+            ></a-camera>
+          </a-entity>
+        </a-scene>
+        <p class="vr-tip mono">
+          @if (mode() === 'ai') {
+            Mouse or WASD/Arrows move your paddle · push forward on contact = SMASH, sweep sideways = CURVE · VR: your hand is the paddle · Grip: set table height · A/X Pause · B/Y Reset
+          } @else {
+            2P Local: Player 1 moves the near cyan paddle with Mouse or W/A/S/D · Player 2 moves the far pink paddle with the Arrow Keys
+          }
+        </p>
+      </div>
+    } @else {
+      <div class="classic-stage">
+        @if (mp.status() !== 'idle') {
+          <div class="pong-presence-strip mono">
+            <div class="presence-side left">
+              <span class="p-dot cyan-bg">H</span>
+              <span>{{ mp.hostName() || 'Host' }}</span>
+              @if ((mp.role() === 'host' ? mp.myReaction() : mp.opponentReaction()); as leftRx) {
+                <span class="pong-bubble cyan-b">{{ leftRx.text }}</span>
+              }
+            </div>
+            <span class="amber">{{ mp.hostWins() }} - {{ mp.guestWins() }}</span>
+            <div class="presence-side right">
+              @if ((mp.role() === 'guest' ? mp.myReaction() : mp.opponentReaction()); as rightRx) {
+                <span class="pong-bubble pink-b">{{ rightRx.text }}</span>
+              }
+              <span>{{ mp.guestName() || 'Waiting...' }}</span>
+              <span class="p-dot pink-bg">G</span>
+            </div>
+          </div>
+        }
+        <canvas
+          #courtCanvas
+          [width]="width"
+          [height]="height"
+          class="court-canvas"
+          (pointermove)="on2dPointerMove($event)"
+        ></canvas>
+        <p class="vr-tip mono">
+          @if (mode() === 'ai') {
+            2D Classic: Move mouse/finger over court or press W / S / Up / Down Arrows · Space to Pause
+          } @else {
+            2D Classic 2P Local: Player 1 (W / S or Mouse) · Player 2 (Up / Down Arrows) · Space to Pause
+          }
+        </p>
+      </div>
+    }
+
+    @if (mp.roomExpired()) {
+      <div class="overlay">
+        <div class="overlay-box card" role="alert">
+          <p class="eyebrow mono">ONLINE 2P ARENA</p>
+          <h2>This room has expired</h2>
+          <p class="pause-sub mono">Your friend can't join {{ mp.roomId() }} anymore. Create a new room and send them the new code.</p>
+          <div class="overlay-actions">
+            <button type="button" class="btn btn-primary" (click)="hostOnlineRoom($event)">Create a new room</button>
+            <button type="button" class="btn btn-ghost" (click)="leaveOnlineRoom($event)">Play without a room</button>
+          </div>
+        </div>
+      </div>
+    } @else if (mp.status() === 'waiting') {
+      <div class="overlay">
+        <div class="overlay-box card">
+          <p class="eyebrow mono">ONLINE 2P ARENA</p>
+          <h2>Waiting for Opponent</h2>
+          <p class="final-score mono">{{ mp.roomId() }}</p>
+          <p class="pause-sub mono">Share this room code or open another tab to join</p>
+          <div class="overlay-actions">
+            <button type="button" class="btn btn-primary" (click)="copyInviteLink($event)">
+              {{ copiedInvite() ? 'Invite Link Copied!' : 'Copy Invite Link' }}
+            </button>
+            <button type="button" class="btn btn-ghost" (click)="leaveOnlineRoom($event)">Cancel Room</button>
+          </div>
+        </div>
+      </div>
+    }
+
+    @if (paused() && !winner() && mp.status() !== 'waiting') {
+      <div class="overlay">
+        <div class="overlay-box card">
+          <p class="eyebrow mono">GAME PAUSED</p>
+          <h2>Paused</h2>
+          <p class="pause-sub mono">Press Space or click below to continue the rally</p>
+          <div class="overlay-actions">
+            <button type="button" class="btn btn-primary" (click)="togglePause($event)">
+              Resume Match
+            </button>
+            <button type="button" class="btn btn-ghost" (click)="restart($event)">Reset Match</button>
+          </div>
+        </div>
+      </div>
+    }
+
+    @if (winner()) {
+      <div class="overlay">
+        <div class="overlay-box card">
+          <p class="eyebrow mono">{{ mp.role() ? 'ONLINE SERIES MATCH' : 'MATCH COMPLETE' }}</p>
+          <h2>{{ winnerHeading() }}</h2>
+          <p class="final-score mono">
+            {{ p1Score() }} — {{ p2Score() }} · Best Rally {{ bestRally() }}
+            @if (mp.role()) {
+              · Series {{ mp.myWins() }} - {{ mp.opponentWins() }}
+            }
+          </p>
+          <div class="overlay-actions">
+            <button
+              type="button"
+              class="btn btn-pink"
+              [disabled]="submitting() || submitted() || p1Score() <= 0"
+              (click)="submitScore()"
+            >
+              @if (submitted()) {
+                Score Saved ✓
+              } @else if (submitting()) {
+                Saving...
+              } @else if (p1Score() <= 0) {
+                Score ≥ 1 pt to Submit
+              } @else {
+                Submit P1 Score
+              }
+            </button>
+            @if (mp.role()) {
+              <button
+                type="button"
+                class="btn btn-primary"
+                [disabled]="mp.rematchRequestedBy() === mp.role()"
+                (click)="requestOnlineRematch($event)"
+              >
+                @if (mp.rematchRequestedBy() === mp.role()) {
+                  Waiting for Opponent...
+                } @else if (mp.rematchRequestedBy()) {
+                  Accept Rematch!
+                } @else {
+                  Request Rematch
+                }
+              </button>
+            } @else {
+              <button type="button" class="btn btn-ghost" (click)="restart($event)">Rematch</button>
+            }
+          </div>
+        </div>
+      </div>
+    }
+    </div>
+
+    <div gbHud class="gb-lcd mono">
+      <span>P1 <strong class="cyan">{{ p1Score() }}</strong></span>
+      <span>RALLY <strong class="amber">{{ rally() }}</strong></span>
+      <span>{{ mode() === 'ai' ? 'AI' : 'P2' }} <strong class="pink">{{ p2Score() }}</strong></span>
+    </div>
+  </vrmg-gameboy-shell>
+
+  <div class="bottom-grid">
+    @if (mp.status() !== 'idle') {
+      <vrmg-room-social-panel class="social-span" />
+    }
+    <div class="card panel touch-panel">
+      <span class="mono label">
+        {{ viewMode() === 'vr' ? 'TOUCH / RACKET D-PAD (P1 X & Y)' : 'TOUCH CONTROLS (P1 UP / DOWN)' }}
+      </span>
+      <div class="touch-dpad" [class.two-col]="viewMode() === '2d'">
+        @if (viewMode() === 'vr') {
+          <button
+            type="button"
+            class="btn btn-ghost"
+            (pointerdown)="setTouchKey('p1Left', true)"
+            (pointerup)="setTouchKey('p1Left', false)"
+            (pointerleave)="setTouchKey('p1Left', false)"
+          >
+            ◀ Left
+          </button>
+        }
+        <button
+          type="button"
+          class="btn btn-ghost"
+          (pointerdown)="setTouchKey('p1Up', true)"
+          (pointerup)="setTouchKey('p1Up', false)"
+          (pointerleave)="setTouchKey('p1Up', false)"
+        >
+          ▲ Move Up
+        </button>
+        <button
+          type="button"
+          class="btn btn-ghost"
+          (pointerdown)="setTouchKey('p1Down', true)"
+          (pointerup)="setTouchKey('p1Down', false)"
+          (pointerleave)="setTouchKey('p1Down', false)"
+        >
+          ▼ Move Down
+        </button>
+        @if (viewMode() === 'vr') {
+          <button
+            type="button"
+            class="btn btn-ghost"
+            (pointerdown)="setTouchKey('p1Right', true)"
+            (pointerup)="setTouchKey('p1Right', false)"
+            (pointerleave)="setTouchKey('p1Right', false)"
+          >
+            Right ▶
+          </button>
+        }
+      </div>
+    </div>
+
+    <div class="card panel">
+      <span class="mono label">CYBER VOLLEY LEADERBOARD</span>
+      <ol class="mini-board">
+        @for (entry of leaderboard(); track entry.id) {
+          <li>
+            <span>{{ entry.playerName }}</span>
+            <strong class="mono pink">{{ entry.score }} pts (Rally {{ entry.level }})</strong>
+          </li>
+        }
+      </ol>
+    </div>
+  </div>
+</div>

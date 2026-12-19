@@ -1,0 +1,178 @@
+<div class="gb-view-switch mono" [class.accent-pink]="accent === 'pink'" role="group" aria-label="View mode">
+  <button
+    type="button"
+    [class.active]="viewMode === 'vr'"
+    [attr.aria-pressed]="viewMode === 'vr'"
+    (click)="selectView('vr', $event)"
+  >
+    3D VR
+  </button>
+  <button
+    type="button"
+    [class.active]="viewMode === '2d'"
+    [attr.aria-pressed]="viewMode === '2d'"
+    (click)="selectView('2d', $event)"
+  >
+    2D CLASSIC
+  </button>
+</div>
+
+<div class="gb-frame" [class.accent-pink]="accent === 'pink'">
+  <div class="gb-top-ridge">
+    <a routerLink="/" class="gb-hub-link mono">← HUB</a>
+    <span class="gb-title mono">{{ gameTitle }}</span>
+    <div class="gb-pills mono">
+      <span class="gb-pill">{{ modeTag }}</span>
+      @if (subTag) {
+        <span class="gb-pill sub">{{ subTag }}</span>
+      }
+    </div>
+  </div>
+
+  <div class="gb-bezel">
+    <div class="gb-bezel-top mono" aria-hidden="true">
+      <span class="gb-battery">
+        <span class="gb-led" [class.paused]="paused"></span>
+        PWR
+      </span>
+      <span class="gb-matrix-line"></span>
+      <span class="gb-matrix-label">DOT MATRIX · WEBXR</span>
+    </div>
+
+    <div class="gb-screen-well">
+      <ng-content select="[gbScreen]"></ng-content>
+    </div>
+
+    <div class="gb-hud-slot">
+      <ng-content select="[gbHud]"></ng-content>
+    </div>
+
+    <div class="gb-bezel-brand mono" aria-hidden="true">
+      <span>VRMG</span>
+      <span class="gb-pocket-tag">POCKET</span>
+    </div>
+  </div>
+
+  <div class="gb-deck" role="group" aria-label="GameBoy handheld controls">
+    <div class="gb-main-row">
+      <div class="gb-dpad" role="group" aria-label="Directional pad">
+        <button
+          type="button"
+          class="dpad-btn dpad-up"
+          [class.active]="activeDirs().up"
+          aria-label="D-Pad Up"
+          (pointerdown)="onDirDown('up', $event)"
+          (pointerup)="onDirUp('up')"
+          (pointercancel)="onDirUp('up')"
+          (pointerleave)="onDirUp('up')"
+          (keydown.enter)="triggerTap('up', $event)"
+          (keydown.space)="triggerTap('up', $event)"
+        >
+          ▲
+        </button>
+        <button
+          type="button"
+          class="dpad-btn dpad-left"
+          [class.active]="activeDirs().left"
+          [class.dimmed]="!horizontalEnabled"
+          aria-label="D-Pad Left"
+          (pointerdown)="onDirDown('left', $event)"
+          (pointerup)="onDirUp('left')"
+          (pointercancel)="onDirUp('left')"
+          (pointerleave)="onDirUp('left')"
+          (keydown.enter)="triggerTap('left', $event)"
+          (keydown.space)="triggerTap('left', $event)"
+        >
+          ◀
+        </button>
+        <div class="dpad-center" aria-hidden="true">
+          <span class="dpad-dimple"></span>
+        </div>
+        <button
+          type="button"
+          class="dpad-btn dpad-right"
+          [class.active]="activeDirs().right"
+          [class.dimmed]="!horizontalEnabled"
+          aria-label="D-Pad Right"
+          (pointerdown)="onDirDown('right', $event)"
+          (pointerup)="onDirUp('right')"
+          (pointercancel)="onDirUp('right')"
+          (pointerleave)="onDirUp('right')"
+          (keydown.enter)="triggerTap('right', $event)"
+          (keydown.space)="triggerTap('right', $event)"
+        >
+          ▶
+        </button>
+        <button
+          type="button"
+          class="dpad-btn dpad-down"
+          [class.active]="activeDirs().down"
+          aria-label="D-Pad Down"
+          (pointerdown)="onDirDown('down', $event)"
+          (pointerup)="onDirUp('down')"
+          (pointercancel)="onDirUp('down')"
+          (pointerleave)="onDirUp('down')"
+          (keydown.enter)="triggerTap('down', $event)"
+          (keydown.space)="triggerTap('down', $event)"
+        >
+          ▼
+        </button>
+      </div>
+
+      <div class="gb-ab-well">
+        <div class="gb-ab-trough">
+          <div class="gb-action-unit">
+            <button
+              type="button"
+              class="gb-round-btn btn-b mono"
+              [attr.aria-label]="'Button B: ' + bLabel"
+              (click)="emitAction('b', $event)"
+            >
+              B
+            </button>
+            <span class="gb-btn-cap mono">{{ bLabel }}</span>
+          </div>
+          <div class="gb-action-unit">
+            <button
+              type="button"
+              class="gb-round-btn btn-a mono"
+              [attr.aria-label]="'Button A: ' + aLabel"
+              (click)="emitAction('a', $event)"
+            >
+              A
+            </button>
+            <span class="gb-btn-cap mono">{{ aLabel }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="gb-bottom-row">
+      <div class="gb-meta-pills">
+        <button
+          type="button"
+          class="gb-pill-hit"
+          [attr.aria-label]="'Select: ' + selectLabel"
+          (click)="emitAction('select', $event)"
+        >
+          <span class="gb-rubber-pill"></span>
+          <span class="gb-pill-cap mono">{{ selectLabel }}</span>
+        </button>
+        <button
+          type="button"
+          class="gb-pill-hit"
+          [class.is-paused]="paused"
+          [attr.aria-label]="'Start: ' + startLabel"
+          (click)="emitAction('start', $event)"
+        >
+          <span class="gb-rubber-pill"></span>
+          <span class="gb-pill-cap mono">{{ startLabel }}</span>
+        </button>
+      </div>
+
+      <div class="gb-speaker" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span><span></span>
+      </div>
+    </div>
+  </div>
+</div>

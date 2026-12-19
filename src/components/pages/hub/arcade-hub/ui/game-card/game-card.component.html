@@ -1,0 +1,22 @@
+<article class="vm-game" [style.--accent]="meta().accent">
+  <div class="vm-game__cover">
+    @if (game().coverImage; as cover) {
+      <img [src]="cover" [alt]="game().coverAlt ?? game().title" width="1280" height="720" decoding="async" />
+    }
+    <div class="vm-game__tags"><vrmg-device-tags [devices]="meta().devices" /></div>
+  </div>
+  <div class="vm-game__body">
+    <h3 class="vm-game__title">{{ game().title }}</h3>
+    <p class="vm-game__tagline">{{ game().tagline ?? game().description }}</p>
+    <div class="vm-game__meta">
+      <span class="vm-game__players">
+        <vrmg-icon name="users" />
+        <span>{{ game().players }}</span>
+      </span>
+      <button type="button" class="vm-btn vm-btn--primary vm-btn--sm" [style.--accent]="meta().accent" [attr.aria-label]="'Play ' + game().title" (click)="play.emit()">
+        <vrmg-icon name="play" />
+        Play
+      </button>
+    </div>
+  </div>
+</article>

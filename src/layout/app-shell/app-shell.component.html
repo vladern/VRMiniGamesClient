@@ -1,0 +1,53 @@
+<header class="vm-root topbar" (keydown)="$event.stopPropagation()">
+  <div class="topbar-inner">
+    <a routerLink="/" class="brand"><span class="dot"></span>VR MiniGames</a>
+    <nav aria-label="Main">
+      @for (link of links; track link.fragment) {
+        <a
+          routerLink="/"
+          [fragment]="link.fragment"
+          [class.on]="section() === link.fragment"
+          [attr.aria-current]="section() === link.fragment ? 'true' : null"
+        >{{ link.label }}</a>
+      }
+    </nav>
+    <div class="tools">
+      <div #soundMenu class="sound" (keydown.escape)="closeSound()" (focusout)="onSoundFocusOut($event)">
+        <button
+          #soundButton
+          type="button"
+          class="vm-btn vm-btn--secondary vm-btn--icon"
+          [attr.aria-label]="soundOn() ? 'Sound on' : 'Sound off'"
+          [attr.aria-expanded]="soundOpen()"
+          (click)="toggleSoundMenu($event)"
+        ><vrmg-icon [name]="soundOn() ? 'sound' : 'sound-off'" /></button>
+        @if (soundOpen()) {
+          <div class="sound-menu" role="group" aria-label="Sound settings">
+            <button type="button" role="switch" [attr.aria-checked]="sound.musicEnabled()" (click)="onToggleMusic($event)">
+              Music <span class="switch" aria-hidden="true"></span>
+            </button>
+            <button type="button" role="switch" [attr.aria-checked]="sound.sfxEnabled()" (click)="onToggleSfx($event)">
+              Sound effects <span class="switch" aria-hidden="true"></span>
+            </button>
+          </div>
+        }
+      </div>
+      <button
+        type="button"
+        class="vm-player"
+        aria-haspopup="dialog"
+        [attr.aria-label]="player().name + ' ' + player().sub + ', your player'"
+        (click)="openProfile($event)"
+      >
+        <span class="vm-avatar" [class.vm-avatar--empty]="!player().initial">{{ player().initial || '?' }}</span>
+        <span class="player-text">{{ player().name }}<span class="vm-player__sub">{{ player().sub }}</span></span>
+      </button>
+    </div>
+  </div>
+</header>
+<main>
+  <router-outlet></router-outlet>
+</main>
+@if (profileOpen()) {
+  <vrmg-profile-dialog [bestScore]="bestScore()" (closed)="profileOpen.set(false)" />
+}

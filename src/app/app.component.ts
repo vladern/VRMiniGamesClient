@@ -5,6 +5,6 @@ import { AppShellComponent } from '../layout/app-shell/app-shell.component';
   selector: 'vrmg-root',
   imports: [AppShellComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: '<vrmg-app-shell />',
+  templateUrl: './app.component.html',
 })
 export class AppComponent {}

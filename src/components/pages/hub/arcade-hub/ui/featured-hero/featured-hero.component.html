@@ -1,0 +1,54 @@
+<section
+  class="hero"
+  aria-label="Featured game"
+  (pointerenter)="hovered.set(true)"
+  (pointerleave)="hovered.set(false)"
+  (focusin)="onFocusIn($event)"
+  (focusout)="focused.set(false)"
+>
+  @for (slide of slides(); track slide.game.id) {
+    <div class="slide" [class.active]="slide.game.id === activeId()" [style.--accent]="slide.meta.accent">
+      <img class="art" [src]="slide.game.coverImage" [alt]="slide.game.coverAlt ?? slide.game.title" width="1280" height="720" />
+      <div class="scrim" aria-hidden="true"></div>
+      <div class="copy">
+        <span class="vm-label eyebrow">{{ slide.meta.eyebrow }}</span>
+        <h1>{{ slide.game.title }}</h1>
+        <p>{{ slide.meta.heroBlurb }}</p>
+        <div class="tags">
+          <vrmg-device-tags [devices]="slide.meta.devices" />
+          <span class="vm-tag"><vrmg-icon name="users" /> {{ slide.game.players }}</span>
+        </div>
+        <div class="actions">
+          <button type="button" class="vm-btn vm-btn--primary vm-btn--lg" [style.--accent]="slide.meta.accent" (click)="play.emit(slide.game.id)">
+            <vrmg-icon name="play" /> Play now
+          </button>
+          @if (slide.meta.supportsRooms) {
+            <button type="button" class="vm-btn vm-btn--secondary vm-btn--lg" [disabled]="busy()" (click)="challenge.emit(slide.game.id)">
+              <vrmg-icon name="users" /> {{ busy() ? 'Creating room…' : 'Challenge a friend' }}
+            </button>
+          }
+        </div>
+      </div>
+    </div>
+  }
+  <div class="controls" role="group" aria-label="Featured games">
+    <button
+      type="button"
+      class="vm-btn vm-btn--secondary vm-btn--icon toggle"
+      [attr.aria-label]="playing() ? 'Pause slideshow' : 'Play slideshow'"
+      (click)="playing.set(!playing())"
+    ><vrmg-icon [name]="playing() ? 'pause' : 'play'" /></button>
+    @for (slide of slides(); track slide.game.id) {
+      <button
+        type="button"
+        class="thumb"
+        [style.--accent]="slide.meta.accent"
+        [attr.aria-label]="'Show ' + slide.game.title"
+        [attr.aria-pressed]="slide.game.id === activeId()"
+        (click)="onPick(slide.game.id)"
+      >
+        <img [src]="slide.game.coverImage" alt="" />
+      </button>
+    }
+  </div>
+</section>

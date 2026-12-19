@@ -1,0 +1,874 @@
+<div class="game-shell">
+  <div class="game-header">
+    <div>
+      <a routerLink="/" class="back-link mono">← Back to Arcade Hub</a>
+      <h1>Cyber Blocks <span class="vr-tag mono">Stereoscopic VR Cockpit + PC</span></h1>
+    </div>
+    <div class="header-actions">
+      <button
+        type="button"
+        class="btn"
+        [class.btn-primary]="viewMode() === 'vr'"
+        [class.btn-ghost]="viewMode() !== 'vr'"
+        (click)="setViewMode('vr', $event)"
+      >
+        VR 3D Cockpit
+      </button>
+      <button
+        type="button"
+        class="btn"
+        [class.btn-primary]="viewMode() === '2d'"
+        [class.btn-ghost]="viewMode() !== '2d'"
+        (click)="setViewMode('2d', $event)"
+      >
+        2D Classic
+      </button>
+      <button type="button" class="btn btn-ghost" (click)="togglePause($event)">
+        {{ paused() ? 'Resume (P)' : 'Pause (P)' }}
+      </button>
+      <button type="button" class="btn btn-pink" (click)="restart($event)">Restart</button>
+    </div>
+  </div>
+
+  <!-- Compact Mobile Telemetry Strip (visible above board on narrow screens) -->
+  <div class="mobile-stats card mono">
+    <span>SCORE <strong class="cyan">{{ score() }}</strong></span>
+    <span>LINES <strong>{{ lines() }}</strong></span>
+    <span>LVL <strong class="pink">{{ level() }}</strong></span>
+  </div>
+
+  <div class="vs-bar card mono">
+    @if (mp.status() === 'idle') {
+      <span class="vs-title">ONLINE VS</span>
+      <button type="button" class="btn btn-primary btn-sm" (click)="hostVsRoom($event)">+ Host VS Room</button>
+      <input
+        type="text"
+        [(ngModel)]="roomCodeInput"
+        (keydown.enter)="joinVsRoom($event)"
+        placeholder="Room code (ROOM-XXXX)"
+        class="vs-input mono"
+      />
+      <button type="button" class="btn btn-pink btn-sm" (click)="joinVsRoom($event)">Join</button>
+      @if (mp.error()) {
+        <span class="vs-err">{{ mp.error() }}</span>
+      }
+    } @else {
+      <span class="vs-pill cyan">{{ mp.roomId() }}</span>
+      <span>{{ mp.role() === 'host' ? 'HOST' : 'GUEST' }} · {{ mp.transport().toUpperCase() }}</span>
+      @if (mp.roomExpired()) {
+        <span class="amber">Room expired</span>
+      } @else if (mp.status() === 'waiting') {
+        <span class="amber">Waiting for opponent...</span>
+        <button type="button" class="btn btn-primary btn-sm" (click)="copyInviteLink($event)">
+          {{ copiedInvite() ? 'Copied!' : 'Copy Invite' }}
+        </button>
+      } @else {
+        <span>VS <strong class="pink">{{ mp.opponentName() }}</strong> · {{ opponentScore() }} pts · <span class="amber">Series {{ mp.myWins() }}-{{ mp.opponentWins() }}</span></span>
+      }
+      <button type="button" class="btn btn-ghost btn-sm" (click)="leaveVsRoom($event)">Leave VS</button>
+    }
+  </div>
+
+  <div class="game-grid">
+    <vrmg-gameboy-shell
+      accent="cyan"
+      gameTitle="CYBER BLOCKS"
+      [modeTag]="viewMode() === 'vr' ? 'VR 3D' : '2D'"
+      bLabel="ROTATE"
+      aLabel="DROP"
+      selectLabel="MUSIC"
+      [startLabel]="paused() ? 'RESUME' : 'PAUSE'"
+      [paused]="paused()"
+      [viewMode]="viewMode()"
+      (viewChange)="setViewMode($event)"
+      (dpadTap)="onGameboyDpadTap($event)"
+      (pressB)="rotate()"
+      (pressA)="hardDrop()"
+      (pressSelect)="toggleMusic()"
+      (pressStart)="togglePause()"
+    >
+      <div gbScreen class="stage-card card">
+      @if (viewMode() === 'vr') {
+        <div class="vr-stage">
+          <a-scene
+            #vrScene
+            embedded
+            renderer="antialias: true; colorManagement: true"
+            vr-mode-ui="enabled: true"
+            background="color: #070514"
+            fog="type: exponential; color: #090618; density: 0.048"
+            (enter-vr)="onEnterVr()"
+            (exit-vr)="onExitVr()"
+          >
+            <a-assets timeout="10000">
+              <a-asset-item id="tetris-model-I" src="/models/tetris/pieza-I.glb"></a-asset-item>
+              <a-asset-item id="tetris-model-O" src="/models/tetris/pieza-o.glb"></a-asset-item>
+              <a-asset-item id="tetris-model-T" src="/models/tetris/pieza-t.glb"></a-asset-item>
+              <a-asset-item id="tetris-model-S" src="/models/tetris/pieza-s.glb"></a-asset-item>
+              <a-asset-item id="tetris-model-Z" src="/models/tetris/pieza-z.glb"></a-asset-item>
+              <a-asset-item id="tetris-model-J" src="/models/tetris/pieza-j.glb"></a-asset-item>
+              <a-asset-item id="tetris-model-L" src="/models/tetris/pieza-L.glb"></a-asset-item>
+              <a-asset-item id="tetris-next-pedestal" src="/models/tetris/next-hologram.glb"></a-asset-item>
+            </a-assets>
+            <a-sky color="#070514"></a-sky>
+            <a-light type="ambient" color="#4a3b7a" intensity="0.85"></a-light>
+            <a-light type="directional" color="#d8e8ff" intensity="0.85" position="1.2 4.2 2.8"></a-light>
+            <a-light type="point" color="#00f5d4" intensity="2.2" distance="14" position="0 3.2 -3.6"></a-light>
+            <a-light type="point" color="#ff2e97" intensity="1.8" distance="14" position="0 1.4 -4.2"></a-light>
+            <a-light type="point" color="#9b5de5" intensity="3.6" distance="20" position="-3.4 3.5 -6.5"></a-light>
+            <a-light type="point" color="#9b5de5" intensity="3.6" distance="20" position="3.4 3.5 -6.5"></a-light>
+
+            <!-- Deep Stereoscopic Synthwave Floor (glossy dark base + cyan grid) -->
+            <a-plane
+              position="0 -0.02 -7"
+              rotation="-90 0 0"
+              width="36"
+              height="36"
+              material="color: #0e1830; emissive: #09152c; emissiveIntensity: 0.5; metalness: 0.15; roughness: 0.42"
+            ></a-plane>
+            <a-plane
+              position="0 0 -7"
+              rotation="-90 0 0"
+              width="30"
+              height="30"
+              vrmg-quad-grid="cols: 30; rows: 30; color: #00f5d4; opacity: 0.42; intensity: 1.05"
+            ></a-plane>
+
+            <!-- Purple Horizon Haze Glow (fades upward behind the corridor) -->
+            <a-plane
+              position="0 3.2 -17"
+              width="34"
+              height="8"
+              vrmg-holo-beam="color: #9b5de5; opacity: 0.62"
+            ></a-plane>
+            <a-plane
+              position="0 1.6 -16.8"
+              width="34"
+              height="3.2"
+              vrmg-holo-beam="color: #ff2e97; opacity: 0.30"
+            ></a-plane>
+
+            <!-- Symmetrical Synthwave Architectural Corridor Pillars with Neon Edge Strips -->
+            @for (p of corridorPillars; track $index) {
+              <a-box
+                width="0.92"
+                height="9.5"
+                depth="0.92"
+                [attr.position]="p.x + ' 4.2 ' + p.z"
+                material="color: #26144a; emissive: #3d186b; emissiveIntensity: 0.34; roughness: 0.55; metalness: 0.2"
+              ></a-box>
+              <a-box
+                width="0.05"
+                height="9.5"
+                depth="0.05"
+                [attr.position]="p.stripX + ' 4.2 ' + (p.z + 0.47)"
+                [attr.material]="'color: ' + p.strip + '; emissive: ' + p.strip + '; emissiveIntensity: 1.5'"
+              ></a-box>
+            }
+
+            <!-- Raised Neon Dais Under The Well -->
+            <a-box
+              [attr.width]="boardCols * vrCell + 1.7"
+              height="0.3"
+              depth="2.5"
+              position="0 0.15 -4.6"
+              material="color: #0a0f24; emissive: #0b1030; emissiveIntensity: 0.4; roughness: 0.6; metalness: 0.2"
+            ></a-box>
+            <a-box [attr.width]="boardCols * vrCell + 1.72" height="0.03" depth="0.03" position="0 0.3 -3.35" material="color: #9bf6ff; emissive: #00f5d4; emissiveIntensity: 1.4"></a-box>
+            <a-box [attr.width]="boardCols * vrCell + 1.72" height="0.025" depth="0.025" position="0 0.012 -3.35" material="color: #ff85c0; emissive: #ff2e97; emissiveIntensity: 1.3"></a-box>
+            <a-box [attr.width]="boardCols * vrCell + 2.3" height="0.02" depth="0.04" position="0 0.012 -3.05" material="color: #ff85c0; emissive: #ff2e97; emissiveIntensity: 1.35"></a-box>
+            <a-box [attr.width]="boardCols * vrCell + 2.3" height="0.02" depth="0.04" position="0 0.012 -6.15" material="color: #ff85c0; emissive: #ff2e97; emissiveIntensity: 1.35"></a-box>
+            <a-box width="0.04" height="0.02" depth="3.1" [attr.position]="(-(boardCols * vrCell + 2.3) / 2) + ' 0.012 -4.6'" material="color: #ff85c0; emissive: #ff2e97; emissiveIntensity: 1.35"></a-box>
+            <a-box width="0.04" height="0.02" depth="3.1" [attr.position]="((boardCols * vrCell + 2.3) / 2) + ' 0.012 -4.6'" material="color: #ff85c0; emissive: #ff2e97; emissiveIntensity: 1.35"></a-box>
+
+            <!-- Deep Recessed 3D Voxel Well Shaft (Z = -4.5m, 0.82m deep tunnel) -->
+            <a-entity position="0 2.55 -4.5">
+              <!-- Back Wall (deep at z = -0.65, matte to avoid round specular hotspots) -->
+              <a-plane
+                [attr.width]="boardCols * vrCell + 0.04"
+                [attr.height]="boardRows * vrCell + 0.04"
+                position="0 0 -0.66"
+                material="color: #050816; opacity: 0.96; roughness: 1; metalness: 0"
+              ></a-plane>
+              <a-plane
+                [attr.width]="boardCols * vrCell"
+                [attr.height]="boardRows * vrCell"
+                position="0 0 -0.65"
+                vrmg-quad-grid="cols: 10; rows: 20; color: #00f5d4; opacity: 0.42; intensity: 1.1"
+              ></a-plane>
+
+              <!-- Left Inner Tunnel Wall + Perspective Grid -->
+              <a-plane
+                width="0.84"
+                [attr.height]="boardRows * vrCell + 0.04"
+                rotation="0 90 0"
+                [attr.position]="(-boardCols * vrCell / 2 - 0.02) + ' 0 -0.24'"
+                material="color: #060a1c; opacity: 0.92; side: double"
+              ></a-plane>
+              <a-plane
+                width="0.84"
+                [attr.height]="boardRows * vrCell"
+                rotation="0 90 0"
+                [attr.position]="(-boardCols * vrCell / 2 - 0.015) + ' 0 -0.24'"
+                vrmg-quad-grid="cols: 4; rows: 20; color: #00f5d4; opacity: 0.34; intensity: 0.8"
+              ></a-plane>
+
+              <!-- Right Inner Tunnel Wall + Perspective Grid -->
+              <a-plane
+                width="0.84"
+                [attr.height]="boardRows * vrCell + 0.04"
+                rotation="0 -90 0"
+                [attr.position]="(boardCols * vrCell / 2 + 0.02) + ' 0 -0.24'"
+                material="color: #060a1c; opacity: 0.92; side: double"
+              ></a-plane>
+              <a-plane
+                width="0.84"
+                [attr.height]="boardRows * vrCell"
+                rotation="0 -90 0"
+                [attr.position]="(boardCols * vrCell / 2 + 0.015) + ' 0 -0.24'"
+                vrmg-quad-grid="cols: 4; rows: 20; color: #00f5d4; opacity: 0.34; intensity: 0.8"
+              ></a-plane>
+
+              <!-- Bottom Inner Floor + Perspective Grid -->
+              <a-plane
+                [attr.width]="boardCols * vrCell + 0.04"
+                height="0.84"
+                rotation="-90 0 0"
+                [attr.position]="'0 ' + (-boardRows * vrCell / 2 - 0.02) + ' -0.24'"
+                material="color: #060a1c; opacity: 0.94"
+              ></a-plane>
+              <a-plane
+                [attr.width]="boardCols * vrCell"
+                height="0.84"
+                rotation="-90 0 0"
+                [attr.position]="'0 ' + (-boardRows * vrCell / 2 - 0.015) + ' -0.24'"
+                vrmg-quad-grid="cols: 10; rows: 4; color: #00f5d4; opacity: 0.36; intensity: 0.85"
+              ></a-plane>
+
+              <!-- Top Inner Ceiling + Perspective Grid -->
+              <a-plane
+                [attr.width]="boardCols * vrCell"
+                height="0.84"
+                rotation="90 0 0"
+                [attr.position]="'0 ' + (boardRows * vrCell / 2 + 0.015) + ' -0.24'"
+                vrmg-quad-grid="cols: 10; rows: 4; color: #00f5d4; opacity: 0.26; intensity: 0.7"
+              ></a-plane>
+
+              <!-- Inner Bright Cyan Vertical Neon Rails (entrance z = +0.18, extend above the well) -->
+              <a-box width="0.042" [attr.height]="boardRows * vrCell + 1.4" depth="0.06" [attr.position]="(-boardCols * vrCell / 2 - 0.055) + ' 0.63 0.18'" material="color: #9bf6ff; emissive: #00f5d4; emissiveIntensity: 1.45"></a-box>
+              <a-box width="0.042" [attr.height]="boardRows * vrCell + 1.4" depth="0.06" [attr.position]="(boardCols * vrCell / 2 + 0.055) + ' 0.63 0.18'" material="color: #9bf6ff; emissive: #00f5d4; emissiveIntensity: 1.45"></a-box>
+              <!-- Outer Bright Magenta Vertical Neon Rails (taller) -->
+              <a-box width="0.036" [attr.height]="boardRows * vrCell + 2.2" depth="0.05" [attr.position]="(-boardCols * vrCell / 2 - 0.15) + ' 0.96 0.12'" material="color: #ff85c0; emissive: #ff2e97; emissiveIntensity: 1.35; opacity: 0.94; transparent: true"></a-box>
+              <a-box width="0.036" [attr.height]="boardRows * vrCell + 2.2" depth="0.05" [attr.position]="(boardCols * vrCell / 2 + 0.15) + ' 0.96 0.12'" material="color: #ff85c0; emissive: #ff2e97; emissiveIntensity: 1.35; opacity: 0.94; transparent: true"></a-box>
+
+              <!-- Sleek Bottom Neon Border -->
+              <a-box [attr.width]="boardCols * vrCell + 0.15" height="0.036" depth="0.05" [attr.position]="'0 ' + (-boardRows * vrCell / 2 - 0.05) + ' 0.18'" material="color: #9bf6ff; emissive: #00f5d4; emissiveIntensity: 1.35"></a-box>
+
+              @for (cube of vrBoardCubes(); track $index) {
+                <a-box
+                  [attr.position]="cube.position"
+                  [attr.width]="vrCell - 0.024"
+                  [attr.height]="vrCell - 0.024"
+                  [attr.depth]="vrCell - 0.01"
+                  [attr.vrmg-neon-box]="'color: ' + cube.color + '; intensity: 1.0'"
+                ></a-box>
+              }
+
+              <a-entity [attr.visible]="!gameOver()">
+                @for (cube of vrGhostCubes(); track $index) {
+                  <a-box
+                    [attr.position]="cube.position"
+                    [attr.width]="vrCell - 0.024"
+                    [attr.height]="vrCell - 0.024"
+                    [attr.depth]="vrCell - 0.01"
+                    [attr.vrmg-ghost-box]="'color: ' + cube.color + '; opacity: 0.78'"
+                  ></a-box>
+                }
+              </a-entity>
+
+              <!-- 3D Cylindrical Guide Laser From Active Piece To Landing Spot -->
+              <a-entity [attr.visible]="vrGuideBeam().visible">
+                <a-cylinder
+                  [attr.position]="vrGuideBeam().x + ' ' + vrGuideBeam().centerY + ' 0.04'"
+                  radius="0.016"
+                  [attr.height]="vrGuideBeam().height"
+                  [attr.material]="'color: #ffffff; emissive: ' + vrGuideBeam().color + '; emissiveIntensity: 1.5; opacity: 0.78; transparent: true; depthWrite: false'"
+                ></a-cylinder>
+                <a-cylinder
+                  [attr.position]="vrGuideBeam().x + ' ' + vrGuideBeam().centerY + ' 0.04'"
+                  radius="0.052"
+                  [attr.height]="vrGuideBeam().height"
+                  [attr.material]="'color: ' + vrGuideBeam().color + '; emissive: ' + vrGuideBeam().color + '; emissiveIntensity: 1.1; opacity: 0.22; transparent: true; depthWrite: false'"
+                ></a-cylinder>
+              </a-entity>
+
+              @if (vrActiveModel(); as activeModel) {
+                <a-entity
+                  [attr.position]="activeModel.position"
+                  [attr.rotation]="activeModel.rotationZ"
+                >
+                  <a-entity [attr.rotation]="activeModel.flipRotation">
+                    <a-entity
+                      [attr.gltf-model]="activeModel.assetRef"
+                      [attr.vrmg-neon-tint]="'color: ' + activeModel.color + '; intensity: 1.05'"
+                      rotation="90 0 0"
+                      [attr.scale]="activeModel.scale"
+                    ></a-entity>
+                  </a-entity>
+                </a-entity>
+              }
+
+              @if (hardDropBeam(); as beam) {
+                <a-cylinder
+                  [attr.position]="beam.x + ' ' + beam.centerY + ' 0.06'"
+                  radius="0.042"
+                  [attr.height]="beam.height"
+                  [attr.material]="'color: #ffffff; emissive: ' + beam.color + '; emissiveIntensity: 1.5; opacity: 0.85; transparent: true; depthWrite: false'"
+                ></a-cylinder>
+                <a-cylinder
+                  [attr.position]="beam.x + ' ' + beam.centerY + ' 0.06'"
+                  radius="0.13"
+                  [attr.height]="beam.height"
+                  [attr.material]="'color: ' + beam.color + '; emissive: ' + beam.color + '; emissiveIntensity: 1.1; opacity: 0.28; transparent: true; depthWrite: false'"
+                ></a-cylinder>
+                <a-torus
+                  [attr.position]="beam.x + ' ' + beam.bottomY + ' 0.08'"
+                  rotation="75 0 0"
+                  radius="0.22"
+                  radius-tubular="0.018"
+                  [attr.material]="'color: #ffffff; emissive: ' + beam.color + '; emissiveIntensity: 1.4; opacity: 0.9; transparent: true'"
+                  [attr.animation]="reducedMotion() ? null : 'property: scale; from: 0.4 0.4 0.4; to: 2.4 2.4 2.4; dur: 220; easing: easeOutQuad'"
+                ></a-torus>
+                @for (sp of hardDropSparks; track $index) {
+                  <a-octahedron
+                    radius="0.032"
+                    [attr.position]="beam.x + ' ' + beam.bottomY + ' 0.08'"
+                    [attr.material]="'color: #ffffff; emissive: ' + beam.color + '; emissiveIntensity: 1.5'"
+                    [attr.animation__pos]="reducedMotion() ? null : 'property: position; from: ' + beam.x + ' ' + beam.bottomY + ' 0.08; to: ' + (beam.x + sp.dx) + ' ' + (beam.bottomY + sp.dy) + ' ' + sp.dz + '; dur: 240; easing: easeOutCubic'"
+                    [attr.animation__scale]="reducedMotion() ? null : 'property: scale; from: 1 1 1; to: 0.05 0.05 0.05; dur: 240; easing: easeInQuad'"
+                  ></a-octahedron>
+                }
+              }
+
+              @for (ry of clearedRowYs(); track $index) {
+                <a-box
+                  [attr.position]="'0 ' + ry + ' 0.04'"
+                  [attr.width]="boardCols * vrCell + 0.45"
+                  [attr.height]="vrCell * 1.1"
+                  depth="0.34"
+                  material="color: #ffffff; emissive: #00f5d4; emissiveIntensity: 1.4; opacity: 0.92; transparent: true"
+                  [attr.animation]="reducedMotion() ? null : 'property: scale; from: 0.3 1.1 1; to: 1.55 0.05 2.0; dur: 520; easing: easeOutExpo'"
+                ></a-box>
+                <a-torus
+                  [attr.position]="'0 ' + ry + ' 0.06'"
+                  rotation="78 0 0"
+                  radius="0.35"
+                  radius-tubular="0.022"
+                  material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 1.4; opacity: 0.92; transparent: true"
+                  [attr.animation]="reducedMotion() ? null : 'property: scale; from: 0.35 0.35 0.35; to: 3.8 2.4 2.4; dur: 580; easing: easeOutQuad'"
+                ></a-torus>
+              }
+
+              @for (shard of lineClearShards(); track $index) {
+                <a-octahedron
+                  radius="0.06"
+                  [attr.position]="shard.startPos"
+                  [attr.material]="'color: #ffffff; emissive: ' + shard.color + '; emissiveIntensity: 1.4'"
+                  [attr.animation__pos]="reducedMotion() ? null : 'property: position; from: ' + shard.startPos + '; to: ' + shard.endPos + '; dur: 680; easing: easeOutCubic'"
+                  [attr.animation__rot]="reducedMotion() ? null : 'property: rotation; to: ' + shard.endRot + '; dur: 680; easing: linear'"
+                  [attr.animation__scale]="reducedMotion() ? null : 'property: scale; from: 1.15 1.15 1.15; to: 0.01 0.01 0.01; dur: 680; easing: easeInQuad'"
+                ></a-octahedron>
+              }
+
+              @if (lineClearBanner(); as banner) {
+                <a-light
+                  type="point"
+                  [attr.color]="banner.color"
+                  intensity="3.2"
+                  distance="5.5"
+                  [attr.position]="'0 ' + banner.y + ' 0.65'"
+                ></a-light>
+                <a-text
+                  [attr.value]="banner.label"
+                  align="center"
+                  [attr.color]="banner.color"
+                  width="4.2"
+                  [attr.position]="'0 ' + (banner.y + 0.25) + ' 0.42'"
+                  [attr.animation]="reducedMotion() ? null : 'property: position; from: 0 ' + banner.y + ' 0.42; to: 0 ' + (banner.y + 0.85) + ' 0.55; dur: 740; easing: easeOutCubic'"
+                ></a-text>
+              }
+              @if (mp.status() !== 'idle') {
+                <a-entity position="0 2.48 0.18">
+                  <a-plane width="2.2" height="0.34" material="color: #070c1e; opacity: 0.88; transparent: true"></a-plane>
+                  <a-text
+                    [attr.value]="'YOU ' + score() + '   |   SERIES ' + mp.myWins() + ' - ' + mp.opponentWins()"
+                    align="center"
+                    color="#00f5d4"
+                    width="3.2"
+                    position="0 0 0.02"
+                  ></a-text>
+                </a-entity>
+                @if (mp.myReaction(); as myRx) {
+                  <a-entity position="0 2.86 0.25">
+                    <a-plane width="2.1" height="0.34" material="color: #091826; opacity: 0.94; transparent: true"></a-plane>
+                    <a-box width="2.14" height="0.025" depth="0.02" position="0 0.17 0.01" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 1"></a-box>
+                    <a-text [attr.value]="myRx.text" align="center" color="#ffffff" width="2.8" position="0 0 0.02"></a-text>
+                  </a-entity>
+                }
+                @if (attackFlash(); as atk) {
+                  <a-entity position="-1.42 0.25 0.15">
+                    <a-cylinder
+                      radius="0.045"
+                      height="1.65"
+                      rotation="0 0 90"
+                      [attr.material]="'color: ' + (atk.dir === 'out' ? '#00f5d4' : '#ff2e97') + '; emissive: ' + (atk.dir === 'out' ? '#00f5d4' : '#ff2e97') + '; emissiveIntensity: 1.4; opacity: 0.86; transparent: true'"
+                    ></a-cylinder>
+                    <a-text
+                      [attr.value]="(atk.dir === 'out' ? 'SENT +' : 'INCOMING +') + atk.count + ' LINES!'"
+                      align="center"
+                      [attr.color]="atk.dir === 'out' ? '#00f5d4' : '#ff2e97'"
+                      width="3.2"
+                      position="0 0.28 0.08"
+                    ></a-text>
+                  </a-entity>
+                }
+              }
+            </a-entity>
+
+            <!-- Left Cockpit Slot: Telemetry Monolith in Solo, Live 3D Rival Well + Avatar in VS -->
+            @if (mp.status() === 'idle') {
+              <a-entity position="-2.25 2.55 -3.8" rotation="0 28 0">
+                <a-entity
+                  gltf-model="url(/models/tetris/telemetry-monolith.glb)"
+                  vrmg-model-tint="color: #00f5d4; emissive: #00f5d4; intensity: 0.72; metalness: 0.6; roughness: 0.28"
+                  position="0 0 -0.02"
+                ></a-entity>
+                <a-plane width="1.45" height="1.65" material="color: #091024; opacity: 0.82; transparent: true"></a-plane>
+                <a-box width="1.48" height="0.035" depth="0.04" position="0 0.83 0.01" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.8"></a-box>
+                <a-box width="1.48" height="0.035" depth="0.04" position="0 -0.83 0.01" material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 0.8"></a-box>
+                <a-text value="TELEMETRY" align="center" color="#00f5d4" width="2.8" position="0 0.58 0.02"></a-text>
+                <a-text [attr.value]="'SCORE: ' + score()" align="center" color="#ffffff" width="2.9" position="0 0.2 0.02"></a-text>
+                <a-text [attr.value]="'LINES: ' + lines()" align="center" color="#d8e8ff" width="2.7" position="0 -0.15 0.02"></a-text>
+                <a-text [attr.value]="'LEVEL: ' + level()" align="center" color="#ff2e97" width="2.9" position="0 -0.5 0.02"></a-text>
+                @for (bar of telemetryBars; track $index) {
+                  <a-box
+                    width="0.1"
+                    height="0.14"
+                    depth="0.02"
+                    [attr.position]="bar.x + ' -0.7 0.02'"
+                    [attr.scale]="'1 ' + bar.h + ' 1'"
+                    [attr.material]="'color: ' + bar.color + '; emissive: ' + bar.color + '; emissiveIntensity: 1.1'"
+                    [attr.animation]="reducedMotion() ? null : 'property: scale; from: 1 ' + bar.h + ' 1; to: 1 ' + (1.15 - bar.h) + ' 1; dir: alternate; loop: true; dur: ' + bar.dur + '; easing: easeInOutSine'"
+                  ></a-box>
+                }
+              </a-entity>
+            } @else {
+              <a-entity position="-2.48 2.38 -4.25" rotation="0 26 0">
+                <!-- Floating 3D Rival Hologram Avatar (Shared Low-Poly GLB) -->
+                <a-entity
+                  position="0 1.66 0.14"
+                  [attr.animation]="reducedMotion() ? null : 'property: position; from: 0 1.62 0.14; to: 0 1.72 0.14; dir: alternate; loop: true; dur: 2100; easing: easeInOutSine'"
+                >
+                  <a-entity
+                    gltf-model="url(/models/shared/cyber-avatar.glb)"
+                    scale="0.88 0.88 0.88"
+                    [attr.vrmg-model-tint]="'color: #ff2e97; emissive: #ff2e97; intensity: ' + (mp.opponentReaction() ? '1.3' : '0.78') + '; opacity: 0.92; metalness: 0.55; roughness: 0.3'"
+                  ></a-entity>
+                  <a-box width="0.28" height="0.07" depth="0.04" position="0 0.27 0.21" material="color: #9bf6ff; emissive: #00f5d4; emissiveIntensity: 1.4"></a-box>
+                </a-entity>
+
+                <!-- Opponent Floating 3D Speech / Emote Bubble -->
+                @if (mp.opponentReaction(); as oppRx) {
+                  <a-entity position="0 2.34 0.2">
+                    <a-plane width="2.0" height="0.38" material="color: #18081f; opacity: 0.94; transparent: true"></a-plane>
+                    <a-box width="2.04" height="0.028" depth="0.02" position="0 0.19 0.01" material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 1.15"></a-box>
+                    <a-text [attr.value]="oppRx.text" align="center" color="#ffffff" width="2.75" position="0 0 0.02"></a-text>
+                  </a-entity>
+                }
+
+                <a-text
+                  [attr.value]="mp.opponentName() + ' · ' + opponentScore() + ' PTS'"
+                  align="center"
+                  color="#ff85c0"
+                  width="3.0"
+                  position="0 1.24 0.14"
+                ></a-text>
+
+                <!-- Live 3D Rival Well -->
+                <a-entity scale="0.54 0.54 0.54">
+                  <a-plane
+                    [attr.width]="boardCols * vrCell + 0.08"
+                    [attr.height]="boardRows * vrCell + 0.08"
+                    position="0 0 -0.18"
+                    material="color: #070514; opacity: 0.94"
+                  ></a-plane>
+                  <a-plane
+                    [attr.width]="boardCols * vrCell"
+                    [attr.height]="boardRows * vrCell"
+                    position="0 0 -0.17"
+                    [attr.vrmg-quad-grid]="'cols: 10; rows: 20; color: ' + (opponentDanger() ? '#ff3355' : '#ff2e97') + '; opacity: 0.4; intensity: 1.0'"
+                  ></a-plane>
+                  <a-box
+                    width="0.05"
+                    [attr.height]="boardRows * vrCell + 0.12"
+                    depth="0.06"
+                    [attr.position]="(-boardCols * vrCell / 2 - 0.05) + ' 0 0.05'"
+                    [attr.material]="'color: ' + (opponentDanger() ? '#ff3355' : '#ff2e97') + '; emissive: ' + (opponentDanger() ? '#ff3355' : '#ff2e97') + '; emissiveIntensity: 1.25'"
+                  ></a-box>
+                  <a-box
+                    width="0.05"
+                    [attr.height]="boardRows * vrCell + 0.12"
+                    depth="0.06"
+                    [attr.position]="(boardCols * vrCell / 2 + 0.05) + ' 0 0.05'"
+                    [attr.material]="'color: ' + (opponentDanger() ? '#ff3355' : '#ff2e97') + '; emissive: ' + (opponentDanger() ? '#ff3355' : '#ff2e97') + '; emissiveIntensity: 1.25'"
+                  ></a-box>
+                  <a-box
+                    [attr.width]="boardCols * vrCell + 0.14"
+                    height="0.05"
+                    depth="0.06"
+                    [attr.position]="'0 ' + (-boardRows * vrCell / 2 - 0.05) + ' 0.05'"
+                    [attr.material]="'color: ' + (opponentDanger() ? '#ff3355' : '#ff2e97') + '; emissive: ' + (opponentDanger() ? '#ff3355' : '#ff2e97') + '; emissiveIntensity: 1.25'"
+                  ></a-box>
+                  @for (cube of vrOpponentCubes(); track cube.key) {
+                    <a-box
+                      [attr.position]="cube.position"
+                      [attr.width]="vrCell - 0.026"
+                      [attr.height]="vrCell - 0.026"
+                      [attr.depth]="vrCell - 0.02"
+                      [attr.vrmg-neon-box]="'color: ' + cube.color + '; intensity: 0.95'"
+                    ></a-box>
+                  }
+                </a-entity>
+              </a-entity>
+            }
+
+            <!-- Angled Right 3D Rotating Next-Piece Hologram Pedestal (~0.5m above floor, floating) -->
+            <a-entity
+              position="1.85 1.88 -3.95"
+              rotation="0 -28 0"
+              [attr.animation]="reducedMotion() ? null : 'property: position; from: 1.85 1.83 -3.95; to: 1.85 1.95 -3.95; dir: alternate; loop: true; dur: 2400; easing: easeInOutSine'"
+            >
+              <a-text value="NEXT HOLOGRAM" align="center" color="#ffb703" width="2.4" position="0 0.56 0.22"></a-text>
+
+              <!-- 3D Pedestal Base Model -->
+              @if (vrNextModel()) {
+                <a-entity
+                  gltf-model="url(/models/tetris/next-hologram.glb)"
+                  vrmg-pedestal-lit="emissive: #4a7ba8; intensity: 0.22"
+                  position="0 -0.76 0.12"
+                  scale="0.48 0.48 0.48"
+                ></a-entity>
+              }
+
+              <!-- Top Pedestal Glowing Neon Rings -->
+              <a-ring
+                position="0 -0.63 0.12"
+                rotation="-90 0 0"
+                radius-inner="0.18"
+                radius-outer="0.23"
+                material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 1.4; opacity: 0.95; transparent: true; side: double"
+              ></a-ring>
+              <a-ring
+                position="0 -0.632 0.12"
+                rotation="-90 0 0"
+                radius-inner="0.09"
+                radius-outer="0.14"
+                material="color: #9bf6ff; emissive: #00f5d4; emissiveIntensity: 1.2; opacity: 0.6; transparent: true; side: double"
+              ></a-ring>
+
+              <!-- Lower Halo Rings Beneath Pedestal (3 cascading desynchronized rings) -->
+              <a-ring
+                position="0 -0.94 0.12"
+                rotation="-90 0 0"
+                radius-inner="0.24"
+                radius-outer="0.29"
+                material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 1.15; opacity: 0.82; transparent: true; side: double"
+                [attr.animation]="reducedMotion() ? null : 'property: position; from: 0 -0.98 0.12; to: 0 -0.89 0.12; dir: alternate; loop: true; dur: 1700; easing: easeInOutSine'"
+              ></a-ring>
+              <a-ring
+                position="0 -1.07 0.12"
+                rotation="-90 0 0"
+                radius-inner="0.19"
+                radius-outer="0.23"
+                material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 1.05; opacity: 0.62; transparent: true; side: double"
+                [attr.animation]="reducedMotion() ? null : 'property: position; from: 0 -1.12 0.12; to: 0 -1.01 0.12; dir: alternate; loop: true; dur: 2050; delay: 320; easing: easeInOutSine'"
+              ></a-ring>
+              <a-ring
+                position="0 -1.20 0.12"
+                rotation="-90 0 0"
+                radius-inner="0.14"
+                radius-outer="0.17"
+                material="color: #9bf6ff; emissive: #00f5d4; emissiveIntensity: 0.95; opacity: 0.44; transparent: true; side: double"
+                [attr.animation]="reducedMotion() ? null : 'property: position; from: 0 -1.26 0.12; to: 0 -1.13 0.12; dir: alternate; loop: true; dur: 2500; delay: 640; easing: easeInOutSine'"
+              ></a-ring>
+
+              <!-- Volumetric Holographic Light Cone (starts at pedestal ring, flares upward) -->
+              <a-entity
+                geometry="primitive: cone; radiusBottom: 0.21; radiusTop: 0.48; height: 0.98; openEnded: true"
+                position="0 -0.14 0.12"
+                vrmg-holo-beam="color: #00f5d4; opacity: 0.36"
+              ></a-entity>
+              <a-light
+                type="point"
+                color="#00f5d4"
+                intensity="1.7"
+                distance="2.8"
+                position="0 -0.40 0.12"
+              ></a-light>
+              <a-light
+                type="point"
+                color="#c8e6ff"
+                intensity="3.4"
+                distance="2.8"
+                position="0.85 -0.15 0.95"
+              ></a-light>
+
+              <a-entity
+                position="0 0.08 0.12"
+                [attr.animation]="reducedMotion() ? null : 'property: rotation; to: 0 360 0; loop: true; dur: 7500; easing: linear'"
+              >
+                @if (vrNextModel(); as nextModel) {
+                  <a-entity [attr.rotation]="nextModel.flipRotation">
+                    <a-entity
+                      [attr.gltf-model]="nextModel.assetRef"
+                      [attr.vrmg-neon-tint]="'color: ' + nextModel.color + '; intensity: 1.05'"
+                      rotation="90 0 0"
+                      [attr.scale]="nextModel.scale"
+                    ></a-entity>
+                  </a-entity>
+                }
+              </a-entity>
+            </a-entity>
+
+            <!-- Camera + VR Laser Controllers -->
+            <a-entity [attr.position]="isVrMode() ? '0 0 0.35' : '0 0.75 0.35'">
+              <a-camera position="0 1.6 0" look-controls="mouseEnabled: false; touchEnabled: false" wasd-controls="enabled: false"></a-camera>
+              <a-entity #vrLaserLeft laser-controls="hand: left" raycaster="objects: .vr-btn; far: 25" line="color: #00f5d4; opacity: 0.85"></a-entity>
+              <a-entity #vrLaserRight laser-controls="hand: right" raycaster="objects: .vr-btn; far: 25" line="color: #ff2e97; opacity: 0.85"></a-entity>
+            </a-entity>
+          </a-scene>
+          <p class="vr-tip mono">
+            PC: Arrows/WASD + Space · VR Headset: Thumbstick Move/Drop · A/X Rotate · B/Y/Grip Hard Drop
+          </p>
+        </div>
+      } @else {
+        <div class="board-2d" [class.vs-dual]="mp.status() !== 'idle'">
+          <div class="vs-pane">
+            @if (mp.status() !== 'idle') {
+              <div class="vs-pane-head mono">
+                <span class="avatar-dot cyan-bg">{{ mp.localName().slice(0, 1).toUpperCase() }}</span>
+                <span>{{ mp.localName() }}</span>
+                <strong class="cyan">{{ score() }}</strong>
+              </div>
+              @if (mp.myReaction(); as myRx) {
+                <div class="bubble-2d mono">{{ myRx.text }}</div>
+              }
+            }
+            <canvas
+              #boardCanvas
+              [width]="boardWidth"
+              [height]="boardHeight"
+              class="game-canvas"
+            ></canvas>
+          </div>
+
+          @if (mp.status() !== 'idle') {
+            <div class="vs-divider mono">
+              <span class="vs-badge">VS</span>
+              <strong class="amber">{{ mp.myWins() }} - {{ mp.opponentWins() }}</strong>
+              @if (attackFlash(); as atk) {
+                <span class="atk-pill" [class.in]="atk.dir === 'in'">
+                  {{ atk.dir === 'out' ? '+' + atk.count + '→' : '←+' + atk.count }}
+                </span>
+              }
+            </div>
+            <div class="vs-pane rival">
+              <div class="vs-pane-head mono">
+                <span class="avatar-dot pink-bg">{{ mp.opponentName().slice(0, 1).toUpperCase() }}</span>
+                <span>{{ mp.opponentName() }}</span>
+                <strong class="pink">{{ opponentScore() }}</strong>
+              </div>
+              @if (mp.opponentReaction(); as oppRx) {
+                <div class="bubble-2d pink-bubble mono">{{ oppRx.text }}</div>
+              }
+              <canvas
+                #opponentCanvas
+                width="200"
+                height="400"
+                class="game-canvas rival-canvas"
+                [class.danger]="opponentDanger()"
+              ></canvas>
+            </div>
+          }
+        </div>
+      }
+
+      @if (mp.roomExpired()) {
+        <div class="overlay">
+          <div class="overlay-box card" role="alert">
+            <p class="eyebrow mono">ONLINE VS LOBBY</p>
+            <h2>This room has expired</h2>
+            <p class="pause-sub mono">Your friend can't join {{ mp.roomId() }} anymore. Create a new room and send them the new code.</p>
+            <div class="overlay-actions">
+              <button type="button" class="btn btn-primary" (click)="hostVsRoom($event)">Create a new room</button>
+              <button type="button" class="btn btn-ghost" (click)="leaveVsRoom($event)">Play without a room</button>
+            </div>
+          </div>
+        </div>
+      } @else if (mp.status() === 'waiting') {
+        <div class="overlay">
+          <div class="overlay-box card">
+            <p class="eyebrow mono">ONLINE VS LOBBY</p>
+            <h2>Waiting for Opponent</h2>
+            <p class="final-score mono">{{ mp.roomId() }}</p>
+            <p class="pause-sub mono">Share this room code or open another tab to join</p>
+            <div class="overlay-actions">
+              <button type="button" class="btn btn-primary" (click)="copyInviteLink($event)">
+                {{ copiedInvite() ? 'Invite Link Copied!' : 'Copy Invite Link' }}
+              </button>
+              <button type="button" class="btn btn-ghost" (click)="leaveVsRoom($event)">Cancel Room</button>
+            </div>
+          </div>
+        </div>
+      }
+
+      @if (paused() && !gameOver() && !vsResult() && mp.status() !== 'waiting') {
+        <div class="overlay">
+          <div class="overlay-box card">
+            <p class="eyebrow mono">GAME PAUSED</p>
+            <h2>Paused</h2>
+            <p class="pause-sub mono">Press P or click below to resume stacking</p>
+            <div class="overlay-actions">
+              <button type="button" class="btn btn-primary" (click)="togglePause($event)">
+                Resume Game
+              </button>
+              <button type="button" class="btn btn-ghost" (click)="restart($event)">Restart</button>
+            </div>
+          </div>
+        </div>
+      }
+
+      @if (gameOver() || vsResult()) {
+        <div class="overlay">
+          <div class="overlay-box card">
+            <p class="eyebrow mono">{{ vsResult() ? 'ONLINE VS COMPLETE' : 'SESSION COMPLETE' }}</p>
+            <h2>
+              @if (vsResult() === 'win') {
+                Victory!
+              } @else if (vsResult() === 'lose') {
+                Defeat
+              } @else {
+                Game Over
+              }
+            </h2>
+            @if (vsResult()) {
+              <p class="pause-sub mono">
+                {{ vsResult() === 'win' ? mp.opponentName() + ' topped out' : mp.opponentName() + ' wins the round' }}
+                · Series {{ mp.myWins() }} - {{ mp.opponentWins() }}
+              </p>
+            }
+            <p class="final-score mono">{{ score() }} pts · Lvl {{ level() }}</p>
+            <div class="overlay-actions">
+              <button
+                type="button"
+                class="btn btn-primary"
+                [disabled]="submitting() || submitted() || score() <= 0"
+                (click)="submitScore()"
+              >
+                @if (submitted()) {
+                  Score Saved ✓
+                } @else if (submitting()) {
+                  Saving...
+                } @else if (score() <= 0) {
+                  Score ≥ 1 pt to Submit
+                } @else {
+                  Submit to Leaderboard
+                }
+              </button>
+              @if (mp.role()) {
+                <button
+                  type="button"
+                  class="btn btn-pink"
+                  [disabled]="mp.rematchRequestedBy() === mp.role()"
+                  (click)="requestVsRematch($event)"
+                >
+                  @if (mp.rematchRequestedBy() === mp.role()) {
+                    Waiting for Opponent...
+                  } @else if (mp.rematchRequestedBy()) {
+                    Accept Rematch!
+                  } @else {
+                    Request Rematch
+                  }
+                </button>
+              } @else {
+                <button type="button" class="btn btn-ghost" (click)="restart($event)">Play Again</button>
+              }
+            </div>
+          </div>
+        </div>
+      }
+      </div>
+
+      <div gbHud class="gb-lcd mono">
+        <span>SCR <strong class="cyan">{{ score() }}</strong></span>
+        <span>LNS <strong>{{ lines() }}</strong></span>
+        <span>LVL <strong class="pink">{{ level() }}</strong></span>
+        <span>NXT <strong class="amber">{{ nextPieceType() }}</strong></span>
+      </div>
+    </vrmg-gameboy-shell>
+
+    <aside class="hud-column">
+      @if (mp.status() !== 'idle') {
+        <vrmg-room-social-panel />
+      }
+
+      <div class="card hud-card controls-card">
+        <span class="label mono">CONTROLS (PC & TOUCH)</span>
+        <p class="hint">← / → Move · ↑ Rotate · ↓ Soft Drop · Space Hard Drop · P Pause</p>
+        <div class="touch-pad">
+          <button type="button" class="btn btn-ghost" (click)="moveLeft($event)">←</button>
+          <button type="button" class="btn btn-ghost" (click)="rotate($event)">↻</button>
+          <button type="button" class="btn btn-ghost" (click)="moveRight($event)">→</button>
+          <button type="button" class="btn btn-ghost" (click)="softDrop($event)">↓</button>
+          <button type="button" class="btn btn-primary span-2" (click)="hardDrop($event)">HARD DROP</button>
+        </div>
+      </div>
+
+      <div class="card hud-card stats-card">
+        <div class="stat-row">
+          <span class="label mono">SCORE</span>
+          <strong class="value mono cyan">{{ score() }}</strong>
+        </div>
+        <div class="stat-row">
+          <span class="label mono">LINES</span>
+          <strong class="value mono">{{ lines() }}</strong>
+        </div>
+        <div class="stat-row">
+          <span class="label mono">LEVEL</span>
+          <strong class="value mono pink">{{ level() }}</strong>
+        </div>
+      </div>
+
+      <div class="card hud-card next-card">
+        <span class="label mono">NEXT PIECE</span>
+        <canvas #nextCanvas width="120" height="90" class="next-canvas"></canvas>
+      </div>
+
+      <div class="card hud-card">
+        <span class="label mono">TOP SCORES</span>
+        @if (leaderboard().length === 0) {
+          <p class="hint">No scores yet.</p>
+        } @else {
+          <ol class="mini-board">
+            @for (entry of leaderboard(); track entry.id) {
+              <li>
+                <span>{{ entry.playerName }}</span>
+                <strong class="mono cyan">{{ entry.score }}</strong>
+              </li>
+            }
+          </ol>
+        }
+      </div>
+    </aside>
+  </div>
+</div>

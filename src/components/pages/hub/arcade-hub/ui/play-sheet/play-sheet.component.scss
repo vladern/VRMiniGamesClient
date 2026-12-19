@@ -1,0 +1,35 @@
+.sheet { display: grid; grid-template-columns: 420px 1fr; }
+.info { background: var(--bg-sunken); }
+.info > img { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; display: block; }
+.info-body { display: flex; flex-direction: column; gap: 16px; padding: 24px; }
+.info p { margin: 0; color: #d2d6e4; font-size: 15px; line-height: 22px; }
+.tags { display: flex; gap: 8px; flex-wrap: wrap; }
+.controls { display: flex; flex-direction: column; gap: 10px; color: var(--text-muted); }
+.controls h2 { margin: 0; }
+.control { display: grid; grid-template-columns: 24px 1fr; gap: 12px; align-items: center; font-size: 14px; }
+.control span { color: #d2d6e4; }
+.best { display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: var(--radius-md); background: rgba(255, 255, 255, .03); color: var(--neon-amber); font-size: 14px; }
+.best span { color: var(--text-muted); }
+.best strong { color: var(--text-primary); font-family: var(--font-mono); }
+.main { display: flex; flex-direction: column; gap: 24px; padding: 32px; min-width: 0; }
+.head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.accent { color: var(--accent); }
+h1 { margin: 6px 0 0; font: 700 40px/44px var(--font-display); }
+fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+legend { padding: 0; margin-bottom: 12px; }
+.foot { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-top: auto; padding-top: 20px; border-top: 1px solid var(--border-subtle); }
+.view { display: flex; flex-direction: column; gap: 8px; }
+.play { min-width: 200px; }
+.hint { flex-basis: 100%; min-height: 20px; margin: 0; color: var(--text-muted); font-size: 14px; line-height: 20px; }
+@media (max-width: 900px) {
+  .sheet { grid-template-columns: 1fr; }
+  .main { order: -1; }
+  .info > img { display: none; }
+}
+@media (max-width: 680px) {
+  .main { padding: 16px; gap: 16px; }
+  h1 { font-size: 28px; line-height: 32px; }
+  .info-body { padding: 16px; }
+  .view, .view .vm-seg, .play { width: 100%; }
+  .view .vm-seg label { flex: 1; justify-content: center; }
+}
