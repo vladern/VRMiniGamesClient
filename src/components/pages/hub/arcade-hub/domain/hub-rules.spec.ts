@@ -27,14 +27,15 @@ describe('hub catalog lookups', () => {
     expect(modes('neon-tetris')).toEqual(['solo', 'online']);
     expect(modes('cyber-pong')).toEqual(['solo', 'online', 'local']);
     expect(modes('a-blast')).toEqual(['solo']);
+    expect(modes('pocket-ace')).toEqual(['solo']);
     expect(findMeta('nope')).toBeUndefined();
   });
 
   it('filters by device and drops games without a page', () => {
-    const games = ['neon-tetris', 'cyber-pong', 'a-blast', 'mystery'].map(game);
+    const games = ['neon-tetris', 'cyber-pong', 'a-blast', 'pocket-ace', 'mystery'].map(game);
     const ids = (f: 'all' | 'vr' | 'mobile') => filterGamesByDevice(games, f).map((g) => g.id);
-    expect(ids('all')).toEqual(['neon-tetris', 'cyber-pong', 'a-blast']);
-    expect(ids('vr')).toEqual(['neon-tetris', 'cyber-pong', 'a-blast']);
+    expect(ids('all')).toEqual(['neon-tetris', 'cyber-pong', 'a-blast', 'pocket-ace']);
+    expect(ids('vr')).toEqual(['neon-tetris', 'cyber-pong', 'a-blast', 'pocket-ace']);
     expect(ids('mobile')).toEqual(['neon-tetris', 'cyber-pong']);
   });
 
@@ -51,6 +52,7 @@ describe('navigation targets', () => {
     expect(playTarget('cyber-pong', 'solo')).toEqual({ path: '/play/volley', queryParams: {} });
     expect(playTarget('cyber-pong', 'local')).toEqual({ path: '/play/volley', queryParams: { mode: '2p' } });
     expect(playTarget('a-blast', 'solo')).toEqual({ path: '/play/a-blast', queryParams: {} });
+    expect(playTarget('pocket-ace', 'solo')).toEqual({ path: '/play/pocket-ace', queryParams: {} });
   });
 
   it('keeps the room query params identical to the previous hub', () => {

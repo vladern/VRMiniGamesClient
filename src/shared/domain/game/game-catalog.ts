@@ -47,6 +47,21 @@ export const DEFAULT_GAMES: GameInfo[] = [
     modeBadge: 'WEBXR 3D · PC · GAMEBOY',
     highlights: ['5 Drone Waves', 'Bullet Intercept', 'Dual VR Blasters'],
   },
+  {
+    id: 'pocket-ace',
+    slug: 'pocket-ace',
+    title: 'Pocket Ace',
+    tagline: 'Hold a tiny gunship in your hand and weave it through enemy fire.',
+    description: 'VR bullet dodger—your hand flies a pocket-sized ship while enemy craft attack from all around.',
+    category: 'WebXR Shooter',
+    players: 'Solo',
+    controls: 'Move your hand or the mouse to fly · Trigger, click or Space for the overdrive',
+    accentColor: '#9b5de5',
+    coverImage: '/games/pocket-ace.jpg',
+    coverAlt: 'Pocket Ace: a small white gunship fires at a ring-shaped boss surrounded by pink bullets',
+    modeBadge: 'WEBXR 3D · PC',
+    highlights: ['Ship in Your Hand', 'Bullet Dodging', 'Overdrive Beam'],
+  },
 ];
 
 /** Adds local presentation data to the server catalog and keeps games it does not know yet. */

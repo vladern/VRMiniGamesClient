@@ -24,7 +24,7 @@ export class TopPlayersComponent {
   readonly gameChange = output<string>();
   readonly play = output<void>();
 
-  protected readonly games = HUB_CATALOG;
+  protected readonly games = HUB_CATALOG.filter((game) => game.hasRanking);
   protected readonly formatScore = formatScore;
   protected readonly emptySpot = computed(() => !this.loading() && showEmptySpot(this.rows(), this.handle()));
 

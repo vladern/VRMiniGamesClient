@@ -19,6 +19,8 @@ export interface HubGameMeta {
   accent: string;
   devices: DeviceTag[];
   supportsRooms: boolean;
+  /** False while the game does not save scores, so the rankings leave it out. */
+  hasRanking: boolean;
   /** What the `level` of a score entry means in this game. */
   levelUnit: 'Level' | 'Rally' | 'Wave';
   eyebrow: string;
