@@ -14,7 +14,7 @@ import { controllerGamepad } from '../../../../../shared/aframe/controller-gamep
 import { getThree } from '../../../../../shared/aframe/three-global';
 import type { PocketAceEvent, PocketAceShip, PocketAceState, Vec3 } from '../../domain/pocket-ace.types';
 import { PocketAceRenderer } from '../scene/pocket-ace-renderer';
-import { DESKTOP_REACH_M, HAND_POINTING, SHIP_REACH_M } from '../scene/ship-hold.constants';
+import { DESKTOP_REACH_M, HAND_POINTING, HAND_UP, SHIP_REACH_M } from '../scene/ship-hold.constants';
 
 /** The dome around the player, the ship in the right hand and everything that flies. */
 @Component({
@@ -109,8 +109,13 @@ export class PocketAceSceneComponent implements OnDestroy {
     const at = hand.getWorldPosition(new three.Vector3());
     const turn = hand.getWorldQuaternion(new three.Quaternion());
     const dir = new three.Vector3(HAND_POINTING.x, HAND_POINTING.y, HAND_POINTING.z).normalize().applyQuaternion(turn);
+    const up = new three.Vector3(HAND_UP.x, HAND_UP.y, HAND_UP.z).normalize().applyQuaternion(turn);
     const pos = at.clone().addScaledVector(dir, SHIP_REACH_M);
-    return { pos: { x: pos.x, y: pos.y, z: pos.z }, dir: { x: dir.x, y: dir.y, z: dir.z } };
+    return {
+      pos: { x: pos.x, y: pos.y, z: pos.z },
+      dir: { x: dir.x, y: dir.y, z: dir.z },
+      up: { x: up.x, y: up.y, z: up.z },
+    };
   }
 
   private pointerShip(): PocketAceShip | null {

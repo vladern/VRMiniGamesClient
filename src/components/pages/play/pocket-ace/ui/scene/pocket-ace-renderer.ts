@@ -129,8 +129,9 @@ export class PocketAceRenderer {
 
   private drawShip(state: PocketAceState, nowS: number, dt: number): void {
     const { ship, invulnerableS, status } = state;
-    const { pos, dir } = ship;
+    const { pos, dir, up } = ship;
     this.ship.position.set(pos.x, pos.y, pos.z);
+    this.ship.up.set(up?.x ?? 0, up?.y ?? 1, up?.z ?? 0);
     this.ship.lookAt(pos.x + dir.x, pos.y + dir.y, pos.z + dir.z);
     // Blinks while it can't be hit; hidden once the run is lost.
     const blink = invulnerableS > 0 && Math.floor(nowS * 14) % 2 === 0;

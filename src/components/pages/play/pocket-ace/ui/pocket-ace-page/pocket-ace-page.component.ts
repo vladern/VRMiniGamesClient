@@ -116,7 +116,7 @@ export class PocketAcePageComponent implements AfterViewInit, OnDestroy {
       y: pos.y + (target.pos.y - pos.y) * k,
       z: pos.z + (target.pos.z - pos.z) * k,
     };
-    this.engine.setShip(eased, target.dir);
+    this.engine.setShip(eased, target.dir, target.up);
   }
 
   /** Updates the texts only when they change, so Angular does no work on most frames. */

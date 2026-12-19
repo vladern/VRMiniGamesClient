@@ -81,9 +81,9 @@ export class PocketAceEngine {
     return this.startWave(0);
   }
 
-  /** Where the ship is now. `dir` is where its nose points. */
-  setShip(pos: Vec3, dir: Vec3): void {
-    this.state.ship = { pos: copy(pos), dir: normalize(dir) };
+  /** Where the ship is now. `dir` is where its nose points, `up` where its roof does. */
+  setShip(pos: Vec3, dir: Vec3, up?: Vec3): void {
+    this.state.ship = { pos: copy(pos), dir: normalize(dir), up: up && normalize(up) };
   }
 
   setHead(pos: Vec3 | null): void {

@@ -59,6 +59,8 @@ export interface PocketAcePickup {
 export interface PocketAceShip {
   pos: Vec3;
   dir: Vec3;
+  /** Where its roof points, so it rolls with the wrist. Missing on a flat screen, where nothing rolls it. */
+  up?: Vec3;
 }
 
 export interface PocketAceState {

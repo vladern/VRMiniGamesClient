@@ -39,7 +39,9 @@ export class ShipAnimator {
     const { x: left, z: ahead } = this.speed;
     this.joltS = Math.max(0, this.joltS - dt);
     const shake = this.joltS > 0 ? Math.sin(nowS * 45) * 0.5 * (1 - settle(this.joltS / JOLT_S)) : 0;
-    this.ship.rotateZ(clamp(-left * LEAN_PER_SPEED, -MAX_LEAN_RAD, MAX_LEAN_RAD) + shake);
+    // In the hand the wrist rolls the ship; leaning by itself as well would fight it.
+    const lean = ship.up ? 0 : clamp(-left * LEAN_PER_SPEED, -MAX_LEAN_RAD, MAX_LEAN_RAD);
+    this.ship.rotateZ(lean + shake);
 
     this.spinRate += ((overdriveS > 0 ? OVERDRIVE_SPIN : 1) - this.spinRate) * follow(8, dt);
     this.spinRad += this.spinRate * dt;

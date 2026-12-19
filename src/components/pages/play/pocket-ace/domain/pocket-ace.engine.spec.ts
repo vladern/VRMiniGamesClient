@@ -53,6 +53,14 @@ describe('PocketAceEngine', () => {
     expect(shot.vel.z).toBeCloseTo(0);
   });
 
+  it('keeps the roll of the wrist, and has none on a flat screen', () => {
+    const engine = new PocketAceEngine();
+    engine.setShip({ x: 0, y: 1.2, z: -0.4 }, { x: 0, y: 0, z: -1 }, { x: 2, y: 0, z: 0 });
+    expect(engine.getState().ship.up).toEqual({ x: 1, y: 0, z: 0 });
+    engine.setShip({ x: 0, y: 1.2, z: -0.4 }, { x: 0, y: 0, z: -1 });
+    expect(engine.getState().ship.up).toBeUndefined();
+  });
+
   it('wins the sector when the last wave is cleared', () => {
     const engine = new PocketAceEngine(7, ONE_SPARK);
     engine.startGame();
