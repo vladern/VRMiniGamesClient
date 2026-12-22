@@ -1,6 +1,11 @@
 :host { display: block; }
 .vm-game { height: 100%; }
 .vm-game__body { flex: 1; }
+.cover-link { display: block; height: 100%; }
+/* The cover's shade sits on top of the link and must not take its clicks. */
+.vm-game__cover::after { pointer-events: none; }
+.vm-game__title a:hover { color: var(--accent); }
+a:focus-visible { outline: 2px solid var(--neon-cyan); outline-offset: -2px; border-radius: 4px; }
 .vm-game__meta { margin-top: auto; }
 .vm-btn--sm { min-height: 44px; }
 

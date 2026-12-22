@@ -14,6 +14,7 @@ import { RoomSynchronizer } from '../shared/application/rooms/room-synchronizer'
 import { BestScoreFinder } from '../shared/application/scores/best-score-finder';
 import { LeaderboardFinder } from '../shared/application/scores/leaderboard-finder';
 import { ScoreSubmitter } from '../shared/application/scores/score-submitter';
+import { SITE_URL } from '../shared/di/site-url.token';
 import { SOUND_PLAYER } from '../shared/di/sound-player.token';
 import type { Reactivity } from '../shared/domain/ports/reactivity.port';
 import { WebAudioSoundPlayer } from '../shared/infrastructure/audio/web-audio-sound-player';
@@ -91,6 +92,7 @@ export function provideArcade(): Provider[] {
   });
   return [
     { provide: ARCADE_CONTAINER, useFactory: () => createArcadeContainer() },
+    { provide: SITE_URL, useValue: environment.siteUrl },
     { provide: SOUND_PLAYER, useFactory: () => new WebAudioSoundPlayer(angularReactivity) },
     expose(ArcadeState, 'state'),
     expose(PlayerSession, 'playerSession'),

@@ -1,12 +1,14 @@
 <article class="vm-game" [style.--accent]="meta().accent">
   <div class="vm-game__cover">
     @if (game().coverImage; as cover) {
-      <img [src]="cover" [alt]="game().coverAlt ?? game().title" width="1280" height="720" decoding="async" />
+      <a class="cover-link" [routerLink]="meta().pagePath">
+        <img [src]="cover" [alt]="game().coverAlt ?? game().title" width="1280" height="720" decoding="async" />
+      </a>
     }
     <div class="vm-game__tags"><vrmg-device-tags [devices]="meta().devices" /></div>
   </div>
   <div class="vm-game__body">
-    <h3 class="vm-game__title">{{ game().title }}</h3>
+    <h3 class="vm-game__title"><a [routerLink]="meta().pagePath">{{ game().title }}</a></h3>
     <p class="vm-game__tagline">{{ game().tagline ?? game().description }}</p>
     <div class="vm-game__meta">
       <span class="vm-game__players">

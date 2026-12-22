@@ -1,0 +1,103 @@
+import type { GamePageCopy, GameQuestion } from './game-pages.types';
+
+const NO_INSTALL: GameQuestion = {
+  question: 'Do I need to install anything or sign up?',
+  answer: 'No. The game runs in your web browser, for free, and you can play as a guest. An account is optional.',
+};
+const IN_VR: GameQuestion = {
+  question: 'How do I play it in VR?',
+  answer: "Open this page in your headset's browser, such as the one in Meta Quest, start the game and press the VR button on it.",
+};
+
+/** Presentation text of each game in the hub catalog, by game ID. */
+export const GAME_PAGES: Readonly<Record<string, GamePageCopy>> = {
+  'neon-tetris': {
+    genre: 'neon block puzzle for VR and browser',
+    metaDescription:
+      'Free block-stacking puzzle in your browser. Play inside a neon well in VR, or in 2D on PC and mobile. Solo or 1v1 online with a room code.',
+    intro:
+      'Glowing blocks fall into a well and you decide where they land. In VR the well surrounds you; on a computer or a phone you can switch to a flat 2D board.',
+    howToPlay: [
+      'Move and rotate each block, then drop it to fill complete rows.',
+      'Full rows disappear. The more you clear at once, the more points you get.',
+      'Every ten rows you go up a level: blocks fall faster and rows are worth more.',
+      'In a 1v1 match, clearing two or more rows at once sends garbage rows to your rival.',
+    ],
+    questions: [
+      NO_INSTALL,
+      IN_VR,
+      {
+        question: 'How do I play against a friend?',
+        answer: 'Create a room and send your friend the invite link or the room code. The match starts when they join.',
+      },
+    ],
+  },
+  'cyber-pong': {
+    genre: 'neon paddle duel for one or two players',
+    metaDescription:
+      'Free neon paddle game in your browser, in VR, on PC or on mobile. Beat the AI, share a screen or challenge a friend online with a room code.',
+    intro:
+      'Return the ball across a neon table and get it past your rival. Curve it, smash it, and be the first to score seven.',
+    howToPlay: [
+      'Move your paddle to return the ball. In VR, your controller is the racket.',
+      'Hit the ball off-centre, or while sweeping sideways, to change its angle and curve it.',
+      'Push forward as you hit to smash. Long rallies get faster on their own.',
+      'The first player to reach 7 points wins the match.',
+    ],
+    questions: [
+      NO_INSTALL,
+      IN_VR,
+      {
+        question: 'Can two people play?',
+        answer: 'Yes. Play on the same screen, or create a room and send your friend the invite link or the room code.',
+      },
+      {
+        question: 'How hard is the AI?',
+        answer: 'You choose between three levels of difficulty before or during the match.',
+      },
+    ],
+  },
+  'a-blast': {
+    genre: 'VR wave shooter in your browser',
+    metaDescription:
+      'Free VR wave shooter that runs in your browser. Grab two blasters, dodge enemy fire and beat three bosses, in a headset or with a mouse on PC.',
+    intro:
+      'Drones close in and you have a blaster in each hand. Fight through three sectors, each with its own scenery, enemies and boss.',
+    howToPlay: [
+      'Aim and shoot the drones before they fire. In VR, each hand holds a blaster.',
+      'Dodge incoming shots, or shoot them out of the air.',
+      'Grab the weapons that appear during the fight: spread, rapid and rail. Each lasts a few seconds.',
+      'Clear nine waves. Every third one is a boss that asks for a different way to move.',
+    ],
+    questions: [
+      NO_INSTALL,
+      IN_VR,
+      {
+        question: 'Can I play without a headset?',
+        answer: 'Yes. On a computer you aim and shoot with the mouse and dodge with WASD.',
+      },
+    ],
+  },
+  'pocket-ace': {
+    genre: 'VR bullet hell in the palm of your hand',
+    metaDescription:
+      'Free VR bullet hell in your browser. Fly a tiny gunship with your hand, weave through enemy fire and beat three bosses. Also playable with a mouse.',
+    intro:
+      'You hold a pocket-sized gunship and the fight happens all around you. It fires by itself, so your job is to weave it through the bullets.',
+    howToPlay: [
+      'Move your hand, or the mouse, to fly. The ship shoots on its own.',
+      'Only the red core of the ship can be hit. Skim past bullets to score extra points.',
+      'In the campaign, collect charges to fire a powerful beam, and beat the boss of each of the three sectors.',
+      'In Arcade, one hit ends the run. Build up your multiplier, or spend it on a bomb that clears the space around you.',
+    ],
+    questions: [
+      NO_INSTALL,
+      IN_VR,
+      { question: 'Do I need much room?', answer: 'No. You can play standing or seated.' },
+      {
+        question: 'Can I play without a headset?',
+        answer: 'Yes. On a computer the mouse flies the ship, and a click or the space bar fires the special attack.',
+      },
+    ],
+  },
+};

@@ -1,4 +1,8 @@
 import type { Routes } from '@angular/router';
+import { GAME_PAGE_ROUTES } from '../components/pages/hub/arcade-hub/ui/game-page/game-page.routes';
+
+const loadNotFound = () =>
+  import('../components/pages/hub/arcade-hub/ui/not-found/not-found.component').then((m) => m.NotFoundComponent);
 
 export const routes: Routes = [
   {
@@ -6,6 +10,7 @@ export const routes: Routes = [
     loadComponent: () =>
       import('../components/pages/hub/arcade-hub/ui/hub/hub.component').then((m) => m.HubComponent),
   },
+  ...GAME_PAGE_ROUTES,
   {
     path: 'play/blocks',
     loadComponent: () =>
@@ -31,5 +36,7 @@ export const routes: Routes = [
   // Old paths: shared links and room invites keep working (query params are preserved).
   { path: 'play/tetris', redirectTo: 'play/blocks' },
   { path: 'play/pong', redirectTo: 'play/volley' },
-  { path: '**', redirectTo: '' },
+  // Prerendered, then published as 404.html by scripts/finish-build.mjs.
+  { path: '404', loadComponent: loadNotFound },
+  { path: '**', loadComponent: loadNotFound },
 ];

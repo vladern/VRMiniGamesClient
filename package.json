@@ -6,6 +6,7 @@
   "scripts": {
     "start": "ng serve",
     "build": "ng build --configuration production",
+    "postbuild": "node scripts/finish-build.mjs",
     "typecheck": "tsc -p tsconfig.app.json --noEmit",
     "test": "vitest run",
     "lint": "eslint src"
@@ -16,7 +17,9 @@
     "@angular/core": "^22.3.4",
     "@angular/forms": "^22.3.4",
     "@angular/platform-browser": "^22.3.4",
+    "@angular/platform-server": "^22.3.4",
     "@angular/router": "^22.3.4",
+    "@angular/ssr": "^22.3.2",
     "rxjs": "~7.8.2",
     "tslib": "^2.9.1",
     "zone.js": "^0.16.4"

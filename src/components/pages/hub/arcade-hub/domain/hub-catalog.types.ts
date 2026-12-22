@@ -13,7 +13,10 @@ export interface PlayMode {
 
 export interface HubGameMeta {
   id: string;
+  /** Where the game itself runs. */
   path: string;
+  /** The page that presents the game: public, indexed and linked from the hub. */
+  pagePath: string;
   shortName: string;
   /** CSS value for the component-level `--accent` property. */
   accent: string;

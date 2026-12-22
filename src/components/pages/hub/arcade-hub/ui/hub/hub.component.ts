@@ -1,18 +1,16 @@
-import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { ChangeDetectionStrategy, Component, OnDestroy, afterNextRender, computed, inject, signal } from '@angular/core';
 import { ArcadeState } from '../../../../../../shared/application/arcade-state';
 import { OverviewSynchronizer } from '../../../../../../shared/application/overview/overview-synchronizer';
 import { RoomCloser } from '../../../../../../shared/application/rooms/room-closer';
-import { RoomCreator } from '../../../../../../shared/application/rooms/room-creator';
 import { RoomJoiner } from '../../../../../../shared/application/rooms/room-joiner';
 import { LeaderboardFinder } from '../../../../../../shared/application/scores/leaderboard-finder';
 import { GUEST_HANDLE } from '../../../../../../shared/domain/player/player';
 import { IconComponent } from '../../../../../shared/icon/icon.component';
+import { PageMeta } from '../../../../../shared/page-meta/page-meta';
 import {
   BOARD_SIZE,
   filterGamesByDevice,
   findMeta,
-  playTarget,
   roomErrorMessage,
   roomGameFor,
   roomTarget,
@@ -20,12 +18,20 @@ import {
 import { FeaturedHeroComponent } from '../featured-hero/featured-hero.component';
 import { FriendsPanelComponent } from '../friends-panel/friends-panel.component';
 import { GameCardComponent } from '../game-card/game-card.component';
+import { GameLauncher } from '../game-launcher/game-launcher';
 import { PlaySheetComponent } from '../play-sheet/play-sheet.component';
 import { TopPlayersComponent } from '../top-players/top-players.component';
 import type { DeviceFilter, PlayModeId } from '../../domain/hub-catalog.types';
-import type { PlayTarget } from '../../domain/hub-rules.types';
 import type { MatchRoom } from '../../../../../../shared/domain/room/room.types';
 import type { ScoreEntry } from '../../../../../../shared/domain/score/score.types';
+
+const HUB_META = {
+  title: 'VR MiniGames · Neon arcade for VR, PC and mobile',
+  description:
+    'Arcade games you play in a VR headset, on PC or on your phone. Stack blocks, smash shots and blast drones, solo or with a friend.',
+  path: '/',
+  image: '/og-image.jpg',
+};
 
 @Component({
   selector: 'vrmg-hub',
@@ -34,15 +40,15 @@ import type { ScoreEntry } from '../../../../../../shared/domain/score/score.typ
   imports: [IconComponent, FeaturedHeroComponent, FriendsPanelComponent, GameCardComponent, PlaySheetComponent, TopPlayersComponent],
   templateUrl: './hub.component.html',
   styleUrl: './hub.component.scss',
+  providers: [GameLauncher],
 })
-export class HubComponent implements OnInit, OnDestroy {
+export class HubComponent implements OnDestroy {
   protected readonly state = inject(ArcadeState);
   protected readonly roomCloser = inject(RoomCloser);
   private readonly overviewSynchronizer = inject(OverviewSynchronizer);
   private readonly leaderboardFinder = inject(LeaderboardFinder);
-  private readonly roomCreator = inject(RoomCreator);
   private readonly roomJoiner = inject(RoomJoiner);
-  private readonly router = inject(Router);
+  private readonly launcher = inject(GameLauncher);
   private boardReqSeq = 0;
   private destroyed = false;
   private roomPollTimer: ReturnType<typeof setInterval> | null = null;
@@ -60,8 +66,8 @@ export class HubComponent implements OnInit, OnDestroy {
   readonly sheetGameId = signal<string | null>(null);
   readonly boardGameId = signal('neon-tetris');
   readonly leaderboard = signal<ScoreEntry[]>([]);
-  readonly boardLoading = signal(false);
-  readonly creatingRoom = signal(false);
+  readonly boardLoading = signal(true);
+  readonly creatingRoom = this.launcher.creatingRoom;
   readonly roomError = signal<string | null>(null);
 
   readonly activeHandle = computed(() => this.state.playerName().trim() || GUEST_HANDLE);
@@ -71,7 +77,13 @@ export class HubComponent implements OnInit, OnDestroy {
   readonly roomGameId = computed(() => roomGameFor(this.pickedId()));
   readonly roomGameTitle = computed(() => this.games().find((g) => g.id === this.roomGameId())?.title ?? 'Cyber Volley');
 
-  async ngOnInit(): Promise<void> {
+  constructor() {
+    inject(PageMeta).set(HUB_META);
+    // Only in the browser: rooms and scores are live data, and polling would never let the prerender finish.
+    afterNextRender(() => void this.start());
+  }
+
+  private async start(): Promise<void> {
     await Promise.all([this.overviewSynchronizer.run(), this.loadBoard('neon-tetris')]);
     if (this.destroyed) return;
     this.roomPollTimer = setInterval(() => {
@@ -118,20 +130,14 @@ export class HubComponent implements OnInit, OnDestroy {
     if (mode === 'online') {
       await this.createRoom(gameId);
     } else {
-      await this.go(playTarget(gameId, mode));
+      await this.launcher.start(gameId, mode);
     }
   }
 
   async createRoom(gameId: string): Promise<void> {
     if (this.creatingRoom()) return;
-    this.creatingRoom.set(true);
     this.roomError.set(null);
-    try {
-      const room = await this.roomCreator.run(gameId);
-      if (!this.destroyed) await this.go(roomTarget(room, 'host'));
-    } finally {
-      this.creatingRoom.set(false);
-    }
+    await this.launcher.createRoom(gameId);
   }
 
   async joinByCode(input: string): Promise<void> {
@@ -156,10 +162,6 @@ export class HubComponent implements OnInit, OnDestroy {
       this.roomError.set(roomErrorMessage(this.state.lastRoomError(), code, offline));
       return;
     }
-    await this.go(roomTarget(joined, 'guest'));
-  }
-
-  private async go(target: PlayTarget): Promise<void> {
-    await this.router.navigate([target.path], { queryParams: target.queryParams });
+    await this.launcher.open(roomTarget(joined, 'guest'));
   }
 }

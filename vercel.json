@@ -2,7 +2,16 @@
   "version": 2,
   "buildCommand": "npm run build",
   "outputDirectory": "dist/vr-mini-games-client/browser",
+  "trailingSlash": false,
+  "redirects": [
+    { "source": "/play/tetris", "destination": "/play/blocks", "permanent": true },
+    { "source": "/play/pong", "destination": "/play/volley", "permanent": true }
+  ],
   "rewrites": [
-    { "source": "/(.*)", "destination": "/index.html" }
+    { "source": "/play/(blocks|volley|a-blast|pocket-ace)", "destination": "/index.csr.html" }
+  ],
+  "headers": [
+    { "source": "/play/(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] },
+    { "source": "/index.csr.html", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] }
   ]
 }

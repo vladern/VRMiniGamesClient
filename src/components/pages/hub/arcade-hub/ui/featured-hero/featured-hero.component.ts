@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
+import { ChangeDetectionStrategy, Component, PLATFORM_ID, computed, effect, inject, input, output, signal } from '@angular/core';
 import { IconComponent } from '../../../../../shared/icon/icon.component';
 import { CAROUSEL_INTERVAL_MS, nextSlideId, shouldAutoAdvance } from './hub-carousel';
 import { findMeta } from '../../domain/hub-rules';
@@ -54,6 +55,8 @@ export class FeaturedHeroComponent {
   );
 
   constructor() {
+    // The prerendered page shows the first slide; a timer there would keep the build waiting.
+    if (!isPlatformBrowser(inject(PLATFORM_ID))) return;
     // Each change of slide, pick or pause starts a fresh countdown; the cleanup also runs on destroy.
     effect((onCleanup) => {
       this.picks();
@@ -75,6 +78,6 @@ export class FeaturedHeroComponent {
   }
 
   protected isTabHidden(): boolean {
-    return document.visibilityState === 'hidden';
+    return globalThis.document?.visibilityState === 'hidden';
   }
 }

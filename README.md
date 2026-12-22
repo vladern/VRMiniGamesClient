@@ -62,5 +62,5 @@ npm start     # http://localhost:4200
 npm run lint      # ESLint, including the architecture boundaries
 npm run typecheck # Strict TypeScript check
 npm test          # Vitest unit tests for engines, rules, use cases and adapters
-npm run build     # Production Angular build (dist/vr-mini-games-client/browser)
+npm run build     # Production build with prerendered pages, sitemap.xml and robots.txt (dist/vr-mini-games-client/browser)
 ```

@@ -72,9 +72,22 @@ Pages share the online bar and overlays (`online-room`), the leaderboard (`leade
 The template only has `domain` and `utils` in `src/shared`. This app also has `application`, `infrastructure` and
 `di` there, because the account, the rooms, the scores and the sound are used by every page.
 
+## Pages for search engines
+
+- `npm run build` writes the hub, one page per game (`/games/<name>`) and the 404 page as HTML. `app.routes.server.ts`
+  says which routes are prerendered. The games themselves (`/play/...`) only run in the browser and are not indexed.
+- Code that runs on a prerendered page must not need a browser: use `afterNextRender` for live data and timers.
+- `PageMeta` writes the title, description, picture and canonical URL of each page.
+- After the build, `scripts/finish-build.mjs` writes `sitemap.xml` and `robots.txt` from the prerendered pages.
+- An address that is not a file, a rewrite or a redirect in `vercel.json` answers with a real 404.
+- **To rename a game:** its title in `game-catalog.ts` and its `pagePath` in `hub-catalog.ts`, plus a redirect from the old
+  path in `vercel.json`. The game's own screen and `src/index.html` also show the name.
+- **To change the domain:** `siteUrl` in `src/environments/environment.ts` and the picture URLs in `src/index.html`.
+
 ## Adding things
 
 - **A use case:** a class with a `run` method in `application`, its port in `domain/ports`, its adapter in
   `infrastructure`, and one line in the composition root.
-- **A game:** a new section in `src/components/pages/play/<game>`, a route in `src/app/app.routes.ts` and its entry in
-  `src/shared/domain/game/game-catalog.ts`.
+- **A game:** a new section in `src/components/pages/play/<game>`, a route in `src/app/app.routes.ts`, its entry in
+  `src/shared/domain/game/game-catalog.ts`, its entry in the hub (`hub-catalog.ts`), the text of its page
+  (`game-pages.ts`) and its path in the `rewrites` of `vercel.json`. A test fails if one of the last three is missing.

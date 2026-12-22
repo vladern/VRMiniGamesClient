@@ -12,6 +12,7 @@ export const HUB_CATALOG: readonly HubGameMeta[] = [
   {
     id: 'neon-tetris',
     path: '/play/blocks',
+    pagePath: '/games/cyber-blocks',
     shortName: 'Blocks',
     accent: 'var(--neon-cyan)',
     devices: ['vr', 'pc', 'mobile'],
@@ -34,6 +35,7 @@ export const HUB_CATALOG: readonly HubGameMeta[] = [
   {
     id: 'cyber-pong',
     path: '/play/volley',
+    pagePath: '/games/cyber-volley',
     shortName: 'Volley',
     accent: 'var(--neon-pink)',
     devices: ['vr', 'pc', 'mobile'],
@@ -62,6 +64,7 @@ export const HUB_CATALOG: readonly HubGameMeta[] = [
   {
     id: 'a-blast',
     path: '/play/a-blast',
+    pagePath: '/games/a-blast',
     shortName: 'A-Blast',
     accent: 'var(--neon-orange)',
     devices: ['vr', 'pc'],
@@ -80,6 +83,7 @@ export const HUB_CATALOG: readonly HubGameMeta[] = [
   {
     id: 'pocket-ace',
     path: '/play/pocket-ace',
+    pagePath: '/games/pocket-ace',
     shortName: 'Pocket Ace',
     accent: 'var(--neon-violet)',
     devices: ['vr', 'pc'],
