@@ -13,7 +13,7 @@ export const DEFAULT_GAMES: GameInfo[] = [
     controls: 'Arrows / WASD · Space hard drop · VR & mobile D-Pad',
     accentColor: '#00f5d4',
     coverImage: '/games/cyber-blocks.jpg',
-    coverAlt: 'Cyber Blocks: robotic hands hold a glowing block with light beams over a neon pit',
+    coverAlt: 'Cyber Blocks: a robotic hand grabs a falling neon block with a beam of light while a full row bursts',
     modeBadge: 'WEBXR 3D · PC · GAMEBOY',
     highlights: ['3D & VR', '1v1 Online VS', 'Synthwave SFX'],
   },
