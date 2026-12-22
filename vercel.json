@@ -6,6 +6,12 @@
   "trailingSlash": false,
   "redirects": [
     {
+      "source": "/",
+      "has": [{ "type": "host", "value": "vr-mini-games.vercel.app" }],
+      "destination": "https://nekovolt.vercel.app/",
+      "permanent": true
+    },
+    {
       "source": "/:path*",
       "has": [{ "type": "host", "value": "vr-mini-games.vercel.app" }],
       "destination": "https://nekovolt.vercel.app/:path*",
