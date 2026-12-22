@@ -6,7 +6,7 @@
       <img class="cover" [src]="game.coverImage" [alt]="game.coverAlt ?? game.title" width="1280" height="720" fetchpriority="high" />
       <div class="summary">
         <h1>{{ game.title }}&ngsp;<span class="genre">{{ copy.genre }}</span></h1>
-        <p>{{ copy.intro }}</p>
+        <p>{{ meta.heroBlurb }}</p>
         <div class="tags">
           <vrmg-device-tags [devices]="meta.devices" />
           <span class="vm-tag"><vrmg-icon name="users" /> {{ game.players }}</span>
@@ -24,9 +24,25 @@
       </div>
     </header>
 
+    <nav aria-labelledby="other-games">
+      <h2 id="other-games">More games</h2>
+      <ul class="others">
+        @for (other of otherGames; track other.game.id) {
+          <li [style.--accent]="other.meta.accent">
+            <a [routerLink]="other.meta.pagePath">
+              <img [src]="other.game.coverImage" alt="" width="1280" height="720" loading="lazy" />
+              <strong>{{ other.game.title }}</strong>
+              <span>{{ other.game.tagline }}</span>
+            </a>
+          </li>
+        }
+      </ul>
+    </nav>
+
     <div class="details">
       <section class="panel">
         <h2>How to play</h2>
+        <p>{{ copy.intro }}</p>
         <ul class="steps">
           @for (step of copy.howToPlay; track step) {
             <li>{{ step }}</li>
@@ -60,21 +76,6 @@
       }
     </section>
   </article>
-
-  <nav aria-labelledby="other-games">
-    <h2 id="other-games">More games</h2>
-    <ul class="others">
-      @for (other of otherGames; track other.game.id) {
-        <li [style.--accent]="other.meta.accent">
-          <a [routerLink]="other.meta.pagePath">
-            <img [src]="other.game.coverImage" alt="" width="1280" height="720" loading="lazy" />
-            <strong>{{ other.game.title }}</strong>
-            <span>{{ other.game.tagline }}</span>
-          </a>
-        </li>
-      }
-    </ul>
-  </nav>
 </div>
 
 @if (sheetOpen()) {
