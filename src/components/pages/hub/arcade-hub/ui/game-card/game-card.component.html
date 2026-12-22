@@ -1,24 +1,21 @@
 <article class="vm-game" [style.--accent]="meta().accent">
-  <div class="vm-game__cover">
-    @if (game().coverImage; as cover) {
-      <a class="cover-link" [routerLink]="meta().pagePath">
-        <img [src]="cover" [alt]="game().coverAlt ?? game().title" width="1280" height="720" decoding="async" />
-      </a>
-    }
-    <div class="vm-game__tags"><vrmg-device-tags [devices]="meta().devices" /></div>
-  </div>
-  <div class="vm-game__body">
-    <h3 class="vm-game__title"><a [routerLink]="meta().pagePath">{{ game().title }}</a></h3>
-    <p class="vm-game__tagline">{{ game().tagline ?? game().description }}</p>
-    <div class="vm-game__meta">
-      <span class="vm-game__players">
-        <vrmg-icon name="users" />
-        <span>{{ game().players }}</span>
-      </span>
-      <button type="button" class="vm-btn vm-btn--primary vm-btn--sm" [style.--accent]="meta().accent" [attr.aria-label]="'Play ' + game().title" (click)="play.emit()">
-        <vrmg-icon name="play" />
-        Play
+  @if (game().coverImage; as cover) {
+    <a class="cover" [routerLink]="meta().pagePath">
+      <img [src]="cover" [alt]="game().coverAlt ?? game().title" [style.object-position]="meta().coverFocus + ' 50%'" width="1280" height="720" decoding="async" />
+    </a>
+  }
+  <div class="body">
+    <h2><a [routerLink]="meta().pagePath">{{ game().title }}</a></h2>
+    <p>{{ game().tagline ?? game().description }}</p>
+    <div class="tags">
+      <vrmg-device-tags [devices]="meta().devices" />
+      <span class="vm-tag"><vrmg-icon name="users" /> {{ game().players }}</span>
+    </div>
+    <div class="actions">
+      <button type="button" class="vm-btn vm-btn--primary" [style.--accent]="meta().accent" [attr.aria-label]="'Play ' + game().title" (click)="play.emit()">
+        <vrmg-icon name="play" /> Play now
       </button>
+      <a class="vm-btn vm-btn--secondary" [routerLink]="meta().pagePath" [attr.aria-label]="'About ' + game().title">About this game</a>
     </div>
   </div>
 </article>

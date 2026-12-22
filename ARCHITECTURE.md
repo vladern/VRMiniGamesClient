@@ -74,7 +74,7 @@ The template only has `domain` and `utils` in `src/shared`. This app also has `a
 
 ## Pages for search engines
 
-- `npm run build` writes the hub, one page per game (`/games/<name>`) and the 404 page as HTML. `app.routes.server.ts`
+- `npm run build` writes the home page, `/games`, `/friends`, `/rankings`, one page per game (`/games/<name>`) and the 404 page as HTML. `app.routes.server.ts`
   says which routes are prerendered. The games themselves (`/play/...`) only run in the browser and are not indexed.
 - Code that runs on a prerendered page must not need a browser: use `afterNextRender` for live data and timers.
 - `PageMeta` writes the title, description, picture and canonical URL of each page.
@@ -82,7 +82,10 @@ The template only has `domain` and `utils` in `src/shared`. This app also has `a
 - An address that is not a file, a rewrite or a redirect in `vercel.json` answers with a real 404.
   `framework` is set to `vite` there for that reason: with the Angular preset, or with none, Vercel sends every unknown
   address to the home page. The build command and the output folder are set apart, so nothing else depends on it.
-- **To rename a game:** its title in `game-catalog.ts` and its `pagePath` in `hub-catalog.ts`, plus a redirect from the old
+- **Every page is reachable from every other one.** The menu and the footer (`src/layout`) link all the sections and all
+  the games. A new section goes in `site-sections.constants.ts`. `/play/*` has no footer and no tab bar.
+- `/friends?game=<name>` and `/rankings?game=<name>` open with that game selected. Their canonical address has no query.
+- **To rename a game:** its title in `game-catalog.ts` and its address in `game-page-paths.ts`, plus a redirect from the old
   path in `vercel.json`. The game's own screen and `src/index.html` also show the name.
 - **To change the domain:** `siteUrl` in `src/environments/environment.ts` and the picture URLs in `src/index.html`.
 

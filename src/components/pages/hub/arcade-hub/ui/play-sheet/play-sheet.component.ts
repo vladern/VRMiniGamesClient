@@ -14,6 +14,7 @@ import { formatScore } from '../../../../../../shared/domain/score/score';
 import { IconComponent } from '../../../../../shared/icon/icon.component';
 import { ModalDialogComponent } from '../../../../../shared/modal-dialog/modal-dialog.component';
 import { DeviceTagsComponent } from '../device-tags/device-tags.component';
+import { GameLauncher } from '../game-launcher/game-launcher';
 import type { HubGameMeta, PlayModeId } from '../../domain/hub-catalog.types';
 import type { GameInfo } from '../../../../../../shared/domain/game/game.types';
 import type { ScoreEntry } from '../../../../../../shared/domain/score/score.types';
@@ -28,14 +29,14 @@ import type { XrNavigator } from './play-sheet.types';
   styleUrl: './play-sheet.component.scss',
 })
 export class PlaySheetComponent implements OnInit {
+  /** Provided by the page, so a room being created survives closing the sheet. */
+  protected readonly launcher = inject(GameLauncher);
   private readonly leaderboardFinder = inject(LeaderboardFinder);
 
   readonly game = input.required<GameInfo>();
   readonly meta = input.required<HubGameMeta>();
-  readonly busy = input(false);
 
   readonly closed = output<void>();
-  readonly start = output<PlayModeId>();
 
   protected readonly dialog = viewChild.required(ModalDialogComponent);
   protected readonly formatScore = formatScore;
@@ -63,7 +64,7 @@ export class PlaySheetComponent implements OnInit {
   }
 
   protected submit(): void {
-    if (!this.busy()) this.start.emit(this.mode());
+    if (!this.launcher.creatingRoom()) void this.launcher.start(this.game().id, this.mode());
   }
 
   private async detectHeadset(): Promise<void> {

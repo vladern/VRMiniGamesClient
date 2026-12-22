@@ -1,0 +1,7 @@
+<nav class="vm-root" aria-label="Main">
+  @for (tab of tabs; track tab.path) {
+    <a [routerLink]="tab.path" [class.on]="place() === tab.place" [attr.aria-current]="place() === tab.place ? 'true' : null">
+      <vrmg-icon [name]="tab.icon" />{{ tab.shortLabel }}
+    </a>
+  }
+</nav>

@@ -60,8 +60,8 @@
             <label><input type="radio" name="play-on" [checked]="view() === 'vr'" (change)="pickView('vr')" /><vrmg-icon name="vr" /> VR headset</label>
           </div>
         </div>
-        <button type="submit" class="vm-btn vm-btn--primary vm-btn--lg play" [style.--accent]="meta().accent" [disabled]="busy()">
-          <vrmg-icon name="play" /> {{ busy() ? 'Creating room…' : 'Play' }}
+        <button type="submit" class="vm-btn vm-btn--primary vm-btn--lg play" [style.--accent]="meta().accent" [disabled]="launcher.creatingRoom()">
+          <vrmg-icon name="play" /> {{ launcher.creatingRoom() ? 'Creating room…' : 'Play' }}
         </button>
         <p id="play-on-hint" class="hint" aria-live="polite">{{ viewHint() }}</p>
       </div>

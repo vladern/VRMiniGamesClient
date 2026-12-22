@@ -1,22 +1,17 @@
 :host { display: block; }
 .vm-game { height: 100%; }
-.vm-game__body { flex: 1; }
-.cover-link { display: block; height: 100%; }
-/* The cover's shade sits on top of the link and must not take its clicks. */
-.vm-game__cover::after { pointer-events: none; }
-.vm-game__title a:hover { color: var(--accent); }
+.cover { display: block; aspect-ratio: 2 / 1; }
+.cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.body { flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 20px 24px 24px; }
+h2 { margin: 0; font: 700 28px/32px var(--font-display); }
+h2 a:hover { color: var(--accent); }
+p { margin: 0; color: var(--text-muted); font-size: 16px; line-height: 24px; }
+.tags { display: flex; gap: 8px; flex-wrap: wrap; }
+.actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: auto; }
 a:focus-visible { outline: 2px solid var(--neon-cyan); outline-offset: -2px; border-radius: 4px; }
-.vm-game__meta { margin-top: auto; }
-.vm-btn--sm { min-height: 44px; }
-
 @media (max-width: 680px) {
-  .vm-game { flex-direction: row; align-items: center; gap: 12px; padding: 8px; border-radius: var(--radius-md); }
-  .vm-game__cover { width: 104px; flex: none; border-radius: var(--radius-sm); overflow: hidden; }
-  .vm-game__cover::after, .vm-game__tags, .vm-game__tagline { display: none; }
-  .vm-game__body { display: grid; align-items: center; gap: 0 12px; padding: 0; min-width: 0; grid-template-columns: 1fr auto; }
-  .vm-game__title { font-size: 17px; line-height: 22px; }
-  .vm-game__meta { display: contents; }
-  .vm-game__players { grid-row: 2; }
-  .vm-game__players vrmg-icon { display: none; }
-  .vm-btn { grid-column: 2; grid-row: 1 / span 2; width: 44px; padding: 0; font-size: 0; gap: 0; }
+  .body { padding: 16px; }
+  h2 { font-size: 24px; line-height: 28px; }
+  p { font-size: 15px; line-height: 22px; }
+  .vm-btn { padding: 0 16px; }
 }

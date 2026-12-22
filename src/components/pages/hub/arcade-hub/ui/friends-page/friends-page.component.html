@@ -1,0 +1,58 @@
+<div class="vm-root page">
+  <header>
+    <h1>Play with friends</h1>
+    <p>Create a room and share the code, or type the code a friend sent you.</p>
+  </header>
+  <vrmg-offline-notice />
+
+  <div class="ways">
+    <section class="panel">
+      <h2 id="create-room">Create a room</h2>
+      <div class="choices" role="radiogroup" aria-labelledby="create-room">
+        @for (item of roomGames; track item.game.id) {
+          <label [style.--accent]="item.meta.accent">
+            <input type="radio" name="room-game" [checked]="gameId() === item.game.id" (change)="gameId.set(item.game.id)" />
+            <img [src]="item.game.coverImage" alt="" width="1280" height="720" />
+            <span>{{ item.game.title }}</span>
+          </label>
+        }
+      </div>
+      <button type="button" class="vm-btn vm-btn--primary vm-btn--lg create" [disabled]="launcher.creatingRoom()" (click)="createRoom()">
+        <vrmg-icon name="plus" /> {{ launcher.creatingRoom() ? 'Creating room…' : 'Create room' }}
+      </button>
+    </section>
+
+    <section class="panel">
+      <h2>Have a code?</h2>
+      <form class="vm-field" [class.vm-field--error]="error()" (ngSubmit)="join(code())">
+        <label for="room-code">Room code</label>
+        <input
+          id="room-code"
+          name="code"
+          class="vm-input vm-input--code"
+          placeholder="AB12"
+          autocomplete="off"
+          autocapitalize="characters"
+          spellcheck="false"
+          [(ngModel)]="code"
+          [attr.aria-invalid]="error() ? true : null"
+          [attr.aria-describedby]="error() ? 'room-error' : null"
+        />
+        @if (error(); as message) {
+          <p id="room-error" class="vm-field__msg" role="alert">{{ message }}</p>
+        }
+        <button type="submit" class="vm-btn vm-btn--secondary vm-btn--lg">Join</button>
+      </form>
+    </section>
+  </div>
+
+  <section class="panel">
+    <vrmg-open-rooms
+      [games]="state.games()"
+      [rooms]="state.rooms()"
+      [handle]="handle()"
+      (joinRoom)="join($event.id)"
+      (closeRoom)="roomCloser.run($event)"
+    />
+  </section>
+</div>

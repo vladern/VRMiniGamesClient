@@ -4,7 +4,10 @@ import { RenderMode, type ServerRoute } from '@angular/ssr';
 export const serverRoutes: ServerRoute[] = [
   { path: 'play/**', renderMode: RenderMode.Client },
   { path: '', renderMode: RenderMode.Prerender },
+  { path: 'games', renderMode: RenderMode.Prerender },
   { path: 'games/**', renderMode: RenderMode.Prerender },
+  { path: 'friends', renderMode: RenderMode.Prerender },
+  { path: 'rankings', renderMode: RenderMode.Prerender },
   { path: '404', renderMode: RenderMode.Prerender },
   { path: '**', renderMode: RenderMode.Client },
 ];

@@ -1,4 +1,4 @@
-import { ViewportScroller } from '@angular/common';
+import { Location, ViewportScroller } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -18,6 +18,10 @@ import { isNamedPlayer } from '../../shared/domain/player/player';
 import { formatScore } from '../../shared/domain/score/score';
 import { ProfileDialogComponent } from '../../components/shared/profile-dialog/profile-dialog.component';
 import { IconComponent } from '../../components/shared/icon/icon.component';
+import { SiteFooterComponent } from '../site-footer/site-footer.component';
+import { TabBarComponent } from '../tab-bar/tab-bar.component';
+import { sitePlaceOf } from './site-place';
+import { SITE_SECTIONS } from './site-sections.constants';
 
 /** Keeps anchored sections clear of the sticky top bar. */
 const TOPBAR_OFFSET = 92;
@@ -25,7 +29,7 @@ const TOPBAR_OFFSET = 92;
 @Component({
   selector: 'vrmg-app-shell',
   standalone: true,
-  imports: [RouterOutlet, RouterLink, IconComponent, ProfileDialogComponent],
+  imports: [RouterOutlet, RouterLink, IconComponent, ProfileDialogComponent, SiteFooterComponent, TabBarComponent],
   templateUrl: './app-shell.component.html',
   styleUrl: './app-shell.component.scss',
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -40,14 +44,11 @@ export class AppShellComponent {
   private readonly soundButton = viewChild.required<ElementRef<HTMLElement>>('soundButton');
   private bestScoreSeq = 0;
 
-  protected readonly links = [
-    { fragment: 'games', label: 'Games' },
-    { fragment: 'friends', label: 'Play with friends' },
-    { fragment: 'rankings', label: 'Rankings' },
-  ];
-  /** Hub section named by the URL, or null away from the hub. */
-  protected readonly section = signal<string | null>(null);
-  private readonly onHub = computed(() => this.section() !== null);
+  protected readonly sections = SITE_SECTIONS;
+  // Read from the address and not from the first navigation, so a prerendered page hydrates as it was written.
+  protected readonly place = signal(sitePlaceOf(inject(Location).path()));
+  /** A game needs the whole screen, so it goes without footer and tab bar. */
+  protected readonly inGame = computed(() => this.place() === 'play');
   protected readonly soundOpen = signal(false);
   protected readonly soundOn = computed(() => this.sound.musicEnabled() || this.sound.sfxEnabled());
   protected readonly profileOpen = signal(false);
@@ -64,14 +65,12 @@ export class AppShellComponent {
   constructor() {
     inject(ViewportScroller).setOffset([0, TOPBAR_OFFSET]);
     this.router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
-      if (!(event instanceof NavigationEnd)) return;
-      const url = this.router.parseUrl(event.urlAfterRedirects);
-      this.section.set(url.root.hasChildren() ? null : (url.fragment ?? 'games'));
+      if (event instanceof NavigationEnd) this.place.set(sitePlaceOf(event.urlAfterRedirects));
     });
     effect(() => {
       const user = this.state.currentUser();
-      // Re-read on every return to the hub, so a score set in a game shows up.
-      if (!user || this.onHub()) void this.loadBestScore(user?.username ?? null);
+      // Re-read on every return from a game, so a score set in a game shows up.
+      if (!user || !this.inGame()) void this.loadBestScore(user?.username ?? null);
     });
   }
 

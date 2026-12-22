@@ -1,0 +1,38 @@
+<h2>Open rooms</h2>
+@if (openRooms().length) {
+  <ul>
+    @for (room of openRooms(); track room.id) {
+      <li>
+        @if (gameFor(room)?.coverImage; as cover) { <img [src]="cover" alt="" /> }
+        <div class="who">
+          <strong>{{ room.hostName }}</strong>
+          <span>{{ gameFor(room)?.title ?? 'Cyber Volley' }} · {{ statusText(room) }}</span>
+        </div>
+        @if (room.status === 'WAITING') {
+          <button
+            type="button"
+            class="vm-btn vm-btn--outline vm-btn--sm pink"
+            [attr.aria-label]="'Join ' + room.hostName + ', room ' + shortCode(room)"
+            (click)="joinRoom.emit(room)"
+          >Join</button>
+        }
+        @if (own(room)) {
+          <a
+            class="vm-btn vm-btn--secondary vm-btn--sm"
+            [routerLink]="hostTarget(room).path"
+            [queryParams]="hostTarget(room).queryParams"
+            [attr.aria-label]="'Enter your room ' + shortCode(room)"
+          >Enter</a>
+          <button
+            type="button"
+            class="vm-btn vm-btn--secondary vm-btn--icon"
+            [attr.aria-label]="'Close your room ' + shortCode(room)"
+            (click)="closeRoom.emit(room.id)"
+          ><vrmg-icon name="close" /></button>
+        }
+      </li>
+    }
+  </ul>
+} @else {
+  <p class="muted">Nobody is waiting right now. Create a room and invite someone.</p>
+}

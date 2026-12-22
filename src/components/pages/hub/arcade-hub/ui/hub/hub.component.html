@@ -1,87 +1,36 @@
-<div class="vm-root hub">
-  @if (state.serverStatus() === 'offline') {
-    <div class="vm-banner" role="status">
-      <span class="vm-banner__dot"></span>
-      You're offline. Games still work; scores are saved on this device for now.
-    </div>
-  }
-
+<div class="vm-root">
   <vrmg-featured-hero
     [games]="games()"
     [activeId]="featuredId()"
-    [busy]="creatingRoom()"
-    [suspended]="sheetGameId() !== null || creatingRoom()"
+    [suspended]="sheetGameId() !== null"
     (play)="sheetGameId.set($event)"
-    (challenge)="createRoom($event)"
-    (pick)="pickFeatured($event)"
+    (pick)="featuredId.set($event)"
     (advance)="featuredId.set($event)"
   />
 
-  <section id="games" class="library">
-    <div class="section-head">
-      <div>
-        <span class="vm-label">Pick a game</span>
-        <h2>All games</h2>
+  <div class="sections">
+    <vrmg-offline-notice />
+    <section id="games" class="games">
+      <div class="head">
+        <h1>Games for VR, PC and mobile</h1>
+        <a class="vm-btn vm-btn--secondary" routerLink="/games">See all games</a>
       </div>
-      <div class="vm-seg" role="radiogroup" aria-label="Filter by device">
-        @for (option of filters; track option.id) {
-          <label>
-            <input type="radio" name="device" [checked]="filter() === option.id" (change)="filter.set(option.id)" />
-            @if (option.icon; as icon) { <vrmg-icon [name]="icon" /> }
-            {{ option.label }}
-          </label>
-        }
-      </div>
-    </div>
-    <div class="cards">
-      @for (game of library(); track game.id) {
-        <vrmg-game-card [game]="game" [meta]="metaOf(game.id)" (play)="sheetGameId.set(game.id)" />
-      }
-    </div>
-  </section>
-
-  <div class="panels">
+      <vrmg-game-tiles />
+    </section>
+    <!-- These ids keep old links such as /#rankings working. -->
     <section id="friends" class="panel">
-      <vrmg-friends-panel
-        [games]="games()"
-        [rooms]="state.rooms()"
-        [handle]="activeHandle()"
-        [roomGameTitle]="roomGameTitle()"
-        [busy]="creatingRoom()"
-        [error]="roomError()"
-        (create)="createRoom(roomGameId())"
-        (join)="joinByCode($event)"
-        (joinRoom)="joinAndLaunch($event)"
-        (closeRoom)="roomCloser.run($event)"
-      />
+      <h2>Play with friends</h2>
+      <p>Create a room and share the code, or type the code a friend sent you.</p>
+      <a class="vm-btn vm-btn--secondary" routerLink="/friends">Create or join a room</a>
     </section>
     <section id="rankings" class="panel">
-      <vrmg-top-players
-        [rows]="leaderboard()"
-        [meta]="metaOf(boardGameId())"
-        [handle]="activeHandle()"
-        [loading]="boardLoading()"
-        (gameChange)="loadBoard($event)"
-        (play)="sheetGameId.set(boardGameId())"
-      />
+      <h2>Rankings</h2>
+      <p>See the best scores of each game and the one you have to beat.</p>
+      <a class="vm-btn vm-btn--secondary" routerLink="/rankings">See the rankings</a>
     </section>
   </div>
 </div>
 
-<footer class="vm-root">
-  <div class="footer-inner">
-    <span>Works in Meta Quest's browser, on PC and on phones.</span>
-    <a class="first" href="https://github.com/vladern/VRMiniGamesClient#readme" target="_blank" rel="noopener noreferrer">About this project</a>
-    <a href="https://github.com/vladern/VRMiniGamesClient" target="_blank" rel="noopener noreferrer">Source code</a>
-  </div>
-</footer>
-
 @if (sheetGame(); as game) {
-  <vrmg-play-sheet
-    [game]="game"
-    [meta]="metaOf(game.id)"
-    [busy]="creatingRoom()"
-    (closed)="sheetGameId.set(null)"
-    (start)="startGame(game.id, $event)"
-  />
+  <vrmg-play-sheet [game]="game" [meta]="metaOf(game.id)" (closed)="sheetGameId.set(null)" />
 }

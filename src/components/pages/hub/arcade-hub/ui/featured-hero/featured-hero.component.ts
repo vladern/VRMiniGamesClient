@@ -1,5 +1,6 @@
 import { isPlatformBrowser } from '@angular/common';
 import { ChangeDetectionStrategy, Component, PLATFORM_ID, computed, effect, inject, input, output, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { IconComponent } from '../../../../../shared/icon/icon.component';
 import { CAROUSEL_INTERVAL_MS, nextSlideId, shouldAutoAdvance } from './hub-carousel';
 import { findMeta } from '../../domain/hub-rules';
@@ -11,7 +12,7 @@ import type { GameInfo } from '../../../../../../shared/domain/game/game.types';
   selector: 'vrmg-featured-hero',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IconComponent, DeviceTagsComponent],
+  imports: [RouterLink, IconComponent, DeviceTagsComponent],
   templateUrl: './featured-hero.component.html',
   styleUrl: './featured-hero.component.scss',
   host: { '(document:visibilitychange)': 'tabHidden.set(isTabHidden())' },
@@ -19,11 +20,9 @@ import type { GameInfo } from '../../../../../../shared/domain/game/game.types';
 export class FeaturedHeroComponent {
   readonly games = input.required<GameInfo[]>();
   readonly activeId = input.required<string>();
-  readonly busy = input(false);
   readonly suspended = input(false);
 
   readonly play = output<string>();
-  readonly challenge = output<string>();
   /** The player chose a game. */
   readonly pick = output<string>();
   /** The slideshow moved on by itself. */

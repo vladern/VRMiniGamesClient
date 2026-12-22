@@ -1,3 +1,4 @@
+import { GAME_PAGE_PATHS } from '../../../../../shared/domain/game/game-page-paths';
 import type { HubGameMeta, PlayMode } from './hub-catalog.types';
 
 const ONLINE_MODE: PlayMode = {
@@ -12,7 +13,7 @@ export const HUB_CATALOG: readonly HubGameMeta[] = [
   {
     id: 'neon-tetris',
     path: '/play/blocks',
-    pagePath: '/games/cyber-blocks',
+    pagePath: GAME_PAGE_PATHS['neon-tetris'],
     shortName: 'Blocks',
     accent: 'var(--neon-cyan)',
     coverFocus: '50%',
@@ -36,7 +37,7 @@ export const HUB_CATALOG: readonly HubGameMeta[] = [
   {
     id: 'cyber-pong',
     path: '/play/volley',
-    pagePath: '/games/cyber-volley',
+    pagePath: GAME_PAGE_PATHS['cyber-pong'],
     shortName: 'Volley',
     accent: 'var(--neon-pink)',
     coverFocus: '44%',
@@ -66,7 +67,7 @@ export const HUB_CATALOG: readonly HubGameMeta[] = [
   {
     id: 'a-blast',
     path: '/play/a-blast',
-    pagePath: '/games/a-blast',
+    pagePath: GAME_PAGE_PATHS['a-blast'],
     shortName: 'A-Blast',
     accent: 'var(--neon-orange)',
     coverFocus: '58%',
@@ -86,7 +87,7 @@ export const HUB_CATALOG: readonly HubGameMeta[] = [
   {
     id: 'pocket-ace',
     path: '/play/pocket-ace',
-    pagePath: '/games/pocket-ace',
+    pagePath: GAME_PAGE_PATHS['pocket-ace'],
     shortName: 'Pocket Ace',
     accent: 'var(--neon-violet)',
     coverFocus: '60%',

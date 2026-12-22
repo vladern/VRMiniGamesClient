@@ -2,13 +2,12 @@
   <div class="topbar-inner">
     <a routerLink="/" class="brand"><span class="dot"></span>VR MiniGames</a>
     <nav aria-label="Main">
-      @for (link of links; track link.fragment) {
+      @for (section of sections; track section.path) {
         <a
-          routerLink="/"
-          [fragment]="link.fragment"
-          [class.on]="section() === link.fragment"
-          [attr.aria-current]="section() === link.fragment ? 'true' : null"
-        >{{ link.label }}</a>
+          [routerLink]="section.path"
+          [class.on]="place() === section.place"
+          [attr.aria-current]="place() === section.place ? 'true' : null"
+        >{{ section.label }}</a>
       }
     </nav>
     <div class="tools">
@@ -48,6 +47,10 @@
 <main>
   <router-outlet></router-outlet>
 </main>
+@if (!inGame()) {
+  <vrmg-site-footer />
+  <vrmg-tab-bar [place]="place()" />
+}
 @if (profileOpen()) {
   <vrmg-profile-dialog [bestScore]="bestScore()" (closed)="profileOpen.set(false)" />
 }

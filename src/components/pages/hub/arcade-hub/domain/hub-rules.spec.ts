@@ -3,6 +3,8 @@ import {
   WAITING_ROOM_TTL_MS,
   filterGamesByDevice,
   findMeta,
+  findMetaBySlug,
+  gameSlug,
   isOwnRoom,
   playTarget,
   roomErrorMessage,
@@ -22,6 +24,13 @@ const room = (id: string, hostName: string, status: string, gameId = 'cyber-pong
 const score = (playerName: string, value: number) => ({ id: playerName + value, playerName, score: value }) as ScoreEntry;
 
 describe('hub catalog lookups', () => {
+  it('finds a game by the name in its page address', () => {
+    expect(gameSlug(findMeta('neon-tetris')!)).toBe('cyber-blocks');
+    expect(findMetaBySlug('cyber-volley')?.id).toBe('cyber-pong');
+    expect(findMetaBySlug('nope')).toBeUndefined();
+    expect(findMetaBySlug(null)).toBeUndefined();
+  });
+
   it('lists the modes each game supports', () => {
     const modes = (id: string) => findMeta(id)?.modes.map((m) => m.id);
     expect(modes('neon-tetris')).toEqual(['solo', 'online']);

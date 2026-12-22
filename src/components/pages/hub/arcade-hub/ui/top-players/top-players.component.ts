@@ -1,8 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import { IconComponent } from '../../../../../shared/icon/icon.component';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { isNamedPlayer } from '../../../../../../shared/domain/player/player';
 import { formatScore } from '../../../../../../shared/domain/score/score';
-import { HUB_CATALOG } from '../../domain/hub-catalog';
 import { showEmptySpot } from '../../domain/hub-rules';
 import type { HubGameMeta } from '../../domain/hub-catalog.types';
 import type { ScoreEntry } from '../../../../../../shared/domain/score/score.types';
@@ -11,7 +9,6 @@ import type { ScoreEntry } from '../../../../../../shared/domain/score/score.typ
   selector: 'vrmg-top-players',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IconComponent],
   templateUrl: './top-players.component.html',
   styleUrl: './top-players.component.scss'
 })
@@ -21,10 +18,6 @@ export class TopPlayersComponent {
   readonly handle = input.required<string>();
   readonly loading = input(false);
 
-  readonly gameChange = output<string>();
-  readonly play = output<void>();
-
-  protected readonly games = HUB_CATALOG.filter((game) => game.hasRanking);
   protected readonly formatScore = formatScore;
   protected readonly emptySpot = computed(() => !this.loading() && showEmptySpot(this.rows(), this.handle()));
 

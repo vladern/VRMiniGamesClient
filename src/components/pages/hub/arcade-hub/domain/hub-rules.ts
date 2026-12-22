@@ -15,6 +15,16 @@ export function findMeta(gameId: string): HubGameMeta | undefined {
   return HUB_CATALOG.find((g) => g.id === gameId);
 }
 
+/** Name of a game in page addresses, such as `cyber-blocks`. */
+export function gameSlug(meta: Pick<HubGameMeta, 'pagePath'>): string {
+  return meta.pagePath.slice('/games/'.length);
+}
+
+/** Returns the catalog entry for the name a game has in page addresses. */
+export function findMetaBySlug(slug: string | null): HubGameMeta | undefined {
+  return HUB_CATALOG.find((g) => gameSlug(g) === slug);
+}
+
 /** Filters games to those that have a catalog entry and match the device filter. */
 export function filterGamesByDevice(games: GameInfo[], filter: DeviceFilter): GameInfo[] {
   return games.filter((game) => {

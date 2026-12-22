@@ -1,0 +1,43 @@
+<div class="vm-root page">
+  <header>
+    <div>
+      <h1>Rankings</h1>
+      <p>The best scores of each game.</p>
+    </div>
+    <div class="vm-seg" role="radiogroup" aria-label="Game">
+      @for (board of boards; track board.id) {
+        <label>
+          <input type="radio" name="board-game" [checked]="board.id === meta().id" (change)="pick(board)" />
+          {{ board.shortName }}
+        </label>
+      }
+    </div>
+  </header>
+  <vrmg-offline-notice />
+
+  <div class="columns">
+    <section class="panel" [attr.aria-label]="'Best scores of ' + game().title">
+      <vrmg-top-players [rows]="rows()" [meta]="meta()" [handle]="handle()" [loading]="loading()" />
+    </section>
+
+    <article class="panel game" [style.--accent]="meta().accent">
+      <a class="cover" [routerLink]="meta().pagePath">
+        <img [src]="game().coverImage" [alt]="game().coverAlt ?? game().title" [style.object-position]="meta().coverFocus + ' 50%'" width="1280" height="720" />
+      </a>
+      <div class="body">
+        <h2><a [routerLink]="meta().pagePath">{{ game().title }}</a></h2>
+        <div class="actions">
+          <button type="button" class="vm-btn vm-btn--primary" [style.--accent]="meta().accent" (click)="sheetOpen.set(true)">
+            <vrmg-icon name="play" />
+            @if (rows()[0]; as top) { Beat {{ formatScore(top.score) }} } @else { Play a round }
+          </button>
+          <a class="vm-btn vm-btn--secondary" [routerLink]="meta().pagePath">About this game</a>
+        </div>
+      </div>
+    </article>
+  </div>
+</div>
+
+@if (sheetOpen()) {
+  <vrmg-play-sheet [game]="game()" [meta]="meta()" (closed)="sheetOpen.set(false)" />
+}

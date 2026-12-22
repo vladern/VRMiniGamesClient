@@ -1,0 +1,10 @@
+.page { max-width: 1200px; margin: 0 auto; padding: 44px 24px 64px; display: flex; flex-direction: column; gap: 28px; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+h1 { margin: 0; font: 700 48px/52px var(--font-display); }
+header p { margin: 6px 0 0; color: var(--text-muted); font-size: 16px; line-height: 24px; }
+.cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+@media (max-width: 680px) {
+  .page { padding: 28px 16px 40px; gap: 20px; }
+  h1 { font-size: 34px; line-height: 38px; }
+  .cards { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+}

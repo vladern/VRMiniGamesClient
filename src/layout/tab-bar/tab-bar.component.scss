@@ -1,0 +1,7 @@
+nav { display: none; }
+a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 60px; color: var(--text-muted); font: 600 12px/16px var(--font-sans); }
+a.on { color: var(--neon-cyan); }
+a:focus-visible { outline: 2px solid var(--neon-cyan); outline-offset: -4px; border-radius: var(--radius-sm); }
+@media (max-width: 680px) {
+  nav { position: fixed; inset: auto 0 0; z-index: 20; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding-bottom: env(safe-area-inset-bottom); background: var(--bg-surface); border-top: 1px solid var(--border-subtle); }
+}

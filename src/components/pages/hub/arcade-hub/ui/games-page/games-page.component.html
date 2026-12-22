@@ -1,0 +1,26 @@
+<div class="vm-root page">
+  <header>
+    <div>
+      <h1>Games</h1>
+      <p>Free to play in your browser, with or without a headset.</p>
+    </div>
+    <div class="vm-seg" role="radiogroup" aria-label="Filter by device">
+      @for (option of filters; track option.id) {
+        <label>
+          <input type="radio" name="device" [checked]="filter() === option.id" (change)="filter.set(option.id)" />
+          @if (option.icon; as icon) { <vrmg-icon [name]="icon" /> }
+          {{ option.label }}
+        </label>
+      }
+    </div>
+  </header>
+  <div class="cards">
+    @for (game of games(); track game.id) {
+      <vrmg-game-card [game]="game" [meta]="metaOf(game.id)" (play)="sheetGameId.set(game.id)" />
+    }
+  </div>
+</div>
+
+@if (sheetGame(); as game) {
+  <vrmg-play-sheet [game]="game" [meta]="metaOf(game.id)" (closed)="sheetGameId.set(null)" />
+}

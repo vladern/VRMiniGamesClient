@@ -10,7 +10,22 @@ export const routes: Routes = [
     loadComponent: () =>
       import('../components/pages/hub/arcade-hub/ui/hub/hub.component').then((m) => m.HubComponent),
   },
+  {
+    path: 'games',
+    loadComponent: () =>
+      import('../components/pages/hub/arcade-hub/ui/games-page/games-page.component').then((m) => m.GamesPageComponent),
+  },
   ...GAME_PAGE_ROUTES,
+  {
+    path: 'friends',
+    loadComponent: () =>
+      import('../components/pages/hub/arcade-hub/ui/friends-page/friends-page.component').then((m) => m.FriendsPageComponent),
+  },
+  {
+    path: 'rankings',
+    loadComponent: () =>
+      import('../components/pages/hub/arcade-hub/ui/rankings-page/rankings-page.component').then((m) => m.RankingsPageComponent),
+  },
   {
     path: 'play/blocks',
     loadComponent: () =>

@@ -11,6 +11,11 @@
     />
     <div class="scrim"></div>
     <div class="summary">
+      <nav class="crumbs" aria-label="Breadcrumb">
+        <a routerLink="/games">Games</a>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">{{ game.title }}</span>
+      </nav>
       <h1>{{ game.title }}&ngsp;<span class="genre">{{ copy.genre }}</span></h1>
       <div class="tags">
         <vrmg-device-tags [devices]="meta.devices" />
@@ -21,24 +26,18 @@
           <vrmg-icon name="play" /> Play now
         </button>
         @if (meta.supportsRooms) {
-          <button type="button" class="vm-btn vm-btn--secondary vm-btn--lg" [disabled]="launcher.creatingRoom()" (click)="launcher.createRoom(game.id)">
-            <vrmg-icon name="users" /> {{ launcher.creatingRoom() ? 'Creating room…' : 'Challenge a friend' }}
-          </button>
+          <a class="vm-btn vm-btn--secondary vm-btn--lg" routerLink="/friends" [queryParams]="{ game: slug }">
+            <vrmg-icon name="users" /> Challenge a friend
+          </a>
+        }
+        @if (meta.hasRanking) {
+          <a class="vm-btn vm-btn--secondary vm-btn--lg" routerLink="/rankings" [queryParams]="{ game: slug }">
+            <vrmg-icon name="trophy" /> See its ranking
+          </a>
         }
       </div>
     </div>
-    <nav aria-label="All games">
-      <ul class="games">
-        @for (item of games; track item.game.id) {
-          <li [style.--accent]="item.meta.accent">
-            <a [routerLink]="item.meta.pagePath" [attr.aria-current]="item.game.id === game.id ? 'page' : null">
-              <img [src]="item.game.coverImage" alt="" width="1280" height="720" />
-              <strong>{{ item.game.title }}</strong>
-            </a>
-          </li>
-        }
-      </ul>
-    </nav>
+    <nav class="tiles" aria-label="All games"><vrmg-game-tiles [currentId]="game.id" /></nav>
   </header>
 
   <div class="details">
@@ -74,11 +73,5 @@
 </article>
 
 @if (sheetOpen()) {
-  <vrmg-play-sheet
-    [game]="game"
-    [meta]="meta"
-    [busy]="launcher.creatingRoom()"
-    (closed)="sheetOpen.set(false)"
-    (start)="launcher.start(game.id, $event)"
-  />
+  <vrmg-play-sheet [game]="game" [meta]="meta" (closed)="sheetOpen.set(false)" />
 }

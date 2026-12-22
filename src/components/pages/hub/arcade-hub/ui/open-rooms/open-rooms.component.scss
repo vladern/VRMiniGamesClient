@@ -1,0 +1,14 @@
+:host { display: flex; flex-direction: column; gap: 14px; }
+h2 { margin: 0; font: 700 26px/30px var(--font-display); }
+.muted { margin: 0; color: var(--text-muted); font-size: 15px; line-height: 22px; }
+.pink { --accent: var(--neon-pink); }
+ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+li { display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 10px; border-radius: var(--radius-md); background: rgba(255, 255, 255, .03); }
+li img { width: 64px; height: 36px; border-radius: 6px; object-fit: cover; flex: none; }
+.who { flex: 1; min-width: 0; }
+.who strong { display: block; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.who span { display: block; color: var(--text-muted); font-size: 13px; }
+.vm-btn--sm { min-height: 44px; }
+@media (max-width: 680px) {
+  li { flex-wrap: wrap; }
+}
