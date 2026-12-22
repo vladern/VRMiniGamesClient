@@ -1,82 +1,77 @@
-<div class="vm-root page" [style.--accent]="meta.accent">
-  <a class="back" routerLink="/" fragment="games">← All games</a>
-
-  <article>
-    <header class="intro">
-      <img class="cover" [src]="game.coverImage" [alt]="game.coverAlt ?? game.title" width="1280" height="720" fetchpriority="high" />
-      <div class="summary">
-        <h1>{{ game.title }}&ngsp;<span class="genre">{{ copy.genre }}</span></h1>
-        <p>{{ meta.heroBlurb }}</p>
-        <div class="tags">
-          <vrmg-device-tags [devices]="meta.devices" />
-          <span class="vm-tag"><vrmg-icon name="users" /> {{ game.players }}</span>
-        </div>
-        <div class="actions">
-          <button type="button" class="vm-btn vm-btn--primary vm-btn--lg" [style.--accent]="meta.accent" (click)="sheetOpen.set(true)">
-            <vrmg-icon name="play" /> Play now
-          </button>
-          @if (meta.supportsRooms) {
-            <button type="button" class="vm-btn vm-btn--secondary vm-btn--lg" [disabled]="launcher.creatingRoom()" (click)="launcher.createRoom(game.id)">
-              <vrmg-icon name="users" /> {{ launcher.creatingRoom() ? 'Creating room…' : 'Challenge a friend' }}
-            </button>
-          }
-        </div>
+<article class="vm-root" [style.--accent]="meta.accent">
+  <header class="hero">
+    <img
+      class="art"
+      [src]="game.coverImage"
+      [alt]="game.coverAlt ?? game.title"
+      [style.object-position]="meta.coverFocus + ' 50%'"
+      width="1280"
+      height="720"
+      fetchpriority="high"
+    />
+    <div class="scrim"></div>
+    <div class="summary">
+      <h1>{{ game.title }}&ngsp;<span class="genre">{{ copy.genre }}</span></h1>
+      <div class="tags">
+        <vrmg-device-tags [devices]="meta.devices" />
+        <span class="vm-tag"><vrmg-icon name="users" /> {{ game.players }}</span>
       </div>
-    </header>
-
-    <nav aria-labelledby="other-games">
-      <h2 id="other-games">More games</h2>
-      <ul class="others">
-        @for (other of otherGames; track other.game.id) {
-          <li [style.--accent]="other.meta.accent">
-            <a [routerLink]="other.meta.pagePath">
-              <img [src]="other.game.coverImage" alt="" width="1280" height="720" loading="lazy" />
-              <strong>{{ other.game.title }}</strong>
-              <span>{{ other.game.tagline }}</span>
+      <div class="actions">
+        <button type="button" class="vm-btn vm-btn--primary vm-btn--lg" [style.--accent]="meta.accent" (click)="sheetOpen.set(true)">
+          <vrmg-icon name="play" /> Play now
+        </button>
+        @if (meta.supportsRooms) {
+          <button type="button" class="vm-btn vm-btn--secondary vm-btn--lg" [disabled]="launcher.creatingRoom()" (click)="launcher.createRoom(game.id)">
+            <vrmg-icon name="users" /> {{ launcher.creatingRoom() ? 'Creating room…' : 'Challenge a friend' }}
+          </button>
+        }
+      </div>
+    </div>
+    <nav aria-label="All games">
+      <ul class="games">
+        @for (item of games; track item.game.id) {
+          <li [style.--accent]="item.meta.accent">
+            <a [routerLink]="item.meta.pagePath" [attr.aria-current]="item.game.id === game.id ? 'page' : null">
+              <img [src]="item.game.coverImage" alt="" width="1280" height="720" />
+              <strong>{{ item.game.title }}</strong>
             </a>
           </li>
         }
       </ul>
     </nav>
+  </header>
 
-    <div class="details">
-      <section class="panel">
-        <h2>How to play</h2>
-        <p>{{ copy.intro }}</p>
-        <ul class="steps">
-          @for (step of copy.howToPlay; track step) {
-            <li>{{ step }}</li>
-          }
-        </ul>
-      </section>
+  <div class="details">
+    <section>
+      <h2>How to play</h2>
+      <p>{{ copy.intro }}</p>
+      <ul class="steps">
+        @for (step of copy.howToPlay; track step) {
+          <li>{{ step }}</li>
+        }
+      </ul>
+    </section>
 
-      <section class="panel">
-        <h2>Controls</h2>
-        <ul class="rows">
-          @for (control of meta.controls; track control.icon) {
-            <li><vrmg-icon [name]="control.icon" /><span>{{ control.text }}</span></li>
-          }
-        </ul>
-        <h2>Ways to play</h2>
-        <ul class="rows">
-          @for (mode of meta.modes; track mode.id) {
-            <li><vrmg-icon [name]="mode.icon" /><span><strong>{{ mode.title }}.</strong> {{ mode.description }}</span></li>
-          }
-        </ul>
-      </section>
-    </div>
+    <section>
+      <h2>Controls</h2>
+      <ul class="controls">
+        @for (control of meta.controls; track control.icon) {
+          <li><vrmg-icon [name]="control.icon" /><span>{{ control.text }}</span></li>
+        }
+      </ul>
+    </section>
 
-    <section class="panel questions">
+    <section>
       <h2>Questions</h2>
       @for (item of copy.questions; track item.question) {
-        <div>
-          <h3>{{ item.question }}</h3>
+        <details>
+          <summary>{{ item.question }}</summary>
           <p>{{ item.answer }}</p>
-        </div>
+        </details>
       }
     </section>
-  </article>
-</div>
+  </div>
+</article>
 
 @if (sheetOpen()) {
   <vrmg-play-sheet

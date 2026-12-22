@@ -25,9 +25,7 @@ export class GamePageComponent {
   protected readonly game = DEFAULT_GAMES.find((game) => game.id === this.gameId)!;
   protected readonly meta = findMeta(this.gameId)!;
   protected readonly copy = GAME_PAGES[this.gameId];
-  protected readonly otherGames = filterGamesByDevice(DEFAULT_GAMES, 'all')
-    .filter((game) => game.id !== this.gameId)
-    .map((game) => ({ game, meta: findMeta(game.id)! }));
+  protected readonly games = filterGamesByDevice(DEFAULT_GAMES, 'all').map((game) => ({ game, meta: findMeta(game.id)! }));
   protected readonly sheetOpen = signal(false);
 
   constructor() {
