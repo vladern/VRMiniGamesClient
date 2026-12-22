@@ -8,7 +8,7 @@ import type { AttackFlash, TetrisPacket } from './tetris-opponent.types';
 
 const ATTACK_FLASH_MS = 1200;
 
-/** The rival of an online match: its board, its numbers and the garbage lines both sides sent. */
+/** The rival of an online match: its board, its numbers and the crystals both sides sent. */
 export class TetrisOpponent {
   readonly score = signal(0);
   readonly danger = signal(false);
@@ -16,11 +16,11 @@ export class TetrisOpponent {
   private readonly flash = new FlashSignal<AttackFlash | null>(null);
   readonly attackFlash = this.flash.value;
   board: (string | null)[][] = [];
-  private garbageSent = 0;
-  private garbageReceived = 0;
+  private crystalsSent = 0;
+  private crystalsReceived = 0;
 
   reset(): void {
-    this.resetGarbage();
+    this.resetCrystals();
     this.score.set(0);
     this.danger.set(false);
     this.cubes.set([]);
@@ -28,12 +28,12 @@ export class TetrisOpponent {
     this.board = [];
   }
 
-  resetGarbage(): void {
-    this.garbageSent = 0;
-    this.garbageReceived = 0;
+  resetCrystals(): void {
+    this.crystalsSent = 0;
+    this.crystalsReceived = 0;
   }
 
-  /** Reads a packet from the rival. Returns the garbage lines that just arrived. */
+  /** Reads a packet from the rival. Returns the crystals that just arrived. */
   receive(packet: Record<string, unknown>): number {
     if (typeof packet['score'] === 'number') this.score.set(packet['score']);
     if (typeof packet['board'] === 'string') {
@@ -41,18 +41,18 @@ export class TetrisOpponent {
       this.cubes.set(boardCubes(this.board, 'opp'));
       this.danger.set(isInDanger(this.board));
     }
-    const total = packet['garbageSent'];
-    if (typeof total !== 'number' || total <= this.garbageReceived) return 0;
-    const lines = total - this.garbageReceived;
-    this.garbageReceived = total;
-    this.flash.show({ dir: 'in', count: lines }, ATTACK_FLASH_MS);
-    return lines;
+    const total = packet['crystalsSent'];
+    if (typeof total !== 'number' || total <= this.crystalsReceived) return 0;
+    const count = total - this.crystalsReceived;
+    this.crystalsReceived = total;
+    this.flash.show({ dir: 'in', count }, ATTACK_FLASH_MS);
+    return count;
   }
 
-  /** Counts garbage for the rival; the flash only makes sense in an online match. */
-  attack(lines: number, online: boolean): void {
-    this.garbageSent += lines;
-    if (lines > 0 && online) this.flash.show({ dir: 'out', count: lines }, ATTACK_FLASH_MS);
+  /** Counts crystals for the rival; the flash only makes sense in an online match. */
+  attack(crystals: number, online: boolean): void {
+    this.crystalsSent += crystals;
+    if (crystals > 0 && online) this.flash.show({ dir: 'out', count: crystals }, ATTACK_FLASH_MS);
   }
 
   /** The local game as the rival needs it. */
@@ -63,7 +63,7 @@ export class TetrisOpponent {
       score,
       lines,
       level,
-      garbageSent: this.garbageSent,
+      crystalsSent: this.crystalsSent,
       gameOver,
     };
   }

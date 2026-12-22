@@ -3,7 +3,7 @@
 <!-- 3D Pedestal Base Model -->
 @if (view().nextModel()) {
   <a-entity
-    gltf-model="url(/models/tetris/next-hologram.glb)"
+    gltf-model="url(/models/blocks/next-hologram.glb)"
     vrmg-pedestal-lit="emissive: #4a7ba8; intensity: 0.22"
     position="0 -0.76 0.12"
     scale="0.48 0.48 0.48"
@@ -78,13 +78,11 @@
   [attr.animation]="reducedMotion ? null : 'property: rotation; to: 0 360 0; loop: true; dur: 7500; easing: linear'"
 >
   @if (view().nextModel(); as nextModel) {
-    <a-entity [attr.rotation]="nextModel.flipRotation">
-      <a-entity
-        [attr.gltf-model]="nextModel.assetRef"
-        [attr.vrmg-neon-tint]="'color: ' + nextModel.color + '; intensity: 1.05'"
-        rotation="90 0 0"
-        [attr.scale]="nextModel.scale"
-      ></a-entity>
-    </a-entity>
+    <a-entity
+      [attr.gltf-model]="nextModel.assetRef"
+      [attr.vrmg-neon-tint]="'color: ' + nextModel.color + '; intensity: 1.05'"
+      rotation="90 0 0"
+      [attr.scale]="nextModel.scale"
+    ></a-entity>
   }
 </a-entity>

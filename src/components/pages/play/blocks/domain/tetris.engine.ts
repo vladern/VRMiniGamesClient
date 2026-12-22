@@ -1,8 +1,9 @@
 import { TetrisBag } from './tetris-bag';
-import { clearFullRows, collides, lockPiece } from './tetris-board';
+import { clearFullRows, collides, landingRow, lockPiece } from './tetris-board';
+import { shuffledColumns } from './shuffled-columns';
 import { createTetrisState } from './tetris-state';
 import type { PieceType, TetrisState } from './tetris.types';
-import { BOARD_COLS, BOARD_ROWS, GARBAGE_COLOR, LINE_POINTS } from './tetris.constants';
+import { CRYSTAL_COLOR, LINE_POINTS } from './tetris.constants';
 import { createPiece, rotateMatrixCW } from './tetris-piece';
 
 export class TetrisEngine {
@@ -68,17 +69,17 @@ export class TetrisEngine {
     return false;
   }
 
-  getGhostY(): number {
-    let ghostY = this.state.active.y;
-    while (!collides(this.state.board, this.state.active.matrix, this.state.active.x, ghostY + 1)) {
-      ghostY++;
+  getLandingY(): number {
+    let landingY = this.state.active.y;
+    while (!collides(this.state.board, this.state.active.matrix, this.state.active.x, landingY + 1)) {
+      landingY++;
     }
-    return ghostY;
+    return landingY;
   }
 
   hardDrop(): number {
     if (this.state.gameOver || this.state.paused) return 0;
-    const targetY = this.getGhostY();
+    const targetY = this.getLandingY();
     const dropped = targetY - this.state.active.y;
     this.state.active.y = targetY;
     this.state.score += dropped * 2;
@@ -103,34 +104,23 @@ export class TetrisEngine {
     return false;
   }
 
-  addGarbageLines(count: number, holeCol?: number): boolean {
-    const rowsToAdd = Math.min(BOARD_ROWS, Math.max(0, Math.floor(count)));
-    if (rowsToAdd <= 0 || this.state.gameOver) return false;
-
-    const topOverflow = this.state.board
-      .slice(0, rowsToAdd)
-      .some((row) => row.some((cell) => cell !== null));
-
-    const hole =
-      typeof holeCol === 'number' && Number.isFinite(holeCol)
-        ? Math.max(0, Math.min(BOARD_COLS - 1, Math.floor(holeCol)))
-        : Math.floor(Math.random() * BOARD_COLS);
-
-    const nextBoard = this.state.board.slice(rowsToAdd);
-    for (let i = 0; i < rowsToAdd; i++) {
-      nextBoard.push(
-        Array.from({ length: BOARD_COLS }, (_, col) => (col === hole ? null : GARBAGE_COLOR))
-      );
+  /**
+   * Drops loose crystals on top of the stack, each in a different column.
+   * They never complete a row, so the attack cannot help whoever receives it.
+   */
+  addCrystals(count: number, columns: readonly number[] = shuffledColumns()): boolean {
+    if (count <= 0 || this.state.gameOver) return false;
+    const { board, active } = this.state;
+    let left = Math.floor(count);
+    for (const col of columns) {
+      if (left === 0) break;
+      const row = landingRow(board, col);
+      if (row < 0 || board[row].filter((cell) => cell === null).length === 1) continue;
+      board[row][col] = CRYSTAL_COLOR;
+      left -= 1;
     }
-    this.state.board = nextBoard;
-
-    const { active } = this.state;
-    while (active.y > 0 && collides(this.state.board, active.matrix, active.x, active.y)) {
-      active.y -= 1;
-    }
-    if (topOverflow || collides(this.state.board, active.matrix, active.x, active.y)) {
-      this.state.gameOver = true;
-    }
+    while (active.y > 0 && collides(board, active.matrix, active.x, active.y)) active.y -= 1;
+    if (collides(board, active.matrix, active.x, active.y)) this.state.gameOver = true;
     return true;
   }
 
@@ -142,7 +132,7 @@ export class TetrisEngine {
     if (cleared > 0) {
       this.lastClearedRows = clearedRows;
       this.state.lines += cleared;
-      this.state.score += (LINE_POINTS[cleared] ?? 800) * this.state.level;
+      this.state.score += LINE_POINTS[cleared] * this.state.level;
       this.state.level = Math.floor(this.state.lines / 10) + 1;
     }
 

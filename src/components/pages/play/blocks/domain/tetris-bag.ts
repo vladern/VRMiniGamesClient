@@ -1,7 +1,7 @@
-import { ALL_TYPES } from './tetris.constants';
+import { BAG } from './tetris.constants';
 import type { PieceType } from './tetris.types';
 
-/** Deals the seven pieces in random order before repeating any. */
+/** Deals a whole bag in random order before filling it again. */
 export class TetrisBag {
   private pieces: PieceType[] = [];
 
@@ -11,7 +11,7 @@ export class TetrisBag {
 
   draw(): PieceType {
     if (this.pieces.length === 0) {
-      this.pieces = [...ALL_TYPES];
+      this.pieces = [...BAG];
       for (let i = this.pieces.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [this.pieces[i], this.pieces[j]] = [this.pieces[j], this.pieces[i]];

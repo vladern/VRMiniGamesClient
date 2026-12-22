@@ -1,11 +1,16 @@
 import type { ActivePiece } from './tetris.types';
 import { BOARD_COLS, BOARD_ROWS } from './tetris.constants';
 
-export function calculateGarbageToSend(linesCleared: number): number {
-  if (linesCleared <= 1) return 0;
-  if (linesCleared === 2) return 1;
-  if (linesCleared === 3) return 2;
-  return 4;
+/** Crystals the rival gets for clearing several rows at once. */
+export function crystalsFor(linesCleared: number): number {
+  if (linesCleared < 2) return 0;
+  return linesCleared === 2 ? 2 : 4;
+}
+
+/** Row where a single block dropped in this column comes to rest, or -1 when the column is full. */
+export function landingRow(board: (string | null)[][], col: number): number {
+  const top = board.findIndex((row) => row[col] !== null);
+  return (top === -1 ? BOARD_ROWS : top) - 1;
 }
 
 export function createEmptyBoard(): (string | null)[][] {

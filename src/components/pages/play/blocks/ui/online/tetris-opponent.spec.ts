@@ -4,16 +4,16 @@ import { TetrisOpponent } from './tetris-opponent';
 
 describe('TetrisOpponent', () => {
   it('shows what the rival sent', () => {
-    const engine = new TetrisEngine('O', 'T');
+    const engine = new TetrisEngine('corner', 'cross');
     engine.hardDrop();
     const sender = new TetrisOpponent();
     const receiver = new TetrisOpponent();
     receiver.receive(sender.packet(engine));
     expect(receiver.score()).toBe(engine.getState().score);
-    expect(receiver.cubes().length).toBe(4 + 4);
+    expect(receiver.cubes().length).toBe(3 + 5);
   });
 
-  it('returns only the garbage that is new', () => {
+  it('returns only the crystals that are new', () => {
     const sender = new TetrisOpponent();
     const receiver = new TetrisOpponent();
     const engine = new TetrisEngine();
@@ -30,10 +30,10 @@ describe('TetrisOpponent', () => {
 
   it('forgets the last match on reset', () => {
     const rival = new TetrisOpponent();
-    rival.receive({ score: 900, garbageSent: 3 });
+    rival.receive({ score: 900, crystalsSent: 3 });
     rival.reset();
     expect([rival.score(), rival.attackFlash()]).toEqual([0, null]);
-    expect(rival.receive({ garbageSent: 1 })).toBe(1);
+    expect(rival.receive({ crystalsSent: 1 })).toBe(1);
     rival.dispose();
   });
 });

@@ -21,7 +21,7 @@ export const GAME_PAGES: Readonly<Record<string, GamePageCopy>> = {
       'Move and rotate each block, then drop it to fill complete rows.',
       'Full rows disappear. The more you clear at once, the more points you get.',
       'Every ten rows you go up a level: blocks fall faster and rows are worth more.',
-      'In a 1v1 match, clearing two or more rows at once sends garbage rows to your rival.',
+      "In a 1v1 match, clearing two or more rows at once drops loose crystals into your rival's well.",
     ],
     questions: [
       NO_INSTALL,

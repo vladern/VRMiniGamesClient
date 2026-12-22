@@ -6,7 +6,7 @@ export const DEFAULT_GAMES: GameInfo[] = [
     id: 'neon-tetris',
     slug: 'neon-tetris',
     title: 'Cyber Blocks',
-    tagline: 'Stack blocks inside a glowing well. Send garbage lines to your rival.',
+    tagline: 'Stack blocks inside a glowing well. Send crystals to your rival.',
     description: '3D block stacker for VR, PC and mobile with live 1v1 multiplayer.',
     category: 'Puzzle & Spatial VR',
     players: 'Solo · 1v1 online',

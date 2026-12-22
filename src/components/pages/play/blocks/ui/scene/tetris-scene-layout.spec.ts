@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { sceneLayout } from './tetris-scene-layout';
 import type { ScreenKind } from './tetris-scene-layout.types';
-import { WELL_HEIGHT, WELL_WIDTH } from './tetris-scene.constants';
+import { WELL_HEIGHT, WELL_WIDTH, WELL_Y } from './tetris-scene.constants';
 
 const CAMERA_HEIGHT = 1.6;
-const BOARD_Y = 2.55;
 /** From the camera to the front edge of the board. */
 const DISTANCE = 4.67;
 
@@ -13,8 +12,8 @@ describe('sceneLayout', () => {
     const { rig, fov } = sceneLayout(screen);
     const cameraY = Number(rig.split(' ')[1]) + CAMERA_HEIGHT;
     const halfView = Math.tan((fov * Math.PI) / 360) * DISTANCE;
-    expect(cameraY + halfView).toBeGreaterThan(BOARD_Y + WELL_HEIGHT / 2);
-    expect(cameraY - halfView).toBeLessThan(BOARD_Y - WELL_HEIGHT / 2);
+    expect(cameraY + halfView).toBeGreaterThan(WELL_Y + WELL_HEIGHT / 2);
+    expect(cameraY - halfView).toBeLessThan(WELL_Y - WELL_HEIGHT / 2);
   });
 
   it('uses most of the height for the board on a phone', () => {

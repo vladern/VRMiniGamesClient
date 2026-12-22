@@ -1,5 +1,5 @@
 import type { ActivePiece } from './tetris.types';
-import { BOARD_COLS, BOARD_ROWS, CODE_TO_COLOR, COLOR_TO_CODE, GARBAGE_COLOR } from './tetris.constants';
+import { BOARD_COLS, BOARD_ROWS, CODE_TO_COLOR, COLOR_TO_CODE, CRYSTAL_COLOR } from './tetris.constants';
 import { createEmptyBoard } from './tetris-board';
 
 export function serializeBoard(board: (string | null)[][], active?: ActivePiece): string {
@@ -17,7 +17,7 @@ export function serializeBoard(board: (string | null)[][], active?: ActivePiece)
     }
   }
   return overlay
-    .map((row) => row.map((cell) => (cell ? COLOR_TO_CODE[cell] ?? 'G' : '.')).join(''))
+    .map((row) => row.map((cell) => (cell ? COLOR_TO_CODE[cell] ?? 'K' : '.')).join(''))
     .join('');
 }
 
@@ -27,7 +27,7 @@ export function deserializeBoard(encoded: string): (string | null)[][] {
   for (let r = 0; r < BOARD_ROWS; r++) {
     for (let c = 0; c < BOARD_COLS; c++) {
       const ch = encoded[r * BOARD_COLS + c];
-      board[r][c] = ch && ch !== '.' ? CODE_TO_COLOR[ch] ?? GARBAGE_COLOR : null;
+      board[r][c] = ch && ch !== '.' ? CODE_TO_COLOR[ch] ?? CRYSTAL_COLOR : null;
     }
   }
   return board;

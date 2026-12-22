@@ -2,6 +2,15 @@ export interface VrCube {
   key: string;
   position: string;
   color: string;
+  crystal: boolean;
+}
+
+/** Lit column from the falling piece down to the surface where it lands. `y` is that surface. */
+export interface LandingMark {
+  x: number;
+  y: number;
+  height: number;
+  color: string;
 }
 
 /** The light column under a piece that was just hard dropped. */

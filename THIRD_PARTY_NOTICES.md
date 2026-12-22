@@ -66,8 +66,8 @@ No third-party samples, meshes or textures.
 | `public/models/ablast/arena-{deck,rail,arch}.glb` | `scripts/generate_ablast_arena.py` |
 | `public/favicon.{svg,ico}`, `public/apple-touch-icon.png`, `src/components/shared/brand-mark/` | The Nekovolt cat, drawn by hand as vector shapes for this project; `scripts/generate_favicon.py` makes the bitmap icons |
 | `public/og-image.jpg` | The Nekovolt logo over the four game covers listed in this file |
-| `public/models/tetris/pieza-*.glb`, `next-hologram.glb` | `scripts/generate_tetris_pieces.py`, run with Blender 4.5 |
-| `public/models/pong/*.glb`, `public/models/shared/cyber-avatar.glb`, `public/models/tetris/telemetry-monolith.glb` | `scripts/generate_arcade_models.py` |
+| `public/models/blocks/{bar,corner,cross,cup,stair,flag-left,flag-right}.glb`, `next-hologram.glb` | `scripts/generate_blocks_pieces.py`, run with Blender (pieces: 5.3, pedestal: 4.5) |
+| `public/models/pong/*.glb`, `public/models/shared/cyber-avatar.glb`, `public/models/blocks/telemetry-monolith.glb` | `scripts/generate_arcade_models.py` |
 | `public/games/pocket-ace.jpg` | Capture of the running game, 2026-12-19; shows only its own models, listed in this file |
 | `public/models/volley/volley-{table,paddle-cyan,paddle-pink,ball}.glb` | Modeled in Blender 4.5 for this project, to the game's exact sizes, following the Cyber Volley concept pictures listed under "AI-generated models" (made with Nano Banana, see below) |
 | Cyber Volley crowd cheer (no file) | Synthesized at runtime with Web Audio by `src/shared/infrastructure/audio/web-audio-sound-player.ts` |

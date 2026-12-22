@@ -31,7 +31,7 @@ import { RoomSocialPanelComponent } from '../../../../../shared/room-social-pane
 import { StageOverlayComponent } from '../../../../../shared/stage-overlay/stage-overlay.component';
 import { BOARD_COLS } from '../../domain/tetris.constants';
 import { TetrisEngine } from '../../domain/tetris.engine';
-import { calculateGarbageToSend } from '../../domain/tetris-board';
+import { crystalsFor } from '../../domain/tetris-board';
 import { isCapturedKey, tetrisActionFor } from '../input/tetris-keymap';
 import { TetrisXrControls } from '../input/tetris-xr-controls';
 import { TetrisOpponent } from '../online/tetris-opponent';
@@ -201,7 +201,7 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
     releaseFocus(event);
     if (!this.isPlaying()) return;
     const pan = this.activePan();
-    const beam = hardDropBeam(this.engine.getState().active, this.engine.getGhostY());
+    const beam = hardDropBeam(this.engine.getState().active, this.engine.getLandingY());
     const dropped = this.engine.hardDrop();
     this.lastTick = performance.now();
     this.sound.playHardDrop(pan);
@@ -221,7 +221,7 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
     releaseFocus(event);
     this.vsResult.set(null);
     this.sceneView.clearEffects();
-    this.opponent.resetGarbage();
+    this.opponent.resetCrystals();
     this.startRound();
   }
 
@@ -276,10 +276,10 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
   }
 
   private onOpponentPacket(packet: Record<string, unknown>): void {
-    const garbage = this.opponent.receive(packet);
+    const crystals = this.opponent.receive(packet);
     const undecided = !this.stats.gameOver() && this.vsResult() === null;
-    if (garbage > 0 && undecided) {
-      this.engine.addGarbageLines(garbage);
+    if (crystals > 0 && undecided) {
+      this.engine.addCrystals(crystals);
       this.sound.playHardDrop(0);
       this.syncSignals();
     }
@@ -341,7 +341,7 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
   private afterEngineStep(): void {
     const rows = this.engine.consumeClearedRows();
     if (rows.length > 0) {
-      this.opponent.attack(calculateGarbageToSend(rows.length), this.mp.status() !== 'idle');
+      this.opponent.attack(crystalsFor(rows.length), this.mp.status() !== 'idle');
       this.sound.playLineClear(rows.length);
       this.sceneView.showLineClear(rows);
     }

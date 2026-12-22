@@ -9,6 +9,6 @@ export interface TetrisPacket extends Record<string, unknown> {
   score: number;
   lines: number;
   level: number;
-  garbageSent: number;
+  crystalsSent: number;
   gameOver: boolean;
 }

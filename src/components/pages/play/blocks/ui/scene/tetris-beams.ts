@@ -6,11 +6,13 @@ import { columnX, rowY } from './tetris-vr-cubes';
 
 const round = (n: number): number => Number(n.toFixed(3));
 
-/** Column between the falling piece and the place where it will land. */
-export function guideBeam(active: ActivePiece, ghostY: number, gameOver: boolean): GuideBeam {
-  const { minCol, maxCol, minRow, maxRow } = getOccupiedBounds(active.matrix);
-  const top = rowY(active.y + maxRow) - VR_CELL / 2;
-  const bottom = rowY(ghostY + minRow) + VR_CELL / 2;
+/** Beam from under the middle of the falling piece to the surface where it will land. */
+export function guideBeam(active: ActivePiece, landingY: number, gameOver: boolean): GuideBeam {
+  const { minCol, maxCol } = getOccupiedBounds(active.matrix);
+  const middle = Math.floor((minCol + maxCol) / 2);
+  const lowest = active.matrix.map((row) => row[middle]).lastIndexOf(1);
+  const top = rowY(active.y + lowest) - VR_CELL / 2;
+  const bottom = rowY(landingY + lowest) - VR_CELL / 2;
   return {
     visible: !gameOver && top - bottom > 0.01,
     x: round(columnX(active.x + (minCol + maxCol) / 2)),
@@ -21,9 +23,9 @@ export function guideBeam(active: ActivePiece, ghostY: number, gameOver: boolean
 }
 
 /** Beam from where the piece was to where the hard drop leaves it. */
-export function hardDropBeam(active: ActivePiece, ghostY: number): HardDropBeam {
+export function hardDropBeam(active: ActivePiece, landingY: number): HardDropBeam {
   const top = rowY(active.y);
-  const bottom = rowY(ghostY + 1);
+  const bottom = rowY(landingY + 1);
   return {
     x: round(columnX(active.x + active.matrix[0].length / 2 - 0.5)),
     centerY: round((top + bottom) / 2),

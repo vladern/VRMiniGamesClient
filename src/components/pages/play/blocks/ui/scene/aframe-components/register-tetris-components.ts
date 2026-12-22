@@ -1,4 +1,3 @@
-import { GHOST_BOX } from './ghost-box.aframe';
 import { HOLO_BEAM } from './holo-beam.aframe';
 import { registerMaterialComponent } from './material-component';
 import { NEON_BOX } from './neon-box.aframe';
@@ -13,7 +12,6 @@ export function registerTetrisComponents(): void {
   if (!aframe?.THREE) return;
   registerMaterialComponent(aframe, NEON_TINT);
   registerMaterialComponent(aframe, NEON_BOX);
-  registerMaterialComponent(aframe, GHOST_BOX);
   registerMaterialComponent(aframe, QUAD_GRID);
   registerMaterialComponent(aframe, HOLO_BEAM);
   registerMaterialComponent(aframe, PEDESTAL_LIT);

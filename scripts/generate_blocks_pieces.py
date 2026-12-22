@@ -1,6 +1,6 @@
 """Build the Cyber Blocks piece models and the next-piece pedestal. No third-party input. Run with Blender 4.5:
 
-    blender -b -P scripts/generate_tetris_pieces.py [-- OUT_DIR]
+    blender -b -P scripts/generate_blocks_pieces.py [-- OUT_DIR]
 
 Pieces lie on the XZ plane, 2 units wide in X, with their thickness along Y (glTF axes).
 """
@@ -8,27 +8,26 @@ import math
 import sys
 from pathlib import Path
 
+import bpy  # before bmesh: the pip version of Blender needs it
 import bmesh
-import bpy
 import numpy as np
 from mathutils import Matrix
 
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-OUT = Path(ARGS[0]) if ARGS else Path(__file__).resolve().parent.parent / "public" / "models" / "tetris"
+OUT = Path(ARGS[0]) if ARGS else Path(__file__).resolve().parent.parent / "public" / "models" / "blocks"
 OUT.mkdir(parents=True, exist_ok=True)
-# Cells seen from +Y, top row at the far side (-Z). Z and J are flipped by the game (flipY).
+# Same shapes and colors as SHAPES and PIECE_COLORS in the game. Top row at the far side (-Z).
 LAYOUT = {
-    "pieza-I": ["####"],
-    "pieza-j": ["..#", "###"],
-    "pieza-L": ["..#", "###"],
-    "pieza-o": ["##", "##"],
-    "pieza-s": [".##", "##."],
-    "pieza-t": [".#.", "###"],
-    "pieza-x": [".#.", "###", ".#."],
-    "pieza-z": [".##", "##."],
+    "bar": ["###"],
+    "corner": ["#.", "##"],
+    "cross": [".#.", "###", ".#."],
+    "cup": ["#.#", "###"],
+    "stair": ["#..", "##.", ".##"],
+    "flag-left": ["##.", "###"],
+    "flag-right": [".##", "###"],
 }
-COLOR = {"pieza-I": "00f5d4", "pieza-j": "3a86ff", "pieza-L": "fb5607", "pieza-o": "ffb703",
-         "pieza-s": "06d6a0", "pieza-t": "9b5de5", "pieza-x": "c77dff", "pieza-z": "ff2e97"}
+COLOR = {"bar": "ff2e97", "corner": "00f5d4", "cross": "9b5de5", "cup": "ffb703", "stair": "fb5607",
+         "flag-left": "3a86ff", "flag-right": "06d6a0"}
 
 
 def cells_of(rows, cell):

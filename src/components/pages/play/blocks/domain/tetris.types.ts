@@ -1,4 +1,4 @@
-export type PieceType = 'I' | 'O' | 'T' | 'S' | 'Z' | 'J' | 'L';
+export type PieceType = 'bar' | 'corner' | 'cross' | 'cup' | 'stair' | 'flagLeft' | 'flagRight';
 
 export interface ActivePiece {
   type: PieceType;

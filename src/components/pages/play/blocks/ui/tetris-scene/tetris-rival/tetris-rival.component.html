@@ -42,7 +42,7 @@
     [attr.width]="width"
     [attr.height]="height"
     position="0 0 -0.17"
-    [attr.vrmg-quad-grid]="'cols: 10; rows: 20; color: ' + color() + '; opacity: 0.4; intensity: 1.0'"
+    [attr.vrmg-quad-grid]="'cols: 12; rows: 16; color: ' + color() + '; opacity: 0.4; intensity: 1.0'"
   ></a-plane>
   <a-box
     width="0.05"
@@ -66,12 +66,20 @@
     [attr.material]="'color: ' + color() + '; emissive: ' + color() + '; emissiveIntensity: 1.25'"
   ></a-box>
   @for (cube of opponent().cubes(); track cube.key) {
-    <a-box
-      [attr.position]="cube.position"
-      [attr.width]="vrCell - 0.026"
-      [attr.height]="vrCell - 0.026"
-      [attr.depth]="vrCell - 0.02"
-      [attr.vrmg-neon-box]="'color: ' + cube.color + '; intensity: 0.95'"
-    ></a-box>
+    @if (cube.crystal) {
+      <a-octahedron
+        [attr.position]="cube.position"
+        [attr.radius]="vrCell * 0.52"
+        material="color: #d6f6ff; emissive: #7fe3ff; emissiveIntensity: 0.55; flatShading: true"
+      ></a-octahedron>
+    } @else {
+      <a-box
+        [attr.position]="cube.position"
+        [attr.width]="vrCell - 0.026"
+        [attr.height]="vrCell - 0.026"
+        [attr.depth]="vrCell - 0.02"
+        [attr.vrmg-neon-box]="'color: ' + cube.color + '; intensity: 0.95'"
+      ></a-box>
+    }
   }
 </a-entity>

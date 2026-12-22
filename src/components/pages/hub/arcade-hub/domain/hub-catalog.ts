@@ -23,7 +23,7 @@ export const HUB_CATALOG: readonly HubGameMeta[] = [
     hasRanking: true,
     levelUnit: 'Level',
     heroBlurb: 'Stack glowing blocks in a well that surrounds you. Clear lines to bury your rival.',
-    sheetBlurb: 'Clear lines to level up and speed up. Against a friend, clearing two or more at once sends garbage to their well.',
+    sheetBlurb: 'Clear lines to level up and speed up. Against a friend, clearing two or more at once drops crystals into their well.',
     modes: [
       { id: 'solo', title: 'Solo', description: 'Chase your best score.', icon: 'user' },
       ONLINE_MODE,

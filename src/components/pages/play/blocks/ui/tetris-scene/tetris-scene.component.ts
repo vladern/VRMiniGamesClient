@@ -17,6 +17,7 @@ import type { AframeLaser, AframeScene } from '../../../../../shared/aframe/afra
 import type { TetrisOpponent } from '../online/tetris-opponent';
 import { currentScreen, sceneLayout } from '../scene/tetris-scene-layout';
 import { registerTetrisComponents } from '../scene/aframe-components/register-tetris-components';
+import { WELL_Y } from '../scene/tetris-scene.constants';
 import type { TetrisSceneView } from '../scene/tetris-scene.view';
 import type { TetrisStats } from '../tetris-stats';
 import { TetrisCorridorComponent } from './tetris-corridor/tetris-corridor.component';
@@ -52,6 +53,7 @@ export class TetrisSceneComponent {
   readonly opponent = input.required<TetrisOpponent>();
   readonly vrChange = output<boolean>();
 
+  protected readonly wellY = WELL_Y;
   protected readonly mp = inject(MatchSession);
   protected readonly inVr = signal(false);
   private readonly screen = signal(currentScreen());

@@ -238,7 +238,7 @@ def main() -> None:
         (out_dir / "pong" / "cyber-racket.glb", build_cyber_racket),
         (out_dir / "pong" / "plasma-ball.glb", build_plasma_ball),
         (out_dir / "pong" / "court-pylon.glb", build_court_pylon),
-        (out_dir / "tetris" / "telemetry-monolith.glb", build_telemetry_monolith),
+        (out_dir / "blocks" / "telemetry-monolith.glb", build_telemetry_monolith),
     ]
 
     results = [apply_pbr_and_export(fn(), path, out_dir) for path, fn in builders]

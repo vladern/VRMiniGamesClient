@@ -1,24 +1,37 @@
 @for (cube of view().boardCubes(); track $index) {
-  <a-box
-    [attr.position]="cube.position"
-    [attr.width]="vrCell - 0.024"
-    [attr.height]="vrCell - 0.024"
-    [attr.depth]="vrCell - 0.01"
-    [attr.vrmg-neon-box]="'color: ' + cube.color + '; intensity: 1.0'"
-  ></a-box>
-}
-
-<a-entity [attr.visible]="!stats().gameOver()">
-  @for (cube of view().ghostCubes(); track $index) {
+  @if (cube.crystal) {
+    <a-octahedron
+      [attr.position]="cube.position"
+      [attr.radius]="vrCell * 0.52"
+      [attr.material]="crystalMaterial"
+    ></a-octahedron>
+  } @else {
     <a-box
       [attr.position]="cube.position"
       [attr.width]="vrCell - 0.024"
       [attr.height]="vrCell - 0.024"
       [attr.depth]="vrCell - 0.01"
-      [attr.vrmg-ghost-box]="'color: ' + cube.color + '; opacity: 0.78'"
+      [attr.vrmg-neon-box]="'color: ' + cube.color + '; intensity: 1.0'"
     ></a-box>
   }
-</a-entity>
+}
+
+<!-- Lit columns: where each column of the falling piece will rest -->
+@for (mark of view().landingMarks(); track $index) {
+  <a-box
+    [attr.position]="mark.x + ' ' + (mark.y + 0.012) + ' 0.02'"
+    [attr.width]="vrCell - 0.03"
+    height="0.024"
+    [attr.depth]="vrCell + 0.12"
+    [attr.material]="'shader: flat; color: ' + mark.color"
+  ></a-box>
+  <a-plane
+    [attr.position]="mark.x + ' ' + (mark.y + mark.height / 2) + ' -0.12'"
+    [attr.width]="vrCell - 0.03"
+    [attr.height]="mark.height"
+    [attr.material]="'shader: flat; color: ' + mark.color + '; opacity: 0.13; transparent: true; depthWrite: false'"
+  ></a-plane>
+}
 
 <!-- 3D Cylindrical Guide Laser From Active Piece To Landing Spot -->
 <a-entity [attr.visible]="guide().visible">
@@ -41,13 +54,11 @@
     [attr.position]="activeModel.position"
     [attr.rotation]="activeModel.rotationZ"
   >
-    <a-entity [attr.rotation]="activeModel.flipRotation">
-      <a-entity
-        [attr.gltf-model]="activeModel.assetRef"
-        [attr.vrmg-neon-tint]="'color: ' + activeModel.color + '; intensity: 1.05'"
-        rotation="90 0 0"
-        [attr.scale]="activeModel.scale"
-      ></a-entity>
-    </a-entity>
+    <a-entity
+      [attr.gltf-model]="activeModel.assetRef"
+      [attr.vrmg-neon-tint]="'color: ' + activeModel.color + '; intensity: 1.05'"
+      rotation="90 0 0"
+      [attr.scale]="activeModel.scale"
+    ></a-entity>
   </a-entity>
 }

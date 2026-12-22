@@ -1,4 +1,4 @@
-<a-entity position="0 2.48 0.18">
+<a-entity position="0 2.28 0.18">
   <a-plane width="2.2" height="0.34" material="color: #070c1e; opacity: 0.88; transparent: true"></a-plane>
   <a-text
     [attr.value]="'YOU ' + stats().score() + '   |   SERIES ' + mp.myWins() + ' - ' + mp.opponentWins()"
@@ -9,14 +9,14 @@
   ></a-text>
 </a-entity>
 @if (mp.myReaction(); as myRx) {
-  <a-entity position="0 2.86 0.25">
+  <a-entity position="0 2.66 0.25">
     <a-plane width="2.1" height="0.34" material="color: #091826; opacity: 0.94; transparent: true"></a-plane>
     <a-box width="2.14" height="0.025" depth="0.02" position="0 0.17 0.01" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 1"></a-box>
     <a-text [attr.value]="myRx.text" align="center" color="#ffffff" width="2.8" position="0 0 0.02"></a-text>
   </a-entity>
 }
 @if (opponent().attackFlash(); as atk) {
-  <a-entity position="-1.42 0.25 0.15">
+  <a-entity position="-1.82 0.25 0.15">
     <a-cylinder
       radius="0.045"
       height="1.65"
@@ -24,7 +24,7 @@
       [attr.material]="'color: ' + (atk.dir === 'out' ? '#00f5d4' : '#ff2e97') + '; emissive: ' + (atk.dir === 'out' ? '#00f5d4' : '#ff2e97') + '; emissiveIntensity: 1.4; opacity: 0.86; transparent: true'"
     ></a-cylinder>
     <a-text
-      [attr.value]="(atk.dir === 'out' ? 'SENT +' : 'INCOMING +') + atk.count + ' LINES!'"
+      [attr.value]="(atk.dir === 'out' ? 'SENT +' : 'INCOMING +') + atk.count + ' CRYSTALS!'"
       align="center"
       [attr.color]="atk.dir === 'out' ? '#00f5d4' : '#ff2e97'"
       width="3.2"

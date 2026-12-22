@@ -58,7 +58,6 @@ export function buildActivePieceModel(
     color: piece.color,
     position: `${x.toFixed(3)} ${y.toFixed(3)} ${z}`,
     rotationZ: `0 0 ${rotZDeg}`,
-    flipRotation: spec.flipY ? '0 180 0' : '0 0 0',
     scale: formatScale(spec, cellSize),
   };
 }
@@ -70,7 +69,6 @@ export function buildNextPieceModel(type: PieceType, cellSize = 0.185): VrPieceT
     color: PIECE_COLORS[type],
     position: '0 0 0',
     rotationZ: '0 0 0',
-    flipRotation: spec.flipY ? '0 180 0' : '0 0 0',
     scale: formatScale(spec, cellSize),
   };
 }

@@ -2,9 +2,11 @@ import { BOARD_COLS, BOARD_ROWS } from '../../domain/tetris.constants';
 import type { GuideBeam, LineClearEffect } from './tetris-scene.types';
 
 /** Size of a board cell in the VR scene, in meters. */
-export const VR_CELL = 0.22;
+export const VR_CELL = 0.25;
 export const WELL_WIDTH = BOARD_COLS * VR_CELL;
 export const WELL_HEIGHT = BOARD_ROWS * VR_CELL;
+/** Center of the board in the scene; its base rests on the dais. */
+export const WELL_Y = 2.35;
 
 export const LINE_CLEAR_MS = 780;
 export const HARD_DROP_BEAM_MS = 240;

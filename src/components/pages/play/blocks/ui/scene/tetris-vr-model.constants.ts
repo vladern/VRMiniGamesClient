@@ -2,13 +2,13 @@ import type { PieceType } from '../../domain/tetris.types';
 import type { TetrisModelAsset } from './tetris-vr-model.types';
 
 export const TETRIS_GLB_ASSETS: readonly TetrisModelAsset[] = [
-  { type: 'I', id: 'tetris-model-I', src: '/models/tetris/pieza-I.glb', spanX: 4, flipY: false },
-  { type: 'O', id: 'tetris-model-O', src: '/models/tetris/pieza-o.glb', spanX: 2, flipY: false },
-  { type: 'T', id: 'tetris-model-T', src: '/models/tetris/pieza-t.glb', spanX: 3, flipY: false },
-  { type: 'S', id: 'tetris-model-S', src: '/models/tetris/pieza-s.glb', spanX: 3, flipY: false },
-  { type: 'Z', id: 'tetris-model-Z', src: '/models/tetris/pieza-z.glb', spanX: 3, flipY: true },
-  { type: 'J', id: 'tetris-model-J', src: '/models/tetris/pieza-j.glb', spanX: 3, flipY: true },
-  { type: 'L', id: 'tetris-model-L', src: '/models/tetris/pieza-L.glb', spanX: 3, flipY: false },
+  { type: 'bar', id: 'blocks-model-bar', src: '/models/blocks/bar.glb', spanX: 3 },
+  { type: 'corner', id: 'blocks-model-corner', src: '/models/blocks/corner.glb', spanX: 2 },
+  { type: 'cross', id: 'blocks-model-cross', src: '/models/blocks/cross.glb', spanX: 3 },
+  { type: 'cup', id: 'blocks-model-cup', src: '/models/blocks/cup.glb', spanX: 3 },
+  { type: 'stair', id: 'blocks-model-stair', src: '/models/blocks/stair.glb', spanX: 3 },
+  { type: 'flagLeft', id: 'blocks-model-flag-left', src: '/models/blocks/flag-left.glb', spanX: 3 },
+  { type: 'flagRight', id: 'blocks-model-flag-right', src: '/models/blocks/flag-right.glb', spanX: 3 },
 ];
 
 export const MODEL_BY_TYPE: Record<PieceType, TetrisModelAsset> = Object.fromEntries(
