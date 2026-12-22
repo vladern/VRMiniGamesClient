@@ -13,11 +13,13 @@ import {
 } from '@angular/core';
 import { MatchSession } from '../../../../../../shared/application/match/match-session';
 import { ensureArcadeModelTintComponent } from '../../../../../shared/aframe/aframe-model-tint.helper';
-import type { AframeLaser, AframeScene } from '../../../../../shared/aframe/aframe.types';
+import type { AframeEntity, AframeScene } from '../../../../../shared/aframe/aframe.types';
+import type { Hand } from '../input/beam-grab.types';
 import type { TetrisOpponent } from '../online/tetris-opponent';
 import { currentScreen, sceneLayout } from '../scene/tetris-scene-layout';
 import { registerTetrisComponents } from '../scene/aframe-components/register-tetris-components';
-import { WELL_Y } from '../scene/tetris-scene.constants';
+import { LaserHands } from '../scene/laser-hands';
+import { WELL_Y, WELL_Z } from '../scene/tetris-scene.constants';
 import type { TetrisSceneView } from '../scene/tetris-scene.view';
 import type { TetrisStats } from '../tetris-stats';
 import { TetrisCorridorComponent } from './tetris-corridor/tetris-corridor.component';
@@ -54,14 +56,20 @@ export class TetrisSceneComponent {
   readonly vrChange = output<boolean>();
 
   protected readonly wellY = WELL_Y;
+  protected readonly wellZ = WELL_Z;
   protected readonly mp = inject(MatchSession);
   protected readonly inVr = signal(false);
   private readonly screen = signal(currentScreen());
   protected readonly layout = computed(() => sceneLayout(this.inVr() ? 'desktop' : this.screen()));
 
   private readonly sceneRef = viewChild.required<ElementRef<AframeScene>>('vrScene');
-  private readonly laserLeft = viewChild<ElementRef<AframeLaser>>('vrLaserLeft');
-  private readonly laserRight = viewChild<ElementRef<AframeLaser>>('vrLaserRight');
+  private readonly laserLeft = viewChild<ElementRef<AframeEntity>>('vrLaserLeft');
+  private readonly laserRight = viewChild<ElementRef<AframeEntity>>('vrLaserRight');
+  private readonly frame = viewChild(TetrisWellFrameComponent);
+  readonly hands = new LaserHands(() => ({
+    left: this.laserLeft()?.nativeElement,
+    right: this.laserRight()?.nativeElement,
+  }));
 
   constructor() {
     registerTetrisComponents();
@@ -77,11 +85,15 @@ export class TetrisSceneComponent {
     this.screen.set(currentScreen());
   }
 
-  /** True while a controller's laser is on a button of the scene. */
-  isPointingAtButton(): boolean {
-    return [this.laserLeft(), this.laserRight()].some(
-      (laser) => !!laser?.nativeElement.components?.raycaster?.intersections?.length
-    );
+  get isInVr(): boolean {
+    return this.inVr();
+  }
+
+  /** Lights of a frame: the rails, and the beam between a hand and the middle of the piece. */
+  light(level: number, glow: number, holder: Hand | null, piece: { x: number; y: number } | null): void {
+    this.frame()?.light(level, glow);
+    const world = (this.scene as AframeEntity).object3D;
+    if (world) this.hands.draw(world, holder, piece);
   }
 
   protected onVrChange(inVr: boolean): void {

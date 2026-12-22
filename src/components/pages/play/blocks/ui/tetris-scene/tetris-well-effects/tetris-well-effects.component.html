@@ -1,3 +1,7 @@
+@if (view().note(); as note) {
+  <a-text [attr.value]="note" align="center" color="#ffffff" width="4.6" position="0 1.2 0.42"></a-text>
+}
+
 @if (view().hardDropBeam(); as beam) {
   <a-cylinder
     [attr.position]="beam.x + ' ' + beam.centerY + ' 0.06'"

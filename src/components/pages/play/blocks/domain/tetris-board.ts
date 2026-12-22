@@ -50,16 +50,18 @@ export function lockPiece(board: (string | null)[][], active: ActivePiece): void
   }
 }
 
-/** Removes full rows and refills from the top. */
-export function clearFullRows(board: (string | null)[][]): { board: (string | null)[][]; clearedRows: number[] } {
-  const clearedRows: number[] = [];
-  const remaining: (string | null)[][] = [];
-  board.forEach((row, r) => {
-    if (row.some((cell) => cell === null)) remaining.push(row);
-    else clearedRows.push(r);
-  });
-  while (remaining.length < BOARD_ROWS) {
-    remaining.unshift(Array<string | null>(BOARD_COLS).fill(null));
-  }
-  return { board: remaining, clearedRows };
+export function fullRows(board: (string | null)[][]): number[] {
+  return board.flatMap((row, r) => (row.every((cell) => cell !== null) ? [r] : []));
+}
+
+/** Share of the height that the stack takes, from 0 to 1. */
+export function fullness(board: (string | null)[][]): number {
+  const top = board.findIndex((row) => row.some(Boolean));
+  return top === -1 ? 0 : (BOARD_ROWS - top) / BOARD_ROWS;
+}
+
+/** The board without those rows, refilled from the top. */
+export function removeRows(board: (string | null)[][], rows: readonly number[]): (string | null)[][] {
+  const empty = rows.map(() => Array<string | null>(BOARD_COLS).fill(null));
+  return [...empty, ...board.filter((_, r) => !rows.includes(r))];
 }

@@ -21,6 +21,7 @@ describe('TetrisXrControls', () => {
       softDrop: vi.fn(),
       hardDrop: vi.fn(),
       rotate: vi.fn(),
+      rotateBack: vi.fn(),
       togglePause: vi.fn(),
       restart: vi.fn(),
     };
@@ -37,12 +38,16 @@ describe('TetrisXrControls', () => {
     expect(actions.rotate).toHaveBeenCalledTimes(2);
   });
 
-  it('leaves the trigger to the laser when it points at a button', () => {
-    controls.poll(1000, scene(pad([0, 0, 0, 0], 0)), true, false);
-    expect(actions.rotate).not.toHaveBeenCalled();
-    controls.reset();
-    controls.poll(1000, scene(pad([0, 0, 0, 0], 0)), false, false);
+  it('leaves the trigger to the beam and ignores the grip', () => {
+    controls.poll(1000, scene(pad([0, 0, 0, 0], 0, 1)), false, false);
+    for (const action of Object.values(actions)) expect(action).not.toHaveBeenCalled();
+  });
+
+  it('turns to each side, once per push, while the beam holds the piece', () => {
+    for (const x of [1, 1, 0, -1]) controls.poll(1000, scene(pad([0, 0, x, 0])), true, false);
     expect(actions.rotate).toHaveBeenCalledTimes(1);
+    expect(actions.rotateBack).toHaveBeenCalledTimes(1);
+    expect(actions.moveLeft).not.toHaveBeenCalled();
   });
 
   it('restarts with the same buttons after the game is over', () => {

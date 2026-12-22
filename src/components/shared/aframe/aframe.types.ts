@@ -27,10 +27,6 @@ export interface XrSession {
   cancelAnimationFrame?: (handle: number) => void;
 }
 
-export interface AframeLaser extends HTMLElement {
-  components?: { raycaster?: { intersections?: unknown[] } };
-}
-
 export interface Vector3 {
   x: number;
   y: number;

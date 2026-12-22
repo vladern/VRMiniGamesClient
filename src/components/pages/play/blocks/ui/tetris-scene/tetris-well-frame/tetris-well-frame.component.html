@@ -70,11 +70,11 @@
 ></a-plane>
 
 <!-- Inner Bright Cyan Vertical Neon Rails (entrance z = +0.18, extend above the well) -->
-<a-box width="0.042" [attr.height]="height + 1.4" depth="0.06" [attr.position]="(-width / 2 - 0.055) + ' 0.63 0.18'" material="color: #9bf6ff; emissive: #00f5d4; emissiveIntensity: 1.45"></a-box>
-<a-box width="0.042" [attr.height]="height + 1.4" depth="0.06" [attr.position]="(width / 2 + 0.055) + ' 0.63 0.18'" material="color: #9bf6ff; emissive: #00f5d4; emissiveIntensity: 1.45"></a-box>
+<a-box #rail width="0.042" [attr.height]="height + 1.4" depth="0.06" [attr.position]="(-width / 2 - 0.055) + ' 0.63 0.18'" material="color: #9bf6ff; emissive: #00f5d4; emissiveIntensity: 1.45"></a-box>
+<a-box #rail width="0.042" [attr.height]="height + 1.4" depth="0.06" [attr.position]="(width / 2 + 0.055) + ' 0.63 0.18'" material="color: #9bf6ff; emissive: #00f5d4; emissiveIntensity: 1.45"></a-box>
 <!-- Outer Bright Magenta Vertical Neon Rails (taller) -->
 <a-box width="0.036" [attr.height]="height + 2.2" depth="0.05" [attr.position]="(-width / 2 - 0.15) + ' 0.96 0.12'" material="color: #ff85c0; emissive: #ff2e97; emissiveIntensity: 1.35; opacity: 0.94; transparent: true"></a-box>
 <a-box width="0.036" [attr.height]="height + 2.2" depth="0.05" [attr.position]="(width / 2 + 0.15) + ' 0.96 0.12'" material="color: #ff85c0; emissive: #ff2e97; emissiveIntensity: 1.35; opacity: 0.94; transparent: true"></a-box>
 
 <!-- Sleek Bottom Neon Border -->
-<a-box [attr.width]="width + 0.15" height="0.036" depth="0.05" [attr.position]="'0 ' + (-height / 2 - 0.05) + ' 0.18'" material="color: #9bf6ff; emissive: #00f5d4; emissiveIntensity: 1.35"></a-box>
+<a-box #rail [attr.width]="width + 0.15" height="0.036" depth="0.05" [attr.position]="'0 ' + (-height / 2 - 0.05) + ' 0.18'" material="color: #9bf6ff; emissive: #00f5d4; emissiveIntensity: 1.35"></a-box>

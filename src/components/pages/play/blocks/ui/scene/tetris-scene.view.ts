@@ -4,7 +4,14 @@ import { BOARD_COLS, BOARD_ROWS } from '../../domain/tetris.constants';
 import type { TetrisEngine } from '../../domain/tetris.engine';
 import { lineClearEffect } from './line-clear-effect';
 import { guideBeam } from './tetris-beams';
-import { HARD_DROP_BEAM_MS, LINE_CLEAR_MS, NO_GUIDE_BEAM, NO_LINE_CLEAR, VR_CELL } from './tetris-scene.constants';
+import {
+  HARD_DROP_BEAM_MS,
+  LINE_CLEAR_MS,
+  NO_GUIDE_BEAM,
+  NO_LINE_CLEAR,
+  NOTE_MS,
+  VR_CELL,
+} from './tetris-scene.constants';
 import type { GuideBeam, HardDropBeam, LandingMark, LineClearEffect, VrCube } from './tetris-scene.types';
 import { boardCubes, landingMarks } from './tetris-vr-cubes';
 import { buildActivePieceModel, buildNextPieceModel } from './tetris-vr-model.helper';
@@ -19,16 +26,21 @@ export class TetrisSceneView {
   readonly guideBeam = signal<GuideBeam>(NO_GUIDE_BEAM);
   private readonly dropFlash = new FlashSignal<HardDropBeam | null>(null);
   private readonly clearFlash = new FlashSignal<LineClearEffect>(NO_LINE_CLEAR);
+  private readonly noteFlash = new FlashSignal('');
+  /** Short praise over the board, and what the beam can do. */
+  readonly note = this.noteFlash.value;
+  readonly hint = signal('');
   readonly hardDropBeam = this.dropFlash.value;
   readonly lineClear = this.clearFlash.value;
 
   sync(engine: TetrisEngine): void {
-    const { board, active, nextType, gameOver } = engine.getState();
+    const { board, active, nextType, gameOver, clearing } = engine.getState();
+    const isGone = gameOver || clearing.length > 0;
     const landingY = engine.getLandingY();
-    this.boardCubes.set(boardCubes(board, 'b'));
-    this.landingMarks.set(gameOver ? [] : landingMarks(active, landingY));
-    this.guideBeam.set(guideBeam(active, landingY, gameOver));
-    this.activeModel.set(gameOver ? null : buildActivePieceModel(active, VR_CELL, BOARD_COLS, BOARD_ROWS, 0.08));
+    this.boardCubes.set(boardCubes(board, 'b', clearing));
+    this.landingMarks.set(isGone ? [] : landingMarks(active, landingY));
+    this.guideBeam.set(guideBeam(active, landingY, isGone));
+    this.activeModel.set(isGone ? null : buildActivePieceModel(active, VR_CELL, BOARD_COLS, BOARD_ROWS, 0.08));
     this.nextModel.set(buildNextPieceModel(nextType));
   }
 
@@ -40,7 +52,12 @@ export class TetrisSceneView {
     this.clearFlash.show(lineClearEffect(rows), LINE_CLEAR_MS);
   }
 
+  showNote(note: string): void {
+    this.noteFlash.show(note, NOTE_MS);
+  }
+
   clearEffects(): void {
+    this.noteFlash.clear();
     this.dropFlash.clear();
     this.clearFlash.clear();
   }

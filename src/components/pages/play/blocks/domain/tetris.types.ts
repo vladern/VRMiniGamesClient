@@ -16,6 +16,8 @@ export interface TetrisState {
   score: number;
   lines: number;
   level: number;
+  /** Full rows that burst in the next fall. Until then no piece is in play. */
+  clearing: number[];
   gameOver: boolean;
   paused: boolean;
 }

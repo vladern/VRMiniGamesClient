@@ -34,3 +34,9 @@ export function hardDropBeam(active: ActivePiece, landingY: number): HardDropBea
     color: active.color,
   };
 }
+
+/** Middle of the piece, in meters from the middle of the board. */
+export function pieceMiddle({ matrix, x, y }: ActivePiece): { x: number; y: number } {
+  const { minRow, maxRow, minCol, maxCol } = getOccupiedBounds(matrix);
+  return { x: columnX(x + (minCol + maxCol) / 2), y: rowY(y + (minRow + maxRow) / 2) };
+}

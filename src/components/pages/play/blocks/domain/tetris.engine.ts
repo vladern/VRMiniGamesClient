@@ -1,10 +1,11 @@
 import { TetrisBag } from './tetris-bag';
-import { clearFullRows, collides, landingRow, lockPiece } from './tetris-board';
+import { levelOf } from './fall-pattern';
+import { collides, fullRows, landingRow, lockPiece, removeRows } from './tetris-board';
 import { shuffledColumns } from './shuffled-columns';
 import { createTetrisState } from './tetris-state';
 import type { PieceType, TetrisState } from './tetris.types';
 import { CRYSTAL_COLOR, LINE_POINTS } from './tetris.constants';
-import { createPiece, rotateMatrixCW } from './tetris-piece';
+import { createPiece, rotateMatrixCCW, rotateMatrixCW } from './tetris-piece';
 
 export class TetrisEngine {
   private readonly bag = new TetrisBag();
@@ -27,8 +28,10 @@ export class TetrisEngine {
     return rows;
   }
 
-  getDropIntervalMs(): number {
-    return Math.max(110, 760 - (this.state.level - 1) * 65);
+  /** False while paused, over, or waiting for the full rows to burst. */
+  get hasPiece(): boolean {
+    const { gameOver, paused, clearing } = this.state;
+    return !gameOver && !paused && clearing.length === 0;
   }
 
   togglePause(): void {
@@ -45,7 +48,7 @@ export class TetrisEngine {
   }
 
   move(dx: number, dy: number): boolean {
-    if (this.state.gameOver || this.state.paused) return false;
+    if (!this.hasPiece) return false;
     if (!collides(this.state.board, this.state.active.matrix, this.state.active.x + dx, this.state.active.y + dy)) {
       this.state.active.x += dx;
       this.state.active.y += dy;
@@ -54,15 +57,16 @@ export class TetrisEngine {
     return false;
   }
 
-  rotate(): boolean {
-    if (this.state.gameOver || this.state.paused) return false;
-    const rotated = rotateMatrixCW(this.state.active.matrix);
+  rotate(turn: 1 | -1 = 1): boolean {
+    if (!this.hasPiece) return false;
+    const { matrix } = this.state.active;
+    const rotated = turn === 1 ? rotateMatrixCW(matrix) : rotateMatrixCCW(matrix);
     const kicks = [0, -1, 1, -2, 2];
     for (const kick of kicks) {
       if (!collides(this.state.board, rotated, this.state.active.x + kick, this.state.active.y)) {
         this.state.active.matrix = rotated;
         this.state.active.x += kick;
-        this.state.active.rotation = ((this.state.active.rotation + 1) % 4) as 0 | 1 | 2 | 3;
+        this.state.active.rotation = ((this.state.active.rotation + turn + 4) % 4) as 0 | 1 | 2 | 3;
         return true;
       }
     }
@@ -77,25 +81,28 @@ export class TetrisEngine {
     return landingY;
   }
 
-  hardDrop(): number {
-    if (this.state.gameOver || this.state.paused) return 0;
+  /** `bonus` is extra points for the release. */
+  hardDrop(bonus = 0): number {
+    if (!this.hasPiece) return 0;
     const targetY = this.getLandingY();
     const dropped = targetY - this.state.active.y;
     this.state.active.y = targetY;
-    this.state.score += dropped * 2;
+    this.state.score += dropped * 2 + bonus;
     this.lockAndSpawn();
     return dropped;
   }
 
+  /** One fall: the full rows burst, or the piece goes down a row or locks. */
   tick(): void {
-    if (this.state.gameOver || this.state.paused) return;
+    if (this.state.clearing.length > 0 && !this.state.paused) return this.burstRows();
+    if (!this.hasPiece) return;
     if (!this.move(0, 1)) {
       this.lockAndSpawn();
     }
   }
 
   softDrop(): boolean {
-    if (this.state.gameOver || this.state.paused) return false;
+    if (!this.hasPiece) return false;
     if (this.move(0, 1)) {
       this.state.score += 1;
       return true;
@@ -119,6 +126,8 @@ export class TetrisEngine {
       board[row][col] = CRYSTAL_COLOR;
       left -= 1;
     }
+    // The piece of a burst is already part of the board.
+    if (this.state.clearing.length > 0) return true;
     while (active.y > 0 && collides(board, active.matrix, active.x, active.y)) active.y -= 1;
     if (collides(board, active.matrix, active.x, active.y)) this.state.gameOver = true;
     return true;
@@ -126,22 +135,25 @@ export class TetrisEngine {
 
   private lockAndSpawn(): void {
     lockPiece(this.state.board, this.state.active);
-    const { board, clearedRows } = clearFullRows(this.state.board);
-    const cleared = clearedRows.length;
-    this.state.board = board;
-    if (cleared > 0) {
-      this.lastClearedRows = clearedRows;
-      this.state.lines += cleared;
-      this.state.score += LINE_POINTS[cleared] * this.state.level;
-      this.state.level = Math.floor(this.state.lines / 10) + 1;
-    }
+    this.state.clearing = fullRows(this.state.board);
+    if (this.state.clearing.length === 0) this.spawn();
+  }
 
-    const nextActive = createPiece(this.state.nextType);
-    this.state.active = nextActive;
+  private burstRows(): void {
+    const { clearing, board, level } = this.state;
+    this.state.board = removeRows(board, clearing);
+    this.state.clearing = [];
+    this.lastClearedRows = clearing;
+    this.state.lines += clearing.length;
+    this.state.score += LINE_POINTS[clearing.length] * level;
+    this.state.level = levelOf(this.state.lines);
+    this.spawn();
+  }
+
+  private spawn(): void {
+    const piece = createPiece(this.state.nextType);
+    this.state.active = piece;
     this.state.nextType = this.bag.draw();
-
-    if (collides(this.state.board, nextActive.matrix, nextActive.x, nextActive.y)) {
-      this.state.gameOver = true;
-    }
+    if (collides(this.state.board, piece.matrix, piece.x, piece.y)) this.state.gameOver = true;
   }
 }

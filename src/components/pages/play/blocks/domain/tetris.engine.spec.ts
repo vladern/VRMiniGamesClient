@@ -46,6 +46,11 @@ describe('TetrisEngine', () => {
     ]);
 
     const engine = new TetrisEngine('corner', 'bar');
+    const { matrix } = engine.getState().active;
+    engine.rotate(-1);
+    expect(engine.getState().active.rotation).toBe(3);
+    engine.rotate();
+    expect(engine.getState().active.matrix).toEqual(matrix);
     const dropped = engine.hardDrop();
     expect(dropped).toBe(BOARD_ROWS - 2);
     expect(engine.getState().score).toBe(dropped * 2);
@@ -64,10 +69,26 @@ describe('TetrisEngine', () => {
     }
 
     engine.hardDrop();
+    // The full row waits for the next fall, with no piece in play.
+    expect(engine.getState().clearing).toEqual([BOARD_ROWS - 1]);
+    expect(engine.move(1, 0) || engine.rotate() || engine.softDrop()).toBe(false);
+    expect(engine.consumeClearedRows()).toEqual([]);
+    engine.addCrystals(1, [0]);
+    expect(engine.getState().gameOver).toBe(false);
+
+    engine.tick();
+    expect(engine.getState().clearing).toEqual([]);
+    expect(engine.getState().active.type).toBe('corner');
     expect(engine.getState().lines).toBe(1);
     expect(engine.getState().score).toBeGreaterThanOrEqual(100);
     expect(engine.consumeClearedRows()).toEqual([BOARD_ROWS - 1]);
     expect(engine.consumeClearedRows()).toEqual([]);
+  });
+
+  it('adds the points of a release on the beat', () => {
+    const engine = new TetrisEngine('corner', 'bar');
+    const dropped = engine.hardDrop(20);
+    expect(engine.getState().score).toBe(dropped * 2 + 20);
   });
 
   it('awards +1 point on manual softDrop and ignores softDrop while paused', () => {

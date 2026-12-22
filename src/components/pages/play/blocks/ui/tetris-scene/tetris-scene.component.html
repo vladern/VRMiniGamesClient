@@ -28,7 +28,7 @@
 
   <a-entity vrmgTetrisCorridor></a-entity>
 
-  <a-entity [attr.position]="'0 ' + wellY + ' -4.5'">
+  <a-entity [attr.position]="'0 ' + wellY + ' ' + wellZ">
     <a-entity vrmgTetrisWellFrame></a-entity>
     <a-entity vrmgTetrisWellBlocks [view]="view()" [stats]="stats()"></a-entity>
     <a-entity vrmgTetrisWellEffects [view]="view()"></a-entity>
@@ -36,6 +36,13 @@
       <a-entity vrmgTetrisWellMatch [stats]="stats()" [opponent]="opponent()"></a-entity>
     }
   </a-entity>
+
+  @if (inVr() && view().hint(); as hint) {
+    <a-entity position="0 0.42 -3.1" rotation="-20 0 0">
+      <a-plane width="2.5" height="0.24" material="shader: flat; color: #070c1e; opacity: 0.9; transparent: true"></a-plane>
+      <a-text [attr.value]="hint" align="center" color="#ffffff" width="2.7" position="0 0 0.02"></a-text>
+    </a-entity>
+  }
 
   @if (mp.status() !== 'idle') {
     <a-entity
@@ -67,5 +74,5 @@
   </a-entity>
 </a-scene>
 <p class="vr-tip mono">
-  PC: Arrows/WASD + Space · VR Headset: Thumbstick Move/Drop · A/X Rotate · B/Y/Grip Hard Drop
+  PC: Arrows/WASD + Space · VR Headset: Hold the trigger to grab the block, flick down to slam it · Stick or A/X: rotate · B/Y: drop
 </p>

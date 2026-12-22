@@ -7,9 +7,11 @@ export function cloneMatrix(matrix: number[][]): number[][] {
 
 export function rotateMatrixCW(matrix: number[][]): number[][] {
   const n = matrix.length;
-  return Array.from({ length: n }, (_, r) =>
-    Array.from({ length: n }, (_, c) => matrix[n - 1 - c][r])
-  );
+  return Array.from({ length: n }, (_, r) => Array.from({ length: n }, (_, c) => matrix[n - 1 - c][r]));
+}
+
+export function rotateMatrixCCW(matrix: number[][]): number[][] {
+  return rotateMatrixCW(rotateMatrixCW(rotateMatrixCW(matrix)));
 }
 
 export function createPiece(type: PieceType): ActivePiece {

@@ -5,6 +5,7 @@ import {
   type ElementRef,
   HostListener,
   type OnDestroy,
+  computed,
   effect,
   inject,
   signal,
@@ -30,12 +31,17 @@ import { RoomOverlayComponent } from '../../../../../shared/online-room/room-ove
 import { RoomSocialPanelComponent } from '../../../../../shared/room-social-panel/room-social-panel.component';
 import { StageOverlayComponent } from '../../../../../shared/stage-overlay/stage-overlay.component';
 import { BOARD_COLS } from '../../domain/tetris.constants';
+import { bpmOf } from '../../domain/fall-pattern';
 import { TetrisEngine } from '../../domain/tetris.engine';
 import { crystalsFor } from '../../domain/tetris-board';
+import { BlocksRhythm } from '../blocks-rhythm';
+import { BLOCKS_MUSIC, provideBlocksMusic } from '../composition-root';
+import { BeamCoach } from '../input/beam-coach';
+import { BeamGrab } from '../input/beam-grab';
 import { isCapturedKey, tetrisActionFor } from '../input/tetris-keymap';
 import { TetrisXrControls } from '../input/tetris-xr-controls';
 import { TetrisOpponent } from '../online/tetris-opponent';
-import { hardDropBeam } from '../scene/tetris-beams';
+import { hardDropBeam, pieceMiddle } from '../scene/tetris-beams';
 import { TetrisSceneView } from '../scene/tetris-scene.view';
 import { TetrisSceneComponent } from '../tetris-scene/tetris-scene.component';
 import { TetrisStats } from '../tetris-stats';
@@ -58,6 +64,7 @@ const HEARTBEAT_MS = 650;
     SubmitScoreButtonComponent,
     TetrisSceneComponent,
   ],
+  providers: [provideBlocksMusic()],
   templateUrl: './tetris-page.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './tetris-page.component.scss',
@@ -68,6 +75,7 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
 
   private readonly route = inject(ActivatedRoute);
   private readonly sound = inject(SOUND_PLAYER);
+  private readonly music = inject(BLOCKS_MUSIC);
   readonly mp = inject(MatchSession);
 
   private readonly engine = new TetrisEngine();
@@ -77,11 +85,17 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
     softDrop: () => this.softDrop(),
     hardDrop: () => this.hardDrop(),
     rotate: () => this.rotate(),
+    rotateBack: () => this.rotateBack(),
     togglePause: () => this.togglePause(),
     restart: () => this.restart(),
   });
-  private readonly frames = new XrFrameLoop(() => this.vrScene()?.scene, (now) => this.onFrame(now));
-  private lastTick = 0;
+  private readonly frames = new XrFrameLoop(
+    () => this.vrScene()?.scene,
+    (now) => this.onFrame(now)
+  );
+  private readonly rhythm = new BlocksRhythm(this.sound, this.music);
+  private readonly grab = new BeamGrab();
+  private readonly coach = new BeamCoach();
   private wasGameOver = false;
   private heartbeat: ReturnType<typeof setInterval> | null = null;
   private prevMpStatus = 'idle';
@@ -89,6 +103,7 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
   private roundWinRecorded = false;
 
   readonly stats = new TetrisStats();
+  readonly bpm = computed(() => bpmOf(this.stats.level()));
   readonly sceneView = new TetrisSceneView();
   readonly opponent = new TetrisOpponent();
   readonly vsResult = signal<'win' | 'lose' | null>(null);
@@ -116,14 +131,14 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
   }
 
   async ngAfterViewInit(): Promise<void> {
-    this.sound.setSceneActive(true);
+    // The game has its own music, in time with the falls.
+    this.sound.setSceneActive(false);
     await this.joinRoomFromUrl();
 
     this.heartbeat = setInterval(() => {
       if (this.mp.status() === 'connected') this.sendState();
     }, HEARTBEAT_MS);
     this.syncSignals();
-    this.lastTick = performance.now();
     this.frames.start();
     setTimeout(() => {
       ensureResponsiveViewportMeta();
@@ -134,7 +149,7 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.sound.setSceneActive(false);
+    this.music.dispose();
     ensureResponsiveViewportMeta();
     this.frames.stop();
     this.mp.leave();
@@ -146,7 +161,7 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
 
   onVrChange(): void {
     this.xrControls.reset();
-    this.lastTick = performance.now();
+    this.grab.letGo();
     this.frames.start();
   }
 
@@ -156,8 +171,14 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
 
   // Input
 
+  @HostListener('window:pointerdown')
+  wakeMusic(): void {
+    this.music.wake();
+  }
+
   @HostListener('window:keydown', ['$event'])
   onKeyDown(event: KeyboardEvent): void {
+    this.wakeMusic();
     if (isTyping(event)) return;
     if (isCapturedKey(event.key) && event.cancelable) event.preventDefault();
     const action = tetrisActionFor(event);
@@ -185,36 +206,37 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
 
   rotate(event?: Event): void {
     releaseFocus(event);
-    if (this.engine.rotate()) this.sound.playRotate(this.activePan());
-    this.afterEngineStep();
+    this.turn(1);
+  }
+
+  rotateBack(): void {
+    this.turn(-1);
   }
 
   softDrop(event?: Event): void {
     releaseFocus(event);
-    if (!this.isPlaying()) return;
+    if (!this.engine.hasPiece) return;
     if (this.engine.softDrop()) this.sound.playSoftDrop(this.activePan());
-    this.lastTick = performance.now();
     this.afterEngineStep();
   }
 
   hardDrop(event?: Event): void {
     releaseFocus(event);
-    if (!this.isPlaying()) return;
+    if (!this.engine.hasPiece) return;
     const pan = this.activePan();
+    const bonus = this.rhythm.bonus(this.stats.level());
     const beam = hardDropBeam(this.engine.getState().active, this.engine.getLandingY());
-    const dropped = this.engine.hardDrop();
-    this.lastTick = performance.now();
+    const dropped = this.engine.hardDrop(bonus);
     this.sound.playHardDrop(pan);
     if (dropped > 0) this.sceneView.showHardDrop(beam);
+    if (bonus > 0) this.sceneView.showNote(`ON BEAT +${bonus}`);
     this.afterEngineStep();
   }
 
   togglePause(event?: Event): void {
     releaseFocus(event);
     this.engine.togglePause();
-    this.lastTick = performance.now();
     this.syncSignals();
-    this.sound.setSceneActive(this.isPlaying());
   }
 
   restart(event?: Event): void {
@@ -319,12 +341,53 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
 
   private onFrame(time: number): void {
     const now = Number.isFinite(time) ? time : performance.now();
-    if (this.mp.status() === 'waiting' || this.vsResult() !== null) return;
+    const isWaiting = this.mp.status() === 'waiting' || this.vsResult() !== null;
+    const falls = this.rhythm.frame(now, this.engine.getState(), isWaiting);
     const vr = this.vrScene();
-    if (vr) this.xrControls.poll(now, vr.scene, vr.isPointingAtButton(), this.stats.gameOver());
-    if (now - this.lastTick < this.engine.getDropIntervalMs()) return;
-    this.engine.tick();
-    this.lastTick = now;
+    if (vr && !isWaiting) this.xrControls.poll(now, vr.scene, this.grab.holding !== null, this.stats.gameOver());
+    if (vr?.isInVr) this.followBeam(now, vr, isWaiting);
+    for (let i = 0; i < falls; i++) this.engine.tick();
+    if (falls > 0) {
+      this.afterEngineStep();
+      const hand = this.grab.holding;
+      if (hand) vr?.hands.pulse(hand, 0.12, 12);
+    }
+    const { active, level } = this.engine.getState();
+    vr?.light(level, this.rhythm.glow, this.grab.holding, this.engine.hasPiece ? pieceMiddle(active) : null);
+  }
+
+  /** The beam of a controller takes the falling piece, carries it and slams it. */
+  private followBeam(now: number, { hands }: TetrisSceneComponent, isWaiting: boolean): void {
+    const { active } = this.engine.getState();
+    const from = active.x;
+    const step = this.grab.poll(now, hands.read(), this.engine.hasPiece && !isWaiting ? active : null, from);
+    if (step.column !== null) {
+      while (active.x !== step.column && this.engine.move(Math.sign(step.column - active.x), 0));
+    }
+    const hand = this.grab.holding;
+    if (step.event === 'slam') {
+      this.hardDrop();
+      this.feel(0.9, 70);
+    } else if (hand && step.event === 'grab') {
+      hands.pulse(hand, 0.4, 30);
+    } else if (hand && active.x !== from) {
+      hands.pulse(hand, 0.2, 15);
+      this.sound.playMove(this.activePan());
+      this.syncSignals();
+    }
+    this.coach.watch(step, active.x !== from);
+    this.sceneView.hint.set(this.engine.hasPiece ? this.coach.hint : '');
+  }
+
+  private feel(intensity: number, durationMs: number): void {
+    const vr = this.vrScene();
+    if (!vr?.isInVr) return;
+    for (const hand of ['left', 'right'] as const) vr.hands.pulse(hand, intensity, durationMs);
+  }
+
+  private turn(direction: 1 | -1): void {
+    if (this.engine.rotate(direction)) this.sound.playRotate(this.activePan());
+    this.grab.regrip(this.engine.getState().active.x);
     this.afterEngineStep();
   }
 
@@ -332,10 +395,9 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
     this.engine.reset();
     this.wasGameOver = false;
     this.leaderboard.startRun();
-    this.lastTick = performance.now();
+    this.rhythm.restart();
     this.syncSignals();
     this.sendState();
-    this.sound.setSceneActive(true);
   }
 
   private afterEngineStep(): void {
@@ -343,21 +405,18 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
     if (rows.length > 0) {
       this.opponent.attack(crystalsFor(rows.length), this.mp.status() !== 'idle');
       this.sound.playLineClear(rows.length);
+      this.feel(1, 160);
       this.sceneView.showLineClear(rows);
     }
+    const level = this.stats.level();
     this.syncSignals();
+    if (this.stats.level() > level) this.sceneView.showNote(`LEVEL ${this.stats.level()}`);
     if (this.stats.gameOver() && !this.wasGameOver) {
       this.wasGameOver = true;
       if (this.mp.status() === 'connected' && this.vsResult() === null) this.finishRound('lose');
       this.sound.playGameOver();
-      this.sound.setSceneActive(false);
     }
     this.sendState();
-  }
-
-  private isPlaying(): boolean {
-    const { paused, gameOver } = this.engine.getState();
-    return !paused && !gameOver;
   }
 
   /** Stereo position of the falling piece, -1 to 1. */

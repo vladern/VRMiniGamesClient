@@ -63,6 +63,7 @@ No third-party samples, meshes or textures.
 | --- | --- |
 | `public/ablast/music/*.ogg` | Composed and synthesized by `scripts/generate_ablast_music.py` |
 | `public/pocket-ace/{music,sounds}/*.ogg` | Composed and synthesized by `scripts/generate_pocket_ace_audio.py`; no samples |
+| Cyber Blocks music (no file) | Composed for this project and synthesized at runtime with Web Audio by `src/components/pages/play/blocks/infrastructure/blocks-synth.ts` from the notes in `blocks-song.constants.ts`; no samples |
 | `public/models/ablast/arena-{deck,rail,arch}.glb` | `scripts/generate_ablast_arena.py` |
 | `public/favicon.{svg,ico}`, `public/apple-touch-icon.png`, `src/components/shared/brand-mark/` | The Nekovolt cat, drawn by hand as vector shapes for this project; `scripts/generate_favicon.py` makes the bitmap icons |
 | `public/og-image.jpg` | The Nekovolt logo over the four game covers listed in this file |

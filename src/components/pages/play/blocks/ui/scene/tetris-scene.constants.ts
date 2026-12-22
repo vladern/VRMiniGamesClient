@@ -7,9 +7,11 @@ export const WELL_WIDTH = BOARD_COLS * VR_CELL;
 export const WELL_HEIGHT = BOARD_ROWS * VR_CELL;
 /** Center of the board in the scene; its base rests on the dais. */
 export const WELL_Y = 2.35;
+export const WELL_Z = -4.5;
 
 export const LINE_CLEAR_MS = 780;
 export const HARD_DROP_BEAM_MS = 240;
+export const NOTE_MS = 900;
 
 export const NO_LINE_CLEAR: LineClearEffect = { rowYs: [], shards: [], banner: null };
 export const NO_GUIDE_BEAM: GuideBeam = { visible: false, x: 0, centerY: 0, height: 0.01, color: '#00f5d4' };

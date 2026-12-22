@@ -10,6 +10,7 @@ export function createTetrisState(first: PieceType, nextType: PieceType): Tetris
     score: 0,
     lines: 0,
     level: 1,
+    clearing: [],
     gameOver: false,
     paused: false,
   };
