@@ -6,8 +6,8 @@ export const STEPS_PER_BAR = 16;
 /** Intensity at which each layer starts to sound and at which it is at full volume. */
 export const LAYER_RANGE: Record<SongLayer, readonly [from: number, full: number]> = {
   base: [-1, 0],
-  drums: [0.08, 0.22],
-  arp: [0.22, 0.45],
+  drums: [-0.3, 0.1],
+  arp: [-0.1, 0.35],
   lead: [0.42, 0.7],
 };
 

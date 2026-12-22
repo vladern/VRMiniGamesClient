@@ -172,6 +172,7 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
   // Input
 
   @HostListener('window:pointerdown')
+  @HostListener('window:pointerup')
   wakeMusic(): void {
     this.music.wake();
   }
