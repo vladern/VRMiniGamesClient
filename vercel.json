@@ -5,6 +5,12 @@
   "outputDirectory": "dist/vr-mini-games-client/browser",
   "trailingSlash": false,
   "redirects": [
+    {
+      "source": "/:path*",
+      "has": [{ "type": "host", "value": "vr-mini-games.vercel.app" }],
+      "destination": "https://nekovolt.vercel.app/:path*",
+      "permanent": true
+    },
     { "source": "/play/tetris", "destination": "/play/blocks", "permanent": true },
     { "source": "/play/pong", "destination": "/play/volley", "permanent": true }
   ],

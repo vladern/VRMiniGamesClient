@@ -87,7 +87,9 @@ The template only has `domain` and `utils` in `src/shared`. This app also has `a
 - `/friends?game=<name>` and `/rankings?game=<name>` open with that game selected. Their canonical address has no query.
 - **To rename a game:** its title in `game-catalog.ts` and its address in `game-page-paths.ts`, plus a redirect from the old
   path in `vercel.json`. The game's own screen and `src/index.html` also show the name.
-- **To change the domain:** `siteUrl` in `src/environments/environment.ts` and the picture URLs in `src/index.html`.
+- **To change the domain:** `siteUrl` in `src/environments/environment.ts`, the picture URLs in `src/index.html` and a
+  redirect by `host` in `vercel.json`, so that old links and room invitations keep working. Add the new domain in Vercel
+  before the change goes live: the old one redirects to it from that moment.
 
 ## Adding things
 
