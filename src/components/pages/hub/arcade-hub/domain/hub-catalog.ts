@@ -91,7 +91,7 @@ export const HUB_CATALOG: readonly HubGameMeta[] = [
     shortName: 'Pocket Ace',
     signText: 'ポケットエース',
     accent: 'var(--sign-orange)',
-    coverFocus: '60%',
+    coverFocus: '72%',
     devices: ['vr', 'pc'],
     supportsRooms: false,
     hasRanking: false,

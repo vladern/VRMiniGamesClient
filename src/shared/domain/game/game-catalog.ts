@@ -58,7 +58,7 @@ export const DEFAULT_GAMES: GameInfo[] = [
     controls: 'Move your hand or the mouse to fly · Trigger, click or Space for the special attack',
     accentColor: '#9b5de5',
     coverImage: '/games/pocket-ace.jpg',
-    coverAlt: 'Pocket Ace: a small white gunship fires at a ring-shaped boss surrounded by pink bullets',
+    coverAlt: 'Pocket Ace: a tiny white gunship hovers over a robotic palm and fires at a ring-shaped boss amid pink plasma balls',
     modeBadge: 'WEBXR 3D · PC',
     highlights: ['Ship in Your Hand', 'Three Bosses', 'Endless Arcade'],
   },
