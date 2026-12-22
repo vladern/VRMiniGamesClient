@@ -17,7 +17,7 @@
           </label>
         }
       </div>
-      <button type="button" class="vm-btn vm-btn--primary vm-btn--lg create" [disabled]="launcher.creatingRoom()" (click)="createRoom()">
+      <button type="button" class="vm-btn vm-btn--primary vm-btn--lg" [disabled]="launcher.creatingRoom()" (click)="createRoom()">
         <vrmg-icon name="plus" /> {{ launcher.creatingRoom() ? 'Creating room…' : 'Create room' }}
       </button>
     </section>

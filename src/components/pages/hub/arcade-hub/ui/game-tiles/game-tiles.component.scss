@@ -3,9 +3,9 @@ a { position: relative; display: block; aspect-ratio: 16 / 9; overflow: hidden; 
 a:hover { transform: translateY(-4px); }
 img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .dimmed a:not([aria-current]):not(:hover) img { opacity: .78; }
-strong { position: absolute; inset: auto 0 0; padding: 32px 16px 12px; font: 700 20px/24px var(--font-display); background: linear-gradient(0deg, rgba(9, 10, 16, .94), rgba(9, 10, 16, 0)); }
+strong { position: absolute; inset: auto 0 0; padding: 32px 16px 12px; font: 400 20px/24px var(--font-brand); background: linear-gradient(0deg, rgba(19, 26, 58, .94), rgba(19, 26, 58, 0)); }
 [aria-current]::after { content: ''; position: absolute; inset: 0; border: 3px solid var(--accent); border-radius: inherit; }
-a:focus-visible { outline: 2px solid var(--neon-cyan); outline-offset: 3px; }
+a:focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; }
 @media (max-width: 900px) {
   ul { gap: 12px; }
   strong { padding: 24px 12px 8px; font-size: 16px; line-height: 20px; }

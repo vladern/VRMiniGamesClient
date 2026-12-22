@@ -28,7 +28,7 @@ export class HubComponent {
 
   constructor() {
     inject(PageMeta).set({
-      title: 'VR MiniGames · Neon arcade for VR, PC and mobile',
+      title: 'Nekovolt · Arcade games for VR, PC and mobile',
       description:
         'Arcade games you play in a VR headset, on PC or on your phone. Stack blocks, smash shots and blast drones, solo or with a friend.',
       path: '/',

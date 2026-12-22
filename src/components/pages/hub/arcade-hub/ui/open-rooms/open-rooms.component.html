@@ -11,7 +11,7 @@
         @if (room.status === 'WAITING') {
           <button
             type="button"
-            class="vm-btn vm-btn--outline vm-btn--sm pink"
+            class="vm-btn vm-btn--outline vm-btn--sm"
             [attr.aria-label]="'Join ' + room.hostName + ', room ' + shortCode(room)"
             (click)="joinRoom.emit(room)"
           >Join</button>

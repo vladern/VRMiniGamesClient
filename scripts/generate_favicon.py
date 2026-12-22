@@ -1,58 +1,56 @@
-"""Draw the site icon (a neon VR visor, original artwork) and write public/favicon.ico.
+"""Draw the Nekovolt cat as public/favicon.ico and public/apple-touch-icon.png.
 
-Run with any Python that has Pillow:
-    python scripts/generate_favicon.py [--preview out.png]
+Same drawing as public/favicon.svg and the brand-mark component. Needs Pillow.
 """
-from __future__ import annotations
 
-import argparse
+import math
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw
 
-SIZE = 1024
-BG = (9, 10, 16, 255)
-CYAN = (0, 245, 212, 255)
-PINK = (255, 46, 151, 255)
-
-
-def draw_icon() -> Image.Image:
-    icon = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
-    ImageDraw.Draw(icon).rounded_rectangle((0, 0, SIZE - 1, SIZE - 1), 220, fill=BG)
-
-    art = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
-    d = ImageDraw.Draw(art)
-    # Head strap, visor shell, nose notch and two lenses. Shapes are bold so they survive at 16 px.
-    d.arc((190, 150, 834, 700), 180, 360, fill=PINK, width=76)
-    d.rounded_rectangle((110, 370, 914, 800), 150, fill=CYAN)
-    d.polygon([(400, 801), (470, 660), (554, 660), (624, 801)], fill=BG)
-    d.ellipse((225, 455, 435, 665), fill=BG)
-    d.ellipse((589, 455, 799, 665), fill=BG)
-
-    glow = art.filter(ImageFilter.GaussianBlur(40))
-    mask = icon.getchannel("A")
-    icon = Image.alpha_composite(icon, glow)
-    icon = Image.alpha_composite(icon, art)
-    icon.putalpha(mask)
-    return icon
+PUBLIC = Path(__file__).resolve().parent.parent / "public"
+NIGHT = (19, 26, 58, 255)
+YELLOW = (255, 225, 77, 255)
+UNITS = 64
+SCALE = 16
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--preview", type=Path, help="also write a PNG preview")
-    args = ap.parse_args()
-    icon = draw_icon()
-    out = Path(__file__).resolve().parents[1] / "public/favicon.ico"
-    icon.resize((256, 256), Image.LANCZOS).save(out, sizes=[(16, 16), (32, 32), (48, 48), (256, 256)])
-    if args.preview:
-        sheet = Image.new("RGB", (640, 300), (222, 225, 230))
-        x = 20
-        for px, scale in ((256, 1), (32, 4), (16, 8)):
-            im = icon.resize((px, px), Image.LANCZOS).resize((px * scale, px * scale), Image.NEAREST)
-            sheet.paste(im, (x, 20), im)
-            x += px * scale + 20
-        sheet.save(args.preview)
+def corner(cx: float, cy: float, start: int) -> list[tuple[float, float]]:
+    """A quarter circle of radius 18, from `start` degrees."""
+    return [
+        (cx + 18 * math.cos(math.radians(start + step)), cy + 18 * math.sin(math.radians(start + step)))
+        for step in range(0, 91, 3)
+    ]
+
+
+FACE = [(8, 8), (22, 19), (42, 19), (56, 8), *corner(38, 38, 0), *corner(26, 38, 90)]
+BOLT = [(24, 25), (17, 36), (22, 36), (20, 44), (27, 33), (22, 33)]
+NOSE = [(28.5, 45), (35.5, 45), (32, 49)]
+
+
+def draw(rounded: bool) -> Image.Image:
+    """The cat on a night blue tile. iOS rounds the corners of its icon by itself."""
+    image = Image.new("RGBA", (UNITS * SCALE, UNITS * SCALE), (0, 0, 0, 0))
+    pen = ImageDraw.Draw(image)
+    size = UNITS * SCALE - 1
+    pen.rounded_rectangle((0, 0, size, size), radius=14 * SCALE if rounded else 0, fill=NIGHT)
+
+    def place(points: list[tuple[float, float]]) -> list[tuple[float, float]]:
+        return [((6.4 + 0.8 * x) * SCALE, (6.4 + 0.8 * y) * SCALE) for x, y in points]
+
+    face = place(FACE)
+    pen.polygon(face, fill=YELLOW)
+    edge = 2 * 0.8 * SCALE
+    for (x1, y1), (x2, y2) in zip(face, face[1:] + face[:1]):
+        pen.line((x1, y1, x2, y2), fill=YELLOW, width=round(edge * 2))
+        pen.ellipse((x1 - edge, y1 - edge, x1 + edge, y1 + edge), fill=YELLOW)
+    for shape in (BOLT, [(UNITS - x, y) for x, y in BOLT], NOSE):
+        pen.polygon(place(shape), fill=NIGHT)
+    return image
 
 
 if __name__ == "__main__":
-    main()
+    draw(rounded=True).resize((256, 256), Image.LANCZOS).save(
+        PUBLIC / "favicon.ico", sizes=[(16, 16), (32, 32), (48, 48), (256, 256)]
+    )
+    draw(rounded=False).convert("RGB").resize((180, 180), Image.LANCZOS).save(PUBLIC / "apple-touch-icon.png")

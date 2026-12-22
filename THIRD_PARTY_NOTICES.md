@@ -15,8 +15,8 @@ Each folder includes the license text, `OFL.txt`, taken from [google/fonts](http
 
 | Font | Weights | License | Package | Upstream |
 | --- | --- | --- | --- | --- |
-| Chakra Petch | 600, 700 | SIL OFL 1.1 | `@fontsource/chakra-petch` 5.3.1 | https://github.com/m4rc1e/Chakra-Petch |
 | Inter | 400, 600, 700 | SIL OFL 1.1 | `@fontsource/inter` 5.3.2 | https://github.com/rsms/inter |
+| Lilita One | 400 | SIL OFL 1.1 | `@fontsource/lilita-one` 5.3.1 | https://github.com/google/fonts/tree/main/ofl/lilitaone |
 | JetBrains Mono | 600, 700 | SIL OFL 1.1 | `@fontsource/jetbrains-mono` 5.3.1 | https://github.com/JetBrains/JetBrainsMono |
 
 `<a-text>` labels inside the 3D scenes use Roboto (Apache-2.0, https://github.com/googlefonts/roboto-2), which A-Frame downloads from its own CDN.
@@ -62,7 +62,8 @@ No third-party samples, meshes or textures.
 | `public/ablast/music/*.ogg` | Composed and synthesized by `scripts/generate_ablast_music.py` |
 | `public/pocket-ace/{music,sounds}/*.ogg` | Composed and synthesized by `scripts/generate_pocket_ace_audio.py`; no samples |
 | `public/models/ablast/arena-{deck,rail,arch}.glb` | `scripts/generate_ablast_arena.py` |
-| `public/favicon.ico` | Original VR visor icon drawn by `scripts/generate_favicon.py` |
+| `public/favicon.{svg,ico}`, `public/apple-touch-icon.png`, `src/components/shared/brand-mark/` | The Nekovolt cat, drawn by hand as vector shapes for this project; `scripts/generate_favicon.py` makes the bitmap icons |
+| `public/og-image.jpg` | The Nekovolt logo over the four game covers listed in this file |
 | `public/models/tetris/pieza-*.glb`, `next-hologram.glb` | `scripts/generate_tetris_pieces.py`, run with Blender 4.5 |
 | `public/models/pong/*.glb`, `public/models/shared/cyber-avatar.glb`, `public/models/tetris/telemetry-monolith.glb` | `scripts/generate_arcade_models.py` |
 | `public/games/pocket-ace.jpg` | Capture of the running game, 2026-12-19; shows only its own models, listed in this file |
@@ -95,7 +96,7 @@ commercial use of it. As with any image, the project stays responsible for respe
 
 | Files | Origin |
 | --- | --- |
-| `public/games/cyber-blocks.jpg`, `a-blast-vr.jpg`, `public/og-image.jpg` | Google image generation tools |
+| `public/games/cyber-blocks.jpg`, `a-blast-vr.jpg` | Google image generation tools |
 | `public/games/cyber-volley.jpg` | Nano Banana 3 in Google AI Studio, 2026-12-19; prompts kept in `D:\AI\concepts\volley-cover\volley-cover-prompts.md` on the author's PC |
 | `public/ablast/sky-orbit.jpg` | Nano Banana in Google AI Studio |
 

@@ -47,7 +47,7 @@ export class FriendsPageComponent implements OnDestroy {
 
   constructor() {
     inject(PageMeta).set({
-      title: 'Play with friends online · VR MiniGames',
+      title: 'Play with friends online · Nekovolt',
       description:
         'Create a room, share its code and play Cyber Blocks or Cyber Volley against a friend, in VR, on PC or on a phone. Free, nothing to install.',
       path: '/friends',

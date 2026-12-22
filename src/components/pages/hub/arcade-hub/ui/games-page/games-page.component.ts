@@ -32,7 +32,7 @@ export class GamesPageComponent {
 
   constructor() {
     inject(PageMeta).set({
-      title: 'Free browser games for VR, PC and mobile · VR MiniGames',
+      title: 'Free browser games for VR, PC and mobile · Nekovolt',
       description:
         'All the games in the arcade: a neon block puzzle, paddle duels, a wave shooter and a bullet hell. Free, with nothing to install.',
       path: '/games',

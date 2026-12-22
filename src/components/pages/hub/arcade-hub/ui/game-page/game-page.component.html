@@ -22,7 +22,7 @@
         <span class="vm-tag"><vrmg-icon name="users" /> {{ game.players }}</span>
       </div>
       <div class="actions">
-        <button type="button" class="vm-btn vm-btn--primary vm-btn--lg" [style.--accent]="meta.accent" (click)="sheetOpen.set(true)">
+        <button type="button" class="vm-btn vm-btn--primary vm-btn--lg" (click)="sheetOpen.set(true)">
           <vrmg-icon name="play" /> Play now
         </button>
         @if (meta.supportsRooms) {

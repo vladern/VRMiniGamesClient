@@ -1,4 +1,4 @@
 .page { max-width: 640px; margin: 0 auto; padding: 96px 24px; display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center; }
-h1 { margin: 0; font: 700 48px/52px var(--font-display); }
+h1 { margin: 0; font: 400 48px/52px var(--font-brand); }
 p { margin: 0 0 8px; color: var(--text-muted); font-size: 17px; line-height: 26px; }
 @media (max-width: 680px) { .page { padding: 56px 16px; } h1 { font-size: 34px; line-height: 38px; } }

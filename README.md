@@ -1,4 +1,4 @@
-# VR MiniGames Client
+# Nekovolt (VRMiniGamesClient)
 
 Modern **Angular 22 (Standalone + Signals)** + **A-Frame 1.8.0 (WebXR)** arcade client paired with [VRMiniGameServer](https://github.com/vladern/VRMiniGameServer) — featuring **2 real playable 3D VR + PC minigames** (**Cyber Blocks** and **Cyber Volley**), Hexagonal separation of pure TypeScript game engines, live GraphQL leaderboards/rooms, and automatic offline fallback.
 

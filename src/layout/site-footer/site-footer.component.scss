@@ -1,10 +1,11 @@
 footer { border-top: 1px solid var(--border-subtle); background: var(--bg-canvas); }
 .inner { max-width: 1200px; margin: 0 auto; padding: 36px 24px 40px; display: grid; grid-template-columns: 1.6fr repeat(3, minmax(0, 1fr)); gap: 32px; font-size: 15px; line-height: 22px; }
-strong { display: block; margin-bottom: 6px; font: 600 16px/24px var(--font-display); }
+strong { display: block; margin-bottom: 6px; font: 400 16px/24px var(--font-brand); }
+.brand { display: flex; align-items: center; gap: 8px; font-size: 24px; line-height: 28px; }
 p { margin: 0; color: var(--text-muted); }
 a { display: flex; align-items: center; min-height: 36px; color: var(--text-muted); }
-a:hover { color: var(--neon-cyan); }
-a:focus-visible { outline: 2px solid var(--neon-cyan); outline-offset: 3px; border-radius: 4px; }
+a:hover { color: var(--brand); }
+a:focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; border-radius: 4px; }
 @media (max-width: 680px) {
   /* Leaves room for the tab bar, which floats over the end of the page. */
   .inner { padding: 28px 16px calc(92px + env(safe-area-inset-bottom)); grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }

@@ -12,7 +12,7 @@ import { PageMeta } from '../../../../../shared/page-meta/page-meta';
 export class NotFoundComponent {
   constructor() {
     inject(PageMeta).set({
-      title: 'Page not found · VR MiniGames',
+      title: 'Page not found · Nekovolt',
       description: 'This page does not exist. Find every game in the arcade.',
       path: '/404',
       image: '/og-image.jpg',

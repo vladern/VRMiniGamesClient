@@ -1,0 +1,4 @@
+:host { display: inline-flex; }
+svg { width: 1em; height: 1em; }
+.face { fill: var(--brand); stroke: var(--brand); stroke-width: 4; stroke-linejoin: round; }
+.ink { fill: var(--bg-canvas); }

@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { BrandMarkComponent } from '../../components/shared/brand-mark/brand-mark.component';
 import { DEFAULT_GAMES } from '../../shared/domain/game/game-catalog';
 import { GAME_PAGE_PATHS } from '../../shared/domain/game/game-page-paths';
 import { SITE_SECTIONS } from '../app-shell/site-sections.constants';
@@ -8,7 +9,7 @@ import { SITE_SECTIONS } from '../app-shell/site-sections.constants';
 @Component({
   selector: 'vrmg-site-footer',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink],
+  imports: [RouterLink, BrandMarkComponent],
   templateUrl: './site-footer.component.html',
   styleUrl: './site-footer.component.scss',
 })

@@ -27,7 +27,7 @@
       <div class="body">
         <h2><a [routerLink]="meta().pagePath">{{ game().title }}</a></h2>
         <div class="actions">
-          <button type="button" class="vm-btn vm-btn--primary" [style.--accent]="meta().accent" (click)="sheetOpen.set(true)">
+          <button type="button" class="vm-btn vm-btn--primary" (click)="sheetOpen.set(true)">
             <vrmg-icon name="play" />
             @if (rows()[0]; as top) { Beat {{ formatScore(top.score) }} } @else { Play a round }
           </button>

@@ -44,7 +44,7 @@ export class RankingsPageComponent {
 
   constructor() {
     inject(PageMeta).set({
-      title: 'Rankings and best scores · VR MiniGames',
+      title: 'Rankings and best scores · Nekovolt',
       description: 'The best scores of Cyber Blocks, Cyber Volley and A-Blast. See who leads each game and play to beat them.',
       path: '/rankings',
       image: '/og-image.jpg',

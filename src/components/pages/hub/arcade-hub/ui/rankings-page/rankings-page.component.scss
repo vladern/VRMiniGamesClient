@@ -1,6 +1,6 @@
 .page { max-width: 1200px; margin: 0 auto; padding: 44px 24px 64px; display: flex; flex-direction: column; gap: 28px; }
 header { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
-h1 { margin: 0; font: 700 48px/52px var(--font-display); }
+h1 { margin: 0; font: 400 48px/52px var(--font-brand); }
 header p { margin: 6px 0 0; color: var(--text-muted); font-size: 16px; line-height: 24px; }
 .columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 24px; }
 .panel { padding: 16px; background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); }
@@ -8,9 +8,9 @@ header p { margin: 6px 0 0; color: var(--text-muted); font-size: 16px; line-heig
 .cover { display: block; aspect-ratio: 2 / 1; }
 .cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .body { display: flex; flex-direction: column; gap: 14px; padding: 20px 24px 24px; }
-h2 { margin: 0; font: 700 28px/32px var(--font-display); }
+h2 { margin: 0; font: 400 28px/32px var(--font-brand); }
 h2 a:hover { color: var(--accent); }
-a:focus-visible { outline: 2px solid var(--neon-cyan); outline-offset: -2px; border-radius: 4px; }
+a:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; border-radius: 4px; }
 .actions { display: flex; gap: 12px; flex-wrap: wrap; }
 @media (max-width: 900px) { .columns { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 680px) {

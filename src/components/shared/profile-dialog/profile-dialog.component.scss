@@ -3,7 +3,7 @@
 .who { display: flex; gap: 16px; align-items: center; min-width: 0; }
 .who > div { min-width: 0; }
 .avatar { flex: none; width: 56px; height: 56px; font-size: 24px; }
-h1 { margin: 0; font: 700 28px/32px var(--font-display); overflow-wrap: anywhere; }
+h1 { margin: 0; font: 400 28px/32px var(--font-brand); overflow-wrap: anywhere; }
 p { margin: 4px 0 0; color: var(--text-muted); font-size: 14px; line-height: 20px; }
 p strong { color: var(--text-primary); font-family: var(--font-mono); }
 .row { display: flex; gap: 8px; }
