@@ -7,6 +7,7 @@ import { GAME_PAGES } from '../../domain/game-pages';
 import { findMeta, gameSlug } from '../../domain/hub-rules';
 import { DeviceTagsComponent } from '../device-tags/device-tags.component';
 import { GameLauncher } from '../game-launcher/game-launcher';
+import { GameSignComponent } from '../game-sign/game-sign.component';
 import { GameTilesComponent } from '../game-tiles/game-tiles.component';
 import { PlaySheetComponent } from '../play-sheet/play-sheet.component';
 
@@ -14,7 +15,7 @@ import { PlaySheetComponent } from '../play-sheet/play-sheet.component';
 @Component({
   selector: 'vrmg-game-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, IconComponent, DeviceTagsComponent, GameTilesComponent, PlaySheetComponent],
+  imports: [RouterLink, IconComponent, DeviceTagsComponent, GameSignComponent, GameTilesComponent, PlaySheetComponent],
   templateUrl: './game-page.component.html',
   styleUrl: './game-page.component.scss',
   providers: [GameLauncher],

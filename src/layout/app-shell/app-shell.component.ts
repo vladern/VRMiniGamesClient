@@ -17,7 +17,7 @@ import { SOUND_PLAYER } from '../../shared/di/sound-player.token';
 import { isNamedPlayer } from '../../shared/domain/player/player';
 import { formatScore } from '../../shared/domain/score/score';
 import { ProfileDialogComponent } from '../../components/shared/profile-dialog/profile-dialog.component';
-import { BrandMarkComponent } from '../../components/shared/brand-mark/brand-mark.component';
+import { BrandLogoComponent } from '../../components/shared/brand-logo/brand-logo.component';
 import { IconComponent } from '../../components/shared/icon/icon.component';
 import { SiteFooterComponent } from '../site-footer/site-footer.component';
 import { TabBarComponent } from '../tab-bar/tab-bar.component';
@@ -30,7 +30,7 @@ const TOPBAR_OFFSET = 92;
 @Component({
   selector: 'vrmg-app-shell',
   standalone: true,
-  imports: [RouterOutlet, RouterLink, BrandMarkComponent, IconComponent, ProfileDialogComponent, SiteFooterComponent, TabBarComponent],
+  imports: [RouterOutlet, RouterLink, BrandLogoComponent, IconComponent, ProfileDialogComponent, SiteFooterComponent, TabBarComponent],
   templateUrl: './app-shell.component.html',
   styleUrl: './app-shell.component.scss',
   changeDetection: ChangeDetectionStrategy.Eager,

@@ -2,8 +2,11 @@
   @for (item of games; track item.game.id) {
     <li [style.--accent]="item.meta.accent">
       <a [routerLink]="item.meta.pagePath" [attr.aria-current]="item.game.id === currentId() ? 'page' : null">
-        <img [src]="item.game.coverImage" alt="" width="1280" height="720" />
-        <strong>{{ item.game.title }}</strong>
+        <vrmg-game-sign shape="spine" [text]="item.meta.signText" />
+        <span class="cover">
+          <img [src]="item.game.coverImage" alt="" [style.object-position]="item.meta.coverFocus + ' 50%'" width="1280" height="720" />
+          <strong>{{ item.game.title }}</strong>
+        </span>
       </a>
     </li>
   }

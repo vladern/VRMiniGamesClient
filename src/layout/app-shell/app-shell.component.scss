@@ -1,7 +1,6 @@
 .topbar { position: sticky; top: 0; z-index: 20; background: rgba(19, 26, 58, .85); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border-subtle); }
 .topbar-inner { max-width: 1200px; margin: 0 auto; padding: 12px 24px; display: flex; align-items: center; gap: 32px; }
-.brand { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font: 400 26px/1 var(--font-brand); white-space: nowrap; }
-vrmg-brand-mark { font-size: 30px; }
+.brand { display: inline-flex; align-items: center; min-height: 44px; font-size: 27px; }
 nav { display: flex; gap: 24px; flex: 1; }
 nav a { padding: 12px 4px; color: var(--text-muted); font-weight: 600; font-size: 15px; line-height: 20px; white-space: nowrap; }
 nav a:hover, nav a.on { color: var(--text-primary); }

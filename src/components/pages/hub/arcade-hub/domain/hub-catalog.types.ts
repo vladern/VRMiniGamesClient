@@ -18,6 +18,8 @@ export interface HubGameMeta {
   /** The page that presents the game: public, indexed and linked from the hub. */
   pagePath: string;
   shortName: string;
+  /** Name in katakana for the shop signs. Decoration only: the English title is always next to it. */
+  signText: string;
   /** CSS value for the component-level `--accent` property. */
   accent: string;
   /** Horizontal point of the cover that stays in view when a narrow screen crops it. */
@@ -28,7 +30,6 @@ export interface HubGameMeta {
   hasRanking: boolean;
   /** What the `level` of a score entry means in this game. */
   levelUnit: 'Level' | 'Rally' | 'Wave';
-  eyebrow: string;
   heroBlurb: string;
   sheetBlurb: string;
   modes: PlayMode[];

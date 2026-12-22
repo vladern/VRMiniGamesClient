@@ -10,31 +10,34 @@
       fetchpriority="high"
     />
     <div class="scrim"></div>
-    <div class="summary">
-      <nav class="crumbs" aria-label="Breadcrumb">
-        <a routerLink="/games">Games</a>
-        <span aria-hidden="true">/</span>
-        <span aria-current="page">{{ game.title }}</span>
-      </nav>
-      <h1>{{ game.title }}&ngsp;<span class="genre">{{ copy.genre }}</span></h1>
-      <div class="tags">
-        <vrmg-device-tags [devices]="meta.devices" />
-        <span class="vm-tag"><vrmg-icon name="users" /> {{ game.players }}</span>
-      </div>
-      <div class="actions">
-        <button type="button" class="vm-btn vm-btn--primary vm-btn--lg" (click)="sheetOpen.set(true)">
-          <vrmg-icon name="play" /> Play now
-        </button>
-        @if (meta.supportsRooms) {
-          <a class="vm-btn vm-btn--secondary vm-btn--lg" routerLink="/friends" [queryParams]="{ game: slug }">
-            <vrmg-icon name="users" /> Challenge a friend
-          </a>
-        }
-        @if (meta.hasRanking) {
-          <a class="vm-btn vm-btn--secondary vm-btn--lg" routerLink="/rankings" [queryParams]="{ game: slug }">
-            <vrmg-icon name="trophy" /> See its ranking
-          </a>
-        }
+    <div class="intro">
+      <vrmg-game-sign [text]="meta.signText" />
+      <div class="summary">
+        <nav class="crumbs" aria-label="Breadcrumb">
+          <a routerLink="/games">Games</a>
+          <span aria-hidden="true">/</span>
+          <span aria-current="page">{{ game.title }}</span>
+        </nav>
+        <h1>{{ game.title }}&ngsp;<span class="genre">{{ copy.genre }}</span></h1>
+        <div class="tags">
+          <vrmg-device-tags [devices]="meta.devices" />
+          <span class="vm-tag"><vrmg-icon name="users" /> {{ game.players }}</span>
+        </div>
+        <div class="actions">
+          <button type="button" class="vm-btn vm-btn--primary vm-btn--lg" (click)="sheetOpen.set(true)">
+            <vrmg-icon name="play" /> Play now
+          </button>
+          @if (meta.supportsRooms) {
+            <a class="vm-btn vm-btn--secondary vm-btn--lg" routerLink="/friends" [queryParams]="{ game: slug }">
+              <vrmg-icon name="users" /> Challenge a friend
+            </a>
+          }
+          @if (meta.hasRanking) {
+            <a class="vm-btn vm-btn--secondary vm-btn--lg" routerLink="/rankings" [queryParams]="{ game: slug }">
+              <vrmg-icon name="trophy" /> See its ranking
+            </a>
+          }
+        </div>
       </div>
     </div>
     <nav class="tiles" aria-label="All games"><vrmg-game-tiles [currentId]="game.id" /></nav>

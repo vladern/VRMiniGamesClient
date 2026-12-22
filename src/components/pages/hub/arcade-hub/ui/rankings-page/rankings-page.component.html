@@ -22,6 +22,7 @@
 
     <article class="panel game" [style.--accent]="meta().accent">
       <a class="cover" [routerLink]="meta().pagePath">
+        <vrmg-game-sign shape="spine" [text]="meta().signText" />
         <img [src]="game().coverImage" [alt]="game().coverAlt ?? game().title" [style.object-position]="meta().coverFocus + ' 50%'" width="1280" height="720" />
       </a>
       <div class="body">

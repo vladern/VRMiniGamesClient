@@ -2,12 +2,13 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { DEFAULT_GAMES } from '../../../../../../shared/domain/game/game-catalog';
 import { filterGamesByDevice, findMeta } from '../../domain/hub-rules';
+import { GameSignComponent } from '../game-sign/game-sign.component';
 
 /** Row with the cover of every game. Each one opens the page of its game. */
 @Component({
   selector: 'vrmg-game-tiles',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink],
+  imports: [RouterLink, GameSignComponent],
   templateUrl: './game-tiles.component.html',
   styleUrl: './game-tiles.component.scss',
 })

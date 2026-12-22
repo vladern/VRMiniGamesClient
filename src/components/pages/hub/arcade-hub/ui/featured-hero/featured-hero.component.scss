@@ -1,12 +1,13 @@
-.hero { position: relative; display: grid; min-height: 560px; overflow: hidden; background: var(--bg-canvas); }
+.hero { position: relative; display: grid; min-height: 600px; overflow: hidden; background: var(--bg-canvas); }
 .slide { grid-area: 1 / 1; position: relative; display: flex; align-items: flex-end; min-width: 0; opacity: 0; visibility: hidden; transition: opacity .4s ease, visibility 0s linear .4s; }
 .slide.active { opacity: 1; visibility: visible; transition: opacity .4s ease, visibility 0s; }
 .art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .scrim { position: absolute; inset: 0; background: linear-gradient(0deg, var(--bg-canvas) 0%, rgba(19, 26, 58, .72) 26%, rgba(19, 26, 58, 0) 60%), linear-gradient(90deg, rgba(19, 26, 58, .88) 0%, rgba(19, 26, 58, .5) 36%, rgba(19, 26, 58, 0) 64%); }
-.copy { position: relative; display: flex; flex-direction: column; gap: 16px; width: 100%; max-width: 1200px; margin: 0 auto; padding: 48px 24px 24px; }
-.copy > * { max-width: 560px; }
-.eyebrow { color: var(--accent); }
-h2 { margin: 0; font: 400 72px/1 var(--font-brand); letter-spacing: -.5px; }
+vrmg-game-sign { font-size: 40px; }
+.text { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.copy { position: relative; display: flex; align-items: flex-end; gap: 32px; width: 100%; max-width: 1200px; margin: 0 auto; padding: 48px 24px 32px; }
+.text > * { max-width: 560px; }
+h2 { margin: 0; font: 400 88px/1 var(--font-brand); letter-spacing: -.5px; }
 p { margin: 0; font-size: 18px; line-height: 28px; color: #d2d6e4; }
 .tags { display: flex; gap: 8px; flex-wrap: wrap; }
 .actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
@@ -24,14 +25,17 @@ p { margin: 0; font-size: 18px; line-height: 28px; color: #d2d6e4; }
 }
 @media (max-width: 680px) {
   .hero { min-height: 0; }
-  .slide { flex-direction: column; align-items: stretch; }
-  .art { position: static; height: auto; aspect-ratio: 16 / 9; }
-  .scrim, .thumb, .tags { display: none; }
-  .copy { padding: 16px; gap: 12px; max-width: none; }
+  .slide { min-height: 440px; }
+  .scrim { background: linear-gradient(0deg, var(--bg-canvas) 6%, rgba(19, 26, 58, .8) 34%, rgba(19, 26, 58, 0) 66%); }
+  .thumb, .tags { display: none; }
+  .copy { flex-direction: column; align-items: stretch; justify-content: space-between; align-self: stretch; padding: 16px; gap: 20px; max-width: none; }
+  vrmg-game-sign { align-self: flex-start; font-size: 21px; }
+  .text { gap: 12px; }
   .controls { left: auto; right: 12px; top: 12px; bottom: auto; }
-  h2 { font-size: 34px; line-height: 38px; }
+  h2 { font-size: 46px; line-height: 48px; }
   p { font-size: 15px; line-height: 22px; }
-  .actions { flex-direction: column; margin-top: 0; }
+  .actions { flex-wrap: nowrap; margin-top: 0; }
+  .actions .vm-btn { flex: 1; padding: 0 12px; font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .slide, .slide.active { transition: none; }

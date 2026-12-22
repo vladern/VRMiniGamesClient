@@ -6,6 +6,7 @@ import { DEFAULT_GAMES } from '../../../../../../shared/domain/game/game-catalog
 import { GUEST_HANDLE } from '../../../../../../shared/domain/player/player';
 import { formatScore } from '../../../../../../shared/domain/score/score';
 import { IconComponent } from '../../../../../shared/icon/icon.component';
+import { GameSignComponent } from '../game-sign/game-sign.component';
 import { PageMeta } from '../../../../../shared/page-meta/page-meta';
 import { HUB_CATALOG } from '../../domain/hub-catalog';
 import { BOARD_SIZE, findMetaBySlug, gameSlug } from '../../domain/hub-rules';
@@ -20,7 +21,7 @@ import type { ScoreEntry } from '../../../../../../shared/domain/score/score.typ
 @Component({
   selector: 'vrmg-rankings-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, IconComponent, OfflineNoticeComponent, PlaySheetComponent, TopPlayersComponent],
+  imports: [RouterLink, IconComponent, GameSignComponent, OfflineNoticeComponent, PlaySheetComponent, TopPlayersComponent],
   templateUrl: './rankings-page.component.html',
   styleUrl: './rankings-page.component.scss',
   providers: [GameLauncher],

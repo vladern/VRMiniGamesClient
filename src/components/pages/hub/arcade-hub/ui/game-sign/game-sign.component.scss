@@ -1,0 +1,4 @@
+:host { display: inline-grid; flex: none; padding: 5px; border-radius: 10px; background: #080b1c; box-shadow: 0 0 0 1px rgba(255, 255, 255, .2); }
+span { display: grid; place-items: center; min-height: 10em; padding: .33em .24em; border-radius: 6px; writing-mode: vertical-rl; font-family: var(--font-sign); line-height: 1; letter-spacing: .04em; white-space: nowrap; color: var(--ink-on-accent); background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .38), transparent) var(--accent); box-shadow: 0 0 1em color-mix(in srgb, var(--accent) 50%, transparent), inset 0 0 0 2px rgba(255, 255, 255, .55); }
+:host(.spine) { padding: 0; border-radius: 0; background: none; box-shadow: none; }
+:host(.spine) span { min-height: 0; padding: 0 .6em; border-radius: 0; box-shadow: none; }

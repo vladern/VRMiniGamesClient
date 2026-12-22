@@ -1,7 +1,7 @@
 footer { border-top: 1px solid var(--border-subtle); background: var(--bg-canvas); }
 .inner { max-width: 1200px; margin: 0 auto; padding: 36px 24px 40px; display: grid; grid-template-columns: 1.6fr repeat(3, minmax(0, 1fr)); gap: 32px; font-size: 15px; line-height: 22px; }
 strong { display: block; margin-bottom: 6px; font: 400 16px/24px var(--font-brand); }
-.brand { display: flex; align-items: center; gap: 8px; font-size: 24px; line-height: 28px; }
+.brand { display: flex; align-items: center; margin-bottom: 12px; font-size: 24px; }
 p { margin: 0; color: var(--text-muted); }
 a { display: flex; align-items: center; min-height: 36px; color: var(--text-muted); }
 a:hover { color: var(--brand); }

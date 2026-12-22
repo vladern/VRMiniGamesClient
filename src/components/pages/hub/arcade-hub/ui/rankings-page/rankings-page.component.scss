@@ -5,8 +5,9 @@ header p { margin: 6px 0 0; color: var(--text-muted); font-size: 16px; line-heig
 .columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 24px; }
 .panel { padding: 16px; background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); }
 .game { padding: 0; overflow: hidden; }
-.cover { display: block; aspect-ratio: 2 / 1; }
-.cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cover { display: flex; aspect-ratio: 2 / 1; }
+vrmg-game-sign { font-size: 24px; }
+.cover img { flex: 1; min-width: 0; height: 100%; object-fit: cover; display: block; }
 .body { display: flex; flex-direction: column; gap: 14px; padding: 20px 24px 24px; }
 h2 { margin: 0; font: 400 28px/32px var(--font-brand); }
 h2 a:hover { color: var(--accent); }
@@ -14,6 +15,7 @@ a:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; border-
 .actions { display: flex; gap: 12px; flex-wrap: wrap; }
 @media (max-width: 900px) { .columns { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 680px) {
+  vrmg-game-sign { font-size: 15px; }
   .page { padding: 28px 16px 40px; gap: 20px; }
   h1 { font-size: 34px; line-height: 38px; }
   .panel:not(.game) { padding: 8px; }

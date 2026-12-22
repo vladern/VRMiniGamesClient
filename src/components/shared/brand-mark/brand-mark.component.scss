@@ -1,4 +1,6 @@
 :host { display: inline-flex; }
 svg { width: 1em; height: 1em; }
 .face { fill: var(--brand); stroke: var(--brand); stroke-width: 4; stroke-linejoin: round; }
-.ink { fill: var(--bg-canvas); }
+.ear { fill: var(--brand-red); }
+.ink { fill: var(--ink-on-accent); }
+.mouth { fill: none; stroke: var(--ink-on-accent); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }

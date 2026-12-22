@@ -5,6 +5,7 @@ import { IconComponent } from '../../../../../shared/icon/icon.component';
 import { CAROUSEL_INTERVAL_MS, nextSlideId, shouldAutoAdvance } from './hub-carousel';
 import { findMeta } from '../../domain/hub-rules';
 import { DeviceTagsComponent } from '../device-tags/device-tags.component';
+import { GameSignComponent } from '../game-sign/game-sign.component';
 import type { GameInfo } from '../../../../../../shared/domain/game/game.types';
 
 /** Every slide shares one grid cell, so the hero keeps its height while the games change. */
@@ -12,7 +13,7 @@ import type { GameInfo } from '../../../../../../shared/domain/game/game.types';
   selector: 'vrmg-featured-hero',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, IconComponent, DeviceTagsComponent],
+  imports: [RouterLink, IconComponent, DeviceTagsComponent, GameSignComponent],
   templateUrl: './featured-hero.component.html',
   styleUrl: './featured-hero.component.scss',
   host: { '(document:visibilitychange)': 'tabHidden.set(isTabHidden())' },

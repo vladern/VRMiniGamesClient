@@ -11,18 +11,20 @@
       <img class="art" [src]="slide.game.coverImage" [alt]="slide.game.coverAlt ?? slide.game.title" width="1280" height="720" />
       <div class="scrim" aria-hidden="true"></div>
       <div class="copy">
-        <span class="vm-label eyebrow">{{ slide.meta.eyebrow }}</span>
-        <h2>{{ slide.game.title }}</h2>
-        <p>{{ slide.meta.heroBlurb }}</p>
-        <div class="tags">
-          <vrmg-device-tags [devices]="slide.meta.devices" />
-          <span class="vm-tag"><vrmg-icon name="users" /> {{ slide.game.players }}</span>
-        </div>
-        <div class="actions">
-          <button type="button" class="vm-btn vm-btn--primary vm-btn--lg" (click)="play.emit(slide.game.id)">
-            <vrmg-icon name="play" /> Play now
-          </button>
-          <a class="vm-btn vm-btn--secondary vm-btn--lg" [routerLink]="slide.meta.pagePath">About this game</a>
+        <vrmg-game-sign [text]="slide.meta.signText" />
+        <div class="text">
+          <h2>{{ slide.game.title }}</h2>
+          <p>{{ slide.meta.heroBlurb }}</p>
+          <div class="tags">
+            <vrmg-device-tags [devices]="slide.meta.devices" />
+            <span class="vm-tag"><vrmg-icon name="users" /> {{ slide.game.players }}</span>
+          </div>
+          <div class="actions">
+            <button type="button" class="vm-btn vm-btn--primary vm-btn--lg" (click)="play.emit(slide.game.id)">
+              <vrmg-icon name="play" /> Play now
+            </button>
+            <a class="vm-btn vm-btn--secondary vm-btn--lg" [routerLink]="slide.meta.pagePath">About this game</a>
+          </div>
         </div>
       </div>
     </div>
