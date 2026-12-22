@@ -85,7 +85,7 @@ describe('arcade container', () => {
       expect(tetris?.coverAlt).toBeTruthy();
       expect(tetris?.modeBadge).toBe('WEBXR 3D · PC · GAMEBOY');
       expect(tetris?.highlights?.length).toBeGreaterThanOrEqual(3);
-      expect(tetris?.description).toContain('3D VR and 2D');
+      expect(tetris?.description).toContain('3D block stacker');
       expect(tetris?.tagline).toContain('glowing well');
       expect(tetris?.players).toBe('Solo · 1v1 online');
 

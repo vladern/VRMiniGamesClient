@@ -7,7 +7,7 @@ export const DEFAULT_GAMES: GameInfo[] = [
     slug: 'neon-tetris',
     title: 'Cyber Blocks',
     tagline: 'Stack blocks inside a glowing well. Send garbage lines to your rival.',
-    description: '3D VR and 2D classic block stacker with live 1v1 multiplayer.',
+    description: '3D block stacker for VR, PC and mobile with live 1v1 multiplayer.',
     category: 'Puzzle & Spatial VR',
     players: 'Solo · 1v1 online',
     controls: 'Arrows / WASD · Space hard drop · VR & mobile D-Pad',
@@ -15,7 +15,7 @@ export const DEFAULT_GAMES: GameInfo[] = [
     coverImage: '/games/cyber-blocks.jpg',
     coverAlt: 'Cyber Blocks: glowing blocks falling inside a neon well on a grid floor',
     modeBadge: 'WEBXR 3D · PC · GAMEBOY',
-    highlights: ['3D VR & 2D', '1v1 Online VS', 'Synthwave SFX'],
+    highlights: ['3D & VR', '1v1 Online VS', 'Synthwave SFX'],
   },
   {
     id: 'cyber-pong',

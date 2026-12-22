@@ -37,17 +37,31 @@
     }
   </a-entity>
 
-  @if (mp.status() === 'idle') {
+  @if (mp.status() !== 'idle') {
+    <a-entity
+      vrmgTetrisRival
+      [attr.position]="layout().rival.position"
+      [attr.rotation]="layout().rival.rotation"
+      [attr.scale]="layout().rival.scale"
+      [showName]="layout().sidePanels"
+      [opponent]="opponent()"
+    ></a-entity>
+  } @else if (layout().sidePanels) {
     <a-entity vrmgTetrisTelemetry position="-2.25 2.55 -3.8" rotation="0 28 0" [stats]="stats()"></a-entity>
-  } @else {
-    <a-entity vrmgTetrisRival position="-2.48 2.38 -4.25" rotation="0 26 0" [opponent]="opponent()"></a-entity>
   }
 
-  <a-entity vrmgTetrisNextPiece position="1.85 1.88 -3.95" rotation="0 -28 0" [view]="view()"></a-entity>
+  <a-entity
+    [attr.position]="layout().next.position"
+    [attr.rotation]="layout().next.rotation"
+    [attr.scale]="layout().next.scale"
+  >
+    <a-entity vrmgTetrisNextPiece [view]="view()"></a-entity>
+  </a-entity>
 
   <!-- Camera and laser controllers -->
-  <a-entity [attr.position]="inVr() ? '0 0 0.35' : '0 0.75 0.35'">
-    <a-camera position="0 1.6 0" look-controls="mouseEnabled: false; touchEnabled: false" wasd-controls="enabled: false"></a-camera>
+  <a-entity [attr.position]="inVr() ? '0 0 0.35' : layout().rig">
+    <!-- magicWindowTrackingEnabled: off, so tilting a phone does not move the camera. The headset still tracks the head. -->
+    <a-camera position="0 1.6 0" [attr.fov]="layout().fov" look-controls="mouseEnabled: false; touchEnabled: false; magicWindowTrackingEnabled: false" wasd-controls="enabled: false"></a-camera>
     <a-entity #vrLaserLeft laser-controls="hand: left" raycaster="objects: .vr-btn; far: 25" line="color: #00f5d4; opacity: 0.85"></a-entity>
     <a-entity #vrLaserRight laser-controls="hand: right" raycaster="objects: .vr-btn; far: 25" line="color: #ff2e97; opacity: 0.85"></a-entity>
   </a-entity>

@@ -40,6 +40,8 @@ export class GameboyShellComponent implements OnDestroy {
   @Input() paused = false;
   @Input() horizontalEnabled = true;
   @Input() viewMode: GameboyViewMode = 'vr';
+  /** Off for games with a single view. */
+  @Input() showViewSwitch = true;
 
   @Output() viewChange = new EventEmitter<GameboyViewMode>();
   @Output() dpadChange = new EventEmitter<GameboyDpadEvent>();

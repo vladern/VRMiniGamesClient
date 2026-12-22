@@ -1,28 +1,10 @@
-<div class="game-shell">
+<div #shell class="game-shell">
   <div class="game-header">
     <div>
       <a routerLink="/" class="back-link mono">← Back to Arcade Hub</a>
       <h1>Cyber Blocks <span class="vr-tag mono">Stereoscopic VR Cockpit + PC</span></h1>
     </div>
     <div class="header-actions">
-      <button
-        type="button"
-        class="btn"
-        [class.btn-primary]="viewMode() === 'vr'"
-        [class.btn-ghost]="viewMode() !== 'vr'"
-        (click)="setViewMode('vr', $event)"
-      >
-        VR 3D Cockpit
-      </button>
-      <button
-        type="button"
-        class="btn"
-        [class.btn-primary]="viewMode() === '2d'"
-        [class.btn-ghost]="viewMode() !== '2d'"
-        (click)="setViewMode('2d', $event)"
-      >
-        2D Classic
-      </button>
       <button type="button" class="btn btn-ghost" (click)="togglePause($event)">
         {{ stats.paused() ? 'Resume (P)' : 'Pause (P)' }}
       </button>
@@ -52,14 +34,13 @@
     <vrmg-gameboy-shell
       accent="cyan"
       gameTitle="CYBER BLOCKS"
-      [modeTag]="viewMode() === 'vr' ? 'VR 3D' : '2D'"
+      modeTag="VR 3D"
+      [showViewSwitch]="false"
       bLabel="ROTATE"
       aLabel="DROP"
       selectLabel="MUSIC"
       [startLabel]="stats.paused() ? 'RESUME' : 'PAUSE'"
       [paused]="stats.paused()"
-      [viewMode]="viewMode()"
-      (viewChange)="setViewMode($event)"
       (dpadTap)="onGameboyDpadTap($event)"
       (pressB)="rotate()"
       (pressA)="hardDrop()"
@@ -67,64 +48,12 @@
       (pressStart)="togglePause()"
     >
       <div gbScreen class="stage-card card">
-      @if (viewMode() === 'vr') {
-        <vrmg-tetris-scene
-          [view]="sceneView"
-          [stats]="stats"
-          [opponent]="opponent"
-          (vrChange)="onVrChange()"
-        />
-      } @else {
-        <div class="board-2d" [class.vs-dual]="mp.status() !== 'idle'">
-          <div class="vs-pane">
-            @if (mp.status() !== 'idle') {
-              <div class="vs-pane-head mono">
-                <span class="avatar-dot cyan-bg">{{ mp.localName().slice(0, 1).toUpperCase() }}</span>
-                <span>{{ mp.localName() }}</span>
-                <strong class="cyan">{{ stats.score() }}</strong>
-              </div>
-              @if (mp.myReaction(); as myRx) {
-                <div class="bubble-2d mono">{{ myRx.text }}</div>
-              }
-            }
-            <canvas
-              #boardCanvas
-              [width]="boardWidth"
-              [height]="boardHeight"
-              class="game-canvas"
-            ></canvas>
-          </div>
-
-          @if (mp.status() !== 'idle') {
-            <div class="vs-divider mono">
-              <span class="vs-badge">VS</span>
-              <strong class="amber">{{ mp.myWins() }} - {{ mp.opponentWins() }}</strong>
-              @if (opponent.attackFlash(); as atk) {
-                <span class="atk-pill" [class.in]="atk.dir === 'in'">
-                  {{ atk.dir === 'out' ? '+' + atk.count + '→' : '←+' + atk.count }}
-                </span>
-              }
-            </div>
-            <div class="vs-pane rival">
-              <div class="vs-pane-head mono">
-                <span class="avatar-dot pink-bg">{{ mp.opponentName().slice(0, 1).toUpperCase() }}</span>
-                <span>{{ mp.opponentName() }}</span>
-                <strong class="pink">{{ opponent.score() }}</strong>
-              </div>
-              @if (mp.opponentReaction(); as oppRx) {
-                <div class="bubble-2d pink-bubble mono">{{ oppRx.text }}</div>
-              }
-              <canvas
-                #opponentCanvas
-                width="200"
-                height="400"
-                class="game-canvas rival-canvas"
-                [class.danger]="opponent.danger()"
-              ></canvas>
-            </div>
-          }
-        </div>
-      }
+      <vrmg-tetris-scene
+        [view]="sceneView"
+        [stats]="stats"
+        [opponent]="opponent"
+        (vrChange)="onVrChange()"
+      />
 
       <vrmg-room-overlay eyebrow="ONLINE VS LOBBY" [invite]="invite" (hostRoom)="hostRoom()" (leaveRoom)="leaveRoom()" />
 
@@ -156,7 +85,9 @@
         <span>SCR <strong class="cyan">{{ stats.score() }}</strong></span>
         <span>LNS <strong>{{ stats.lines() }}</strong></span>
         <span>LVL <strong class="pink">{{ stats.level() }}</strong></span>
-        <span>NXT <strong class="amber">{{ stats.nextType() }}</strong></span>
+        @if (mp.status() !== 'idle') {
+          <span>RIVAL <strong class="amber">{{ opponent.score() }}</strong></span>
+        }
       </div>
     </vrmg-gameboy-shell>
 
@@ -190,11 +121,6 @@
           <span class="label mono">LEVEL</span>
           <strong class="value mono pink">{{ stats.level() }}</strong>
         </div>
-      </div>
-
-      <div class="card hud-card next-card">
-        <span class="label mono">NEXT PIECE</span>
-        <canvas #nextCanvas width="120" height="90" class="next-canvas"></canvas>
       </div>
 
       <div class="card hud-card">

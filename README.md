@@ -37,7 +37,7 @@ The folders, the dependency rule and how to add a game are in [ARCHITECTURE.md](
 
 1. **Cyber Blocks (`/play/blocks`):**
    - **Stereoscopic 3D VR Cockpit:** Recessed 3D voxel well with Z-layered depth relief (wireframe ghost projection, locked stack, foreground emissive active piece), angled telemetry monolith, **spinning 3D Next-Piece hologram**, vertical hard-drop plasma beams, horizontal line-clear shockwaves, and 5-button WebXR laser-controller deck.
-   - **Core Mechanics:** 10×20 board, 7-bag tetromino randomizer, clockwise rotation with wall kicks, soft/hard drop, level progression, 2D Classic mode toggle, and leaderboard submission.
+   - **Core Mechanics:** 10×20 board, 7-bag tetromino randomizer, clockwise rotation with wall kicks, soft/hard drop, level progression, a single 3D view (fixed camera on PC and mobile), and leaderboard submission.
 2. **Cyber Volley (`/play/volley`):**
    - **True Stereoscopic 3D Corridor (`Pong3dEngine`):** 10-meter Z-depth neon tunnel (`Z = -2.2m` to `-12.2m`) with a **see-through foreground cyan energy shield**, dynamic Z-depth tracking slice frame, predicted landing target reticle, 6-sphere 3D comet trail, expanding 3D impact shockwaves, and intuitive aiming via **Mouse/Touch pointer, WebXR Laser Controllers, or WASD/Arrows**.
    - **Modes:** **VR 3D Corridor** and **2D Classic**, **1P vs Adaptive AI** and **2P Local**, rally combo counter, first-to-7 match rules, and leaderboard submission.

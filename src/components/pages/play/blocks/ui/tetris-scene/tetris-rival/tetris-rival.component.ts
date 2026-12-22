@@ -13,6 +13,7 @@ import { VR_CELL, WELL_HEIGHT, WELL_WIDTH } from '../../scene/tetris-scene.const
 })
 export class TetrisRivalComponent {
   readonly opponent = input.required<TetrisOpponent>();
+  readonly showName = input(true);
   protected readonly mp = inject(MatchSession);
   protected readonly color = computed(() => (this.opponent().danger() ? '#ff3355' : '#ff2e97'));
   protected readonly reducedMotion = prefersReducedMotion();

@@ -2,7 +2,9 @@ import {
   CUSTOM_ELEMENTS_SCHEMA,
   ChangeDetectionStrategy,
   Component,
+  HostListener,
   type ElementRef,
+  computed,
   inject,
   input,
   output,
@@ -13,6 +15,7 @@ import { MatchSession } from '../../../../../../shared/application/match/match-s
 import { ensureArcadeModelTintComponent } from '../../../../../shared/aframe/aframe-model-tint.helper';
 import type { AframeLaser, AframeScene } from '../../../../../shared/aframe/aframe.types';
 import type { TetrisOpponent } from '../online/tetris-opponent';
+import { currentScreen, sceneLayout } from '../scene/tetris-scene-layout';
 import { registerTetrisComponents } from '../scene/aframe-components/register-tetris-components';
 import type { TetrisSceneView } from '../scene/tetris-scene.view';
 import type { TetrisStats } from '../tetris-stats';
@@ -51,6 +54,8 @@ export class TetrisSceneComponent {
 
   protected readonly mp = inject(MatchSession);
   protected readonly inVr = signal(false);
+  private readonly screen = signal(currentScreen());
+  protected readonly layout = computed(() => sceneLayout(this.inVr() ? 'desktop' : this.screen()));
 
   private readonly sceneRef = viewChild.required<ElementRef<AframeScene>>('vrScene');
   private readonly laserLeft = viewChild<ElementRef<AframeLaser>>('vrLaserLeft');
@@ -63,6 +68,11 @@ export class TetrisSceneComponent {
 
   get scene(): AframeScene {
     return this.sceneRef().nativeElement;
+  }
+
+  @HostListener('window:resize')
+  onResize(): void {
+    this.screen.set(currentScreen());
   }
 
   /** True while a controller's laser is on a button of the scene. */

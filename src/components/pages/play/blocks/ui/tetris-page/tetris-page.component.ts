@@ -21,7 +21,6 @@ import { ensureResponsiveViewportMeta } from '../../../../../../shared/utils/vie
 import { XrFrameLoop } from '../../../../../shared/aframe/xr-frame-loop';
 import type { GameboyDirection } from '../../../../../shared/gameboy-shell/dpad-tracker.types';
 import { GameboyShellComponent } from '../../../../../shared/gameboy-shell/gameboy-shell.component';
-import { prefersHandheldLayout } from '../../../../../shared/gameboy-shell/prefers-handheld-layout';
 import { GameLeaderboard } from '../../../../../shared/leaderboard/game-leaderboard';
 import { SubmitScoreButtonComponent } from '../../../../../shared/leaderboard/submit-score-button/submit-score-button.component';
 import { InviteLink } from '../../../../../shared/online-room/invite-link';
@@ -30,10 +29,9 @@ import { RematchButtonComponent } from '../../../../../shared/online-room/rematc
 import { RoomOverlayComponent } from '../../../../../shared/online-room/room-overlay/room-overlay.component';
 import { RoomSocialPanelComponent } from '../../../../../shared/room-social-panel/room-social-panel.component';
 import { StageOverlayComponent } from '../../../../../shared/stage-overlay/stage-overlay.component';
-import { BOARD_COLS, BOARD_ROWS } from '../../domain/tetris.constants';
+import { BOARD_COLS } from '../../domain/tetris.constants';
 import { TetrisEngine } from '../../domain/tetris.engine';
 import { calculateGarbageToSend } from '../../domain/tetris-board';
-import { CELL_SIZE, drawBoard, drawNextPiece, drawOpponentBoard } from '../canvas/tetris-canvas-renderer';
 import { isCapturedKey, tetrisActionFor } from '../input/tetris-keymap';
 import { TetrisXrControls } from '../input/tetris-xr-controls';
 import { TetrisOpponent } from '../online/tetris-opponent';
@@ -46,7 +44,7 @@ const GAME_ID = 'neon-tetris';
 /** The rival gets the board at least this often, even when nothing moves. */
 const HEARTBEAT_MS = 650;
 
-/** Cyber Blocks page: joins the engine with input, sound, the two views and the online match. */
+/** Cyber Blocks page: joins the engine with input, sound, the 3D scene and the online match. */
 @Component({
   selector: 'vrmg-tetris-page',
   imports: [
@@ -65,9 +63,7 @@ const HEARTBEAT_MS = 650;
   styleUrl: './tetris-page.component.scss',
 })
 export class TetrisPageComponent implements AfterViewInit, OnDestroy {
-  private readonly boardCanvas = viewChild<ElementRef<HTMLCanvasElement>>('boardCanvas');
-  private readonly nextCanvas = viewChild<ElementRef<HTMLCanvasElement>>('nextCanvas');
-  private readonly opponentCanvas = viewChild<ElementRef<HTMLCanvasElement>>('opponentCanvas');
+  private readonly shell = viewChild.required<ElementRef<HTMLElement>>('shell');
   private readonly vrScene = viewChild(TetrisSceneComponent);
 
   private readonly route = inject(ActivatedRoute);
@@ -92,12 +88,9 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
   private lastRematchRound = 0;
   private roundWinRecorded = false;
 
-  readonly boardWidth = BOARD_COLS * CELL_SIZE;
-  readonly boardHeight = BOARD_ROWS * CELL_SIZE;
   readonly stats = new TetrisStats();
   readonly sceneView = new TetrisSceneView();
   readonly opponent = new TetrisOpponent();
-  readonly viewMode = signal<'vr' | '2d'>(prefersHandheldLayout() ? '2d' : 'vr');
   readonly vsResult = signal<'win' | 'lose' | null>(null);
   readonly leaderboard = new GameLeaderboard(GAME_ID, 5, inject(LeaderboardFinder), inject(ScoreSubmitter));
   readonly invite = new InviteLink('/play/blocks', () => this.mp.roomId());
@@ -129,7 +122,7 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
     this.heartbeat = setInterval(() => {
       if (this.mp.status() === 'connected') this.sendState();
     }, HEARTBEAT_MS);
-    this.refresh();
+    this.syncSignals();
     this.lastTick = performance.now();
     this.frames.start();
     setTimeout(() => {
@@ -155,17 +148,6 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
     this.xrControls.reset();
     this.lastTick = performance.now();
     this.frames.start();
-  }
-
-  setViewMode(mode: 'vr' | '2d', event?: Event): void {
-    releaseFocus(event);
-    this.viewMode.set(mode);
-    setTimeout(() => {
-      ensureResponsiveViewportMeta();
-      this.draw();
-      this.drawOpponent();
-      if (mode === 'vr') notifyResize();
-    }, 20);
   }
 
   toggleMusic(): void {
@@ -265,11 +247,18 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
   async hostRoom(): Promise<void> {
     this.resetVsTracking();
     await this.mp.hostMatch(GAME_ID);
+    this.showGame();
   }
 
   async joinRoom(code: string): Promise<void> {
     this.resetVsTracking();
     await this.mp.joinMatch(code, GAME_ID);
+    if (this.mp.status() !== 'idle') this.showGame();
+  }
+
+  /** On a phone the room bar is under the game: go back up once the room is open. */
+  private showGame(): void {
+    this.shell().nativeElement.scrollIntoView({ block: 'start' });
   }
 
   leaveRoom(): void {
@@ -288,12 +277,11 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
 
   private onOpponentPacket(packet: Record<string, unknown>): void {
     const garbage = this.opponent.receive(packet);
-    this.drawOpponent();
     const undecided = !this.stats.gameOver() && this.vsResult() === null;
     if (garbage > 0 && undecided) {
       this.engine.addGarbageLines(garbage);
       this.sound.playHardDrop(0);
-      this.refresh();
+      this.syncSignals();
     }
     if (packet['gameOver'] === true && !this.stats.gameOver() && this.vsResult() === null) {
       this.finishRound('win');
@@ -319,7 +307,6 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
   private resetForVsMatch(): void {
     this.resetVsTracking();
     this.startRound();
-    this.drawOpponent();
   }
 
   private sendState(): void {
@@ -346,7 +333,7 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
     this.wasGameOver = false;
     this.leaderboard.startRun();
     this.lastTick = performance.now();
-    this.refresh();
+    this.syncSignals();
     this.sendState();
     this.sound.setSceneActive(true);
   }
@@ -358,7 +345,7 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
       this.sound.playLineClear(rows.length);
       this.sceneView.showLineClear(rows);
     }
-    this.refresh();
+    this.syncSignals();
     if (this.stats.gameOver() && !this.wasGameOver) {
       this.wasGameOver = true;
       if (this.mp.status() === 'connected' && this.vsResult() === null) this.finishRound('lose');
@@ -379,23 +366,8 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
     return (active.x + active.matrix[0].length / 2) / (BOARD_COLS / 2) - 1;
   }
 
-  private refresh(): void {
-    this.syncSignals();
-    this.draw();
-  }
-
   private syncSignals(): void {
     this.stats.sync(this.engine.getState());
     this.sceneView.sync(this.engine);
-  }
-
-  private draw(): void {
-    const state = this.engine.getState();
-    drawNextPiece(this.nextCanvas()?.nativeElement, state.nextType);
-    drawBoard(this.boardCanvas()?.nativeElement, state, this.engine.getGhostY());
-  }
-
-  private drawOpponent(): void {
-    drawOpponentBoard(this.opponentCanvas()?.nativeElement, this.opponent.board);
   }
 }

@@ -17,5 +17,5 @@ export class TetrisNextPieceComponent {
   protected readonly height = WELL_HEIGHT;
   protected readonly hover = this.reducedMotion
     ? null
-    : 'property: position; from: 1.85 1.83 -3.95; to: 1.85 1.95 -3.95; dir: alternate; loop: true; dur: 2400; easing: easeInOutSine';
+    : 'property: position; from: 0 -0.05 0; to: 0 0.07 0; dir: alternate; loop: true; dur: 2400; easing: easeInOutSine';
 }

@@ -1,21 +1,23 @@
-<div class="gb-view-switch mono" [class.accent-pink]="accent === 'pink'" role="group" aria-label="View mode">
-  <button
-    type="button"
-    [class.active]="viewMode === 'vr'"
-    [attr.aria-pressed]="viewMode === 'vr'"
-    (click)="selectView('vr', $event)"
-  >
-    3D VR
-  </button>
-  <button
-    type="button"
-    [class.active]="viewMode === '2d'"
-    [attr.aria-pressed]="viewMode === '2d'"
-    (click)="selectView('2d', $event)"
-  >
-    2D CLASSIC
-  </button>
-</div>
+@if (showViewSwitch) {
+  <div class="gb-view-switch mono" [class.accent-pink]="accent === 'pink'" role="group" aria-label="View mode">
+    <button
+      type="button"
+      [class.active]="viewMode === 'vr'"
+      [attr.aria-pressed]="viewMode === 'vr'"
+      (click)="selectView('vr', $event)"
+    >
+      3D VR
+    </button>
+    <button
+      type="button"
+      [class.active]="viewMode === '2d'"
+      [attr.aria-pressed]="viewMode === '2d'"
+      (click)="selectView('2d', $event)"
+    >
+      2D CLASSIC
+    </button>
+  </div>
+}
 
 <div class="gb-frame" [class.accent-pink]="accent === 'pink'">
   <div class="gb-top-ridge">

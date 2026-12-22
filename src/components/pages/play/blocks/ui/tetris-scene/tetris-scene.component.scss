@@ -2,9 +2,9 @@
 a-scene { width: 100%; height: 530px; display: block; border-radius: 12px; overflow: hidden; border: 1px solid rgba(0, 245, 212, 0.28); box-shadow: 0 0 36px rgba(0, 245, 212, 0.08); }
 .vr-tip { margin: 0; font-size: 0.75rem; color: var(--text-muted); text-align: center; }
 @media (max-width: 880px) {
-  a-scene { height: 280px; }
+  a-scene { height: clamp(280px, 100svh - 520px, 560px); }
   .vr-tip { display: none; }
 }
 @media (max-width: 680px) {
-  a-scene { height: 240px; border: none; border-radius: 0; box-shadow: none; }
+  a-scene { height: clamp(280px, min(100svh - 430px, 100vw - 40px), 420px); border: none; border-radius: 0; box-shadow: none; }
 }

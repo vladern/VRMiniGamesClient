@@ -20,13 +20,15 @@
   </a-entity>
 }
 
-<a-text
-  [attr.value]="mp.opponentName() + ' · ' + opponent().score() + ' PTS'"
-  align="center"
-  color="#ff85c0"
-  width="3.0"
-  position="0 1.24 0.14"
-></a-text>
+@if (showName()) {
+  <a-text
+    [attr.value]="mp.opponentName() + ' · ' + opponent().score() + ' PTS'"
+    align="center"
+    color="#ff85c0"
+    width="3.0"
+    position="0 1.24 0.14"
+  ></a-text>
+}
 
 <!-- Live 3D Rival Well -->
 <a-entity scale="0.54 0.54 0.54">

@@ -14,9 +14,9 @@ export const GAME_PAGES: Readonly<Record<string, GamePageCopy>> = {
   'neon-tetris': {
     genre: 'neon block puzzle for VR and browser',
     metaDescription:
-      'Free block-stacking puzzle in your browser. Play inside a neon well in VR, or in 2D on PC and mobile. Solo or 1v1 online with a room code.',
+      'Free block-stacking puzzle in your browser. Play inside a neon well in VR, or in 3D on PC and mobile. Solo or 1v1 online with a room code.',
     intro:
-      'Glowing blocks fall into a well and you decide where they land. In VR the well surrounds you; on a computer or a phone you can switch to a flat 2D board.',
+      'Glowing blocks fall into a well and you decide where they land. In VR the well surrounds you; on a computer or a phone you play the same 3D well with a fixed camera.',
     howToPlay: [
       'Move and rotate each block, then drop it to fill complete rows.',
       'Full rows disappear. The more you clear at once, the more points you get.',
