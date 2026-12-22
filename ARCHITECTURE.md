@@ -80,6 +80,8 @@ The template only has `domain` and `utils` in `src/shared`. This app also has `a
 - `PageMeta` writes the title, description, picture and canonical URL of each page.
 - After the build, `scripts/finish-build.mjs` writes `sitemap.xml` and `robots.txt` from the prerendered pages.
 - An address that is not a file, a rewrite or a redirect in `vercel.json` answers with a real 404.
+  `framework` is set to `vite` there for that reason: with the Angular preset, or with none, Vercel sends every unknown
+  address to the home page. The build command and the output folder are set apart, so nothing else depends on it.
 - **To rename a game:** its title in `game-catalog.ts` and its `pagePath` in `hub-catalog.ts`, plus a redirect from the old
   path in `vercel.json`. The game's own screen and `src/index.html` also show the name.
 - **To change the domain:** `siteUrl` in `src/environments/environment.ts` and the picture URLs in `src/index.html`.
