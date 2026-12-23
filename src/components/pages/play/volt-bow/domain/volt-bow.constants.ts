@@ -62,14 +62,14 @@ export const FAR_POINTS = 5;
 export const LANTERN_POINTS = 150;
 
 /** The sizes match scripts/blender/build_bow_robots.py. */
-const SMALL = { ball: { y: 1.25, r: 0.36 }, eye: { r: 0.15 }, legs: [{ x: 0.43, z: 0 }, { x: -0.43, z: 0 }], wide: 0.36 } as const;
+const SMALL = { ball: { y: 1.25, r: 0.36 }, eye: { r: 0.15 }, legs: [{ x: 0.36, z: 0 }, { x: -0.36, z: 0 }], wide: 0.36 } as const;
 
 export const RAIDERS: Record<RaiderKind, RaiderSpec> = {
   grunt: { ...SMALL, hp: 1, speed: 1.35, damage: 1, points: 100 },
   guard: { ...SMALL, hp: 1, speed: 1.15, damage: 3, points: 200, shield: { ahead: 0.55, halfWidth: 0.5, bottom: 0.36, top: 1.24 } },
   brute: {
     hp: 6, speed: 0.95, damage: 8, points: 500, ball: { y: 1.68, r: 0.62 }, eye: { r: 0.26 }, wide: 0.6,
-    legs: [{ x: 0.5, z: 0.55 }, { x: -0.5, z: 0.55 }, { x: 0.5, z: -0.55 }, { x: -0.5, z: -0.55 }],
+    legs: [{ x: 0.62, z: 0.62 }, { x: -0.62, z: 0.62 }, { x: 0.62, z: -0.62 }, { x: -0.62, z: -0.62 }],
   },
 };
 /** An arrow in the eye of a raider with a lot of life takes this much. */

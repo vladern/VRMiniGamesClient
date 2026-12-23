@@ -1,36 +1,42 @@
 import { eyeYaw } from '../../../domain/engine/raider-eye';
 import { BLOW_EVERY_S } from '../../../domain/volt-bow.constants';
 import type { Raider } from '../../../domain/volt-bow.types';
+import { LEGS } from './raider-legs.constants';
+import type { Walk } from './raider-legs.types';
 import type { RaiderPose } from './raider-pose.types';
 
-/** Radians of the walk for each meter: with this swing, the feet don't slide. */
-const STEPS_PER_M = { grunt: 5.2, guard: 5.2, brute: 3.4 };
-const SWING = 0.38;
 const HURT_S = 0.3;
-/** It leans back slowly and rams the gate in this last part of the blow. */
-const STRIKE = 0.18;
-const BACK = -0.3;
-const RAM = 0.42;
+const WALK_LEAN = 0.07;
+/** Roll for each meter that the weight goes to the side. */
+const ROLL = 0.9;
+/** It pulls back slowly and rams the gate in this last part of the blow. */
+const STRIKE = 0.16;
+const BACK_M = -0.24;
+const RAM_M = 0.34;
+/** Forward turn for each meter of the blow, and how much the body goes down with it. */
+const RAM_LEAN = 0.9;
+const RAM_DIP = 0.35;
 
-/** The robots walk like wading birds: long steps, and a ball that hardly moves while its eye follows the player. */
-export function raiderPose({ id, kind, walked, isAttacking, blowS, hurtS, pos, yaw }: Raider): RaiderPose {
-  const step = walked * STEPS_PER_M[kind] + id;
-  const swing = isAttacking ? 0 : Math.sin(step) * SWING;
+/** Where the body goes over its feet. The feet are the ones that walk (see raider-walk.ts); the body only follows them. */
+export function raiderPose({ kind, isAttacking, blowS, hurtS, pos }: Raider, walk: Walk): RaiderPose {
+  const { legs, sway, bob } = LEGS[kind];
   const flash = Math.max(0, 1 - hurtS / HURT_S);
-  return {
-    lift: isAttacking ? 0 : Math.abs(Math.sin(step)) * -0.03,
-    lean: (isAttacking ? ramLean(blowS) : 0.03) - flash * 0.25,
-    roll: isAttacking ? 0 : Math.cos(step) * 0.045,
-    // In the brute, each leg goes with the one across.
-    turns: { body: 0, eye: -flash * 0.4, leg_l: -swing, leg_r: swing, back_l: swing, back_r: -swing, shield: 0 },
-    eyeTurn: eyeYaw({ pos }) - yaw,
-    flash,
-  };
+  const ram = isAttacking ? ramAt(blowS) : 0;
+  const shift = { x: 0, y: -Math.abs(ram) * RAM_DIP, z: ram - flash * 0.12 };
+  walk.feet.forEach(({ air }, i) => {
+    if (air === null) return;
+    const light = Math.sin(Math.PI * air);
+    shift.x -= light * legs[i].foot.x * sway;
+    shift.y += light * bob;
+  });
+  const lean = WALK_LEAN * walk.pace + ram * RAM_LEAN - flash * 0.3;
+  // The ball rolls in its cup, so the eye stays level while the body leans.
+  return { shift, lean, roll: -shift.x * ROLL, eyeTurn: eyeYaw({ pos }) - walk.yaw, eyeUp: -lean * 0.7 - flash * 0.4, flash };
 }
 
-/** Lean of the body along a blow: `leftS` goes down to 0 at the hit. */
-function ramLean(leftS: number): number {
+/** Meters ahead of its place along a blow: `leftS` goes down to 0 at the hit. */
+function ramAt(leftS: number): number {
   const t = 1 - Math.min(1, Math.max(0, leftS / BLOW_EVERY_S));
-  if (t < 1 - STRIKE) return RAM + (BACK - RAM) * Math.sin((t / (1 - STRIKE)) * (Math.PI / 2));
-  return BACK + (RAM - BACK) * ((t - (1 - STRIKE)) / STRIKE) ** 2;
+  if (t < 1 - STRIKE) return RAM_M + (BACK_M - RAM_M) * Math.sin((t / (1 - STRIKE)) * (Math.PI / 2));
+  return BACK_M + (RAM_M - BACK_M) * ((t - (1 - STRIKE)) / STRIKE) ** 2;
 }

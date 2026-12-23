@@ -5,7 +5,7 @@ import { groundY } from '../../../domain/engine/ground';
 import { RAIDERS } from '../../../domain/volt-bow.constants';
 import type { Raider, RaiderKind, VoltBowEvent } from '../../../domain/volt-bow.types';
 import { RAIDER_MODELS } from '../models.constants';
-import { raiderPose } from './raider-pose';
+import { RaiderBody } from './raider-body';
 import type { RaiderPart } from './raider-pose.types';
 import type { Wreck } from './wreck.types';
 
@@ -26,18 +26,14 @@ export class RaiderCrowd {
   private readonly pools = new Map<RaiderKind, Map<RaiderPart, { pool: InstancePool; joint: ThreeObject }>>();
   private readonly last = new Map<number, Raider>();
   private wrecks: Wreck[] = [];
-  private readonly root: ThreeObject;
-  private readonly limb: ThreeObject;
+  private readonly body: RaiderBody;
 
   constructor(
     private readonly T: Three,
     private readonly library: ModelLibrary
   ) {
     this.group = new T.Group();
-    this.root = new T.Object3D();
-    this.limb = new T.Object3D();
-    this.root.add(this.limb);
-    this.root.rotation.order = 'YXZ';
+    this.body = new RaiderBody(T);
   }
 
   /** Throws the pieces of the robots that went down. */
@@ -56,9 +52,10 @@ export class RaiderCrowd {
     this.last.clear();
     for (const raider of raiders) {
       this.last.set(raider.id, { ...raider, pos: { ...raider.pos } });
-      const { flash } = raiderPose(raider);
-      this.eachPart(raider, (part) => this.place(raider.kind, part, METAL_POWER + flash * FLASH_POWER));
+      this.body.walk(raider, dt);
+      this.body.eachPart(raider, this.jointsOf(raider.kind), (part, at, flash) => this.place(raider.kind, part, at, METAL_POWER + flash * FLASH_POWER));
     }
+    this.body.forget(this.last);
     for (const wreck of this.wrecks) this.fall(wreck, dt);
     this.wrecks = this.wrecks.filter(({ ageS }) => ageS < WRECK_S);
     this.eachPool((pool) => pool.end());
@@ -86,34 +83,21 @@ export class RaiderCrowd {
     for (const parts of this.pools.values()) for (const { pool } of parts.values()) act(pool);
   }
 
-  /** Puts `limb` where each part of the robot goes. */
-  private eachPart(raider: Raider, act: (part: RaiderPart) => void): void {
-    const parts = this.pools.get(raider.kind);
-    if (!parts) return;
-    const { lift, lean, roll, turns, eyeTurn } = raiderPose(raider);
-    const { root, limb } = this;
-    root.position.set(raider.pos.x, raider.pos.y + lift, raider.pos.z);
-    root.rotation.set(lean, raider.yaw, roll);
-    for (const [part, { joint }] of parts) {
-      limb.position.copy(joint);
-      limb.rotation.set(turns[part], part === 'eye' ? eyeTurn : 0, 0);
-      root.updateMatrixWorld(true);
-      act(part);
-    }
+  private jointsOf(kind: RaiderKind): ReadonlyMap<RaiderPart, ThreeObject> {
+    return new Map([...(this.pools.get(kind) ?? [])].map(([part, { joint }]) => [part, joint]));
   }
 
-  private place(kind: RaiderKind, part: RaiderPart, power: number): void {
-    const pool = this.pools.get(kind)!.get(part)!.pool;
-    const { next } = pool;
-    this.limb.matrixWorld.decompose(next.position, next.quaternion, next.scale);
+  private place(kind: RaiderKind, part: RaiderPart, at: ThreeObject, power: number): void {
+    const { pool } = this.pools.get(kind)!.get(part)!;
+    at.decompose(pool.next.position, pool.next.quaternion, pool.next.scale);
     pool.push('#ffffff', power);
   }
 
   private breakUp(raider: Raider, { dir, isEyeHit }: VoltBowEvent): void {
     const push = dir ?? { x: 0, y: 0, z: -1 };
-    this.eachPart(raider, (part) => {
+    this.body.eachPart(raider, this.jointsOf(raider.kind), (part, placed) => {
       const at = new this.T.Object3D();
-      this.limb.matrixWorld.decompose(at.position, at.quaternion, at.scale);
+      placed.decompose(at.position, at.quaternion, at.scale);
       const isBall = part === 'eye';
       const kick = isBall && isEyeHit ? 7 : 2.6;
       this.wrecks.push({

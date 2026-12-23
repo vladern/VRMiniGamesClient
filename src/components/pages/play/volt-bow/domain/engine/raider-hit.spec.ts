@@ -15,7 +15,7 @@ describe('raiderHit', () => {
   it('tells the eye from the ball and the legs', () => {
     expect(shootAt('grunt', 1.3)).toBe('eye');
     expect(shootAt('grunt', 1.3, 0, -1)).toBe('body');
-    expect(shootAt('grunt', 0.4, 0.43)).toBe('body');
+    expect(shootAt('grunt', 0.4, 0.36)).toBe('body');
   });
 
   it('misses beside, over and between the legs of the raider', () => {
@@ -27,7 +27,7 @@ describe('raiderHit', () => {
   it('is stopped by the shield, but not over it, under it or from behind', () => {
     expect(shootAt('guard', 0.9)).toBe('shield');
     expect(shootAt('guard', 1.32)).toBe('eye');
-    expect(shootAt('guard', 0.2, 0.43)).toBe('body');
+    expect(shootAt('guard', 0.2, 0.36)).toBe('body');
     expect(shootAt('guard', 1.1, 0, -1)).toBe('body');
   });
 

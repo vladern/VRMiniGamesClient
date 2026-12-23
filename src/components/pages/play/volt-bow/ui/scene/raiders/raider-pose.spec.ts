@@ -2,26 +2,31 @@ import { describe, expect, it } from 'vitest';
 import { newRaider } from '../../../domain/engine/raider-march';
 import type { Raider } from '../../../domain/volt-bow.types';
 import { raiderPose } from './raider-pose';
+import { newWalk } from './raider-walk';
 
 const raider = (changes: Partial<Raider>): Raider => ({ ...newRaider(1, 'grunt', 'bridge', 0, 1), ...changes });
+const poseOf = (changes: Partial<Raider>) => raiderPose(raider(changes), newWalk(raider(changes)));
 
 describe('raiderPose', () => {
-  it('moves the legs against each other while it walks', () => {
-    const { turns } = raiderPose(raider({ walked: 1 }));
-    expect(turns.leg_l).toBeCloseTo(-turns.leg_r);
+  it('puts the weight on the foot that stands', () => {
+    const walk = newWalk(raider({}));
+    walk.feet[0].air = 0.5;
+    const { shift } = raiderPose(raider({}), walk);
+    expect(shift.x).toBeLessThan(0);
+    expect(shift.y).toBeGreaterThan(0);
   });
 
-  it('leans back before a blow and forward when it lands', () => {
-    expect(raiderPose(raider({ isAttacking: true, blowS: 0.25 })).lean).toBeLessThan(-0.25);
-    expect(raiderPose(raider({ isAttacking: true, blowS: 0 })).lean).toBeCloseTo(0.42);
+  it('pulls back before a blow and is ahead when it lands', () => {
+    expect(poseOf({ isAttacking: true, blowS: 0.22 }).shift.z).toBeLessThan(-0.2);
+    expect(poseOf({ isAttacking: true, blowS: 0 }).shift.z).toBeCloseTo(0.34);
   });
 
   it('keeps its eye on the player wherever it walks', () => {
-    expect(raiderPose(raider({ pos: { x: -10, y: 0, z: 0 }, yaw: 0 })).eyeTurn).toBeCloseTo(Math.PI / 2);
+    expect(poseOf({ pos: { x: -10, y: 0, z: 0 }, yaw: 0 }).eyeTurn).toBeCloseTo(Math.PI / 2);
   });
 
   it('leans back and flashes when an arrow hurts it', () => {
-    expect(raiderPose(raider({ hurtS: 0 }))).toMatchObject({ flash: 1 });
-    expect(raiderPose(raider({ hurtS: 0 })).lean).toBeLessThan(0);
+    expect(poseOf({ hurtS: 0 })).toMatchObject({ flash: 1 });
+    expect(poseOf({ hurtS: 0 }).lean).toBeLessThan(0);
   });
 });

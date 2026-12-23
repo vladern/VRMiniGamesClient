@@ -1,15 +1,14 @@
-export type RaiderPart = 'body' | 'eye' | 'leg_l' | 'leg_r' | 'back_l' | 'back_r' | 'shield';
+export type RaiderPart = 'body' | 'eye' | 'shield' | 'thigh' | 'shin' | 'foot';
 
 export interface RaiderPose {
-  /** Up from the ground, in meters. */
-  lift: number;
-  /** Turns of the whole robot, in radians: forward (negative is backwards) and to the side. */
+  /** The body from its place at rest, in meters: to the side, up and ahead. */
+  shift: { x: number; y: number; z: number };
+  /** Turns of the body around the height of its hips, in radians: forward and to the side. */
   lean: number;
   roll: number;
-  /** Turn of each part around its own joint; negative swings a limb forward. */
-  turns: Record<RaiderPart, number>;
-  /** Turn of the ball around the vertical. */
+  /** Turn of the ball around the vertical, and up. */
   eyeTurn: number;
+  eyeUp: number;
   /** 1 right after an arrow hurts it, then down to 0. */
   flash: number;
 }
