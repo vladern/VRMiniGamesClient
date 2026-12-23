@@ -27,3 +27,6 @@ export const YARD_ROOM: ReflectedRoom = {
 
 /** The mist that hides the feet of the city. */
 export const MIST = { low: '#3a2238', high: '#a85f58' };
+
+/** Of the string at rest. */
+export const CORD = '#8a7350';

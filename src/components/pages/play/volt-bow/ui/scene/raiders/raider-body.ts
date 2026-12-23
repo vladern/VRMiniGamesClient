@@ -8,9 +8,6 @@ import { raiderPose } from './raider-pose';
 import type { RaiderPart } from './raider-pose.types';
 import { newWalk, stepWalk } from './raider-walk';
 
-/** The toes hang when the foot leaves the ground and come up before it lands. */
-const TOES = 0.45;
-
 /** Puts together a robot that walks: its body over its feet, and the bones of each leg between them. */
 export class RaiderBody {
   private readonly walks = new Map<number, Walk>();
@@ -44,12 +41,12 @@ export class RaiderBody {
   /** `joints` has the place of each part in the model. `act` gets a matrix that the next part overwrites. */
   eachPart(raider: Raider, joints: ReadonlyMap<RaiderPart, ThreeObject>, act: (part: RaiderPart, at: ThreeObject, flash: number) => void): void {
     const walk = this.walks.get(raider.id) ?? newWalk(raider);
-    const { shift, lean, roll, eyeTurn, eyeUp, flash } = raiderPose(raider, walk);
+    const { shift, lean, roll, turn, eyeTurn, eyeUp, flash } = raiderPose(raider, walk);
     const { hipY } = LEGS[raider.kind];
     const { root, limb } = this;
     const aside = turned(shift, walk.yaw);
     root.position.set(raider.pos.x + aside.x, raider.pos.y + hipY + aside.y, raider.pos.z + aside.z);
-    root.rotation.set(lean, walk.yaw, roll);
+    root.rotation.set(lean, walk.yaw + turn, roll);
     for (const [part, joint] of joints) {
       if (part === 'thigh' || part === 'shin' || part === 'foot') continue;
       limb.position.set(joint.x, joint.y - hipY, joint.z);
@@ -61,7 +58,7 @@ export class RaiderBody {
   }
 
   private eachBone({ kind }: Raider, walk: Walk, act: (part: RaiderPart, at: ThreeObject) => void): void {
-    const { legs, thigh, shin, ankle } = LEGS[kind];
+    const { legs, thigh, shin, ankle, toes: hang } = LEGS[kind];
     walk.feet.forEach(({ at, air }, i) => {
       const spec = legs[i];
       const hip = this.hip.set(spec.hip.x, 0, spec.hip.z).applyMatrix4(this.root.matrixWorld);
@@ -71,7 +68,8 @@ export class RaiderBody {
       const axis = kneeAxis(hip, heel, bendTo);
       act('thigh', this.bone(hip, knee, axis));
       act('shin', this.bone(knee, heel, axis));
-      const toes = air === null ? 0 : Math.sin(2 * Math.PI * air) * TOES;
+      // They come up again before the foot lands.
+      const toes = air === null ? 0 : Math.sin(2 * Math.PI * air) * hang;
       const outwards = Math.abs(spec.foot.z) > 0.1 ? Math.atan2(spec.foot.x, spec.foot.z) * 0.25 : 0;
       this.limbAt(heel, toes, walk.yaw + outwards);
       act('foot', this.matrix);

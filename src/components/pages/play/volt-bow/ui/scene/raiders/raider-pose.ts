@@ -6,7 +6,6 @@ import type { Walk } from './raider-legs.types';
 import type { RaiderPose } from './raider-pose.types';
 
 const HURT_S = 0.3;
-const WALK_LEAN = 0.07;
 /** Roll for each meter that the weight goes to the side. */
 const ROLL = 0.9;
 /** It pulls back slowly and rams the gate in this last part of the blow. */
@@ -16,22 +15,27 @@ const RAM_M = 0.34;
 /** Forward turn for each meter of the blow, and how much the body goes down with it. */
 const RAM_LEAN = 0.9;
 const RAM_DIP = 0.35;
+/** The ball is loose in its cup: it nods this much, and late, when the body lands. */
+const NOD = 1.6;
+const NOD_LATE = 0.9;
 
 /** Where the body goes over its feet. The feet are the ones that walk (see raider-walk.ts); the body only follows them. */
 export function raiderPose({ kind, isAttacking, blowS, hurtS, pos }: Raider, walk: Walk): RaiderPose {
-  const { legs, sway, bob } = LEGS[kind];
+  const { legs, sway, low, bounce, lean: runLean, rock, twist } = LEGS[kind];
   const flash = Math.max(0, 1 - hurtS / HURT_S);
   const ram = isAttacking ? ramAt(blowS) : 0;
   const shift = { x: 0, y: -Math.abs(ram) * RAM_DIP, z: ram - flash * 0.12 };
+  const cycle = 2 * Math.PI * (walk.phase - low);
+  shift.y -= bounce * Math.cos(2 * cycle) * walk.pace;
   walk.feet.forEach(({ air }, i) => {
     if (air === null) return;
-    const light = Math.sin(Math.PI * air);
-    shift.x -= light * legs[i].foot.x * sway;
-    shift.y += light * bob;
+    shift.x -= Math.sin(Math.PI * air) * legs[i].foot.x * sway;
   });
-  const lean = WALK_LEAN * walk.pace + ram * RAM_LEAN - flash * 0.3;
+  const lean = (runLean - rock * Math.cos(cycle)) * walk.pace + ram * RAM_LEAN - flash * 0.3;
   // The ball rolls in its cup, so the eye stays level while the body leans.
-  return { shift, lean, roll: -shift.x * ROLL, eyeTurn: eyeYaw({ pos }) - walk.yaw, eyeUp: -lean * 0.7 - flash * 0.4, flash };
+  const turn = twist * Math.sin(cycle) * walk.pace;
+  const nod = bounce * NOD * Math.cos(2 * cycle - NOD_LATE) * walk.pace;
+  return { shift, lean, roll: -shift.x * ROLL, turn, eyeTurn: eyeYaw({ pos }) - walk.yaw - turn, eyeUp: nod - lean * 0.7 - flash * 0.4, flash };
 }
 
 /** Meters ahead of its place along a blow: `leftS` goes down to 0 at the hit. */

@@ -19,7 +19,7 @@ function go(raider: Raider, walk: ReturnType<typeof newWalk>, seconds: number, s
   }
 }
 
-describe.each(['grunt', 'guard', 'brute'] as const)('the walk of a %s', (kind) => {
+describe.each(['grunt', 'guard', 'brute'] as const)('the run of a %s', (kind) => {
   const { speed } = raiderOf(kind);
 
   it('keeps every foot nailed to the ground while it rests, and lifts it to step', () => {
@@ -36,6 +36,14 @@ describe.each(['grunt', 'guard', 'brute'] as const)('the walk of a %s', (kind) =
       before = walk.feet.map(({ at, air }) => (air === null ? at : null));
     });
     expect(highest).toBeCloseTo(LEGS[kind].step, 1);
+  });
+
+  it('runs: there are moments with no foot on the ground', () => {
+    const raider = raiderOf(kind);
+    const walk = newWalk(raider);
+    let flying = 0;
+    go(raider, walk, 3, speed, () => (flying += walk.feet.every(({ air }) => air !== null) ? DT : 0));
+    expect(flying).toBeGreaterThan(0.3);
   });
 
   it('keeps its feet within reach of its legs', () => {

@@ -11,6 +11,8 @@ const IN_PLACE_M = 0.09;
 const LATEST = 0.6;
 const TURN_PER_S = 7;
 const PACE_PER_S = 8;
+/** Under 1, a foot is at its highest early in its step: it kicks up behind and then reaches ahead. */
+const KICK = 0.72;
 /** Feet look for the ground from this far over the raider. */
 const LOOK_FROM_M = 0.4;
 
@@ -49,7 +51,7 @@ export function stepWalk(walk: Walk, { kind, pos, yaw, walked }: Walker, dt: num
     const to = onGround(add(homes[i], turned({ x: 0, y: 0, z: ahead }, walk.yaw)), pos.y);
     const soft = air * air * (3 - 2 * air);
     const over = along(foot.from, to, soft);
-    foot.at = { ...over, y: over.y + Math.sin(Math.PI * air) * spec.step };
+    foot.at = { ...over, y: over.y + Math.sin(Math.PI * air ** KICK) * spec.step };
   });
 }
 

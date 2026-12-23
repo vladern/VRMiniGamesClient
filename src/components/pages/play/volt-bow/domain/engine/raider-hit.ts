@@ -7,6 +7,8 @@ import type { RaiderHit } from './raider-hit.types';
 
 /** The ball is small from afar: an arrow that grazes it counts. */
 const NEAR_M = 0.06;
+/** The eye bounces while the raider runs, and the place that counts doesn't: this makes up for it. */
+const BOUNCE_M = 0.04;
 /** Thin legs, with some forgiveness. */
 const LEG_R = 0.05;
 
@@ -17,7 +19,7 @@ export function raiderHit(from: Vec3, to: Vec3, raider: Raider): RaiderHit | nul
   // Seen from the raider, that looks to +Z.
   const [a, b] = [from, to].map((p) => add(pos, turned(sub(p, pos), -yaw)));
   const hits: (RaiderHit | null)[] = [
-    asHit('eye', hitSphere(from, to, eyeAt(raider), eye.r + ARROW_R)),
+    asHit('eye', hitSphere(from, to, eyeAt(raider), eye.r + ARROW_R + BOUNCE_M)),
     asHit('body', hitSphere(a, b, { ...pos, y: pos.y + ball.y }, ball.r + ARROW_R + NEAR_M)),
     ...legs.map(({ x, z }) => asHit('body', hitPost(a, b, add(pos, { x, y: 0, z }), LEG_R + ARROW_R, ball.y - ball.r / 2))),
   ];

@@ -6,6 +6,8 @@ export interface RaiderPose {
   /** Turns of the body around the height of its hips, in radians: forward and to the side. */
   lean: number;
   roll: number;
+  /** Turn of the body around the vertical, away from where it goes. */
+  turn: number;
   /** Turn of the ball around the vertical, and up. */
   eyeTurn: number;
   eyeUp: number;

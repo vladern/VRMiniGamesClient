@@ -17,15 +17,23 @@ export interface GaitSpec {
   shin: number;
   /** From the ground to the joint of the foot. */
   ankle: number;
-  /** Meters walked while every leg takes one step. */
+  /** Meters run while every leg takes one step. */
   stride: number;
-  /** Share of the cycle that a foot is in the air. */
+  /** Share of the cycle that a foot is in the air: over a half, there are moments with no foot on the ground. */
   air: number;
   /** How high the foot goes. */
   step: number;
-  /** The weight goes away from the foot in the air: meters to the side for each meter of its distance, and up. */
+  /** How much the toes hang when the foot goes up, in radians. */
+  toes: number;
+  /** The weight goes away from the foot in the air: meters to the side for each meter of its distance. */
   sway: number;
-  bob: number;
+  /** The body is at its lowest at this moment of the cycle and half a cycle later, and flies between them: meters up and down. */
+  low: number;
+  bounce: number;
+  /** Turns of the body at the rhythm of the legs, in radians: forward all the time, up and down, and around the vertical. */
+  lean: number;
+  rock: number;
+  twist: number;
 }
 
 export interface Foot {
@@ -48,7 +56,7 @@ export interface Walk {
   walked: number;
   /** Where the body looks; it follows the way softly. */
   yaw: number;
-  /** 1 while it walks, 0 when it stands. */
+  /** 1 while it runs, 0 when it stands. */
   pace: number;
   feet: Foot[];
 }

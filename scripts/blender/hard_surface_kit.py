@@ -36,6 +36,18 @@ SURFACES: dict[str, tuple] = {
     "bone": ((0.62, 0.60, 0.55), 0.0, 0.5, None, 0, 0.0),
     "horn": ((0.55, 0.22, 0.03), 0.1, 0.45, (1.0, 0.36, 0.04), 0.85, 0.0),
 }
+SURFACES |= {
+    "wood": ((0.105, 0.043, 0.018), 0.0, 0.46, None, 0, 0.0),
+    "leather": ((0.070, 0.030, 0.016), 0.0, 0.72, None, 0, 0.0),
+    "cord": ((0.36, 0.25, 0.13), 0.0, 0.85, None, 0, 0.0),
+    "cord-teal": ((0.012, 0.17, 0.19), 0.0, 0.85, None, 0, 0.0),
+    "shell": ((0.56, 0.55, 0.51), 0.0, 0.38, None, 0, 0.0),
+}
+# Grain of the materials that have one: how close its lines are along X, Y and Z, how much it stands out, and how dark it gets.
+GRAINS = {"wood": ((170, 170, 7), 0.25, 0.75), "leather": ((420, 420, 420), 0.5, 0.5), "cord": ((500, 500, 500), 0.35, 0.4),
+          "cord-teal": ((500, 500, 500), 0.35, 0.4)}
+# Paint that chips off at the edges, and what is under it.
+CHIPS = {"shell": (0.045, 0.045, 0.05)}
 GLOWS = {
     "cyan": (0.0, 0.92, 0.80), "orange": (1.0, 0.30, 0.02), "amber": (1.0, 0.55, 0.03), "magenta": (1.0, 0.05, 0.42),
     "violet": (0.42, 0.10, 1.0), "red": (1.0, 0.05, 0.03), "white": (0.95, 0.98, 1.0),
@@ -182,6 +194,22 @@ def surface(name: str) -> bpy.types.Material:
         link(normal, bump.inputs["Normal"])
         normal = bump.outputs[0]
 
+    grain = None
+    if name in GRAINS:
+        close, relief, _ = GRAINS[name]
+        stretch, lines = new("ShaderNodeVectorMath"), new("ShaderNodeTexNoise")
+        stretch.operation = "MULTIPLY"
+        stretch.inputs[1].default_value = close
+        link(geometry.outputs["Position"], stretch.inputs[0])
+        lines.inputs["Scale"].default_value, lines.inputs["Detail"].default_value = 1, 4
+        link(stretch.outputs[0], lines.inputs["Vector"])
+        grain = lines.outputs[0]
+        bump = new("ShaderNodeBump")
+        bump.inputs["Strength"].default_value, bump.inputs["Distance"].default_value = relief, 0.002
+        link(grain, bump.inputs["Height"])
+        link(normal, bump.inputs["Normal"])
+        normal = bump.outputs[0]
+
     noise = new("ShaderNodeTexNoise")
     noise.inputs["Scale"].default_value, noise.inputs["Detail"].default_value = 9, 6
     link(geometry.outputs["Position"], noise.inputs["Vector"])
@@ -204,6 +232,16 @@ def surface(name: str) -> bpy.types.Material:
         if height is not None:
             groove = math_node("SUBTRACT", 1.0, math_node("MULTIPLY", height, 2.6))
             color = mix(groove, color, tuple(c * 0.18 for c in base))
+        if grain is not None:
+            dark = math_node("MULTIPLY", math_node("SUBTRACT", 0.62, grain), 4.0 * GRAINS[name][2])
+            color = mix(dark, color, tuple(c * 0.3 for c in base))
+        if name in CHIPS:
+            scuffs = new("ShaderNodeTexNoise")
+            scuffs.inputs["Scale"].default_value, scuffs.inputs["Detail"].default_value = 70, 8
+            link(geometry.outputs["Position"], scuffs.inputs["Vector"])
+            spots = math_node("MULTIPLY", math_node("SUBTRACT", scuffs.outputs[0], 0.60), 9.0)
+            color = mix(math_node("MULTIPLY", math_node("SUBTRACT", 0.62, scuffs.outputs[0]), 1.1), color, tuple(c * 0.62 for c in base))
+            color = mix(math_node("ADD", math_node("MULTIPLY", edge, 3.0), spots), color, CHIPS[name])
         if worn:
             color = mix(edge, color, (0.50, 0.53, 0.60))
         shade = math_node("ADD", math_node("MULTIPLY", ao.outputs["AO"], 0.75), 0.25)
@@ -448,18 +486,30 @@ def prism(outline, thick, loc=(0, 0, 0), rot=(0, 0, 0), mat="hull", bevel=0.0, s
     return _add(bm, mat, place(loc, rot))
 
 
+def way_at(pts, i: int) -> Vector:
+    return (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
+
+
+def sides_of(pts) -> list[Vector]:
+    """One direction across the path at each point, that turns as little as it can from one to the next."""
+    sides, side = [], None
+    for i in range(len(pts)):
+        along = way_at(pts, i)
+        if side is None:
+            side = along.cross(Vector((0, 0, 1)) if abs(along.z) < 0.9 else Vector((1, 0, 0))).normalized()
+        side = (side - along * side.dot(along)).normalized()
+        sides.append(side)
+    return sides
+
+
 def tube(points, radii, mat="steel", seg=10, caps=True, flat=1.0):
     """Round bar through the points, with a radius at each one."""
     bm = bmesh.new()
     pts = [Vector(p) for p in points]
     radii = [radii] * len(pts) if isinstance(radii, (int, float)) else radii
-    rings, side = [], None
-    for i, p in enumerate(pts):
-        along = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
-        if side is None:
-            side = along.cross(Vector((0, 0, 1)) if abs(along.z) < 0.9 else Vector((1, 0, 0))).normalized()
-        side = (side - along * side.dot(along)).normalized()
-        up = along.cross(side)
+    rings = []
+    for i, (p, side) in enumerate(zip(pts, sides_of(pts))):
+        up = way_at(pts, i).cross(side)
         rings.append([bm.verts.new(p + (side * math.cos(a) + up * flat * math.sin(a)) * radii[i])
                       for a in (2 * math.pi * k / seg for k in range(seg))])
     for a, b in zip(rings, rings[1:]):

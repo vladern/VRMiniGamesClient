@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { newRaider } from '../../../domain/engine/raider-march';
 import type { Raider } from '../../../domain/volt-bow.types';
+import { LEGS } from './raider-legs.constants';
 import { raiderPose } from './raider-pose';
 import { newWalk } from './raider-walk';
 
@@ -13,7 +14,20 @@ describe('raiderPose', () => {
     walk.feet[0].air = 0.5;
     const { shift } = raiderPose(raider({}), walk);
     expect(shift.x).toBeLessThan(0);
-    expect(shift.y).toBeGreaterThan(0);
+  });
+
+  it.each(['grunt', 'guard', 'brute'] as const)('bounces a %s: down over a foot, up when none touches the ground', (kind) => {
+    const runner = raider({ kind });
+    const heightAt = (phase: number): number => raiderPose(runner, { ...newWalk(runner), pace: 1, phase }).shift.y;
+    const { low, bounce } = LEGS[kind];
+    expect(heightAt(low)).toBeCloseTo(-bounce);
+    expect(heightAt(low + 0.25)).toBeCloseTo(bounce);
+    expect(heightAt(low + 0.5)).toBeCloseTo(-bounce);
+  });
+
+  it('stands still when it stops', () => {
+    expect(poseOf({}).shift.y).toBeCloseTo(0);
+    expect(poseOf({}).lean).toBeCloseTo(0);
   });
 
   it('pulls back before a blow and is ahead when it lands', () => {

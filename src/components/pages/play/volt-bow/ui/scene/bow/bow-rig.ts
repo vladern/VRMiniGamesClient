@@ -4,7 +4,7 @@ import { FULL_DRAW_M, STRING_REST_M } from '../../../domain/engine/bow-draw.cons
 import type { BowHold } from '../../input/bow-hold.types';
 import { REST_OVER_GRIP_M } from '../../input/hand-axes.constants';
 import { MODELS } from '../models.constants';
-import { CYAN, PLASMA } from '../palette.constants';
+import { CORD, CYAN, PLASMA } from '../palette.constants';
 
 /** Most that a limb can turn, and halvings to find how much it does. */
 const MAX_BEND = 0.8;
@@ -13,11 +13,12 @@ const STRING_R = 0.0022;
 /** The string shakes for this long after a shot. */
 const SHAKE_S = 0.35;
 
-/** The bow: limbs that bend, and a string of light that follows the hand. */
+/** The bow: limbs that bend, and a cord that follows the hand and lights up as it is drawn. */
 export class BowRig {
   readonly group: ThreeObject;
   private readonly strings: readonly ThreeObject[];
   private readonly light: ThreeObject;
+  private readonly lit: ThreeObject;
   private readonly basis: { x: ThreeObject; y: ThreeObject; z: ThreeObject; turn: ThreeObject };
   /** `long` is the length of its half of the string, that never changes. */
   private limbs: { limb: ThreeObject; tip: ThreeObject; way: 1 | -1; long: number }[] = [];
@@ -31,7 +32,8 @@ export class BowRig {
     private readonly library: ModelLibrary
   ) {
     this.group = new T.Group();
-    this.light = new T.MeshBasicMaterial({ color: CYAN, toneMapped: false });
+    this.light = new T.MeshBasicMaterial({ color: CORD, toneMapped: false });
+    this.lit = new T.Color();
     const thread = new T.CylinderGeometry(STRING_R, STRING_R, 1, 6);
     this.strings = [0, 1].map(() => new T.Mesh(thread, this.light));
     this.group.add(...this.strings);
@@ -54,7 +56,8 @@ export class BowRig {
     this.shakeS = Math.max(0, this.shakeS - dt);
     const back = STRING_REST_M + hold.pull * FULL_DRAW_M + Math.sin(nowS * 160) * 0.012 * (this.shakeS / SHAKE_S);
     this.nock.set(0, REST_OVER_GRIP_M, back);
-    this.light.color.set(hold.isCharged ? PLASMA : CYAN).multiplyScalar(1 + hold.pull);
+    this.lit.set(hold.isCharged ? PLASMA : CYAN).multiplyScalar(1 + hold.pull);
+    this.light.color.set(CORD).lerp(this.lit, hold.isCharged ? 1 : hold.pull);
     this.limbs.forEach((side, i) => {
       this.bend(side);
       this.stretch(this.strings[i]);
