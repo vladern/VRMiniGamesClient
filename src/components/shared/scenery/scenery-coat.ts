@@ -5,6 +5,8 @@ import { BOUNCE_VERTEX, CORNER_BOUNCE_VERTEX, DIM_METAL_FRAGMENT, METAL_FRAGMENT
 
 /** So few pixels that the lights of the room come out soft, as on worn metal. */
 const MIRROR_PX = 16;
+/** The half transparent floor goes after what it reflects (-1) and before any glass or panel (0), wherever they stand. */
+const FLOOR_ORDER = -0.5;
 /** The far windows are dimmer and bluer than the neon of the roof. */
 const FRONTS_TINT = '#c0c8ee';
 
@@ -43,6 +45,7 @@ export class SceneryCoat {
         old.dispose();
       }
       node.material = swaps.get(old);
+      if (old.name.startsWith('floor')) node.renderOrder = FLOOR_ORDER;
     });
     this.made.push(...swaps.values());
   }
