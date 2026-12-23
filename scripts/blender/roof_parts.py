@@ -2,10 +2,12 @@
 import math
 
 import bmesh
+import numpy as np
+import shapely
 
 import hard_surface_kit as k
-from hard_surface_kit import box, cyl, tube
-from neon_letters import write
+from hard_surface_kit import box, curve, cyl, tube
+from neon_letters import glass, write
 
 
 def wet_floor(half: float, step: float = 0.45) -> None:
@@ -103,23 +105,68 @@ def truss(x: float, y: float, z0: float, z1: float, w: float = 0.42) -> None:
     box((w + 0.3, w + 0.3, 0.06), (x, y, z0 + 0.03), mat="plate", bevel=0.015)
 
 
+def _lit_plate(x: float, y: float, z: float, width: float, height: float, lamps: list) -> None:
+    """Plate behind the tubes, with the light that each group of tubes throws on it. `lamps`: (tubes, linear color)."""
+    nx, nz = 54, 27
+    xs, zs = np.linspace(x - width / 2, x + width / 2, nx + 1), np.linspace(z - height / 2, z + height / 2, nz + 1)
+    dots = shapely.points(*np.meshgrid(xs, zs))
+    light = np.full((nz + 1, nx + 1, 3), (0.0022, 0.0022, 0.0045))
+    for tubes, color in lamps:
+        far = shapely.distance(dots, shapely.union_all(tubes))
+        light += np.exp(-far / 0.17)[..., None] * np.array(color)
+    bm = bmesh.new()
+    layer = bm.loops.layers.color.new("Col")
+    verts = [[bm.verts.new((a, y, c)) for a in xs] for c in zs]
+    for i in range(nz):
+        for j in range(nx):
+            corners = [(i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j)]
+            face = bm.faces.new([verts[a][b] for a, b in corners])
+            for corner, (a, b) in zip(face.loops, corners):
+                corner[layer] = (*k.stored(light[a, b]), 1.0)
+    k.add_painted(bm)
+
+
+def _clip(tube_path, share: float, y: float, plate_y: float, radius: float) -> None:
+    """Metal clamp that holds a tube to the plate."""
+    p, q = (tube_path.interpolate(share + d, normalized=True) for d in (-0.004, 0.004))
+    turn = math.degrees(math.atan2(q.y - p.y, q.x - p.x))
+    front = y - radius - 0.008
+    box((0.028, plate_y - front, radius * 2 + 0.024), (p.x, (front + plate_y) / 2, p.y), (0, -turn, 0), mat="steel")
+
+
 def neon_sign(first: str, second: str, x: float, y: float, z: float, width: float, height: float, foot: float | None = 0.0) -> None:
-    """The sign of the covers: cyan and magenta words in an orange frame, on two masts."""
-    w, h, r = width / 2, height / 2, 0.28
-    box((width - 0.25, 0.06, height - 0.25), (x, y + 0.16, z), mat="dark", bevel=0.02)
-    for i in range(5):
-        box((width - 0.1, 0.05, 0.05), (x, y + 0.12, z - h + 0.2 + i * (height - 0.4) / 4), mat="plate")
-    for i in range(9):
-        box((0.04, 0.05, height - 0.2), (x - w + 0.2 + i * (width - 0.4) / 8, y + 0.12, z), mat="plate")
+    """The sign of the covers: cyan and magenta words of double tube on a plate they light, in an amber frame, on two masts."""
+    w, h, r, thin = width / 2, height / 2, 0.24, 0.036
+    front, plate_y = y - 0.03, y + 0.13
+    inner_w, size = width - 0.62, (height - 0.72) / 2
+    top = write(first, (x, front, z + size / 2 + 0.09), size, inner_w, "cyan", thin)
+    low = write(second, (x, front, z - size / 2 - 0.09), size, inner_w, "magenta", thin)
     corners = []
     for cx, cz, a0 in ((w - r, h - r, 0), (-w + r, h - r, 90), (-w + r, -h + r, 180), (w - r, -h + r, 270)):
-        corners += [(x + cx + r * math.cos(math.radians(a0 + t)), y - 0.02, z + cz + r * math.sin(math.radians(a0 + t))) for t in (0, 30, 60, 90)]
+        corners += [(x + cx + r * math.cos(math.radians(a0 + t)), z + cz + r * math.sin(math.radians(a0 + t))) for t in range(0, 91, 15)]
     corners.append(corners[0])
-    tube(corners, 0.05, "glow-orange", 6, caps=False)
-    tube([(a, b - 0.036, c) for a, b, c in corners], 0.02, "glow-amber", 4, caps=False)
-    size = (height - 0.75) / 2
-    write(first, (x, y - 0.03, z + size / 2 + 0.11), size, "cyan", 0.045)
-    write(second, (x, y - 0.03, z - size / 2 - 0.11), size, "magenta", 0.045)
+    glass(corners, front, 0.045, "amber")
+    frame = shapely.LineString(corners)
+    _lit_plate(x, plate_y, z, width - 0.04, height - 0.04, [(top, (0.004, 0.115, 0.135)), (low, (0.15, 0.006, 0.055)), ([frame], (0.05, 0.013, 0.001))])
+    box((width, 0.08, height), (x, plate_y + 0.045, z), mat="dark", bevel=0.02)
+    for s in (-1, 1):  # raised edge of the plate and the bars that carry the tubes
+        box((0.05, 0.16, height + 0.05), (x + s * w, plate_y, z), mat="hull", bevel=0.012)
+        box((width + 0.05, 0.16, 0.05), (x, plate_y, z + s * h), mat="hull", bevel=0.012)
+        for dz in (0.3, 0.72):
+            box((width - 0.06, 0.03, 0.045), (x, plate_y - 0.015, z + s * (size * dz + 0.09)), mat="plate")
+    for dx in (-0.36, 0, 0.36):
+        box((0.05, 0.03, height - 0.06), (x + dx * width, plate_y - 0.012, z), mat="plate")
+    for word in (top, low):
+        for path in (t for t in word if t.length > 1.6):
+            for share in (0.22, 0.68):
+                _clip(path, share, front, plate_y, thin)
+        ends = [t.coords[0] for t in word if t.length > 1.6]
+        for (ax, az), (bx, bz) in zip(ends, ends[1:]):  # the wire goes from letter to letter behind the glass
+            box((0.045, 0.05, 0.15), (ax, plate_y - 0.03, az + 0.03), mat="dark")
+            sag = curve((ax, plate_y - 0.03, az), ((ax + bx) / 2, plate_y - 0.03, min(az, bz) - 0.17), (bx, plate_y - 0.03, bz), 7)
+            tube(sag, 0.011, "dark", 4, caps=False)
+    for share in (0.06, 0.19, 0.31, 0.44, 0.56, 0.69, 0.81, 0.94):
+        _clip(frame, share, front, plate_y, 0.045)
     if foot is not None:
         for s in (-1, 1):
             truss(x + s * width * 0.32, y + 0.45, foot, z + h * 0.7)

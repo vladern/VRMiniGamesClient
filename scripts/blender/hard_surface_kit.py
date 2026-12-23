@@ -300,6 +300,19 @@ def _add(bm: bmesh.types.BMesh, mat: str, matrix: Matrix | None = None, smooth: 
     return ob
 
 
+def stored(color) -> np.ndarray:
+    """Linear color as a byte color layer of bmesh keeps it (sRGB)."""
+    c = np.clip(np.asarray(color, dtype=float), 0, 1)
+    return np.where(c <= 0.0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - 0.055)
+
+
+def add_painted(bm: bmesh.types.BMesh) -> bpy.types.Object:
+    """Neon that brings its own colors in the color layer `Col` of its corners."""
+    ob = _add(bm, "glow-white")
+    ob["painted"] = True
+    return ob
+
+
 def place(loc=(0, 0, 0), rot=(0, 0, 0), scale=(1, 1, 1)) -> Matrix:
     """Rotation in degrees."""
     return Matrix.LocRotScale(Vector(loc), Euler([math.radians(a) for a in rot]), Vector(scale))
@@ -727,6 +740,8 @@ def near_first(ob: bpy.types.Object, eye=(0, 0, 1.5)) -> None:
 
 def _paint(objects: list, color: tuple) -> None:
     for ob in objects:
+        if ob.get("painted"):
+            continue
         layer = ob.data.color_attributes.new("Col", "BYTE_COLOR", "CORNER")
         layer.data.foreach_set("color", np.tile(np.array((*color, 1), np.float32), len(layer.data)))
         ob.data.color_attributes.active_color = layer
