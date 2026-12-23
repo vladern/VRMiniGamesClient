@@ -104,7 +104,7 @@ export class VoltBowRenderer {
     this.library.dispose();
   }
 
-  private show({ type, at, points, raider, isHeadshot }: VoltBowEvent): void {
+  private show({ type, at, points, raider, isEyeHit }: VoltBowEvent): void {
     if (type === 'shot') this.bow.shoot();
     if (type === 'gong') this.props.ring();
     if (!at) return;
@@ -114,7 +114,7 @@ export class VoltBowRenderer {
       case 'gong':
         return blast(AMBER, 0.7, 14);
       case 'hurt':
-        return blast(isHeadshot ? RED : AMBER, 0.3, 10);
+        return blast(isEyeHit ? RED : AMBER, 0.3, 10);
       case 'blocked':
         return blast(PINK, 0.25, 12);
       case 'ricochet':
@@ -123,7 +123,7 @@ export class VoltBowRenderer {
         return blast('#8fa8d8', 0.1, 4);
       case 'raider-down':
         blast(RAIDER_COLOR[raider?.kind ?? 'grunt'], raider?.kind === 'brute' ? 1.3 : 0.75, 20, 7);
-        return this.pops.add(isHeadshot ? `HEAD +${points}` : `+${points}`, at, isHeadshot ? '#ffffff' : '#ffe08a');
+        return this.pops.add(isEyeHit ? `EYE +${points}` : `+${points}`, at, isEyeHit ? '#ffffff' : '#ffe08a');
       case 'blast':
         return blast(PLASMA, points ?? 2, 26, 9);
       case 'lantern-down':

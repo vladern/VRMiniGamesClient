@@ -61,25 +61,23 @@ export const FAR_FROM_M = 10;
 export const FAR_POINTS = 5;
 export const LANTERN_POINTS = 150;
 
+/** The sizes match scripts/blender/build_bow_robots.py. */
+const SMALL = { ball: { y: 1.25, r: 0.36 }, eye: { r: 0.15 }, legs: [{ x: 0.43, z: 0 }, { x: -0.43, z: 0 }], wide: 0.36 } as const;
+
 export const RAIDERS: Record<RaiderKind, RaiderSpec> = {
-  grunt: { hp: 1, speed: 1.45, damage: 2, points: 100, head: { y: 1.61, r: 0.19 }, body: { r: 0.28, top: 1.46 } },
-  guard: {
-    hp: 1,
-    speed: 1.25,
-    damage: 4,
-    points: 200,
-    head: { y: 1.61, r: 0.19 },
-    body: { r: 0.28, top: 1.46 },
-    shield: { ahead: 0.42, halfWidth: 0.43, bottom: 0.37, top: 1.49 },
+  grunt: { ...SMALL, hp: 1, speed: 1.35, damage: 1, points: 100 },
+  guard: { ...SMALL, hp: 1, speed: 1.15, damage: 3, points: 200, shield: { ahead: 0.55, halfWidth: 0.5, bottom: 0.36, top: 1.24 } },
+  brute: {
+    hp: 6, speed: 0.95, damage: 8, points: 500, ball: { y: 1.68, r: 0.62 }, eye: { r: 0.26 }, wide: 0.6,
+    legs: [{ x: 0.5, z: 0.55 }, { x: -0.5, z: 0.55 }, { x: 0.5, z: -0.55 }, { x: -0.5, z: -0.55 }],
   },
-  brute: { hp: 6, speed: 0.95, damage: 10, points: 500, head: { y: 2.2, r: 0.24 }, body: { r: 0.45, top: 1.98 } },
 };
-/** An arrow in the head of a raider with a lot of life takes this much. */
-export const HEAD_DAMAGE = 2;
+/** An arrow in the eye of a raider with a lot of life takes this much. */
+export const EYE_DAMAGE = 2;
 
 export const WAVES: readonly WaveSpec[] = [
-  { raiders: [{ kind: 'grunt', count: 6 }], group: 1, everyS: 4, lanterns: 0, routes: ['bridge', 'ramp'] },
-  { raiders: [{ kind: 'grunt', count: 10 }], group: 2, everyS: 7.5, lanterns: 1, routes: ['ramp', 'canal', 'bridge'] },
+  { raiders: [{ kind: 'grunt', count: 6 }], group: 1, everyS: 5, lanterns: 0, routes: ['bridge', 'ramp'] },
+  { raiders: [{ kind: 'grunt', count: 10 }], group: 2, everyS: 8.5, lanterns: 1, routes: ['ramp', 'canal', 'bridge'] },
   { raiders: [{ kind: 'grunt', count: 7 }, { kind: 'guard', count: 4 }], group: 2, everyS: 6.5, lanterns: 1, routes: ['bridge', 'canal', 'ramp'] },
   { raiders: [{ kind: 'grunt', count: 9 }, { kind: 'guard', count: 4 }, { kind: 'brute', count: 1 }], group: 2, everyS: 6.4, lanterns: 2, routes: ['ramp', 'bridge', 'canal'] },
   { raiders: [{ kind: 'grunt', count: 11 }, { kind: 'guard', count: 5 }, { kind: 'brute', count: 2 }], group: 3, everyS: 8.6, lanterns: 2, routes: ['ramp', 'bridge', 'canal'] },

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { flightPoint, launchSpeed, tipAtLaunch } from './engine/arrow-flight';
 import { metersLeft } from './engine/raider-march';
+import { eyeAt } from './engine/raider-eye';
 import { BLOCK_FALLS_S } from './engine/traps';
 import { distance, sub, unit } from './engine/vec';
 import * as rules from './volt-bow.constants';
@@ -55,8 +56,9 @@ function facing(engine: VoltBowEngine, kind: Raider['kind'], z = -12, x = 0): Ra
   return raider;
 }
 
-const headOf = ({ pos, kind }: Raider): Vec3 => ({ ...pos, y: pos.y + rules.RAIDERS[kind].head.y });
-const bodyOf = ({ pos }: Raider): Vec3 => ({ ...pos, y: pos.y + 0.75 });
+/** Its side, out of the way of the eye. */
+const bodyOf = ({ pos, kind }: Raider): Vec3 => ({ ...pos, x: pos.x + rules.RAIDERS[kind].ball.r * 0.9, y: pos.y + rules.RAIDERS[kind].ball.y });
+const shieldOf = ({ pos }: Raider): Vec3 => ({ ...pos, y: pos.y + 0.8 });
 
 describe('VoltBowEngine', () => {
   it('waits for an arrow in the gong, so the first shot is the lesson', () => {
@@ -84,34 +86,34 @@ describe('VoltBowEngine', () => {
     expect(range(0.8)).toBeGreaterThan(range(0.4));
   });
 
-  it('kills with one arrow and pays double for the head and more from afar', () => {
+  it('kills with one arrow and pays double for the eye and more from afar', () => {
     const points = (part: (raider: Raider) => Vec3, z: number): number => {
       const engine = started();
       const events = shoot(engine, part(facing(engine, 'grunt', z)));
       return events.find(({ type }) => type === 'raider-down')?.points ?? 0;
     };
     expect(points(bodyOf, -9)).toBe(100);
-    expect(points(headOf, -9)).toBe(200);
-    expect(points(headOf, -17)).toBeGreaterThan(200);
+    expect(points(eyeAt, -9)).toBe(200);
+    expect(points(eyeAt, -17)).toBeGreaterThan(200);
   });
 
-  it('stops arrows with the shield; the head and a charged arrow get past it', () => {
+  it('stops arrows with the shield; the eye and a charged arrow get past it', () => {
     const engine = started();
     const guard = facing(engine, 'guard');
-    expect(shoot(engine, bodyOf(guard)).map(({ type }) => type)).toContain('blocked');
+    expect(shoot(engine, shieldOf(guard)).map(({ type }) => type)).toContain('blocked');
     expect(engine.getState().raiders).toContain(guard);
     expect(engine.getState().loose.length).toBeGreaterThan(0);
-    shoot(engine, bodyOf(guard), true);
+    shoot(engine, shieldOf(guard), true);
     expect(engine.getState().raiders).not.toContain(guard);
   });
 
-  it('needs three arrows in the head of a brute', () => {
+  it('needs three arrows in the eye of a brute', () => {
     const engine = started();
     const brute = facing(engine, 'brute');
-    shoot(engine, headOf(brute));
-    shoot(engine, headOf(brute));
+    shoot(engine, eyeAt(brute));
+    shoot(engine, eyeAt(brute));
     expect(engine.getState().raiders).toContain(brute);
-    shoot(engine, headOf(brute));
+    shoot(engine, eyeAt(brute));
     expect(engine.getState().raiders).not.toContain(brute);
   });
 
@@ -168,7 +170,7 @@ describe('VoltBowEngine', () => {
 
   it('multiplies the points of a streak and loses it with a miss', () => {
     const engine = started();
-    for (let i = 0; i < rules.STREAK_STEP; i++) shoot(engine, headOf(facing(engine, 'grunt')));
+    for (let i = 0; i < rules.STREAK_STEP; i++) shoot(engine, eyeAt(facing(engine, 'grunt')));
     expect(engine.getState().multiplier).toBe(2);
     facing(engine, 'grunt', -16, 5);
     expect(shoot(engine, { x: -1, y: YARD_Y, z: -10 }).map(({ type }) => type)).toContain('streak-lost');
@@ -201,7 +203,7 @@ function play(everyS: number, errorM: number): { engine: VoltBowEngine; seconds:
     waitS = everyS;
     const far = distance(EYE, target.pos);
     const lead = target.isAttacking ? 0 : (target.speed * far) / launchSpeed(1);
-    const at = target.kind === 'grunt' ? bodyOf(target) : headOf(target);
+    const at = eyeAt(target);
     const off = (errorM * far) / 10;
     engine.loose({ pos: EYE, dir: aimAt({ x: at.x + Math.sin(target.yaw) * lead + random() * off, y: at.y + random() * off, z: at.z + Math.cos(target.yaw) * lead }), pull: 1, isCharged: false });
   }

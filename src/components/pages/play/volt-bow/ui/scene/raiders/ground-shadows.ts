@@ -26,7 +26,7 @@ const FRAGMENT = `
   }
 `;
 
-/** Soft shadows under the robots: a dark spot at their feet and, on the flat yard, the long one of the low sun. */
+/** Soft shadows under the robots: a dark spot at their feet and, on the flat yard, the one that the low sun casts away from them. */
 export class GroundShadows {
   readonly mesh: ThreeObject;
   private readonly pool: InstancePool;
@@ -40,11 +40,12 @@ export class GroundShadows {
   draw(raiders: readonly Raider[]): void {
     this.pool.begin();
     for (const { kind, pos } of raiders) {
-      const { body, head } = RAIDERS[kind];
-      this.spot(pos.x, pos.y, pos.z, body.r * 2.6, body.r * 2.6);
+      const { ball } = RAIDERS[kind];
+      this.spot(pos.x, pos.y, pos.z, ball.r * 2.8, ball.r * 2.8);
       if (Math.abs(pos.y - YARD_Y) > 0.02) continue;
-      const long = (head.y + head.r) * STRETCH;
-      this.spot(pos.x + (Math.sin(AWAY) * long) / 2, pos.y, pos.z + (Math.cos(AWAY) * long) / 2, body.r * 2.1, long * 1.15);
+      // The shadow of a ball is an oval, away from the feet.
+      const far = ball.y * STRETCH;
+      this.spot(pos.x + Math.sin(AWAY) * far, pos.y, pos.z + Math.cos(AWAY) * far, ball.r * 2.3, ball.r * 2.3 * Math.hypot(1, STRETCH));
     }
     this.pool.end();
   }

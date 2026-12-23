@@ -11,11 +11,13 @@ describe('raiderPose', () => {
     expect(turns.leg_l).toBeCloseTo(-turns.leg_r);
   });
 
-  it('raises the arms and has them down when the blow lands', () => {
-    const raised = raiderPose(raider({ isAttacking: true, blowS: 0.3 })).turns.arm_l;
-    const landed = raiderPose(raider({ isAttacking: true, blowS: 0 })).turns.arm_l;
-    expect(raised).toBeLessThan(-2.4);
-    expect(landed).toBeCloseTo(-0.9);
+  it('leans back before a blow and forward when it lands', () => {
+    expect(raiderPose(raider({ isAttacking: true, blowS: 0.25 })).lean).toBeLessThan(-0.25);
+    expect(raiderPose(raider({ isAttacking: true, blowS: 0 })).lean).toBeCloseTo(0.42);
+  });
+
+  it('keeps its eye on the player wherever it walks', () => {
+    expect(raiderPose(raider({ pos: { x: -10, y: 0, z: 0 }, yaw: 0 })).eyeTurn).toBeCloseTo(Math.PI / 2);
   });
 
   it('leans back and flashes when an arrow hurts it', () => {

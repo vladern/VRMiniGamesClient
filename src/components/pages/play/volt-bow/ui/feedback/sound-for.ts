@@ -2,7 +2,7 @@ import type { VoltBowSound, VoltBowSoundPlace } from '../../domain/ports/volt-bo
 import type { VoltBowEvent } from '../../domain/volt-bow.types';
 
 /** How each event sounds, placed where it happens. */
-export function soundFor({ type, at, isHeadshot, pull }: VoltBowEvent): [VoltBowSound, VoltBowSoundPlace] | null {
+export function soundFor({ type, at, isEyeHit, pull }: VoltBowEvent): [VoltBowSound, VoltBowSoundPlace] | null {
   const far = at ? Math.hypot(at.x, at.z) : 0;
   const place = at ? { pan: at.x / (Math.abs(at.z) * 0.6 + 1.5), volume: Math.max(0.35, 1 - far / 45) } : {};
   switch (type) {
@@ -15,11 +15,11 @@ export function soundFor({ type, at, isHeadshot, pull }: VoltBowEvent): [VoltBow
     case 'wave-clear':
       return ['clear', {}];
     case 'hurt':
-      return [isHeadshot ? 'crack' : 'clank', place];
+      return [isEyeHit ? 'crack' : 'clank', place];
     case 'blocked':
       return ['shield', place];
     case 'raider-down':
-      return [isHeadshot ? 'crack' : 'wreck', place];
+      return [isEyeHit ? 'crack' : 'wreck', place];
     case 'blast':
       return ['blast', place];
     case 'ground':

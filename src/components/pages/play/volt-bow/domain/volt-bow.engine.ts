@@ -15,7 +15,7 @@ import type { Arrow, Battery, Raider, RaiderKind, Shot, TrapId, Vec3, VoltBowEve
 const LANES = [-0.7, 0.5, -0.1, 0.8, -0.4, 0.2, 0.6];
 /** Whatever falls under this is gone. */
 const UNDER_Y = -14;
-/** Longest step of the simulation: a fast arrow moves less than a head in it. */
+/** Longest step of the simulation: a fast arrow moves less than an eye in it. */
 const MAX_STEP_S = 1 / 60;
 
 /** Rules of Volt Bow: raiders walk to the gate, arrows fly and fall, and what they hit. */
@@ -70,7 +70,7 @@ export class VoltBowEngine {
     const batteries = rules.BATTERIES.map((pos, id) => ({ id, pos, isWhole: true }));
     return {
       status: 'ready', wave: 0, waves: rules.WAVES.length, score: 0, streak: 0, multiplier: 1, gate: rules.GATE_MAX,
-      raiders: [], waiting: 0, arrows: [], stuck: [], loose: [], batteries, traps: { bridge: null, block: null }, lanterns: [], volleys: 0, bowlS: 0, breakS: 0, shots: 0, hits: 0, headshots: 0,
+      raiders: [], waiting: 0, arrows: [], stuck: [], loose: [], batteries, traps: { bridge: null, block: null }, lanterns: [], volleys: 0, bowlS: 0, breakS: 0, shots: 0, hits: 0, eyeHits: 0,
     };
   }
 
@@ -132,7 +132,7 @@ export class VoltBowEngine {
     }
     for (const { kind, pos } of march(state.raiders, dt, isBridgeOpen(state.traps))) {
       state.gate = Math.max(0, state.gate - rules.RAIDERS[kind].damage);
-      this.events.push({ type: 'gate-hit', at: { x: GATE.x, y: pos.y + rules.RAIDERS[kind].body.top, z: pos.z } });
+      this.events.push({ type: 'gate-hit', at: { x: GATE.x, y: pos.y + rules.RAIDERS[kind].ball.y, z: pos.z } });
     }
     if (state.gate <= 0) return this.end('gameover');
     this.runTraps(dt);
@@ -262,21 +262,21 @@ export class VoltBowEngine {
       return;
     }
     this.countHit(arrow);
-    this.hurt(raider, part === 'head' ? rules.HEAD_DAMAGE : 1, at, dir, part === 'head', distance(arrow.from, at));
+    this.hurt(raider, part === 'eye' ? rules.EYE_DAMAGE : 1, at, dir, part === 'eye', distance(arrow.from, at));
     if (raider.hp > 0) this.stick(arrow, at, raider);
   }
 
-  private hurt(raider: Raider, damage: number, at: Vec3, dir: Vec3, isHeadshot: boolean, farM = 0): void {
+  private hurt(raider: Raider, damage: number, at: Vec3, dir: Vec3, isEyeHit: boolean, farM = 0): void {
     const { state } = this;
     raider.hp -= damage;
     raider.hurtS = 0;
-    const about = { at, dir, raider: { id: raider.id, kind: raider.kind }, isHeadshot };
-    if (isHeadshot) state.headshots += 1;
+    const about = { at, dir, raider: { id: raider.id, kind: raider.kind }, isEyeHit };
+    if (isEyeHit) state.eyeHits += 1;
     if (raider.hp > 0) return void this.events.push({ type: 'hurt', ...about });
     state.raiders = state.raiders.filter(({ id }) => id !== raider.id);
     state.stuck = state.stuck.filter((stuck) => stuck.raider !== raider.id);
     const far = Math.round(Math.max(0, farM - rules.FAR_FROM_M)) * rules.FAR_POINTS;
-    const points = (rules.RAIDERS[raider.kind].points * (isHeadshot ? 2 : 1) + far) * state.multiplier;
+    const points = (rules.RAIDERS[raider.kind].points * (isEyeHit ? 2 : 1) + far) * state.multiplier;
     state.score += points;
     this.events.push({ type: 'raider-down', ...about, points });
   }
@@ -290,7 +290,7 @@ export class VoltBowEngine {
   private blast(at: Vec3, r: number): void {
     this.events.push({ type: 'blast', at, points: r });
     for (const raider of [...this.state.raiders]) {
-      const middle = { ...raider.pos, y: raider.pos.y + rules.RAIDERS[raider.kind].body.top / 2 };
+      const middle = { ...raider.pos, y: raider.pos.y + rules.RAIDERS[raider.kind].ball.y };
       if (distance(at, middle) <= r) this.hurt(raider, rules.BLAST_DAMAGE, middle, unit(sub(middle, at)), false);
     }
     for (const battery of this.state.batteries) {

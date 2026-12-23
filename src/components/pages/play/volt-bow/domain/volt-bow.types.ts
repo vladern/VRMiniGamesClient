@@ -19,10 +19,14 @@ export interface RaiderSpec {
   /** What each blow takes from the gate. */
   damage: number;
   points: number;
-  /** Middle and radius of the head, the weak point. */
-  head: { y: number; r: number };
-  /** Upright capsule around the body and the legs. */
-  body: { r: number; top: number };
+  /** The body is a ball; `y` is its middle. */
+  ball: { y: number; r: number };
+  /** The weak point, that looks at the player from the ball. */
+  eye: { r: number };
+  /** Where its legs stand, while it looks to +Z. */
+  legs: readonly { x: number; z: number }[];
+  /** From its middle to its legs: the room it takes. */
+  wide: number;
   /** Plate carried in front of the body. */
   shield?: { ahead: number; halfWidth: number; bottom: number; top: number };
 }
@@ -153,7 +157,7 @@ export interface VoltBowState {
   breakS: number;
   shots: number;
   hits: number;
-  headshots: number;
+  eyeHits: number;
 }
 
 export type VoltBowEventType =
@@ -183,7 +187,7 @@ export interface VoltBowEvent {
   /** Which way the arrow flew. */
   dir?: Vec3;
   raider?: { id: number; kind: RaiderKind };
-  isHeadshot?: boolean;
+  isEyeHit?: boolean;
   points?: number;
   pull?: number;
 }

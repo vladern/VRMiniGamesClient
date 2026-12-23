@@ -19,7 +19,7 @@ export function boardText(state: VoltBowState, isPaused: boolean): BoardText {
     case 'gameover':
       return { lines: [`THE GATE FELL · ${score}`, 'GONG: TRY AGAIN'], color: RED };
     case 'victory':
-      return { lines: [`THE GATE HOLDS · ${score}`, `${accuracy(state)}% HITS · ${state.headshots} HEADSHOTS`], color: AMBER };
+      return { lines: [`THE GATE HOLDS · ${score}`, `${accuracy(state)}% HITS · ${state.eyeHits} EYE HITS`], color: AMBER };
     case 'wave': {
       const full = Math.ceil((gate / GATE_MAX) * BLOCKS);
       const bar = '█'.repeat(full) + '░'.repeat(BLOCKS - full);

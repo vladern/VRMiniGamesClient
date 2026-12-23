@@ -1,4 +1,4 @@
-export type RaiderPart = 'body' | 'head' | 'arm_l' | 'arm_r' | 'leg_l' | 'leg_r' | 'shield';
+export type RaiderPart = 'body' | 'eye' | 'leg_l' | 'leg_r' | 'back_l' | 'back_r' | 'shield';
 
 export interface RaiderPose {
   /** Up from the ground, in meters. */
@@ -8,7 +8,8 @@ export interface RaiderPose {
   roll: number;
   /** Turn of each part around its own joint; negative swings a limb forward. */
   turns: Record<RaiderPart, number>;
-  headTurn: number;
+  /** Turn of the ball around the vertical. */
+  eyeTurn: number;
   /** 1 right after an arrow hurts it, then down to 0. */
   flash: number;
 }

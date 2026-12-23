@@ -46,7 +46,7 @@ function isInTheWay({ kind, pos, yaw }: Raider, next: Raider['pos'], other: Raid
   const x = other.pos.x - next.x;
   const z = other.pos.z - next.z;
   if (Math.abs(other.pos.y - pos.y) > 1.5) return false;
-  const room = RAIDERS[kind].body.r + RAIDERS[other.kind].body.r + ROOM_M;
+  const room = RAIDERS[kind].wide + RAIDERS[other.kind].wide + ROOM_M;
   const isAhead = x * Math.sin(yaw) + z * Math.cos(yaw) > Math.hypot(x, z) * 0.6;
   return isAhead && Math.hypot(x, z) < room;
 }

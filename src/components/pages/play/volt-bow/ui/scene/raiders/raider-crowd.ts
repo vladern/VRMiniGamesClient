@@ -2,6 +2,7 @@ import type { ModelLibrary } from '../../../../../../shared/aframe/model-library
 import type { Three, ThreeObject } from '../../../../../../shared/aframe/three.types';
 import { InstancePool } from '../../../../../../shared/effects/instance-pool';
 import { groundY } from '../../../domain/engine/ground';
+import { RAIDERS } from '../../../domain/volt-bow.constants';
 import type { Raider, RaiderKind, VoltBowEvent } from '../../../domain/volt-bow.types';
 import { RAIDER_MODELS } from '../models.constants';
 import { raiderPose } from './raider-pose';
@@ -89,13 +90,13 @@ export class RaiderCrowd {
   private eachPart(raider: Raider, act: (part: RaiderPart) => void): void {
     const parts = this.pools.get(raider.kind);
     if (!parts) return;
-    const { lift, lean, roll, turns, headTurn } = raiderPose(raider);
+    const { lift, lean, roll, turns, eyeTurn } = raiderPose(raider);
     const { root, limb } = this;
     root.position.set(raider.pos.x, raider.pos.y + lift, raider.pos.z);
     root.rotation.set(lean, raider.yaw, roll);
     for (const [part, { joint }] of parts) {
       limb.position.copy(joint);
-      limb.rotation.set(turns[part], part === 'head' ? headTurn : 0, 0);
+      limb.rotation.set(turns[part], part === 'eye' ? eyeTurn : 0, 0);
       root.updateMatrixWorld(true);
       act(part);
     }
@@ -108,20 +109,20 @@ export class RaiderCrowd {
     pool.push('#ffffff', power);
   }
 
-  private breakUp(raider: Raider, { dir, isHeadshot }: VoltBowEvent): void {
+  private breakUp(raider: Raider, { dir, isEyeHit }: VoltBowEvent): void {
     const push = dir ?? { x: 0, y: 0, z: -1 };
     this.eachPart(raider, (part) => {
       const at = new this.T.Object3D();
       this.limb.matrixWorld.decompose(at.position, at.quaternion, at.scale);
-      const isHead = part === 'head';
-      const kick = isHead && isHeadshot ? 7 : 2.6;
+      const isBall = part === 'eye';
+      const kick = isBall && isEyeHit ? 7 : 2.6;
       this.wrecks.push({
         kind: raider.kind,
         part,
         at,
         speed: {
           x: push.x * kick + (Math.random() - 0.5) * 3 + (at.position.x - raider.pos.x) * 4,
-          y: 1.4 + Math.random() * 2.2 + (isHead ? 2 : 0),
+          y: 1.4 + Math.random() * 2.2 + (isBall ? 2 : 0),
           z: push.z * kick + (Math.random() - 0.5) * 2,
         },
         spin: { x: (Math.random() - 0.5) * 14, y: (Math.random() - 0.5) * 8, z: (Math.random() - 0.5) * 14 },
@@ -139,7 +140,7 @@ export class RaiderCrowd {
     at.position.z += speed.z * dt;
     at.rotateX(spin.x * dt);
     at.rotateZ(spin.z * dt);
-    const restY = groundY(at.position) + THICK_M;
+    const restY = groundY(at.position) + (part === 'eye' ? RAIDERS[kind].ball.r : THICK_M);
     if (at.position.y < restY && speed.y < 0) {
       at.position.y = restY;
       speed.y *= -0.35;
