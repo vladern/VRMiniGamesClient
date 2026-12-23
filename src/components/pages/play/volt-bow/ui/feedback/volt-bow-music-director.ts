@@ -11,7 +11,7 @@ export class VoltBowMusicDirector {
   ) {}
 
   sync(state: VoltBowState, isPaused: boolean): void {
-    const isOver = state.status === 'gameover' || state.status === 'victory';
+    const isOver = state.status === 'gameover';
     if (isOver || !this.sound.musicEnabled()) return this.music.stop(isOver ? 1.2 : 0.4);
     this.music.setIntensity(isPaused ? 0 : fightLevel(state));
     const { now, next } = trackFor(state);

@@ -86,6 +86,10 @@ export const RAIDERS: Record<RaiderKind, RaiderSpec> = {
 /** An arrow in the eye of a raider with a lot of life takes this much. */
 export const EYE_DAMAGE = 2;
 
+/** The headset draws no more machines than these at once; the rest of the wave waits its turn. */
+export const MOST_RAIDERS = 14;
+
+/** The first waves; `waveSpec` makes the ones that follow. */
 export const WAVES: readonly WaveSpec[] = [
   { raiders: [{ kind: 'grunt', count: 6 }], group: 1, everyS: 5, lanterns: 0, routes: ['bridge', 'ramp'] },
   { raiders: [{ kind: 'grunt', count: 10 }], group: 2, everyS: 8.5, lanterns: 1, routes: ['ramp', 'canal', 'bridge'] },

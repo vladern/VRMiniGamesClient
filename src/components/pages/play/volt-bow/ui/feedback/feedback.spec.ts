@@ -21,9 +21,11 @@ describe('boardText', () => {
     expect(bar).toContain('████░░░░░░');
   });
 
-  it('has no accuracy to divide by zero', () => {
+  it('compares a run that ends with the best one', () => {
+    const over = state({ status: 'gameover', wave: 6, score: 900, shots: 8, hits: 6 });
+    expect(boardText(over, false, { wave: 8, score: 1500 }).lines).toEqual(['WAVE 6 · 900 · 75% HITS', 'BEST: WAVE 8 · 1500', 'GONG: TRY AGAIN']);
+    expect(boardText(over, false, { wave: 6, score: 900 }).lines[1]).toBe('NEW RECORD');
     expect(accuracy(state({}))).toBe(0);
-    expect(accuracy(state({ shots: 8, hits: 6 }))).toBe(75);
   });
 });
 
@@ -45,9 +47,8 @@ describe('soundFor', () => {
 });
 
 describe('the music', () => {
-  it('changes when the brutes come', () => {
-    expect(trackFor(state({ wave: 1 }))).toEqual({ now: 'march', next: 'siege' });
-    expect(trackFor(state({ wave: 4 }))).toEqual({ now: 'siege' });
+  it('changes when the brutes come, and again every three waves', () => {
+    expect([1, 3, 4, 6, 7, 10].map((wave) => trackFor(state({ wave })).now)).toEqual(['march', 'march', 'siege', 'siege', 'march', 'siege']);
   });
 
   it('grows with the fight and rests with the player', () => {

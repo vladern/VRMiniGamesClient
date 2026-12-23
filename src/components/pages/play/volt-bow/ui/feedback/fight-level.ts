@@ -1,13 +1,13 @@
 import type { VoltBowTrack } from '../../domain/ports/volt-bow-audio.port';
 import type { VoltBowState } from '../../domain/volt-bow.types';
 
-/** From this wave on, the brutes come. */
-const SIEGE_WAVE = 4;
+/** The two songs take turns, this many waves each. The second one starts when the brutes come. */
+const WAVES_A_SONG = 3;
 const LOW_GATE = 35;
 
 /** Song for this moment, and the one that comes after it. */
-export function trackFor({ wave }: VoltBowState): { now: VoltBowTrack; next?: VoltBowTrack } {
-  return wave >= SIEGE_WAVE ? { now: 'siege' } : { now: 'march', next: 'siege' };
+export function trackFor({ wave }: VoltBowState): { now: VoltBowTrack; next: VoltBowTrack } {
+  return Math.floor((wave - 1) / WAVES_A_SONG) % 2 ? { now: 'siege', next: 'march' } : { now: 'march', next: 'siege' };
 }
 
 /** How hot the fight is, from 0 to 1: the horns and the voices of the music follow it. */

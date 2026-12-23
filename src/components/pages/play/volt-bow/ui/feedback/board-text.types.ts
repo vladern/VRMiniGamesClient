@@ -1,4 +1,4 @@
 export interface BoardText {
-  lines: readonly [string, string];
+  lines: readonly string[];
   color: string;
 }

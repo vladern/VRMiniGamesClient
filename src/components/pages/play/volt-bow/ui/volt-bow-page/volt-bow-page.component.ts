@@ -9,7 +9,7 @@ import { VoltBowEngine } from '../../domain/volt-bow.engine';
 import type { VoltBowSound, VoltBowSoundPlace } from '../../domain/ports/volt-bow-sounds.port';
 import type { Shot, Vec3, VoltBowEvent } from '../../domain/volt-bow.types';
 import { YARD_Y } from '../../domain/yard.constants';
-import { VOLT_BOW_MUSIC, VOLT_BOW_SAMPLES, VOLT_BOW_SOUNDS, provideVoltBow } from '../composition-root';
+import { VOLT_BOW_BEST, VOLT_BOW_MUSIC, VOLT_BOW_SAMPLES, VOLT_BOW_SOUNDS, provideVoltBow } from '../composition-root';
 import { boardText } from '../feedback/board-text';
 import { BowFeel } from '../feedback/bow-feel';
 import { hintFor } from '../feedback/hint-for';
@@ -40,6 +40,7 @@ export class VoltBowPageComponent implements AfterViewInit, OnDestroy {
   private readonly voices = inject(VOLT_BOW_SOUNDS);
   private readonly samples = inject(VOLT_BOW_SAMPLES);
   private readonly music = inject(VOLT_BOW_MUSIC);
+  private readonly bests = inject(VOLT_BOW_BEST);
   private readonly director = new VoltBowMusicDirector(this.sound, this.music);
   private readonly cries = new WarCries();
   private readonly scene = viewChild(VoltBowSceneComponent);
@@ -49,6 +50,7 @@ export class VoltBowPageComponent implements AfterViewInit, OnDestroy {
     () => this.scene()?.scene,
     (time) => this.onFrame(time)
   );
+  private best = this.bests.load();
   private hold: BowHold | null = null;
   private lastTime = 0;
   private hasShot = false;
@@ -169,7 +171,7 @@ export class VoltBowPageComponent implements AfterViewInit, OnDestroy {
     scene.draw({
       state,
       hold: this.hold,
-      board: boardText(state, isPaused),
+      board: boardText(state, isPaused, this.best),
       hint: scene.inVr() ? help : [],
       dots: !scene.inVr() && this.hold?.isDrawing ? pathDots(this.hold, YARD_Y, DOTS.everyM, DOTS.max) : [],
       nowS: time / 1000,
@@ -217,6 +219,15 @@ export class VoltBowPageComponent implements AfterViewInit, OnDestroy {
     if (!sample || !this.samples.play(sample, at)) this.voices.play(sound, place);
   }
 
+  /** Keeps the run that has just ended when it is the best one. */
+  private isRecord(): boolean {
+    const { score, wave } = this.engine.getState();
+    if (score <= (this.best?.score ?? 0)) return false;
+    this.best = { score, wave };
+    this.bests.save(this.best);
+    return true;
+  }
+
   /** Updates the page only on changes, so Angular does no work on most frames. */
   private publish(hint: string): void {
     this.hint.set(hint);
@@ -227,7 +238,7 @@ export class VoltBowPageComponent implements AfterViewInit, OnDestroy {
     if (events.length === 0) return;
     this.scene()?.react(events);
     for (const event of events) {
-      const voice = soundFor(event);
+      const voice = soundFor(event.type === 'gameover' && this.isRecord() ? { type: 'record' } : event);
       if (voice) this.play(...voice, event.at);
       if (event.type === 'gate-hit') for (const side of ['left', 'right'] as const) this.scene()?.pulse(side, 0.35, 60);
     }

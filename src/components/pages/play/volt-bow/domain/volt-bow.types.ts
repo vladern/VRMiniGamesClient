@@ -5,7 +5,7 @@ export interface Vec3 {
 }
 
 /** `ready`: waits for the gong. `wave`: raiders are coming. `break`: a short rest between waves. */
-export type RunStatus = 'ready' | 'wave' | 'break' | 'gameover' | 'victory';
+export type RunStatus = 'ready' | 'wave' | 'break' | 'gameover';
 
 export type RouteId = 'ramp' | 'bridge' | 'canal';
 /** What an arrow in a target sets off. */
@@ -151,7 +151,6 @@ export interface VoltBowState {
   status: RunStatus;
   /** From 1; 0 before the first gong. */
   wave: number;
-  waves: number;
   score: number;
   /** Shots in a row that hit something. */
   streak: number;
@@ -176,7 +175,6 @@ export interface VoltBowState {
   breakS: number;
   shots: number;
   hits: number;
-  eyeHits: number;
 }
 
 export type VoltBowEventType =
@@ -201,7 +199,8 @@ export type VoltBowEventType =
   | 'charged'
   | 'streak-lost'
   | 'gameover'
-  | 'victory';
+  /** The run that has just ended is the best one so far. */
+  | 'record';
 
 export interface VoltBowEvent {
   type: VoltBowEventType;

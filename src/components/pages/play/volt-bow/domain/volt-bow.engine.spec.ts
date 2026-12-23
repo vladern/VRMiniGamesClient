@@ -215,7 +215,7 @@ function play(everyS: number, errorM: number): { engine: VoltBowEngine; seconds:
   const random = (): number => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1;
   let waitS = 0;
   let seconds = 0;
-  while (['wave', 'break'].includes(engine.getState().status) && seconds < 900) {
+  while (['wave', 'break'].includes(engine.getState().status) && seconds < 3600) {
     engine.step(TICK);
     seconds += TICK;
     waitS -= TICK;
@@ -232,16 +232,21 @@ function play(everyS: number, errorM: number): { engine: VoltBowEngine; seconds:
 }
 
 describe('balance', () => {
-  it('lets a decent archer win, in 2 to 6 minutes', () => {
-    const { engine, seconds } = play(1.8, 0.3);
-    expect(engine.getState().status).toBe('victory');
-    expect(seconds).toBeGreaterThan(120);
-    expect(seconds).toBeLessThan(360);
+  it('has no last wave, but nobody holds out for ever', () => {
+    const { engine } = play(1.2, 0.15);
+    expect(engine.getState().wave).toBeGreaterThan(rules.WAVES.length);
+    expect(engine.getState().status).toBe('gameover');
   });
 
-  it('lets a beginner get past the first two waves but not win at once', () => {
+  it('takes a decent archer past the waves written by hand', () => {
+    const { engine, seconds } = play(1.8, 0.3);
+    expect(engine.getState().wave).toBeGreaterThan(rules.WAVES.length);
+    expect(seconds).toBeGreaterThan(240);
+    expect(seconds).toBeLessThan(720);
+  });
+
+  it('lets a beginner get past the first two waves', () => {
     const { engine } = play(3.2, 0.75);
     expect(engine.getState().wave).toBeGreaterThanOrEqual(3);
-    expect(engine.getState().status).toBe('gameover');
   });
 });

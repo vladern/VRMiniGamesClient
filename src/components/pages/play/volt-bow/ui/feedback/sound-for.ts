@@ -46,7 +46,7 @@ export function soundFor({ type, at, isEyeHit, pull }: VoltBowEvent): [VoltBowSo
       return ['charge', {}];
     case 'gameover':
       return ['lost', {}];
-    case 'victory':
+    case 'record':
       return ['won', {}];
     case 'streak-lost':
       return null;

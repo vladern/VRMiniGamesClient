@@ -8,6 +8,7 @@ import { march, newRaider } from './engine/raider-march';
 import { BLOCK_FALLS_S, isBridgeOpen } from './engine/traps';
 import { add, along, distance, dot, length, scale, sub, turned, unit } from './engine/vec';
 import { waveQueue } from './engine/wave-queue';
+import { rushOf, waveSpec } from './engine/wave-spec';
 import { SOLIDS } from './yard-solids.constants';
 import { BLOCK, DECK, DECK_SLOPE, GATE, SLOPES, TARGETS, TARGET_R, YARD_Y } from './yard.constants';
 import * as rules from './volt-bow.constants';
@@ -70,8 +71,8 @@ export class VoltBowEngine {
   private fresh(): VoltBowState {
     const batteries = rules.BATTERIES.map((pos, id) => ({ id, pos, isWhole: true }));
     return {
-      status: 'ready', wave: 0, waves: rules.WAVES.length, score: 0, streak: 0, multiplier: 1, gate: rules.GATE_MAX,
-      raiders: [], waiting: 0, arrows: [], stuck: [], loose: [], batteries, traps: { bridge: null, block: null }, lanterns: [], volleys: 0, bowlS: 0, breakS: 0, shots: 0, hits: 0, eyeHits: 0,
+      status: 'ready', wave: 0, score: 0, streak: 0, multiplier: 1, gate: rules.GATE_MAX,
+      raiders: [], waiting: 0, arrows: [], stuck: [], loose: [], batteries, traps: { bridge: null, block: null }, lanterns: [], volleys: 0, bowlS: 0, breakS: 0, shots: 0, hits: 0,
     };
   }
 
@@ -107,7 +108,7 @@ export class VoltBowEngine {
     state.wave += 1;
     state.status = 'wave';
     state.breakS = 0;
-    const spec = rules.WAVES[state.wave - 1];
+    const spec = waveSpec(state.wave);
     this.queue = waveQueue(spec);
     state.waiting = this.queue.length;
     this.nextGroupS = 0.5;
@@ -120,14 +121,14 @@ export class VoltBowEngine {
 
   private runWave(dt: number): void {
     const { state } = this;
-    const spec = rules.WAVES[state.wave - 1];
+    const spec = waveSpec(state.wave);
     this.nextGroupS -= dt;
-    if (this.queue.length > 0 && (this.nextGroupS <= 0 || state.raiders.length === 0)) {
+    if (this.queue.length > 0 && state.raiders.length <= rules.MOST_RAIDERS - spec.group && (this.nextGroupS <= 0 || state.raiders.length === 0)) {
       this.nextGroupS = spec.everyS;
       for (const kind of this.queue.splice(0, spec.group)) {
         const id = ++this.lastId;
         const place = state.waiting;
-        state.raiders.push(newRaider(id, kind, spec.routes[place % spec.routes.length], LANES[place % LANES.length], 1 + ((place * 37) % 11) / 60 + state.wave * 0.02));
+        state.raiders.push(newRaider(id, kind, spec.routes[place % spec.routes.length], LANES[place % LANES.length], rushOf(state.wave) + ((place * 37) % 11) / 60));
         state.waiting -= 1;
       }
     }
@@ -146,7 +147,7 @@ export class VoltBowEngine {
       }
       this.events.push({ type: 'gate-hit', at: { x: GATE.x, y: pos.y + blowY, z: pos.z } });
     }
-    if (state.gate <= 0) return this.end('gameover');
+    if (state.gate <= 0) return this.end();
     this.runTraps(dt);
     this.flyLanterns(dt);
   }
@@ -193,18 +194,17 @@ export class VoltBowEngine {
   private checkWaveEnd(): void {
     const { state } = this;
     if (this.queue.length > 0 || state.raiders.length > 0) return;
-    if (state.wave >= state.waves) return this.end('victory');
     state.status = 'break';
     state.breakS = rules.BREAK_S;
     state.gate = Math.min(rules.GATE_MAX, state.gate + rules.GATE_REPAIR);
     this.events.push({ type: 'wave-clear' });
   }
 
-  private end(status: 'gameover' | 'victory'): void {
-    this.state.status = status;
+  private end(): void {
+    this.state.status = 'gameover';
     this.state.lanterns = [];
     this.state.volleys = 0;
-    this.events.push({ type: status });
+    this.events.push({ type: 'gameover' });
   }
 
   private moveArrows(dt: number): void {
@@ -293,7 +293,6 @@ export class VoltBowEngine {
     raider.hp -= damage;
     raider.hurtS = 0;
     const about = { at, dir, raider: { id: raider.id, kind: raider.kind }, isEyeHit };
-    if (isEyeHit) state.eyeHits += 1;
     // An arrow in the eye spoils the shot of a cannon.
     const { cannon } = rules.RAIDERS[raider.kind];
     if (isEyeHit && cannon) raider.blowS = cannon.chargeS;
