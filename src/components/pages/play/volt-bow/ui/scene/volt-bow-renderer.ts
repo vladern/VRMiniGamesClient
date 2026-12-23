@@ -12,6 +12,7 @@ import { MODELS, RAIDER_MODELS } from './models.constants';
 import { AMBER, CYAN, PINK, PLASMA, RAIDER_COLOR, RED, YARD_ROOM } from './palette.constants';
 import { GroundShadows } from './raiders/ground-shadows';
 import type { Footstep } from './raiders/raider-legs.types';
+import { CannonFire } from './raiders/cannon-fire';
 import { RaiderCrowd } from './raiders/raider-crowd';
 import { BowlFlame } from './yard/bowl-flame';
 import { LitCoat } from './yard/lit-coat';
@@ -38,6 +39,7 @@ export class VoltBowRenderer {
   private readonly bow: BowRig;
   private readonly arrows: ArrowSwarm;
   private readonly flame: BowlFlame;
+  private readonly cannons: CannonFire;
   private readonly blasts: BlastField;
   private readonly pops: ScorePops;
   private readonly board: TextPlate;
@@ -47,7 +49,7 @@ export class VoltBowRenderer {
     T: Three,
     private readonly scene: AframeScene
   ) {
-    this.library.preload([MODELS.yard, MODELS.yardParts, MODELS.bow, MODELS.arrow, MODELS.gong, ...Object.values(RAIDER_MODELS), MODELS.battery, MODELS.lantern]);
+    this.library.preload([MODELS.yard, MODELS.yardParts, MODELS.yardPlants, MODELS.bow, MODELS.arrow, MODELS.gong, ...Object.values(RAIDER_MODELS), MODELS.battery, MODELS.lantern]);
     this.coat = new LitCoat(T);
     this.stage = new YardStage(T, this.library, this.coat);
     this.parts = new YardParts(T, this.library, this.coat);
@@ -57,6 +59,7 @@ export class VoltBowRenderer {
     this.bow = new BowRig(T, this.library);
     this.arrows = new ArrowSwarm(T, this.library);
     this.flame = new BowlFlame(T);
+    this.cannons = new CannonFire(T);
     this.blasts = new BlastField(T);
     this.pops = new ScorePops(T);
     this.board = new TextPlate(T, 3.2, 0.56, 1024, 180);
@@ -66,7 +69,7 @@ export class VoltBowRenderer {
     this.hint.mesh.position.set(0, 1.02, -3);
     this.hint.mesh.renderOrder = 6;
     this.group = new T.Group();
-    const parts = [this.stage, this.parts, this.props, this.crowd, this.bow, this.arrows, this.blasts, this.pops].map(({ group }) => group);
+    const parts = [this.stage, this.parts, this.props, this.crowd, this.cannons, this.bow, this.arrows, this.blasts, this.pops].map(({ group }) => group);
     this.group.add(...parts, this.shadows.mesh, this.flame.mesh, this.board.mesh, this.hint.mesh);
     (scene as AframeEntity & { object3D: ThreeObject }).object3D.add(this.group);
   }
@@ -91,6 +94,7 @@ export class VoltBowRenderer {
     this.parts.draw(state, dt, nowS);
     this.props.draw(state, dt, nowS);
     this.crowd.draw(state.raiders, dt);
+    this.cannons.draw(state.raiders, dt);
     this.shadows.draw(state.raiders);
     this.bow.draw(hold, dt, nowS);
     this.arrows.draw(state, hold, dots, nowS);
@@ -104,7 +108,7 @@ export class VoltBowRenderer {
 
   dispose(): void {
     this.group.removeFromParent();
-    for (const part of [this.coat, this.stage, this.parts, this.shadows, this.crowd, this.bow, this.arrows, this.flame, this.blasts, this.pops]) part.dispose();
+    for (const part of [this.coat, this.stage, this.parts, this.shadows, this.crowd, this.cannons, this.bow, this.arrows, this.flame, this.blasts, this.pops]) part.dispose();
     for (const plate of [this.board, this.hint]) {
       plate.mesh.geometry.dispose();
       plate.mesh.material.dispose();
@@ -142,6 +146,12 @@ export class VoltBowRenderer {
       case 'gate-hit':
         this.parts.shake();
         return blast(CYAN, 0.22, 8);
+      case 'cannon':
+        this.cannons.shoot(at);
+        return blast(PLASMA, 0.5, 14);
+      case 'frozen':
+        blast('#6fc4ff', 0.9, 24, 4);
+        return this.pops.add('FROZEN!', at, '#9fdcff');
       case 'bridge-open':
         return blast(PINK, 0.4, 14);
       case 'block-drop':

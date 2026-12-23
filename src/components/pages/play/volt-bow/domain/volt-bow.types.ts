@@ -35,6 +35,10 @@ export interface RaiderSpec {
   long?: number;
   /** Height of its blows, when it doesn't hit with the ball. */
   blowY?: number;
+  /** It stops `rangeM` before the gate and shoots at it every `chargeS`. The muzzle is seen from the neck, while the head looks to +Z. */
+  cannon?: { rangeM: number; chargeS: number; muzzle: Vec3 };
+  /** Canisters around the body, at `turn` radians from ahead. A yellow one blows up; a cold one freezes the raider. */
+  tanks?: { y: number; out: number; r: number; places: readonly { turn: number; isCold: boolean }[] };
   /** Plate carried in front of the body. */
   shield?: { ahead: number; halfWidth: number; bottom: number; top: number };
 }
@@ -60,10 +64,14 @@ export interface Raider {
   blowS: number;
   /** Seconds since the last arrow hurt it. */
   hurtS: number;
+  /** Seconds that it still is frozen. */
+  frozenS: number;
+  /** Which of its canisters are broken. */
+  spent: readonly number[];
 }
 
 /** What it takes to know where a raider looks. */
-export type Watcher = Pick<Raider, 'kind' | 'pos' | 'yaw'>;
+export type Watcher = Pick<Raider, 'kind' | 'pos' | 'yaw' | 'isAttacking' | 'blowS'>;
 
 export interface Arrow {
   id: number;
@@ -187,6 +195,9 @@ export type VoltBowEventType =
   | 'block-drop'
   | 'block-land'
   | 'gate-hit'
+  | 'cannon-charge'
+  | 'cannon'
+  | 'frozen'
   | 'charged'
   | 'streak-lost'
   | 'gameover'

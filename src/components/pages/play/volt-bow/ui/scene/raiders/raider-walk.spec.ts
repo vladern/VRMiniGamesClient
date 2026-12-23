@@ -38,12 +38,19 @@ describe.each(['grunt', 'guard', 'brute'] as const)('the run of a %s', (kind) =>
     expect(highest).toBeCloseTo(LEGS[kind].step, 1);
   });
 
-  it('runs: there are moments with no foot on the ground', () => {
+  it(kind === 'brute' ? 'always stands on three feet or more' : 'runs: there are moments with no foot on the ground', () => {
     const raider = raiderOf(kind);
     const walk = newWalk(raider);
     let flying = 0;
-    go(raider, walk, 3, speed, () => (flying += walk.feet.every(({ air }) => air !== null) ? DT : 0));
-    expect(flying).toBeGreaterThan(0.3);
+    let fewest = 9;
+    go(raider, walk, 1, speed);
+    go(raider, walk, 3, speed, () => {
+      const down = walk.feet.filter(({ air }) => air === null).length;
+      fewest = Math.min(fewest, down);
+      flying += down === 0 ? DT : 0;
+    });
+    if (kind === 'brute') expect(fewest).toBeGreaterThanOrEqual(3);
+    else expect(flying).toBeGreaterThan(0.3);
   });
 
   it('keeps its feet within reach of its legs', () => {

@@ -3,9 +3,9 @@ import type { Three, ThreeObject } from '../../../../../../shared/aframe/three.t
 import { blockY, isBridgeOpen } from '../../../domain/engine/traps';
 import { GATE_MAX } from '../../../domain/volt-bow.constants';
 import type { TrapId, VoltBowState } from '../../../domain/volt-bow.types';
-import { BLOCK, GATE, YARD_Y } from '../../../domain/yard.constants';
+import { BLOCK } from '../../../domain/yard.constants';
 import { MODELS } from '../models.constants';
-import { CYAN, RED } from '../palette.constants';
+import { GateCrystals } from './gate-crystals';
 import type { LitCoat } from './lit-coat';
 
 /** The leaves of the bridge hang down when it is open. */
@@ -18,19 +18,11 @@ const BLOCK_HIGH = 1.5;
 const SHAKE_S = 0.35;
 /** A used target goes dark. */
 const SPENT = '#4a4a55';
-/** Lines of light around the doors. The one on top is also the life of the gate. */
-const LINE = { thick: 0.07, x: 8.16, wide: 3.7, y: -0.72 };
-
-/** What moves in the yard: the bridge, the block of the crane, the targets, and the doors with their light. */
+/** What moves in the yard: the bridge, the block of the crane, the targets, and the doors with their crystals. */
 export class YardParts {
   readonly group: ThreeObject;
   private parts: Record<string, ThreeObject> | null = null;
-  private readonly life: ThreeObject;
-  private readonly rest: ThreeObject;
-  private readonly sides: ThreeObject[];
-  private readonly lineLook: ThreeObject;
-  private readonly full: ThreeObject;
-  private readonly empty: ThreeObject;
+  private readonly crystals: GateCrystals;
   private leaf = 0;
   private shakeS = SHAKE_S;
   private health = 1;
@@ -40,20 +32,9 @@ export class YardParts {
     private readonly library: ModelLibrary,
     private readonly coat: LitCoat
   ) {
-    this.full = new T.Color(CYAN);
-    this.empty = new T.Color(RED);
-    this.lineLook = new T.MeshBasicMaterial({ color: CYAN });
-    const line = (wide: number, high: number, look: ThreeObject): ThreeObject => new T.Mesh(new T.BoxGeometry(LINE.thick, high, wide), look);
-    this.life = line(LINE.wide, LINE.thick * 1.6, this.lineLook);
-    this.rest = line(LINE.wide, LINE.thick * 1.6, new T.MeshBasicMaterial({ color: '#17181f' }));
-    this.sides = [-1, 1].map((side) => {
-      const mesh = line(LINE.thick, LINE.y - YARD_Y - 0.2, this.lineLook);
-      mesh.position.set(LINE.x, (LINE.y + YARD_Y) / 2, GATE.z + (side * (LINE.wide + 0.3)) / 2);
-      return mesh;
-    });
-    this.rest.position.set(LINE.x + 0.01, LINE.y, GATE.z);
+    this.crystals = new GateCrystals(T);
     this.group = new T.Group();
-    this.group.add(this.life, this.rest, ...this.sides);
+    this.group.add(this.crystals.mesh);
   }
 
   /** The doors take a blow. */
@@ -62,7 +43,8 @@ export class YardParts {
   }
 
   draw({ traps, gate, status }: VoltBowState, dt: number, nowS: number): void {
-    this.lightGate(gate, dt);
+    this.health += (gate / GATE_MAX - this.health) * Math.min(1, dt * 6);
+    this.crystals.draw(this.health, nowS);
     this.parts ??= this.build();
     if (!this.parts) return;
     const { deck_a, deck_b, block, rope, door_l, door_r } = this.parts;
@@ -84,9 +66,7 @@ export class YardParts {
   }
 
   dispose(): void {
-    for (const mesh of [this.life, this.rest, ...this.sides]) mesh.geometry.dispose();
-    this.lineLook.dispose();
-    this.rest.material.dispose();
+    this.crystals.dispose();
   }
 
   private build(): Record<string, ThreeObject> | null {
@@ -106,12 +86,5 @@ export class YardParts {
     const { material } = this.parts![`target_${id}`];
     if (!isReady) material.color.set(SPENT);
     else material.color.setScalar(isWave ? 1.25 + 0.3 * Math.sin(nowS * 4) : 1);
-  }
-
-  private lightGate(gate: number, dt: number): void {
-    this.health += (gate / GATE_MAX - this.health) * Math.min(1, dt * 6);
-    this.life.scale.z = Math.max(0.001, this.health);
-    this.life.position.set(LINE.x - 0.01, LINE.y, GATE.z);
-    this.lineLook.color.copy(this.empty).lerp(this.full, Math.min(1, this.health * 1.4));
   }
 }

@@ -47,6 +47,15 @@ export const VOICES: Record<VoltBowSound, readonly Voice[]> = {
     { wave: 'noise', from: 1900, to: 70, lengthS: 0.95, gain: 0.6, filter: 'lowpass', attackS: 0.004 },
     { wave: 'sine', from: 120, to: 32, lengthS: 0.6, gain: 0.5, attackS: 0.004 },
   ],
+  whine: [{ wave: 'sawtooth', from: 90, to: 640, lengthS: 1.4, gain: 0.07, attackS: 0.3 }],
+  cannon: [
+    { wave: 'noise', from: 2600, to: 60, lengthS: 0.8, gain: 0.6, filter: 'lowpass', attackS: 0.002 },
+    { wave: 'sine', from: 160, to: 34, lengthS: 0.6, gain: 0.5, attackS: 0.002 },
+  ],
+  freeze: [
+    { wave: 'noise', from: 5200, to: 900, lengthS: 0.9, gain: 0.3, filter: 'bandpass', attackS: 0.004 },
+    { wave: 'triangle', from: 1900, to: 420, lengthS: 0.5, gain: 0.1, attackS: 0.004 },
+  ],
   bridge: [
     ...struck(190, 0.34, 0.26),
     { wave: 'noise', from: 420, to: 160, lengthS: 0.55, gain: 0.22, filter: 'bandpass', delayS: 0.05 },

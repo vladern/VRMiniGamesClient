@@ -50,7 +50,7 @@ function started(): VoltBowEngine {
 function facing(engine: VoltBowEngine, kind: Raider['kind'], z = -12, x = 0): Raider {
   const raider: Raider = {
     id: 9000 + Math.abs(z * 10 + x), kind, pos: { x, y: YARD_Y, z }, hp: rules.RAIDERS[kind].hp, route: 'bridge', at: 0, yaw: 0,
-    speed: 0, lane: x, walked: 0, isAttacking: false, blowS: 1, hurtS: 9,
+    speed: 0, lane: x, walked: 0, isAttacking: false, blowS: 1, hurtS: 9, frozenS: 0, spent: [],
   };
   engine.getState().raiders = [...engine.getState().raiders.filter(({ id }) => id >= 9000), raider];
   return raider;
@@ -115,6 +115,27 @@ describe('VoltBowEngine', () => {
     expect(engine.getState().raiders).toContain(brute);
     shoot(engine, eyeAt(brute));
     expect(engine.getState().raiders).not.toContain(brute);
+  });
+
+  it('breaks the canisters of a brute: yellow hurts everyone around, blue freezes it', () => {
+    const engine = started();
+    const brute = facing(engine, 'brute');
+    const friend = facing(engine, 'grunt', -13, 1.2);
+    const { y, out, places } = rules.RAIDERS.brute.tanks!;
+    const [yellow, , blue] = places.map(({ turn }) => ({ x: Math.sin(turn) * out * 1.1, y: YARD_Y + y, z: -12 + Math.cos(turn) * out * 1.1 }));
+    expect(shoot(engine, blue).map(({ type }) => type)).toContain('frozen');
+    expect(brute.frozenS).toBeGreaterThan(0);
+    expect(shoot(engine, yellow).map(({ type }) => type)).toContain('blast');
+    expect(engine.getState().raiders).not.toContain(friend);
+    expect(brute).toMatchObject({ hp: rules.RAIDERS.brute.hp - 1 - rules.BLAST_DAMAGE, spent: [2, 0] });
+  });
+
+  it('spoils the shot of a cannon with an arrow in its eye', () => {
+    const engine = started();
+    const brute = facing(engine, 'brute');
+    Object.assign(brute, { isAttacking: true, blowS: 2 });
+    shoot(engine, eyeAt(brute));
+    expect(brute.blowS).toBeGreaterThan(2);
   });
 
   it('blows up a battery with everyone around it', () => {

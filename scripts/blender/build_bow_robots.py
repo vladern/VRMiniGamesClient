@@ -1,10 +1,10 @@
-"""Volt Bow raiders: a robot dog with a battering ram (dog_parts.py), and steel balls with one eye that walk on thin legs.
+"""Volt Bow raiders: a robot dog with a battering ram (dog_parts.py), a six-legged war machine with a cannon (walker_parts.py),
+and a steel ball with one eye and a shield, that walks on two thin legs.
 
     python scripts/blender/build_bow_robots.py [NAME ...]      grunt, guard, brute
 
-The ball rolls in a dark cup, so the eye can look anywhere. The guard carries a curved plate; the brute is twice as big and has
-four legs.
-Parts: body (the cup), eye (the ball), shield (only in the guard) and one thigh, shin and foot, that the game copies for each leg.
+The ball rolls in a dark cup, so the eye can look anywhere. The guard carries a curved plate.
+Its parts: body (the cup), eye (the ball), shield and one thigh, shin and foot, that the game copies for each leg.
 They look to -Y (+Z in the game) and stand on the height 0. The sizes match RAIDERS in domain/volt-bow.constants.ts and LEGS in
 ui/scene/raiders/raider-legs.constants.ts, both in src/components/pages/play/volt-bow.
 """
@@ -17,6 +17,7 @@ import bpy  # noqa: E402, F401 - before bmesh: the pip version of Blender needs 
 import bmesh  # noqa: E402
 import hard_surface_kit as k  # noqa: E402
 from dog_parts import dog  # noqa: E402
+from walker_parts import walker as war_machine  # noqa: E402
 from hard_surface_kit import MODELS, capsule, cyl, finish, lathe, oval, part, place, reset, ring  # noqa: E402
 
 SKIN, DARK = "brushed", "gunmetal"
@@ -124,11 +125,7 @@ def guard() -> None:
             capsule((s * 0.12, -0.53, 0.88), (s * 0.12, -0.24, 0.96), 0.018, 0.018, DARK, 10)
 
 
-def brute() -> None:
-    walker(0.62, 1.68, "red", 0.062, [(x, y) for x in (0.52, -0.52) for y in (0.52, -0.52)], 1.36, (0.74, 0.84))
-
-
-BUILDERS = {"grunt": dog, "guard": guard, "brute": brute}
+BUILDERS = {"grunt": dog, "guard": guard, "brute": war_machine}
 
 
 def main() -> None:
@@ -137,7 +134,7 @@ def main() -> None:
         reset()
         k.WEAR_RADIUS = 0.006
         BUILDERS[name]()
-        finish(MODELS / "volt-bow" / f"{name}.glb", 1024)
+        finish(MODELS / "volt-bow" / f"{name}.glb", 2048 if name == "brute" else 1024)
 
 
 main()

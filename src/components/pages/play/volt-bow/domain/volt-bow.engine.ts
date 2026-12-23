@@ -1,5 +1,6 @@
 import { flyArrow, launchSpeed, tipAtLaunch } from './engine/arrow-flight';
 import { bounceOff, tumble } from './engine/arrow-tumble';
+import { GATE_MARK, muzzleAt } from './engine/cannon';
 import { hitPost, hitSlope, hitSolid, hitSphere } from './engine/hit-tests';
 import { raiderHit } from './engine/raider-hit';
 import type { RaiderHit } from './engine/raider-hit.types';
@@ -130,9 +131,19 @@ export class VoltBowEngine {
         state.waiting -= 1;
       }
     }
-    for (const { kind, pos } of march(state.raiders, dt, isBridgeOpen(state.traps))) {
+    const idle = state.raiders.filter(({ isAttacking }) => !isAttacking);
+    const blows = march(state.raiders, dt, isBridgeOpen(state.traps));
+    for (const raider of [...idle.filter(({ isAttacking }) => isAttacking), ...blows]) {
+      if (rules.RAIDERS[raider.kind].cannon) this.events.push({ type: 'cannon-charge', at: muzzleAt(raider) });
+    }
+    for (const raider of blows) {
+      const { kind, pos } = raider;
       state.gate = Math.max(0, state.gate - rules.RAIDERS[kind].damage);
-      const { ball, blowY = ball.y } = rules.RAIDERS[kind];
+      const { ball, blowY = ball.y, cannon } = rules.RAIDERS[kind];
+      if (cannon) {
+        this.events.push({ type: 'cannon', at: muzzleAt(raider) }, { type: 'gate-hit', at: GATE_MARK });
+        continue;
+      }
       this.events.push({ type: 'gate-hit', at: { x: GATE.x, y: pos.y + blowY, z: pos.z } });
     }
     if (state.gate <= 0) return this.end('gameover');
@@ -254,7 +265,7 @@ export class VoltBowEngine {
     return true;
   }
 
-  private hitRaider(arrow: Arrow, raider: Raider, { part }: RaiderHit, at: Vec3): void {
+  private hitRaider(arrow: Arrow, raider: Raider, { part, tank }: RaiderHit, at: Vec3): void {
     const dir = unit(arrow.vel);
     if (arrow.isCharged) return this.countHit(arrow), this.blast(at, rules.CHARGE_BLAST_R);
     if (part === 'shield') {
@@ -263,8 +274,18 @@ export class VoltBowEngine {
       return;
     }
     this.countHit(arrow);
+    if (tank !== undefined) return this.breakTank(raider, tank, at, dir);
     this.hurt(raider, part === 'eye' ? rules.EYE_DAMAGE : 1, at, dir, part === 'eye', distance(arrow.from, at));
     if (raider.hp > 0) this.stick(arrow, at, raider);
+  }
+
+  /** Yellow blows up, blue freezes: the machine carries its own traps. */
+  private breakTank(raider: Raider, tank: number, at: Vec3, dir: Vec3): void {
+    raider.spent = [...raider.spent, tank];
+    if (!rules.RAIDERS[raider.kind].tanks!.places[tank].isCold) return this.blast(at, rules.CHARGE_BLAST_R);
+    raider.frozenS = rules.FROZEN_S;
+    this.events.push({ type: 'frozen', at });
+    this.hurt(raider, 1, at, dir, false);
   }
 
   private hurt(raider: Raider, damage: number, at: Vec3, dir: Vec3, isEyeHit: boolean, farM = 0): void {
@@ -273,6 +294,9 @@ export class VoltBowEngine {
     raider.hurtS = 0;
     const about = { at, dir, raider: { id: raider.id, kind: raider.kind }, isEyeHit };
     if (isEyeHit) state.eyeHits += 1;
+    // An arrow in the eye spoils the shot of a cannon.
+    const { cannon } = rules.RAIDERS[raider.kind];
+    if (isEyeHit && cannon) raider.blowS = cannon.chargeS;
     if (raider.hp > 0) return void this.events.push({ type: 'hurt', ...about });
     state.raiders = state.raiders.filter(({ id }) => id !== raider.id);
     state.stuck = state.stuck.filter((stuck) => stuck.raider !== raider.id);

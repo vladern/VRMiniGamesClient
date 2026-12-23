@@ -1,5 +1,5 @@
 export type VoltBowSound =
-  | 'fetch' | 'nock' | 'slide' | 'creak' | 'loose' | 'clank' | 'shield' | 'crack' | 'wreck' | 'gong' | 'blast' | 'gate' | 'bridge' | 'slam' | 'charge' | 'lantern' | 'horn' | 'clear' | 'thud' | 'ricochet' | 'lost' | 'won';
+  | 'fetch' | 'nock' | 'slide' | 'creak' | 'loose' | 'clank' | 'shield' | 'crack' | 'wreck' | 'gong' | 'blast' | 'gate' | 'bridge' | 'slam' | 'charge' | 'lantern' | 'horn' | 'clear' | 'thud' | 'ricochet' | 'lost' | 'won' | 'whine' | 'cannon' | 'freeze';
 
 export interface VoltBowSoundPlace {
   /** From -1, left, to 1, right. */

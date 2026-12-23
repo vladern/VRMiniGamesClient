@@ -20,6 +20,7 @@ const THICK_M = 0.12;
 const FLASH_POWER = 5;
 const METAL_POWER = 1;
 const EYES_POWER = 2.6;
+const ICE = '#6fc4ff';
 
 /** Every robot of the yard: one draw call for each part of each kind. */
 export class RaiderCrowd {
@@ -62,7 +63,7 @@ export class RaiderCrowd {
     for (const raider of raiders) {
       this.last.set(raider.id, { ...raider, pos: { ...raider.pos } });
       for (const at of this.body.walk(raider, dt)) this.footsteps.push({ kind: raider.kind, at });
-      this.body.eachPart(raider, this.jointsOf(raider.kind), (part, at, flash) => this.place(raider.kind, part, at, METAL_POWER + flash * FLASH_POWER));
+      this.body.eachPart(raider, this.jointsOf(raider.kind), (part, at, flash) => this.place(raider, part, at, METAL_POWER + flash * FLASH_POWER));
     }
     this.body.forget(this.last);
     for (const wreck of this.wrecks) this.fall(wreck, dt);
@@ -96,10 +97,10 @@ export class RaiderCrowd {
     return new Map([...(this.pools.get(kind) ?? [])].map(([part, { joint }]) => [part, joint]));
   }
 
-  private place(kind: RaiderKind, part: RaiderPart, at: ThreeObject, power: number): void {
+  private place({ kind, frozenS }: Raider, part: RaiderPart, at: ThreeObject, power: number): void {
     const { pool } = this.pools.get(kind)!.get(part)!;
     at.decompose(pool.next.position, pool.next.quaternion, pool.next.scale);
-    pool.push('#ffffff', power);
+    pool.push(frozenS > 0 ? ICE : '#ffffff', power);
   }
 
   private breakUp(raider: Raider, { dir, isEyeHit }: VoltBowEvent): void {

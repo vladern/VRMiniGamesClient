@@ -1,4 +1,4 @@
-export type RaiderPart = 'body' | 'eye' | 'ram' | 'shield' | 'thigh' | 'shin' | 'foot';
+export type RaiderPart = 'body' | 'eye' | 'ram' | 'tank' | 'coolant' | 'shield' | 'thigh' | 'shin' | 'foot';
 
 export interface RaiderPose {
   /** The body from its place at rest, in meters: to the side, up and ahead. */

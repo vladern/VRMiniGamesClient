@@ -6,8 +6,8 @@ export interface LegSpec {
   foot: { x: number; z: number };
   /** When it takes its step, as a share of the whole cycle. */
   turn: number;
-  /** Where the knee goes: to the side and ahead. */
-  knee: { x: number; z: number };
+  /** Where the knee goes: to the side, ahead and, for a spider, up. */
+  knee: { x: number; y?: number; z: number };
 }
 
 export interface GaitSpec {

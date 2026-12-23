@@ -9,6 +9,7 @@ export const MODELS = {
   gong: `${FOLDER}/gong.glb`,
   yard: `${FOLDER}/yard.glb`,
   yardParts: `${FOLDER}/yard-parts.glb`,
+  yardPlants: `${FOLDER}/yard-plants.glb`,
   battery: `${FOLDER}/battery.glb`,
   lantern: `${FOLDER}/lantern.glb`,
 } as const;

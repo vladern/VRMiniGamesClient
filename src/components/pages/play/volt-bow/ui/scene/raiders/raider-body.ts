@@ -1,5 +1,6 @@
 import type { Three, ThreeObject } from '../../../../../../shared/aframe/three.types';
 import { turned } from '../../../domain/engine/vec';
+import { RAIDERS } from '../../../domain/volt-bow.constants';
 import type { Raider, Vec3 } from '../../../domain/volt-bow.types';
 import { kneeAt, kneeAxis } from './leg-bend';
 import { LEGS } from './raider-legs.constants';
@@ -59,6 +60,10 @@ export class RaiderBody {
     root.rotation.set(lean, walk.yaw + turn, roll);
     for (const [part, joint] of joints) {
       if (part === 'thigh' || part === 'shin' || part === 'foot') continue;
+      if (part === 'tank' || part === 'coolant') {
+        this.eachTank(raider, part === 'coolant', (at) => act(part, at, flash));
+        continue;
+      }
       limb.position.set(joint.x, joint.y - hipY, joint.z + (part === 'ram' ? ram : 0));
       limb.rotation.set(part === 'eye' ? eyeUp : 0, part === 'eye' ? eyeTurn : 0, 0);
       root.updateMatrixWorld(true);
@@ -67,13 +72,25 @@ export class RaiderBody {
     if (joints.size > 0) this.eachBone(raider, walk, (part, at) => act(part, at, flash));
   }
 
+  /** The canisters that are still whole, around the body. */
+  private eachTank({ kind, spent }: Raider, isCold: boolean, act: (at: ThreeObject) => void): void {
+    const { tanks } = RAIDERS[kind];
+    tanks?.places.forEach((place, i) => {
+      if (place.isCold !== isCold || spent.includes(i)) return;
+      this.limb.position.set(Math.sin(place.turn) * tanks.out, tanks.y - LEGS[kind].hipY, Math.cos(place.turn) * tanks.out);
+      this.limb.rotation.set(0, place.turn, 0);
+      this.root.updateMatrixWorld(true);
+      act(this.limb.matrixWorld);
+    });
+  }
+
   private eachBone({ kind }: Raider, walk: Walk, act: (part: RaiderPart, at: ThreeObject) => void): void {
     const { legs, thigh, shin, ankle, toes: hang } = LEGS[kind];
     walk.feet.forEach(({ at, air }, i) => {
       const spec = legs[i];
       const hip = this.hip.set(spec.hip.x, 0, spec.hip.z).applyMatrix4(this.root.matrixWorld);
       const heel = { ...at, y: at.y + ankle };
-      const bendTo = turned({ ...spec.knee, y: 0 }, walk.yaw);
+      const bendTo = turned({ y: 0, ...spec.knee }, walk.yaw);
       const knee = kneeAt(hip, heel, thigh, shin, bendTo);
       const axis = kneeAxis(hip, heel, bendTo);
       act('thigh', this.bone(hip, knee, axis));

@@ -7,7 +7,7 @@ const AMBER = '#ffc24a';
 const RED = '#ff5a5a';
 const BLOCKS = 10;
 
-/** The two lines of the board on the torii. */
+/** The two lines of the board over the gate. */
 export function boardText(state: VoltBowState, isPaused: boolean): BoardText {
   const { status, wave, waves, score, multiplier, gate, breakS, volleys } = state;
   if (isPaused) return { lines: ['PAUSED', 'TRIGGER TO GO ON'], color: AMBER };

@@ -7,6 +7,8 @@ export const GATE_MAX = 100;
 /** What the gate gets back when a wave ends. */
 export const GATE_REPAIR = 15;
 export const BLOW_EVERY_S = 1.3;
+/** How long the cold canister stops a raider. */
+export const FROZEN_S = 5;
 
 /** It hangs from a post on the left, at the height of the eyes. */
 export const GONG = { x: -3.2, y: 1.7, z: -7.6 } as const satisfies Vec3;
@@ -61,7 +63,7 @@ export const FAR_FROM_M = 10;
 export const FAR_POINTS = 5;
 export const LANTERN_POINTS = 150;
 
-/** The sizes match scripts/blender/build_bow_robots.py and dog_parts.py. */
+/** The sizes match scripts/blender/build_bow_robots.py, dog_parts.py and walker_parts.py. */
 export const RAIDERS: Record<RaiderKind, RaiderSpec> = {
   // A robot dog with a battering ram on its back.
   grunt: {
@@ -73,9 +75,12 @@ export const RAIDERS: Record<RaiderKind, RaiderSpec> = {
     hp: 1, speed: 1.6, damage: 3, points: 200, ball: { y: 1.25, r: 0.36 }, eye: { r: 0.15, y: 1.294, out: 0.277 }, wide: 0.36,
     legs: [{ x: 0.36, z: 0 }, { x: -0.36, z: 0 }], shield: { ahead: 0.55, halfWidth: 0.5, bottom: 0.36, top: 1.24 },
   },
+  // A war machine on six legs. It never reaches the gate: its cannon does.
   brute: {
-    hp: 6, speed: 1.35, damage: 8, points: 500, ball: { y: 1.68, r: 0.62 }, eye: { r: 0.26, y: 1.756, out: 0.478 }, wide: 0.6,
-    legs: [{ x: 0.62, z: 0.62 }, { x: -0.62, z: 0.62 }, { x: 0.62, z: -0.62 }, { x: -0.62, z: -0.62 }],
+    hp: 6, speed: 1.15, damage: 12, points: 500, ball: { y: 1.15, r: 0.5 }, eye: { r: 0.2, y: 1.975, out: 0.43 }, more: [{ y: 1.98, z: 0, r: 0.36 }], wide: 0.8,
+    legs: [{ x: 0.74, z: 0.68 }, { x: -0.74, z: 0.68 }, { x: 0.88, z: 0 }, { x: -0.88, z: 0 }, { x: 0.74, z: -0.68 }, { x: -0.74, z: -0.68 }],
+    cannon: { rangeM: 7.5, chargeS: 3.4, muzzle: { x: 0.375, y: 1.975, z: 1.08 } },
+    tanks: { y: 1.32, out: 0.52, r: 0.14, places: [{ turn: 0.87, isCold: false }, { turn: 2.27, isCold: false }, { turn: -0.87, isCold: true }] },
   },
 };
 /** An arrow in the eye of a raider with a lot of life takes this much. */

@@ -5,7 +5,7 @@ export type VoltBowTrack = 'march' | 'siege';
 
 export type VoltBowMusic = LayeredMusic<VoltBowTrack>;
 
-export type VoltBowSample = 'paw' | 'boot' | 'stomp' | 'howl' | 'order' | 'roar' | 'gate' | 'horn' | 'clear' | 'lost' | 'won';
+export type VoltBowSample = 'paw' | 'boot' | 'stomp' | 'howl' | 'order' | 'roar' | 'gate' | 'whine' | 'cannon' | 'freeze' | 'horn' | 'clear' | 'lost' | 'won';
 
 /** The head of the player: where it is and the way it looks. */
 export interface Ears {

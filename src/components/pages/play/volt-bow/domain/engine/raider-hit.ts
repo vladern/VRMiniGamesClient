@@ -15,7 +15,7 @@ const LEG_R = 0.05;
 /** The first part of a raider that an arrow meets on its way from `from` to `to`. */
 export function raiderHit(from: Vec3, to: Vec3, raider: Raider): RaiderHit | null {
   const { kind, pos, yaw } = raider;
-  const { ball, more = [], eye, legs, shield } = RAIDERS[kind];
+  const { ball, more = [], eye, legs, shield, tanks } = RAIDERS[kind];
   // Seen from the raider, that looks to +Z.
   const [a, b] = [from, to].map((p) => add(pos, turned(sub(p, pos), -yaw)));
   const hits: (RaiderHit | null)[] = [
@@ -23,6 +23,12 @@ export function raiderHit(from: Vec3, to: Vec3, raider: Raider): RaiderHit | nul
     ...[{ ...ball, z: 0 }, ...more].map(({ y, z, r }) => asHit('body', hitSphere(a, b, add(pos, { x: 0, y, z }), r + ARROW_R + NEAR_M))),
     ...legs.map(({ x, z }) => asHit('body', hitPost(a, b, add(pos, { x, y: 0, z }), LEG_R + ARROW_R, ball.y - ball.r / 2))),
   ];
+  tanks?.places.forEach(({ turn }, tank) => {
+    if (raider.spent.includes(tank)) return;
+    const middle = add(pos, { x: Math.sin(turn) * tanks.out, y: tanks.y, z: Math.cos(turn) * tanks.out });
+    const t = hitSphere(a, b, middle, tanks.r + ARROW_R);
+    if (t !== null) hits.push({ part: 'tank', t, tank });
+  });
   if (shield) {
     const middle = { x: pos.x, y: pos.y + (shield.top + shield.bottom) / 2, z: pos.z + shield.ahead };
     hits.push(asHit('shield', hitPlate(a, b, middle, shield.halfWidth, (shield.top - shield.bottom) / 2)));

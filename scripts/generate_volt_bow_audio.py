@@ -4,7 +4,7 @@ Run with any Python that has numpy and point it to ffmpeg:
     python scripts/generate_volt_bow_audio.py --out public/volt-bow [--only march]
 
 Writes OUT/music/<track>-{base,intense}.ogg, two seamless loops the game plays in sync, and OUT/sounds/<effect>.ogg.
-War drums, low strings, horns and voices, all made from sines and noise. The mixer is the one of the A-Blast soundtrack.
+The music is only war drums; the horns and the voices are for the effects. All made from sines and noise. The mixer is the one of the A-Blast soundtrack.
 """
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ import numpy as np
 
 import generate_ablast_music as synth
 import generate_pocket_ace_audio as effects
-from generate_ablast_music import SR, Song, band, chord, hz, noise, times
+from generate_ablast_music import SR, Song, band, hz, noise, times
 from generate_pocket_ace_audio import room, stack
 
 # Mouth shapes: (frequency, width, strength) of each formant.
@@ -54,31 +54,6 @@ def horn(midi: float, dur: float, force: float = 1.0) -> np.ndarray:
     return out * swell * np.clip((t[-1] - t) / 0.18, 0, 1) * 0.24
 
 
-@lru_cache(maxsize=2000)
-def bow(midi: float, dur: float, bite: float = 1.0) -> np.ndarray:
-    """A section of low strings that digs into a short note."""
-    t = times(dur + 0.12)
-    out = np.zeros_like(t)
-    for k, cents in enumerate((-11, -4, 3, 10)):
-        phase = 2 * np.pi * hz(midi) * 2 ** (cents / 1200) * t + 1.7 * k
-        for n in range(1, min(28, int(8000 / hz(midi))) + 1):
-            out += np.sin(n * phase + n * k) / n / (1 + (n * hz(midi) / 3200) ** 2)
-    out = out * 0.25 + 0.10 * bite * band(noise(len(t)), 900, 5000) * np.exp(-t / 0.02)
-    return band(out, 60, 5200) * np.minimum(1, t / 0.012) * (0.45 + 0.55 * np.exp(-t / 0.09)) * np.clip((t[-1] - t) / 0.12, 0, 1)
-
-
-@lru_cache(maxsize=2000)
-def section(midi: float, dur: float) -> np.ndarray:
-    """The same strings on a long note."""
-    t = times(dur + 0.4)
-    out = np.zeros_like(t)
-    for k, cents in enumerate((-9, -3, 4, 11)):
-        phase = 2 * np.pi * np.cumsum(hz(midi) * 2 ** (cents / 1200) * (1 + 0.003 * np.sin(2 * np.pi * (4.8 + 0.4 * k) * t + k))) / SR
-        for n in range(1, min(20, int(6000 / hz(midi))) + 1):
-            out += np.sin(n * phase + n * k) / n / (1 + (n * hz(midi) / 2000) ** 2)
-    return out * fades(t, 0.25, 0.4) * 0.2
-
-
 def sung(f0: np.ndarray, shapes, rough: float = 0.0, breath: float = 0.03) -> np.ndarray:
     """A voice of any size: `f0` is its pitch at each sample, `shapes` are (second, mouth) pairs that melt into each other."""
     t = np.arange(len(f0)) / SR
@@ -104,18 +79,6 @@ def choir(midi: float, dur: float, shape: str = "ah") -> np.ndarray:
         f = hz(midi) * 2 ** ((k * 7 - 14) / 1200) * (1 + 0.005 * np.sin(2 * np.pi * (4.7 + 0.35 * k) * t + 2 * k))
         out += sung(f, ((0, OO), (0.2, mouth), (dur, mouth)), 0, 0.02)
     return out * fades(t, 0.22, 0.3) * 0.14
-
-
-@lru_cache(maxsize=40)
-def shout(midi: float, take: int = 0) -> np.ndarray:
-    """A crowd that shouts 'hoh!' at once, more or less."""
-    parts = []
-    for k in range(9):
-        t = times(0.34 + 0.02 * (k % 3))
-        f = hz(midi) * (0.9 + 0.028 * k) * curve(t, ((0, 0.9), (0.05, 1.12), (0.34, 0.78)))
-        voice = sung(f, ((0, AH), (0.12, OH), (0.34, OO)), 0.5, 0.10)
-        parts.append((0.004 * ((k * 5 + take * 3) % 9), voice * np.minimum(1, t / 0.018) * np.exp(-t / 0.13)))
-    return stack(*parts) * 0.34
 
 
 @lru_cache(maxsize=40)
@@ -159,141 +122,67 @@ def carnyx(points: tuple, dur: float, force: float = 1.0) -> np.ndarray:
 
 
 # ---------------------------------------------------------------- music
-def line(s: Song, bus: str, bar: int, notes, voice, gain: float, pan: float = 0.0, up: int = 0) -> None:
-    """(beats, midi) one after another; 0 is a rest."""
-    at = bar * 4.0
-    for beats, midi in notes:
-        if midi:
-            s.add(bus, at, voice(midi + up, round(beats * s.beat * 0.96, 3)), gain, pan)
-        at += beats
-
-
-def riff(s: Song, bus: str, chords, steps: str, moves, gain: float, octave: int = 2) -> None:
-    """Short strings on each step of the bar. 'X' digs in, 'x' is plain; `moves` are the half tones over the root of each step."""
-    for bar, name in enumerate(chords):
-        root = (chord(name)[0] - 2) % 12 + 2 + 12 * (octave + 1)
-        third = chord(name)[1][1]
-        for k, c in enumerate(steps):
-            if c == ".":
-                continue
-            move = third if moves[k] == 3 else moves[k]
-            length = round(4 / len(steps) * s.beat * 0.8, 3)
-            loud = gain * (1.0 if c == "X" else 0.6)
-            s.add(bus, bar * 4 + k * 4 / len(steps), bow(root + move, length), loud, -0.35)
-            s.add(bus, bar * 4 + k * 4 / len(steps), bow(root + move + 12, length), loud * 0.6, 0.4)
-
-
-def beat(s: Song, bus: str, bars, steps: str, voices, gain: float, pan: float = 0.0) -> None:
-    for bar in bars:
-        for k, c in enumerate(steps):
-            if c in "xXo":
-                s.add(bus, bar * 4 + k * 4 / len(steps), voices[(bar * 3 + k) % len(voices)], gain * {"X": 1.0, "x": 0.68, "o": 0.38}[c], pan)
-
-
-def triad(name: str, low: int) -> list[int]:
-    """The notes of a chord, each as close over `low` as it can be."""
-    pitch, moves = chord(name)
-    return sorted(low + (pitch + m - low) % 12 for m in moves)
-
-
-def swells(s: Song, bus: str, chords, first: int, low: int, voice, gain: float) -> None:
-    for i, name in enumerate(chords):
-        for k, midi in enumerate(triad(name, low)):
-            s.add(bus, (first + i) * 4, voice(midi, round(4 * s.beat, 3)), gain, (-0.5, 0.0, 0.5)[k])
-
-
-BIG = [drums(1.25, i) for i in (0, 2)]
-MID = [drums(0.78, i) for i in (0, 1, 3)]
+# With a smaller skin on top: the speakers of a headset don't reach the lowest notes.
+BIG = [stack((0, 0.75 * drums(1.02, i)), (0.004, 0.55 * drums(0.52, i)), (0.004, 0.30 * drum(0.34, i))) for i in (0, 2)]
+MID = [drums(0.66, i) for i in (0, 1, 3)]
 SMALL = [drum(0.42, i) for i in (0, 2, 4, 5)]
 
 
-def march():
-    """The first waves: the machines come out of the ruins, and the drums of the wall answer."""
-    s = Song(100, 24)
-    call = ["Dm", "Dm", "Bb", "C", "Dm", "Dm", "Gm", "A"]
-    theme = ["Dm", "Bb", "F", "C", "Dm", "Gm", "Bb", "A"]
-    chords = call + theme + theme
-    riff(s, "strings", chords, "X.xX.xX.xX.xX.x.", (0, 0, 0, 0, 0, 3, 7, 0, 5, 3, 0, 0, 7, 0, 5, 3), 0.42)
-    for bar, name in enumerate(chords):
-        s.add("drone", bar * 4, section(triad(name, 38)[0] if chord(name)[0] == 2 else 26 + (chord(name)[0] - 2) % 12, round(4 * s.beat, 3)), 0.55)
-    beat(s, "low", range(24), "X.....x.X.......", BIG, 0.62)
-    beat(s, "mid", range(24), "....x..o....x.oo", MID, 0.34, 0.25)
-    s.add("far", 2, carnyx(((0, 50), (0.3, 50), (0.5, 57), (2.2, 57), (2.6, 55)), 2.7), 0.34, -0.5)
-    s.add("far", 18, carnyx(((0, 50), (0.3, 50), (0.5, 53), (1.4, 57), (2.3, 57), (2.7, 50)), 2.9), 0.34, 0.5)
-    swells(s, "low-horns", theme, 8, 50, horn, 0.16)
+def hands(s: Song, bus: str, phrase, bars: int, voices, gain: float, pan: float = 0.0) -> None:
+    """A phrase of bars played over and over by people: no two blows are the same, and none is exactly on time."""
+    dice = np.random.default_rng(len(phrase) * 7 + bars + int(gain * 100))
+    for bar in range(bars):
+        steps = phrase[bar % len(phrase)]
+        for k, c in enumerate(steps):
+            if c in "xXo":
+                loud = gain * {"X": 1.0, "x": 0.58, "o": 0.30}[c] * dice.uniform(0.88, 1.08)
+                late = dice.uniform(0, 0.007) / s.beat
+                s.add(bus, bar * 4 + k * 4 / len(steps) + late, voices[dice.integers(len(voices))], loud, pan)
 
-    tune = [(2, 62), (1, 65), (1, 69), (3, 70), (1, 69), (2.5, 72), (0.5, 69), (1, 65), (3, 67), (1, 64),
-            (1.5, 69), (1.5, 74), (1, 72), (2, 70), (1, 67), (1, 70), (2, 74), (1, 72), (1, 70), (3, 69), (1, 61)]
-    crown = tune[:-2] + [(2, 69), (2, 73)]
-    line(s, "theme", 8, tune, lambda m, d: horn(m, d, 0.9), 0.40, -0.15)
-    line(s, "theme", 16, crown, lambda m, d: horn(m, d, 1.5), 0.42, -0.15)
-    line(s, "theme", 16, crown, lambda m, d: horn(m, d, 1.3), 0.30, 0.3, 12)
-    beat(s, "war", range(24), "X..x..X.x..X..x.", MID, 0.5, -0.2)
-    beat(s, "war", range(24), "X.......X.....X.", BIG, 0.5)
-    beat(s, "sticks", range(24), "oxoxxoxooxoxxoxx", SMALL, 0.2, 0.45)
-    beat(s, "scrap", range(24), "....X.......X..o", [scrap(410), scrap(365)], 0.42, 0.35)
-    for bar in (3, 7, 11, 15, 19, 23):
-        for k, at in enumerate((2, 2.5, 3, 3.25, 3.5, 3.75)):
-            s.add("war", bar * 4 + at, MID[k % 3], 0.4 + 0.06 * k, 0.5 - 0.2 * k)
-    for bar in range(0, 24, 2):
-        s.add("men", bar * 4, shout(50, bar % 5), 0.55, -0.3)
-        s.add("men", bar * 4 + 7, shout(53, bar % 3), 0.45, 0.3)
-    swells(s, "choir", call, 0, 50, lambda m, d: choir(m, d, "oh"), 0.20)
-    swells(s, "choir", theme, 8, 57, choir, 0.22)
-    swells(s, "choir", theme, 16, 62, choir, 0.24)
-    for name, seconds, mix in (("strings", 1.6, 0.28), ("drone", 2, 0.3), ("low", 2.4, 0.34), ("mid", 2, 0.4), ("far", 4, 1.1), ("low-horns", 2.6, 0.5), ("theme", 2.6, 0.5),
-                               ("war", 2.2, 0.34), ("sticks", 1.6, 0.35), ("scrap", 2.4, 0.4), ("men", 2.4, 0.5), ("choir", 3.2, 0.7)):
+
+def rising(s: Song, bus: str, bar: int, first: float, steps: int, gain: float) -> None:
+    """A roll that grows up to the end of the bar and crosses from one side to the other."""
+    for k in range(steps):
+        share = k / (steps - 1)
+        s.add(bus, bar * 4 + first + (4 - first) * k / steps, MID[k % 3], gain * (0.35 + 0.65 * share), 0.6 - 1.2 * share)
+
+
+def march():
+    """The first waves: big drums that walk, and the whole line of drummers when the machines come. Only drums."""
+    s = Song(94, 16)
+    hands(s, "low", ("X.......X.......", "X.......X.x.....", "X.......X.......", "X.....x.X...x.x."), 16, BIG, 0.72)
+    hands(s, "mid", ("................", "............o.x.", "................", "........x.o.x.xo"), 16, MID, 0.44, 0.25)
+
+    hands(s, "war", ("X.oxX.oxX.oxX.ox", "X.oxX.oxX.xoX.X.", "X.oxX.oxX.oxX.ox", "X.xoX.xoX.X.X.X."), 16, MID, 0.52, -0.25)
+    hands(s, "answer", ("....x.......x...", "....x..x....x.x.", "....x.......x...", "..x...x...xxxxxx"), 16, MID, 0.46, 0.35)
+    hands(s, "deep", ("X.....X...X.....", "X.....X...X...X.", "X.....X...X.....", "X...X...X.X.X.X."), 16, BIG, 0.62)
+    hands(s, "sticks", ("o.oxo.oxo.oxo.ox", "o.oxo.oxoxoxo.ox"), 16, SMALL, 0.26, 0.5)
+    for bar, first, steps in ((7, 2, 8), (15, 0, 16)):
+        rising(s, "war", bar, first, steps, 0.62)
+    for name, seconds, mix in (("low", 2.8, 0.42), ("mid", 2.4, 0.45), ("war", 2.0, 0.30), ("answer", 2.0, 0.34), ("deep", 2.6, 0.36), ("sticks", 1.4, 0.3)):
         s.reverb(name, seconds, mix)
-    return s, ("strings", "drone", "low", "mid", "far", "low-horns"), ("theme", "war", "sticks", "scrap", "men", "choir")
+    return s, ("low", "mid"), ("war", "answer", "deep", "sticks")
 
 
 def siege():
-    """The last waves, with the brutes: a gallop that doesn't let go."""
-    s = Song(138, 32)
-    push = ["Em", "Em", "F", "Em", "Em", "G", "F", "B"]
-    theme = ["Em", "C", "G", "D", "Am", "C", "F", "B"]
-    chords = push + theme + push + theme
-    riff(s, "strings", chords, "X.xX.xX.xX.x", (0, 0, 0, 0, 0, 0, 3, 0, 0, 5, 0, 3), 0.46)
-    for bar, name in enumerate(chords):
-        s.add("drone", bar * 4, section(28 + (chord(name)[0] - 4) % 12, round(4 * s.beat, 3)), 0.55)
-    beat(s, "low", range(32), "X.....X.....", BIG, 0.6)
-    beat(s, "mid", range(32), "..xx....xx.o", MID, 0.34, 0.25)
-    for first in (0, 16):
-        s.add("far", first * 4, carnyx(((0, 40), (0.2, 40), (0.45, 52), (2.4, 52), (2.9, 47)), 3.0, 1.3), 0.42, -0.4)
-        s.add("far", first * 4 + 16, carnyx(((0, 40), (0.2, 40), (0.45, 53), (1.5, 52), (2.4, 52), (2.9, 40)), 3.0, 1.3), 0.42, 0.4)
-    swells(s, "low-horns", theme, 8, 47, horn, 0.17)
-    swells(s, "low-horns", theme, 24, 47, horn, 0.17)
+    """The last waves, with the big ones: the drums break into a gallop. Only drums."""
+    s = Song(126, 16)
+    hands(s, "low", ("X.....X.....", "X.....X..x..", "X.....X.....", "X..x..X..x.x"), 16, BIG, 0.72)
+    hands(s, "mid", ("............", ".........x.o", "............", "......x.ox.o"), 16, MID, 0.44, 0.25)
 
-    tune = [(3, 64), (1, 67), (2, 71), (2, 72), (3, 74), (1, 71), (2, 69), (2, 66), (3, 72), (1, 71), (2, 67), (2, 64), (3, 65), (1, 69), (4, 63)]
-    crown = tune[:-1] + [(2, 71), (2, 75)]
-    line(s, "theme", 8, tune, lambda m, d: horn(m, d, 1.2), 0.42, -0.15)
-    line(s, "theme", 24, crown, lambda m, d: horn(m, d, 1.6), 0.42, -0.15)
-    line(s, "theme", 24, crown, lambda m, d: horn(m, d, 1.4), 0.30, 0.3, 12)
-    # Low horns that bite over the gallop
-    for first in (0, 16):
-        for i, name in enumerate(push):
-            for at, long in ((0, 0.6), (1, 0.28), (1 + 2 / 3, 0.28), (2, 0.9)):
-                s.add("stabs", (first + i) * 4 + at, horn(40 + (chord(name)[0] - 4) % 12, long * s.beat, 1.7), 0.42, 0.1)
-    beat(s, "war", range(32), "X.xX.xX.xXxx", MID, 0.5, -0.2)
-    beat(s, "war", range(32), "X.....X..X..", BIG, 0.5)
-    beat(s, "sticks", range(32), "xoxxoxxoxxox", SMALL, 0.2, 0.45)
-    beat(s, "scrap", range(32), "...X.....X..", [scrap(455), scrap(395)], 0.40, 0.35)
-    for bar in range(3, 32, 4):
-        for k in range(6):
-            s.add("war", bar * 4 + 2 + k / 3, MID[k % 3], 0.4 + 0.07 * k, 0.5 - 0.2 * k)
-    for bar in [*range(0, 8), *range(16, 24)]:
-        s.add("men", bar * 4 + (0 if bar % 2 else 2), shout(52, bar % 5), 0.6, 0.3 if bar % 2 else -0.3)
-    swells(s, "choir", theme, 8, 59, choir, 0.24)
-    swells(s, "choir", theme, 24, 64, choir, 0.26)
-    swells(s, "choir", push, 16, 52, lambda m, d: choir(m, d, "oh"), 0.2)
-    for name, seconds, mix in (("strings", 1.4, 0.26), ("drone", 2, 0.3), ("low", 2, 0.3), ("mid", 1.8, 0.36), ("far", 3.6, 0.9), ("low-horns", 2.4, 0.45), ("theme", 2.4, 0.45),
-                               ("stabs", 1.8, 0.35), ("war", 1.8, 0.3), ("sticks", 1.4, 0.3), ("scrap", 2.2, 0.35), ("men", 2.2, 0.45), ("choir", 3, 0.65)):
+    hands(s, "war", ("X.xX.xX.xX.x", "X.xX.xX.xXxx", "X.xX.xX.xX.x", "X.xX.xXxxXxx"), 16, MID, 0.52, -0.25)
+    hands(s, "answer", ("...x.....x..", "...x.....x.x", "...x.....x..", "...xxx...xxx"), 16, MID, 0.46, 0.35)
+    hands(s, "deep", ("X.....X..X..", "X.....X..X..", "X..X..X..X..", "X..X..X..X.X"), 16, BIG, 0.60)
+    hands(s, "sticks", ("oxooxooxooxo", "oxooxooxoxxx"), 16, SMALL, 0.26, 0.5)
+    for bar, first, steps in ((7, 2, 6), (15, 0, 12)):
+        rising(s, "war", bar, first, steps, 0.62)
+    for name, seconds, mix in (("low", 2.4, 0.38), ("mid", 2.0, 0.4), ("war", 1.7, 0.27), ("answer", 1.7, 0.3), ("deep", 2.2, 0.32), ("sticks", 1.3, 0.28)):
         s.reverb(name, seconds, mix)
-    return s, ("strings", "drone", "low", "mid", "far", "low-horns"), ("theme", "stabs", "war", "sticks", "scrap", "men", "choir")
+    return s, ("low", "mid"), ("war", "answer", "deep", "sticks")
 
 
 TRACKS = {"march": march, "siege": siege}
-TRIM = {"march": {"strings": 4, "sticks": 6, "scrap": 5, "mid": 3, "war": -1}, "siege": {"strings": 4, "sticks": 6, "scrap": 5, "mid": 2, "war": -1.5, "theme": 2, "stabs": 2, "choir": 1}}
+TRIM = {name: {"sticks": 5, "answer": 1} for name in TRACKS}
 
 
 # ---------------------------------------------------------------- the machines
@@ -357,6 +246,32 @@ def stomp(take: int) -> np.ndarray:
     return room(stack((0, 1.1 * drum(1.15 / k, take)[: int(0.7 * SR)]), (0, 0.5 * effects.hiss(0.2, 150, 1500, 0.05)), (0.008, 0.34 * scrap(170 * k, 0.16)), *stones), 0.7, 0.16)
 
 
+def whine() -> np.ndarray:
+    """The cannon of the big machine fills up: coils that climb, and the hum of its plates."""
+    t = times(2.4)
+    f = curve(t, ((0, 62), (1.2, 150), (2.4, 390)))
+    turn = 2 * np.pi * np.cumsum(f) / SR
+    coils = sum(np.sin(turn * m + i) / m ** 0.8 for i, m in enumerate((1, 2.01, 3.02, 5.03, 8.05)))
+    beat = 0.65 + 0.35 * np.sin(2 * np.pi * np.cumsum(curve(t, ((0, 5), (2.4, 26)))) / SR)
+    return np.tanh(0.9 * coils * beat) * curve(t, ((0, 0), (0.3, 0.35), (2.2, 1), (2.4, 0)))
+
+
+def cannon() -> np.ndarray:
+    t = times(1.6)
+    bolt = np.sin(2 * np.pi * np.cumsum(90 + 1500 * np.exp(-t / 0.035)) / SR) * np.exp(-t / 0.12)
+    boom = band(noise(len(t)), 60, 1400) * np.exp(-t / 0.22) + 0.5 * band(noise(len(t)), 1500, 8000) * np.exp(-t / 0.03)
+    return np.tanh(2.2 * stack((0, bolt + 1.4 * boom), (0, 0.9 * drums(1.1)), (0.004, 0.35 * scrap(150, 0.4))))
+
+
+def freeze() -> np.ndarray:
+    """The cold canister breaks: glass, a long hiss, and the metal that shrinks."""
+    t = times(1.8)
+    hiss = band(noise(len(t)), 1800, 9000) * np.exp(-t / 0.42) * np.minimum(1, t / 0.01)
+    glass = [(0.012 * i ** 1.4, 0.22 * scrap(1500 + 330 * ((i * 5) % 7), 0.06)) for i in range(9)]
+    creaks = [(0.35 + 0.17 * i, 0.3 * scrap(240 + 70 * i, 0.09)) for i in range(4)]
+    return stack((0, 0.8 * hiss), *glass, *creaks)
+
+
 def call(notes, voice=horn, last: float = 1.6, up=(0, 7)) -> tuple:
     """(second, seconds, midi) for the horns, in two voices."""
     return tuple((at, 0.5 * voice(midi + u, dur, 1.4)) for at, dur, midi in notes for u in up)
@@ -366,6 +281,9 @@ SOUNDS = {
     **{f"{name}-{i}": (lambda make=make, i=i: make(i)) for name, make, takes in (("paw", paw, 4), ("boot", boot, 4), ("stomp", stomp, 4), ("howl", howl, 3), ("order", order, 3), ("roar", roar, 3)) for i in range(takes)},
     # A blow on the doors of the yard: old iron that rattles on its hinges.
     "gate": lambda: room(stack((0, 0.9 * drums(0.95)), (0.003, 0.8 * scrap(118, 0.5)), (0.006, 0.4 * scrap(203, 0.3)), *[(0.09 + 0.05 * i, (0.16 - 0.03 * i) * scrap(420 + 60 * i, 0.05)) for i in range(4)]), 1.4, 0.3),
+    "whine": whine,
+    "cannon": lambda: room(cannon(), 2.2, 0.4),
+    "freeze": lambda: room(freeze(), 1.6, 0.3),
     # A new wave: the war horn of the yard and its drums.
     "horn": lambda: room(stack((0, drums(1.25)), (0, carnyx(((0, 38), (0.25, 38), (0.5, 45), (1.9, 45), (2.4, 43)), 2.5, 1.4)), (0.05, 0.6 * carnyx(((0, 50), (0.25, 50), (0.5, 57), (1.9, 57), (2.4, 55)), 2.4)), (1.2, 0.7 * drums(1.25, 1)), (1.5, 0.8 * drums(1.1, 2))), 2.6, 0.45),
     "clear": lambda: room(stack((0, 0.7 * drums(1.1)), *call(((0, 0.28, 57), (0.3, 0.28, 62), (0.6, 1.5, 65))), (0.6, 0.8 * drums(1.25)), (0.6, 0.6 * choir(62, 1.6)), (0.6, 0.5 * choir(69, 1.6))), 2.4, 0.4),

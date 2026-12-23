@@ -65,6 +65,8 @@ WEAVES = {"carbon": 0.0028}
 CHIPS = {"shell": ((0.075, 0.050, 0.038), 70, 0.60), "armor": ((0.060, 0.046, 0.040), 34, 0.635)}
 # Rust in big soft stains.
 RUST = {"armor": 0.55, "iron": 0.9}
+# Old machines grow moss where the rain stays: on top, in patches.
+MOSS = {"armor"}
 GLOWS = {
     "cyan": (0.0, 0.92, 0.80), "blue": (0.10, 0.50, 1.0), "orange": (1.0, 0.30, 0.02), "amber": (1.0, 0.55, 0.03), "magenta": (1.0, 0.05, 0.42),
     "violet": (0.42, 0.10, 1.0), "red": (1.0, 0.05, 0.03), "white": (0.95, 0.98, 1.0),
@@ -272,6 +274,17 @@ def surface(name: str) -> bpy.types.Material:
             link(geometry.outputs["Position"], stains.inputs["Vector"])
             much = math_node("MULTIPLY", math_node("SUBTRACT", stains.outputs[0], 0.54), 5.0 * RUST[name])
             color = mix(math_node("MULTIPLY", much, RUST[name]), color, (0.135, 0.058, 0.028))
+        if name in MOSS:
+            patches, fluff, facing = new("ShaderNodeTexNoise"), new("ShaderNodeTexNoise"), new("ShaderNodeSeparateXYZ")
+            patches.inputs["Scale"].default_value, patches.inputs["Detail"].default_value = 4.2, 8
+            patches.inputs["Roughness"].default_value = 0.66
+            fluff.inputs["Scale"].default_value, fluff.inputs["Detail"].default_value = 90, 4
+            for texture in (patches, fluff):
+                link(geometry.outputs["Position"], texture.inputs["Vector"])
+            link(geometry.outputs["Normal"], facing.inputs[0])
+            wet = math_node("ADD", math_node("MULTIPLY", facing.outputs[2], 0.16, clamp=False), patches.outputs[0], clamp=False)
+            green = mix(math_node("MULTIPLY", math_node("SUBTRACT", fluff.outputs[0], 0.32), 2.8), (0.022, 0.042, 0.008), (0.135, 0.180, 0.030))
+            color = mix(math_node("MULTIPLY", math_node("SUBTRACT", wet, 0.665), 16.0), color, green)
         if worn:
             color = mix(edge, color, (0.50, 0.53, 0.60))
         shade = math_node("ADD", math_node("MULTIPLY", ao.outputs["AO"], 0.75), 0.25)

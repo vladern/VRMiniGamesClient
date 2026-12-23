@@ -23,20 +23,22 @@ const DOG: GaitSpec = {
   sway: 0.04, low: 0.88, bounce: 0.06, lean: 0.02, rock: 0.13, twist: 0.04, ram: 0.7,
 };
 
-/** The sizes match scripts/blender/build_bow_robots.py and dog_parts.py. */
+/** The sizes match scripts/blender/build_bow_robots.py, dog_parts.py and walker_parts.py. */
 export const LEGS: Record<RaiderKind, GaitSpec> = {
   grunt: DOG,
   // The shield weighs: shorter steps, closer to the ground.
   guard: { ...BIRD, stride: 1.05, step: 0.32, bounce: 0.06, lean: 0.12, twist: 0.09 },
-  // A big dog at a gallop: the back legs push, the front ones land, and the body rocks between them.
+  // A beetle of war: three feet hold it while the other three move, with the knees up high and the body level.
   brute: {
     legs: [
-      { hip: { x: 0.52, z: 0.52 }, foot: { x: 0.64, z: 0.68 }, turn: 0.5, knee: { x: 1, z: 0.8 } },
-      { hip: { x: -0.52, z: 0.52 }, foot: { x: -0.64, z: 0.68 }, turn: 0.58, knee: { x: -1, z: 0.8 } },
-      { hip: { x: 0.52, z: -0.52 }, foot: { x: 0.64, z: -0.62 }, turn: 0, knee: { x: 1, z: -0.8 } },
-      { hip: { x: -0.52, z: -0.52 }, foot: { x: -0.64, z: -0.62 }, turn: 0.08, knee: { x: -1, z: -0.8 } },
+      { hip: { x: 0.42, z: 0.4 }, foot: { x: 0.74, z: 0.68 }, turn: 0, knee: { x: 1, y: 0.9, z: 1.2 } },
+      { hip: { x: -0.42, z: 0.4 }, foot: { x: -0.74, z: 0.68 }, turn: 0.5, knee: { x: -1, y: 0.9, z: 1.2 } },
+      { hip: { x: 0.54, z: 0 }, foot: { x: 0.88, z: 0 }, turn: 0.5, knee: { x: 1, y: 0.9, z: 0.0 } },
+      { hip: { x: -0.54, z: 0 }, foot: { x: -0.88, z: 0 }, turn: 0, knee: { x: -1, y: 0.9, z: 0.0 } },
+      { hip: { x: 0.42, z: -0.4 }, foot: { x: 0.74, z: -0.68 }, turn: 0, knee: { x: 1, y: 0.9, z: -1.2 } },
+      { hip: { x: -0.42, z: -0.4 }, foot: { x: -0.74, z: -0.68 }, turn: 0.5, knee: { x: -1, y: 0.9, z: -1.2 } },
     ],
-    hipY: 1.36, thigh: 0.74, shin: 0.84, ankle: 0.1, stride: 1.15, air: 0.7, step: 0.42, toes: 0.7,
-    sway: 0.04, low: 0.89, bounce: 0.11, lean: 0.03, rock: 0.15, twist: 0.03, ram: 0,
+    hipY: 0.95, thigh: 0.5, shin: 0.92, ankle: 0.15, stride: 1.3, air: 0.46, step: 0.3, toes: 0.25,
+    sway: 0.03, low: 0.1, bounce: 0.035, lean: 0.02, rock: 0.02, twist: 0.025, ram: 0,
   },
 };

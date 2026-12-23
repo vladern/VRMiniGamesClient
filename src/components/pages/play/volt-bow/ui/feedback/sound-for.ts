@@ -36,6 +36,12 @@ export function soundFor({ type, at, isEyeHit, pull }: VoltBowEvent): [VoltBowSo
       return ['slam', { ...place, volume: 1 }];
     case 'gate-hit':
       return ['gate', { ...place, volume: 0.7 }];
+    case 'cannon-charge':
+      return ['whine', place];
+    case 'cannon':
+      return ['cannon', { ...place, volume: 1 }];
+    case 'frozen':
+      return ['freeze', { ...place, volume: 1 }];
     case 'charged':
       return ['charge', {}];
     case 'gameover':

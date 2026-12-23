@@ -5,10 +5,10 @@ const VERTEX = `
   varying vec2 vUv;
   void main() {
     vUv = uv;
-    // It turns with the eye around the vertical only, like a real flame.
+    // It turns with the eye around the vertical only, like a real flame, and comes a bit forward so that the logs don't hide it.
     vec3 at = vec3(modelMatrix[3]);
     vec2 to = normalize(cameraPosition.xz - at.xz);
-    at += vec3(to.y, 0.0, -to.x) * position.x + vec3(0.0, position.y, 0.0);
+    at += vec3(to.y, 0.0, -to.x) * position.x + vec3(0.0, position.y, 0.0) + vec3(to.x, 0.0, to.y) * 0.1;
     gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
   }
 `;
@@ -27,18 +27,21 @@ const FRAGMENT = `
 
   void main() {
     vec2 p = vec2(vUv.x * 2.0 - 1.0, vUv.y / (0.25 + 0.75 * power));
-    float turbulence = noise(vec2(p.x * 3.0, p.y * 3.0 - time * 2.6)) * 0.6 + noise(vec2(p.x * 7.0, p.y * 6.0 - time * 4.4)) * 0.4;
-    float width = 0.72 * (1.0 - p.y) + 0.02;
-    float body = smoothstep(width, width * 0.15, abs(p.x + (turbulence - 0.5) * 0.7 * p.y));
-    float heat = body * smoothstep(1.0, 0.25, p.y + turbulence * 0.35) * smoothstep(0.0, 0.08, p.y);
-    vec3 color = mix(vec3(1.0, 0.16, 0.32), vec3(1.0, 0.62, 0.16), smoothstep(0.15, 0.6, heat));
-    color = mix(color, vec3(1.0, 0.95, 0.75), smoothstep(0.6, 1.0, heat));
-    gl_FragColor = vec4(color * heat * (0.25 + 0.75 * power) * 1.05, 1.0);
+    float slow = noise(vec2(p.x * 1.8, p.y * 1.7 - time * 1.8));
+    float quick = noise(vec2(p.x * 4.2 + 9.0, p.y * 3.2 - time * 3.6));
+    // Tongues that lean more the higher they are, and tear at the tip.
+    float lean = p.x + ((slow - 0.5) * 1.5 + (quick - 0.5) * 0.5) * p.y;
+    float width = 0.62 * sqrt(max(0.0, 1.0 - p.y)) * (0.55 + 0.45 * smoothstep(0.0, 0.25, p.y));
+    float body = smoothstep(width, width * 0.2, abs(lean));
+    float heat = body * (1.0 - smoothstep(0.25, 1.0, p.y + (quick * 0.7 + slow * 0.5) * 0.55)) * smoothstep(0.0, 0.06, p.y);
+    vec3 color = mix(vec3(1.0, 0.15, 0.02), vec3(1.0, 0.50, 0.08), smoothstep(0.15, 0.6, heat));
+    color = mix(color, vec3(1.0, 0.88, 0.55), smoothstep(0.6, 1.0, heat));
+    gl_FragColor = vec4(color * min(1.0, heat * 1.7) * (0.25 + 0.75 * power) * 1.1, 1.0);
     #include <colorspace_fragment>
   }
 `;
 
-/** The plasma of the bowl. It goes low after lighting an arrow and grows back. */
+/** The fire of the brazier. It goes low after lighting an arrow and grows back. */
 export class BowlFlame {
   readonly mesh: ThreeObject;
   private readonly uniforms = { time: { value: 0 }, power: { value: 1 } };
@@ -53,7 +56,7 @@ export class BowlFlame {
       depthWrite: false,
       side: T.DoubleSide,
     });
-    this.mesh = new T.Mesh(new T.PlaneGeometry(0.28, 0.4).translate(0, 0.2, 0), material);
+    this.mesh = new T.Mesh(new T.PlaneGeometry(0.34, 0.56).translate(0, 0.28, 0), material);
     this.mesh.position.set(BOWL.x, BOWL.y - 0.06, BOWL.z);
     this.mesh.frustumCulled = false;
   }
