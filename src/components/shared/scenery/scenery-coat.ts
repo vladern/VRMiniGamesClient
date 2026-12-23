@@ -20,12 +20,14 @@ export class SceneryCoat {
   private readonly shine = { value: 1 };
   private readonly made: ThreeObject[] = [];
   private target: ThreeObject = null;
+  private webgl: ThreeObject = null;
   private room: ReflectedRoom | null = null;
 
   /** What the metal mirrors. It only works when the room changes. */
   reflect(T: Three, webgl: ThreeObject, room: ReflectedRoom, shine: number): void {
     if (room === this.room) return;
     this.room = room;
+    this.webgl = webgl;
     this.shine.value = shine;
     this.target ??= new T.WebGLCubeRenderTarget(MIRROR_PX, { type: T.HalfFloatType });
     const { scene, free } = roomOfLights(T, room);
@@ -51,7 +53,10 @@ export class SceneryCoat {
   }
 
   dispose(): void {
-    this.target?.dispose();
+    // A-Frame closes its renderer before the page is destroyed, and three.js throws when it frees a cube target that
+    // the renderer has already forgotten. That error would stop Angular halfway to the next page.
+    if (this.target && this.webgl.properties.has(this.target)) this.target.dispose();
+    this.target = null;
     for (const material of this.made) material.dispose();
   }
 
