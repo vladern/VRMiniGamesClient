@@ -29,4 +29,5 @@ export const YARD_ROOM: ReflectedRoom = {
 export const MIST = { low: '#3a2238', high: '#a85f58' };
 
 /** Of the string at rest. */
-export const CORD = '#8a7350';
+export const CORD = '#5d5044';
+export const CABLE = '#26242c';

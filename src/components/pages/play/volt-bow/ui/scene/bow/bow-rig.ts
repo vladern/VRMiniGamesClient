@@ -4,26 +4,35 @@ import { FULL_DRAW_M, STRING_REST_M } from '../../../domain/engine/bow-draw.cons
 import type { BowHold } from '../../input/bow-hold.types';
 import { REST_OVER_GRIP_M } from '../../input/hand-axes.constants';
 import { MODELS } from '../models.constants';
-import { CORD, CYAN, PLASMA } from '../palette.constants';
+import { CABLE, CORD, CYAN, PLASMA } from '../palette.constants';
+import { BowCharms } from './bow-charms';
+import type { BowSide } from './bow-rig.types';
 
 /** Most that a limb can turn, and halvings to find how much it does. */
 const MAX_BEND = 0.8;
 const BEND_STEPS = 12;
 const STRING_R = 0.0022;
+const CABLE_R = 0.0013;
+/** Turn of the limbs at full draw. The rest of the way comes from the string that the wheels let go. */
+const FULL_BEND = 0.17;
+/** It matches WHEEL_R in scripts/blender/bow_parts.py. */
+const WHEEL_R = 0.052;
 /** The string shakes for this long after a shot. */
 const SHAKE_S = 0.35;
 
-/** The bow: limbs that bend, and a cord that follows the hand and lights up as it is drawn. */
+/** A compound bow: limbs that bend, wheels that let the string go, two crossed cables, and a string that lights up as it is drawn. */
 export class BowRig {
   readonly group: ThreeObject;
   private readonly strings: readonly ThreeObject[];
+  private readonly cables: readonly ThreeObject[];
+  private readonly charms: BowCharms;
   private readonly light: ThreeObject;
   private readonly lit: ThreeObject;
   private readonly basis: { x: ThreeObject; y: ThreeObject; z: ThreeObject; turn: ThreeObject };
-  /** `long` is the length of its half of the string, that never changes. */
-  private limbs: { limb: ThreeObject; tip: ThreeObject; way: 1 | -1; long: number }[] = [];
+  private sides: BowSide[] = [];
   private readonly nock: ThreeObject;
   private readonly from: ThreeObject;
+  private readonly to: ThreeObject;
   private readonly along: ThreeObject;
   private shakeS = 0;
 
@@ -36,11 +45,15 @@ export class BowRig {
     this.lit = new T.Color();
     const thread = new T.CylinderGeometry(STRING_R, STRING_R, 1, 6);
     this.strings = [0, 1].map(() => new T.Mesh(thread, this.light));
-    this.group.add(...this.strings);
+    const cable = new T.CylinderGeometry(CABLE_R, CABLE_R, 1, 5);
+    this.cables = [0, 1].map(() => new T.Mesh(cable, new T.MeshBasicMaterial({ color: CABLE })));
+    this.group.add(...this.strings, ...this.cables);
+    this.charms = new BowCharms(T);
     const axis = (): ThreeObject => new T.Vector3();
     this.basis = { x: axis(), y: axis(), z: axis(), turn: new T.Matrix4() };
     this.nock = axis();
     this.from = axis();
+    this.to = axis();
     this.along = axis();
   }
 
@@ -50,23 +63,30 @@ export class BowRig {
 
   draw(hold: BowHold | null, dt: number, nowS: number): void {
     this.group.visible = Boolean(hold);
-    if (this.limbs.length === 0) this.load();
-    if (!hold) return;
+    if (this.sides.length === 0) this.load();
+    if (!hold) return this.charms.rest();
     this.aim(hold);
     this.shakeS = Math.max(0, this.shakeS - dt);
     const back = STRING_REST_M + hold.pull * FULL_DRAW_M + Math.sin(nowS * 160) * 0.012 * (this.shakeS / SHAKE_S);
     this.nock.set(0, REST_OVER_GRIP_M, back);
     this.lit.set(hold.isCharged ? PLASMA : CYAN).multiplyScalar(1 + hold.pull);
     this.light.color.set(CORD).lerp(this.lit, hold.isCharged ? 1 : hold.pull);
-    this.limbs.forEach((side, i) => {
-      this.bend(side);
-      this.stretch(this.strings[i]);
+    this.sides.forEach((side, i) => {
+      const loose = side.slack * hold.pull;
+      this.bend(side, side.long + loose);
+      side.wheel.rotation.x = (loose / WHEEL_R) * side.way;
+      this.stretch(this.strings[i], this.from, this.nock);
     });
+    this.cross();
+    this.group.updateWorldMatrix(true, true);
+    this.charms.draw(dt);
   }
 
   dispose(): void {
     this.strings[0].geometry.dispose();
     this.light.dispose();
+    this.cables[0].geometry.dispose();
+    for (const { material } of this.cables) material.dispose();
   }
 
   /** The model shoots to -Z with the grip at the origin. */
@@ -84,39 +104,55 @@ export class BowRig {
     const model = this.library.copy(MODELS.bow);
     if (!model) return;
     this.group.add(model);
-    this.nock.set(0, REST_OVER_GRIP_M, STRING_REST_M);
-    this.limbs = (['t', 'b'] as const).map((name, i) => {
-      const side = { limb: model.getObjectByName(`limb_${name}`), tip: model.getObjectByName(`tip_${name}`), way: i ? (-1 as const) : (1 as const), long: 0 };
-      this.turn(side, 0);
-      return { ...side, long: this.from.distanceTo(this.nock) };
+    this.charms.load(model);
+    this.sides = (['t', 'b'] as const).map((name, i): BowSide => {
+      const [limb, wheel, tip, wind, end] = ['limb', 'wheel', 'tip', 'wind', 'end'].map((part) => model.getObjectByName(`${part}_${name}`));
+      const side = { limb, wheel, tip, wind, end, way: i ? (-1 as const) : (1 as const) };
+      const long = this.reach(side, 0, STRING_REST_M);
+      return { ...side, long, slack: this.reach(side, FULL_BEND, STRING_REST_M + FULL_DRAW_M) - long };
     });
   }
 
-  /** Turns a limb until its tip is where the string, that doesn't stretch, can reach it. */
-  private bend(side: (typeof this.limbs)[number]): void {
+  /** From the string of a bent limb to a nock this far back. */
+  private reach(side: Pick<BowSide, 'limb' | 'tip' | 'way'>, angle: number, back: number): number {
+    this.turn(side, angle);
+    return this.from.distanceTo(this.nock.set(0, REST_OVER_GRIP_M, back));
+  }
+
+  /** Turns a limb until its end is where this length of string can reach it. */
+  private bend(side: BowSide, long: number): void {
     let least = 0;
     let most = MAX_BEND;
     for (let i = 0; i < BEND_STEPS; i++) {
       const angle = (least + most) / 2;
       this.turn(side, angle);
-      if (this.from.distanceTo(this.nock) > side.long) least = angle;
+      if (this.from.distanceTo(this.nock) > long) least = angle;
       else most = angle;
     }
   }
 
-  /** Leaves in `from` where the tip goes. */
-  private turn({ limb, tip, way }: Pick<(typeof this.limbs)[number], 'limb' | 'tip' | 'way'>, angle: number): void {
+  /** Leaves in `from` where the string goes. */
+  private turn({ limb, tip, way }: Pick<BowSide, 'limb' | 'tip' | 'way'>, angle: number): void {
     limb.rotation.x = angle * way;
     limb.updateMatrix();
     this.from.copy(tip.position).applyMatrix4(limb.matrix);
   }
 
-  /** From the tip of a limb to the nock. */
-  private stretch(string: ThreeObject): void {
-    this.along.copy(this.nock).sub(this.from);
+  /** Each cable goes from the wheel of one limb to the axle of the other. */
+  private cross(): void {
+    this.sides.forEach(({ limb, wind }, i) => {
+      const other = this.sides[1 - i];
+      this.from.copy(wind.position).applyMatrix4(limb.matrix);
+      this.to.copy(other.end.position).applyMatrix4(other.limb.matrix);
+      this.stretch(this.cables[i], this.from, this.to);
+    });
+  }
+
+  private stretch(thread: ThreeObject, from: ThreeObject, to: ThreeObject): void {
+    this.along.copy(to).sub(from);
     const length = this.along.length();
-    string.position.copy(this.from).add(this.nock).multiplyScalar(0.5);
-    string.quaternion.setFromUnitVectors(string.up, this.along.divideScalar(length));
-    string.scale.set(1, length, 1);
+    thread.position.copy(from).add(to).multiplyScalar(0.5);
+    thread.quaternion.setFromUnitVectors(thread.up, this.along.divideScalar(length));
+    thread.scale.set(1, length, 1);
   }
 }

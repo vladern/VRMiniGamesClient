@@ -42,14 +42,27 @@ SURFACES |= {
     "cord": ((0.36, 0.25, 0.13), 0.0, 0.85, None, 0, 0.0),
     "cord-teal": ((0.012, 0.17, 0.19), 0.0, 0.85, None, 0, 0.0),
     "shell": ((0.56, 0.55, 0.51), 0.0, 0.38, None, 0, 0.0),
+    "leather-red": ((0.155, 0.024, 0.014), 0.0, 0.66, None, 0, 0.0),
+    "carbon": ((0.030, 0.032, 0.036), 0.0, 0.34, None, 0, 0.0),
+    "brass": ((0.50, 0.32, 0.12), 1.0, 0.34, None, 0, 0.0),
+    "turquoise": ((0.010, 0.26, 0.24), 0.0, 0.25, None, 0, 0.0),
+    "amber": ((0.42, 0.13, 0.03), 0.0, 0.35, None, 0, 0.0),
+    "wire-yellow": ((0.66, 0.42, 0.02), 0.0, 0.42, None, 0, 0.0),
+    "wire-blue": ((0.02, 0.17, 0.52), 0.0, 0.42, None, 0, 0.0),
+    "feather": ((0.17, 0.105, 0.060), 0.0, 0.8, None, 0, 0.0),
+    "feather-red": ((0.26, 0.014, 0.012), 0.0, 0.8, None, 0, 0.0),
+    "feather-blue": ((0.010, 0.030, 0.12), 0.0, 0.8, None, 0, 0.0),
 }
 # Grain of the materials that have one: how close its lines are along X, Y and Z, how much it stands out, and how dark it gets.
 GRAINS = {"wood": ((170, 170, 7), 0.25, 0.75), "leather": ((420, 420, 420), 0.5, 0.5), "cord": ((500, 500, 500), 0.35, 0.4),
-          "cord-teal": ((500, 500, 500), 0.35, 0.4)}
+          "cord-teal": ((500, 500, 500), 0.35, 0.4), "leather-red": ((300, 300, 300), 0.6, 0.55),
+          "feather": ((60, 60, 700), 0.4, 0.6), "feather-red": ((60, 60, 700), 0.4, 0.6), "feather-blue": ((60, 60, 700), 0.4, 0.6)}
+# Cloth of two tones, with squares of this many meters.
+WEAVES = {"carbon": 0.0028}
 # Paint that chips off at the edges, and what is under it.
-CHIPS = {"shell": (0.045, 0.045, 0.05)}
+CHIPS = {"shell": (0.075, 0.050, 0.038)}
 GLOWS = {
-    "cyan": (0.0, 0.92, 0.80), "orange": (1.0, 0.30, 0.02), "amber": (1.0, 0.55, 0.03), "magenta": (1.0, 0.05, 0.42),
+    "cyan": (0.0, 0.92, 0.80), "blue": (0.10, 0.50, 1.0), "orange": (1.0, 0.30, 0.02), "amber": (1.0, 0.55, 0.03), "magenta": (1.0, 0.05, 0.42),
     "violet": (0.42, 0.10, 1.0), "red": (1.0, 0.05, 0.03), "white": (0.95, 0.98, 1.0),
 }
 
@@ -235,6 +248,11 @@ def surface(name: str) -> bpy.types.Material:
         if grain is not None:
             dark = math_node("MULTIPLY", math_node("SUBTRACT", 0.62, grain), 4.0 * GRAINS[name][2])
             color = mix(dark, color, tuple(c * 0.3 for c in base))
+        if name in WEAVES:
+            weave = new("ShaderNodeTexChecker")
+            weave.inputs["Scale"].default_value = 1 / WEAVES[name]
+            link(geometry.outputs["Position"], weave.inputs["Vector"])
+            color = mix(weave.outputs["Fac"], color, tuple(c * 2.6 for c in base))
         if name in CHIPS:
             scuffs = new("ShaderNodeTexNoise")
             scuffs.inputs["Scale"].default_value, scuffs.inputs["Detail"].default_value = 70, 8
