@@ -1,4 +1,4 @@
-import type { Raider, Vec3 } from '../../../domain/volt-bow.types';
+import type { Raider, RaiderKind, Vec3 } from '../../../domain/volt-bow.types';
 
 export interface LegSpec {
   /** Joint of the leg, and the place of its foot when it stands still: meters to the side and ahead of the raider. */
@@ -61,4 +61,12 @@ export interface Walk {
   /** 1 while it runs, 0 when it stands. */
   pace: number;
   feet: Foot[];
+  /** Seconds since it shouted. */
+  shoutS: number;
+}
+
+/** A foot that has just met the ground. */
+export interface Footstep {
+  kind: RaiderKind;
+  at: Vec3;
 }

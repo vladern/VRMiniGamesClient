@@ -21,11 +21,11 @@ export function newWalk({ id, kind, pos, yaw, walked }: Walker): Walk {
     const at = onGround(add(pos, turned({ ...foot, y: 0 }, yaw)), pos.y);
     return { at, from: at, air: null, late: 0 };
   });
-  return { phase: (id * 0.37) % 1, walked, yaw, pace: 0, feet };
+  return { phase: (id * 0.37) % 1, walked, yaw, pace: 0, feet, shoutS: 9 };
 }
 
-/** Moves the feet one frame. A foot on the ground doesn't move at all: the body goes over it. */
-export function stepWalk(walk: Walk, { kind, pos, yaw, walked }: Walker, dt: number): void {
+/** Moves the feet one frame, and returns the places of the ones that land. A foot on the ground doesn't move at all: the body goes over it. */
+export function stepWalk(walk: Walk, { kind, pos, yaw, walked }: Walker, dt: number): Vec3[] {
   const spec = LEGS[kind];
   const gone = walked - walk.walked;
   walk.walked = walked;
@@ -34,11 +34,15 @@ export function stepWalk(walk: Walk, { kind, pos, yaw, walked }: Walker, dt: num
   walk.yaw += around(yaw - walk.yaw) * Math.min(1, dt * TURN_PER_S);
   const homes = spec.legs.map(({ foot }) => add(pos, turned({ ...foot, y: 0 }, walk.yaw)));
   const isInPlace = walk.feet.map(({ at, air }, i) => air === null && Math.hypot(at.x - homes[i].x, at.z - homes[i].z) < IN_PLACE_M);
-  if (!isWalking && isInPlace.every(Boolean)) return;
+  if (!isWalking && isInPlace.every(Boolean)) return [];
   walk.phase += isWalking ? gone / spec.stride : dt * SETTLE_PER_S;
+  const landed: Vec3[] = [];
   walk.feet.forEach((foot, i) => {
     const turn = airOf(walk.phase, spec.legs[i], spec);
-    if (turn === null) return land(foot, pos.y);
+    if (turn === null) {
+      if (land(foot, pos.y)) landed.push(foot.at);
+      return;
+    }
     if (foot.air === null) {
       if (turn > LATEST || (!isWalking && isInPlace[i])) return;
       foot.from = foot.at;
@@ -53,6 +57,7 @@ export function stepWalk(walk: Walk, { kind, pos, yaw, walked }: Walker, dt: num
     const over = along(foot.from, to, soft);
     foot.at = { ...over, y: over.y + Math.sin(Math.PI * air ** KICK) * spec.step };
   });
+  return landed;
 }
 
 /** Share of the step of a leg at a moment of the cycle; null while its foot is on the ground. */
@@ -61,10 +66,11 @@ function airOf(phase: number, { turn }: LegSpec, { air }: GaitSpec): number | nu
   return at < air ? at / air : null;
 }
 
-function land(foot: Foot, floorY: number): void {
-  if (foot.air === null) return;
+function land(foot: Foot, floorY: number): boolean {
+  if (foot.air === null) return false;
   foot.air = null;
   foot.at = onGround(foot.at, floorY);
+  return true;
 }
 
 const onGround = (at: Vec3, floorY: number): Vec3 => {

@@ -11,6 +11,7 @@ import { ScorePops } from './effects/score-pops';
 import { MODELS, RAIDER_MODELS } from './models.constants';
 import { AMBER, CYAN, PINK, PLASMA, RAIDER_COLOR, RED, YARD_ROOM } from './palette.constants';
 import { GroundShadows } from './raiders/ground-shadows';
+import type { Footstep } from './raiders/raider-legs.types';
 import { RaiderCrowd } from './raiders/raider-crowd';
 import { BowlFlame } from './yard/bowl-flame';
 import { LitCoat } from './yard/lit-coat';
@@ -68,6 +69,15 @@ export class VoltBowRenderer {
     const parts = [this.stage, this.parts, this.props, this.crowd, this.bow, this.arrows, this.blasts, this.pops].map(({ group }) => group);
     this.group.add(...parts, this.shadows.mesh, this.flame.mesh, this.board.mesh, this.hint.mesh);
     (scene as AframeEntity & { object3D: ThreeObject }).object3D.add(this.group);
+  }
+
+  /** Feet of the robots that met the ground in the last frame. */
+  get footsteps(): readonly Footstep[] {
+    return this.crowd.footsteps;
+  }
+
+  shout(raider: number): void {
+    this.crowd.shout(raider);
   }
 
   react(events: readonly VoltBowEvent[]): void {

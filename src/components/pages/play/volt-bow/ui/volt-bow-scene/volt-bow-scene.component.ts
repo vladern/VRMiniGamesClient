@@ -12,9 +12,11 @@ import type { AframeEntity, AframeScene } from '../../../../../shared/aframe/afr
 import { controllerGamepad } from '../../../../../shared/aframe/controller-gamepad';
 import { getThree } from '../../../../../shared/aframe/three-global';
 import type { ThreeObject } from '../../../../../shared/aframe/three.types';
+import type { Ears } from '../../domain/ports/volt-bow-audio.port';
 import type { Vec3, VoltBowEvent } from '../../domain/volt-bow.types';
 import type { HandPoses, Side } from '../input/bow-hold.types';
 import { handPose } from '../input/hand-poses';
+import type { Footstep } from '../scene/raiders/raider-legs.types';
 import { VoltBowRenderer } from '../scene/volt-bow-renderer';
 import type { VoltBowFrame } from '../scene/volt-bow-renderer.types';
 import { BOW_AT, FOV, PITCH, TURN } from './flat-view.constants';
@@ -73,6 +75,14 @@ export class VoltBowSceneComponent implements OnDestroy {
 
   react(events: readonly VoltBowEvent[]): void {
     this.renderer?.react(events);
+  }
+
+  footsteps(): readonly Footstep[] {
+    return this.renderer?.footsteps ?? [];
+  }
+
+  shout(raider: number): void {
+    this.renderer?.shout(raider);
   }
 
   hands(): HandPoses {
@@ -157,5 +167,14 @@ export class VoltBowSceneComponent implements OnDestroy {
     if (!three || !camera) return { x: 0, y: 1.6, z: 0 };
     const { x, y, z } = camera.getWorldPosition(new three.Vector3());
     return { x, y, z };
+  }
+
+  /** The head of the player, to place the sounds around it. */
+  ears(): Ears {
+    const three = getThree();
+    const camera = this.cameraRef().nativeElement.getObject3D?.('camera');
+    if (!three || !camera) return { at: this.eye(), ahead: { x: 0, y: 0, z: -1 } };
+    const { x, y, z } = camera.getWorldDirection(new three.Vector3());
+    return { at: this.eye(), ahead: { x, y, z } };
   }
 }

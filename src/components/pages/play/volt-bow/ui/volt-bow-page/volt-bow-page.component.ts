@@ -6,13 +6,17 @@ import { clearAframeFullscreen } from '../../../../../shared/aframe/clear-fullsc
 import { XrFrameLoop } from '../../../../../shared/aframe/xr-frame-loop';
 import { BOWL } from '../../domain/volt-bow.constants';
 import { VoltBowEngine } from '../../domain/volt-bow.engine';
-import type { Shot, VoltBowEvent } from '../../domain/volt-bow.types';
+import type { VoltBowSound, VoltBowSoundPlace } from '../../domain/ports/volt-bow-sounds.port';
+import type { Shot, Vec3, VoltBowEvent } from '../../domain/volt-bow.types';
 import { YARD_Y } from '../../domain/yard.constants';
-import { VOLT_BOW_SOUNDS, provideVoltBow } from '../composition-root';
+import { VOLT_BOW_MUSIC, VOLT_BOW_SAMPLES, VOLT_BOW_SOUNDS, provideVoltBow } from '../composition-root';
 import { boardText } from '../feedback/board-text';
 import { BowFeel } from '../feedback/bow-feel';
 import { hintFor } from '../feedback/hint-for';
+import { RECORDED, STEP_OF } from '../feedback/samples.constants';
 import { soundFor } from '../feedback/sound-for';
+import { VoltBowMusicDirector } from '../feedback/volt-bow-music-director';
+import { WarCries } from '../feedback/war-cries';
 import { BowHands } from '../input/bow-hands';
 import type { BowHold, Side } from '../input/bow-hold.types';
 import { FlatBow } from '../input/flat-bow';
@@ -34,6 +38,10 @@ const DOTS = { everyM: 0.9, max: 13 };
 export class VoltBowPageComponent implements AfterViewInit, OnDestroy {
   readonly sound = inject(SOUND_PLAYER);
   private readonly voices = inject(VOLT_BOW_SOUNDS);
+  private readonly samples = inject(VOLT_BOW_SAMPLES);
+  private readonly music = inject(VOLT_BOW_MUSIC);
+  private readonly director = new VoltBowMusicDirector(this.sound, this.music);
+  private readonly cries = new WarCries();
   private readonly scene = viewChild(VoltBowSceneComponent);
   private readonly engine = new VoltBowEngine();
   private readonly feel = new BowFeel();
@@ -44,6 +52,8 @@ export class VoltBowPageComponent implements AfterViewInit, OnDestroy {
   private hold: BowHold | null = null;
   private lastTime = 0;
   private hasShot = false;
+  /** Browsers keep the sound off until the player presses something. */
+  private hasPressed = false;
 
   protected readonly hands = new BowHands();
   protected readonly flat = new FlatBow();
@@ -63,7 +73,8 @@ export class VoltBowPageComponent implements AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.frames.stop();
-    this.sound.setSceneActive(false);
+    this.music.dispose();
+    this.samples.dispose();
     clearAframeFullscreen();
   }
 
@@ -78,6 +89,8 @@ export class VoltBowPageComponent implements AfterViewInit, OnDestroy {
 
   onPress(side: Side): void {
     this.sound.unlockAudio();
+    this.samples.wake();
+    this.hasPressed = true;
     if (this.isPaused()) return this.setPaused(false);
     if (this.scene()?.inVr()) this.hands.press(side);
     else this.flat.press();
@@ -103,7 +116,9 @@ export class VoltBowPageComponent implements AfterViewInit, OnDestroy {
 
   @HostListener('document:visibilitychange')
   onVisibilityChange(): void {
-    if (document.hidden) this.setPaused(true);
+    if (!document.hidden) return;
+    this.setPaused(true);
+    this.director.hush();
   }
 
   @HostListener('window:keydown', ['$event'])
@@ -127,16 +142,11 @@ export class VoltBowPageComponent implements AfterViewInit, OnDestroy {
   private setPaused(isPaused: boolean): void {
     if (isPaused && !this.isFighting()) return;
     this.isPaused.set(isPaused);
-    this.syncMusic();
   }
 
   private isFighting(): boolean {
     const { status } = this.engine.getState();
     return status === 'wave' || status === 'break';
-  }
-
-  private syncMusic(): void {
-    this.sound.setSceneActive(this.isFighting() && !this.isPaused());
   }
 
   private startFrames(): void {
@@ -165,6 +175,20 @@ export class VoltBowPageComponent implements AfterViewInit, OnDestroy {
       nowS: time / 1000,
       dt: isPaused ? 0 : dt,
     });
+    if (this.hasPressed && !document.hidden) this.director.sync(state, isPaused);
+    if (!isPaused) this.hearRaiders(dt);
+  }
+
+  /** Their steps and their cries, each from its place around the player. */
+  private hearRaiders(dt: number): void {
+    const scene = this.scene();
+    if (!scene || !this.hasPressed || !this.sound.sfxEnabled()) return;
+    this.samples.listen(scene.ears());
+    for (const { kind, at } of scene.footsteps()) this.samples.play(STEP_OF[kind], at);
+    const cry = this.cries.next(this.engine.getState().raiders, dt);
+    if (!cry) return;
+    this.samples.play(cry.sample, cry.at);
+    scene.shout(cry.raider);
   }
 
   private flatHold(dt: number): BowHold | null {
@@ -187,8 +211,10 @@ export class VoltBowPageComponent implements AfterViewInit, OnDestroy {
     this.react([{ type: 'charged', at: BOWL }]);
   }
 
-  private play(...[sound, place]: Parameters<typeof this.voices.play>): void {
-    if (this.sound.sfxEnabled()) this.voices.play(sound, place);
+  private play(sound: VoltBowSound, place?: VoltBowSoundPlace, at?: Vec3): void {
+    if (!this.sound.sfxEnabled()) return;
+    const sample = RECORDED[sound];
+    if (!sample || !this.samples.play(sample, at)) this.voices.play(sound, place);
   }
 
   /** Updates the page only on changes, so Angular does no work on most frames. */
@@ -202,9 +228,8 @@ export class VoltBowPageComponent implements AfterViewInit, OnDestroy {
     this.scene()?.react(events);
     for (const event of events) {
       const voice = soundFor(event);
-      if (voice) this.play(...voice);
+      if (voice) this.play(...voice, event.at);
       if (event.type === 'gate-hit') for (const side of ['left', 'right'] as const) this.scene()?.pulse(side, 0.35, 60);
-      if (event.type === 'gong' || event.type === 'gameover' || event.type === 'victory') this.syncMusic();
     }
   }
 }

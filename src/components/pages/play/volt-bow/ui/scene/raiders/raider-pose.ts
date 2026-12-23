@@ -21,6 +21,8 @@ const NOD_LATE = 0.9;
 /** A ram on the back slides further than a body would move, and rattles at each step. */
 const RAM_SLIDE = 1.75;
 const RATTLE = 0.35;
+/** A raider that shouts lifts its head this much, and shakes it. */
+const SHOUT = { lastsS: 1.2, up: 0.5, shake: 0.05 };
 
 /** Where the body goes over its feet. The feet are the ones that walk (see raider-walk.ts); the body only follows them. */
 export function raiderPose(raider: Raider, walk: Walk): RaiderPose {
@@ -40,7 +42,13 @@ export function raiderPose(raider: Raider, walk: Walk): RaiderPose {
   // The ball rolls in its cup, so the eye stays level while the body leans.
   const turn = twist * Math.sin(cycle) * walk.pace;
   const nod = bounce * NOD * Math.cos(2 * cycle - NOD_LATE) * walk.pace;
-  return { shift, lean, roll: -shift.x * ROLL, turn, eyeTurn: eyeYaw(raider) - walk.yaw - turn, eyeUp: nod - lean * 0.7 - flash * 0.4, ram: ramShare * (blow * RAM_SLIDE + nod * RATTLE), flash };
+  return { shift, lean, roll: -shift.x * ROLL, turn, eyeTurn: eyeYaw(raider) - walk.yaw - turn, eyeUp: nod - lean * 0.7 - flash * 0.4 - shoutAt(walk.shoutS), ram: ramShare * (blow * RAM_SLIDE + nod * RATTLE), flash };
+}
+
+/** How far its head is up while it shouts. */
+function shoutAt(agoS: number): number {
+  const t = agoS / SHOUT.lastsS;
+  return t >= 1 ? 0 : Math.min(1, t * 6, (1 - t) * 3) * (SHOUT.up + SHOUT.shake * Math.sin(agoS * 70));
 }
 
 /** Meters ahead of its place along a blow: `leftS` goes down to 0 at the hit. */

@@ -6,6 +6,7 @@ import { RAIDERS } from '../../../domain/volt-bow.constants';
 import type { Raider, RaiderKind, VoltBowEvent } from '../../../domain/volt-bow.types';
 import { RAIDER_MODELS } from '../models.constants';
 import { RaiderBody } from './raider-body';
+import type { Footstep } from './raider-legs.types';
 import type { RaiderPart } from './raider-pose.types';
 import type { Wreck } from './wreck.types';
 
@@ -23,6 +24,8 @@ const EYES_POWER = 2.6;
 /** Every robot of the yard: one draw call for each part of each kind. */
 export class RaiderCrowd {
   readonly group: ThreeObject;
+  /** Feet that met the ground in the last frame. */
+  readonly footsteps: Footstep[] = [];
   private readonly pools = new Map<RaiderKind, Map<RaiderPart, { pool: InstancePool; joint: ThreeObject }>>();
   private readonly last = new Map<number, Raider>();
   private wrecks: Wreck[] = [];
@@ -46,13 +49,19 @@ export class RaiderCrowd {
     }
   }
 
+  /** It lifts its head to shout. */
+  shout(id: number): void {
+    this.body.shout(id);
+  }
+
   draw(raiders: readonly Raider[], dt: number): void {
     for (const kind of KINDS) if (!this.pools.has(kind)) this.load(kind);
     this.eachPool((pool) => pool.begin());
     this.last.clear();
+    this.footsteps.length = 0;
     for (const raider of raiders) {
       this.last.set(raider.id, { ...raider, pos: { ...raider.pos } });
-      this.body.walk(raider, dt);
+      for (const at of this.body.walk(raider, dt)) this.footsteps.push({ kind: raider.kind, at });
       this.body.eachPart(raider, this.jointsOf(raider.kind), (part, at, flash) => this.place(raider.kind, part, at, METAL_POWER + flash * FLASH_POWER));
     }
     this.body.forget(this.last);

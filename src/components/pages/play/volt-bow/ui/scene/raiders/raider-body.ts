@@ -1,6 +1,6 @@
 import type { Three, ThreeObject } from '../../../../../../shared/aframe/three.types';
 import { turned } from '../../../domain/engine/vec';
-import type { Raider } from '../../../domain/volt-bow.types';
+import type { Raider, Vec3 } from '../../../domain/volt-bow.types';
 import { kneeAt, kneeAxis } from './leg-bend';
 import { LEGS } from './raider-legs.constants';
 import type { Walk } from './raider-legs.types';
@@ -27,10 +27,20 @@ export class RaiderBody {
     this.hip = new T.Vector3();
   }
 
-  walk(raider: Raider, dt: number): void {
+  /** Returns the places where its feet land now. */
+  walk(raider: Raider, dt: number): Vec3[] {
     const walk = this.walks.get(raider.id);
-    if (walk) stepWalk(walk, raider, dt);
-    else this.walks.set(raider.id, newWalk(raider));
+    if (!walk) {
+      this.walks.set(raider.id, newWalk(raider));
+      return [];
+    }
+    walk.shoutS += dt;
+    return stepWalk(walk, raider, dt);
+  }
+
+  shout(id: number): void {
+    const walk = this.walks.get(id);
+    if (walk) walk.shoutS = 0;
   }
 
   /** Drops the walks of the robots that are gone. */
