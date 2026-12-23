@@ -1,7 +1,7 @@
 import type { Three, ThreeObject } from '../../../../../shared/aframe/three.types';
 import type { PocketAceShip, Vec3 } from '../../domain/pocket-ace.types';
 import { PALETTE } from '../scene/pocket-ace-palette.constants';
-import { TextPlate } from '../scene/text-plate';
+import { TextPlate } from '../../../../../shared/aframe/text-plate';
 import type { Menu } from './menu.types';
 
 const WIDTH_M = 0.5;

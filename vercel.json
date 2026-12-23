@@ -21,7 +21,7 @@
     { "source": "/play/pong", "destination": "/play/volley", "permanent": true }
   ],
   "rewrites": [
-    { "source": "/play/(blocks|volley|a-blast|pocket-ace)", "destination": "/index.csr.html" }
+    { "source": "/play/(blocks|volley|a-blast|pocket-ace|volt-bow)", "destination": "/index.csr.html" }
   ],
   "headers": [
     { "source": "/play/(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] },

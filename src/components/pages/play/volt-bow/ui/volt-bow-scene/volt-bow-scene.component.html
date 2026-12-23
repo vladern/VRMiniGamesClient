@@ -1,0 +1,42 @@
+<a-scene
+  #scene
+  embedded
+  renderer="antialias: true; colorManagement: true; powerPreference: high-performance"
+  vr-mode-ui="enabled: true"
+  background="color: #0a0716"
+  (enter-vr)="onVrChange(true)"
+  (exit-vr)="onVrChange(false)"
+>
+  <a-entity light="type: hemisphere; color: #9fb0ff; groundColor: #5a2a66; intensity: 1.5"></a-entity>
+  <a-entity light="type: directional; color: #ffe3c4; intensity: 1.7" position="2 5 6"></a-entity>
+
+  <a-entity #rig>
+    <a-camera
+      #camera
+      fov="60"
+      near="0.05"
+      far="400"
+      position="0 1.6 0"
+      look-controls="mouseEnabled: false; touchEnabled: false"
+      wasd-controls="enabled: false"
+    ></a-camera>
+    <!-- The bow and the arrow take the place of the controllers -->
+    <a-entity
+      #left
+      meta-touch-controls="hand: left; model: false"
+      (triggerdown)="press.emit('left')"
+      (triggerup)="release.emit('left')"
+      (gripdown)="swap.emit('left')"
+      (xbuttondown)="pause.emit()"
+      (ybuttondown)="pause.emit()"
+    ></a-entity>
+    <a-entity
+      #right
+      meta-touch-controls="hand: right; model: false"
+      (triggerdown)="press.emit('right')"
+      (triggerup)="release.emit('right')"
+      (gripdown)="swap.emit('right')"
+      (bbuttondown)="pause.emit()"
+    ></a-entity>
+  </a-entity>
+</a-scene>

@@ -1,0 +1,10 @@
+:host { --vb-cyan: #4df0ff; --vb-line: rgba(255, 180, 58, 0.3); }
+.game-shell { max-width: 1280px; margin: 0 auto; padding: 1rem 1.25rem 2rem; }
+.topbar { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 0.8rem; }
+.left-group { display: flex; align-items: center; gap: 0.9rem; }
+.title { margin: 0; font-size: 1.5rem; letter-spacing: 0.12em; color: var(--vb-cyan); }
+.sub { margin: 0.25rem 0 0; color: var(--text-muted); font-size: 0.82rem; }
+.actions { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+.stage-card { position: relative; padding: 0; overflow: hidden; border-color: var(--vb-line); }
+.hint { position: absolute; left: 50%; bottom: 1.4rem; transform: translateX(-50%); margin: 0; padding: 0.5rem 1rem; max-width: 90%; text-align: center; background: rgba(10, 7, 22, 0.82); border: 1px solid var(--vb-line); border-radius: 8px; font-size: 0.9rem; letter-spacing: 0.06em; pointer-events: none; }
+.help { margin: 0.9rem 0 0; color: var(--text-muted); font-size: 0.85rem; line-height: 1.6; }

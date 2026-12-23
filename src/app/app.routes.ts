@@ -48,6 +48,12 @@ export const routes: Routes = [
         (m) => m.PocketAcePageComponent
       ),
   },
+  // Demo, not in the hub yet.
+  {
+    path: 'play/volt-bow',
+    loadComponent: () =>
+      import('../components/pages/play/volt-bow/ui/volt-bow-page/volt-bow-page.component').then((m) => m.VoltBowPageComponent),
+  },
   // Old paths: shared links and room invites keep working (query params are preserved).
   { path: 'play/tetris', redirectTo: 'play/blocks' },
   { path: 'play/pong', redirectTo: 'play/volley' },

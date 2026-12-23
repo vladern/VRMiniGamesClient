@@ -1,4 +1,4 @@
-import type { Three, ThreeObject } from '../../../../../shared/aframe/three.types';
+import type { Three, ThreeObject } from './three.types';
 
 /** A see-through plate with a few centered lines of text. It only paints again when the text changes. */
 export class TextPlate {

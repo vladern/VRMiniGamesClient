@@ -1,0 +1,58 @@
+import type { VoltBowSound } from '../domain/ports/volt-bow-sounds.port';
+import type { Voice } from './volt-bow-voices.types';
+
+/** A struck metal plate: tones that are not in tune with each other, the high ones shorter. */
+const struck = (base: number, lengthS: number, gain: number): Voice[] =>
+  [1, 1.52, 2.03, 2.74, 3.76, 5.1].map((k, i) => ({
+    wave: 'sine', from: base * k * 1.01, to: base * k, lengthS: lengthS / (1 + i * 0.45), gain: gain / (1 + i * 0.55), attackS: 0.003,
+  }));
+
+const melody = (notes: readonly number[], everyS: number, lengthS: number, gain: number, wave: OscillatorType = 'triangle'): Voice[] =>
+  notes.map((note, i) => ({ wave, from: note, to: note, lengthS, gain, delayS: i * everyS }));
+
+/** Every sound of the game, made from nothing: no recordings. */
+export const VOICES: Record<VoltBowSound, readonly Voice[]> = {
+  creak: [
+    { wave: 'noise', from: 900, to: 700, lengthS: 0.03, gain: 0.05, filter: 'bandpass' },
+    { wave: 'triangle', from: 210, to: 190, lengthS: 0.025, gain: 0.03 },
+  ],
+  loose: [
+    { wave: 'triangle', from: 190, to: 82, lengthS: 0.22, gain: 0.26, attackS: 0.002 },
+    { wave: 'sawtooth', from: 380, to: 160, lengthS: 0.09, gain: 0.08, attackS: 0.002 },
+    { wave: 'noise', from: 3200, to: 700, lengthS: 0.26, gain: 0.2, filter: 'bandpass' },
+  ],
+  clank: [...struck(420, 0.22, 0.12), { wave: 'noise', from: 2600, to: 900, lengthS: 0.07, gain: 0.2, filter: 'bandpass' }],
+  shield: [...struck(240, 0.5, 0.16), { wave: 'noise', from: 1500, to: 600, lengthS: 0.06, gain: 0.2, filter: 'bandpass' }],
+  crack: [
+    { wave: 'noise', from: 5200, to: 7600, lengthS: 0.3, gain: 0.24, filter: 'highpass' },
+    { wave: 'sine', from: 2093, to: 2093, lengthS: 0.2, gain: 0.09 },
+    { wave: 'sine', from: 3136, to: 3136, lengthS: 0.3, gain: 0.08, delayS: 0.05 },
+  ],
+  wreck: [
+    { wave: 'noise', from: 1400, to: 160, lengthS: 0.4, gain: 0.34, filter: 'lowpass' },
+    { wave: 'square', from: 320, to: 45, lengthS: 0.3, gain: 0.07 },
+    ...struck(180, 0.3, 0.07),
+  ],
+  gong: [...struck(98, 3.4, 0.3), ...struck(147, 2.4, 0.12), { wave: 'noise', from: 700, to: 200, lengthS: 0.12, gain: 0.2, filter: 'lowpass' }],
+  blast: [
+    { wave: 'noise', from: 1900, to: 70, lengthS: 0.95, gain: 0.6, filter: 'lowpass', attackS: 0.004 },
+    { wave: 'sine', from: 120, to: 32, lengthS: 0.6, gain: 0.5, attackS: 0.004 },
+  ],
+  barrier: [
+    { wave: 'sawtooth', from: 92, to: 58, lengthS: 0.32, gain: 0.2 },
+    { wave: 'noise', from: 2600, to: 1300, lengthS: 0.2, gain: 0.12, filter: 'bandpass' },
+  ],
+  charge: [
+    { wave: 'sawtooth', from: 160, to: 760, lengthS: 0.38, gain: 0.08 },
+    { wave: 'noise', from: 500, to: 3800, lengthS: 0.45, gain: 0.18, filter: 'bandpass' },
+  ],
+  lantern: melody([783.99, 987.77, 1174.66, 1567.98], 0.06, 0.24, 0.1),
+  horn: [
+    { wave: 'sawtooth', from: 108, to: 110, lengthS: 1.1, gain: 0.13, attackS: 0.12 },
+    { wave: 'sawtooth', from: 163, to: 165, lengthS: 1.1, gain: 0.1, attackS: 0.12 },
+  ],
+  clear: melody([523.25, 659.25, 783.99, 1046.5], 0.1, 0.32, 0.1),
+  thud: [{ wave: 'noise', from: 700, to: 140, lengthS: 0.09, gain: 0.16, filter: 'lowpass' }],
+  lost: melody([440, 369.99, 311.13, 220, 146.83], 0.2, 0.5, 0.12, 'sawtooth'),
+  won: melody([523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5, 1318.5], 0.13, 0.42, 0.12),
+};

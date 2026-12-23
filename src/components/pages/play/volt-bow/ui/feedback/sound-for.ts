@@ -1,0 +1,40 @@
+import type { VoltBowSound, VoltBowSoundPlace } from '../../domain/ports/volt-bow-sounds.port';
+import type { VoltBowEvent } from '../../domain/volt-bow.types';
+
+/** How each event sounds, placed where it happens. */
+export function soundFor({ type, at, isHeadshot, pull }: VoltBowEvent): [VoltBowSound, VoltBowSoundPlace] | null {
+  const far = at ? Math.hypot(at.x, at.z) : 0;
+  const place = at ? { pan: at.x / (Math.abs(at.z) * 0.6 + 1.5), volume: Math.max(0.35, 1 - far / 45) } : {};
+  switch (type) {
+    case 'shot':
+      return ['loose', { volume: 0.5 + 0.5 * (pull ?? 1), pitch: 0.85 + 0.25 * (pull ?? 1) }];
+    case 'gong':
+      return ['gong', {}];
+    case 'wave':
+      return ['horn', {}];
+    case 'wave-clear':
+      return ['clear', {}];
+    case 'hurt':
+      return [isHeadshot ? 'crack' : 'clank', place];
+    case 'blocked':
+      return ['shield', place];
+    case 'raider-down':
+      return [isHeadshot ? 'crack' : 'wreck', place];
+    case 'blast':
+      return ['blast', place];
+    case 'ground':
+      return ['thud', place];
+    case 'lantern-down':
+      return ['lantern', place];
+    case 'barrier-hit':
+      return ['barrier', { ...place, volume: 0.7 }];
+    case 'charged':
+      return ['charge', {}];
+    case 'gameover':
+      return ['lost', {}];
+    case 'victory':
+      return ['won', {}];
+    case 'streak-lost':
+      return null;
+  }
+}

@@ -1,0 +1,40 @@
+<div class="game-shell">
+  <header class="topbar">
+    <div class="left-group">
+      <a routerLink="/" class="btn btn-ghost">← Hub</a>
+      <div>
+        <h1 class="mono title">VOLT BOW</h1>
+        <p class="sub">The machines of the arcade street have woken up. Keep them away from the barrier with your bow.</p>
+      </div>
+    </div>
+    <div class="actions">
+      <button type="button" class="btn btn-ghost" (click)="sound.toggleMusic()">Music: {{ sound.musicEnabled() ? 'on' : 'off' }}</button>
+      <button type="button" class="btn btn-ghost" (click)="sound.toggleSfx()">Sound: {{ sound.sfxEnabled() ? 'on' : 'off' }}</button>
+      @if (isRunning()) {
+        <button type="button" class="btn btn-ghost" (click)="onPause()">{{ isPaused() ? 'Resume (P)' : 'Pause (P)' }}</button>
+      }
+    </div>
+  </header>
+
+  <section class="card stage-card">
+    <vrmg-volt-bow-scene
+      (press)="onPress($event)"
+      (release)="onRelease($event)"
+      (swap)="hands.swap($event)"
+      (pause)="onPause()"
+      (cancel)="flat.cancel()"
+      (charge)="lightFlat()"
+      (vrChange)="onVrChange()"
+    />
+    @if (hint()) {
+      <p class="hint mono" aria-live="polite">{{ hint() }}</p>
+    }
+  </section>
+
+  <p class="help">
+    <b>Headset:</b> the bow is in your left hand. Bring the other hand to the string, hold the trigger, pull back and let go. The side button of the free
+    hand changes hands. Dip the arrow in the burning bowl for an explosive one. X or B to pause.
+    <br />
+    <b>Mouse or finger:</b> hold to draw, move to aim, let go to shoot. Right click or C lights the arrow. P to pause.
+  </p>
+</div>

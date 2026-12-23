@@ -1,0 +1,197 @@
+import { describe, expect, it } from 'vitest';
+import { flightPoint, launchSpeed } from './engine/arrow-flight';
+import { distance, sub, unit } from './engine/vec';
+import * as rules from './volt-bow.constants';
+import { VoltBowEngine } from './volt-bow.engine';
+import type { Raider, Vec3, VoltBowEvent } from './volt-bow.types';
+
+const EYE: Vec3 = { x: 0, y: 1.5, z: -0.3 };
+const TICK = 1 / 72;
+
+/** Direction of a full draw that drops the arrow on a point. */
+function aimAt(target: Vec3): Vec3 {
+  const speed = launchSpeed(1);
+  let dir = unit(sub(target, EYE));
+  for (let i = 0; i < 6; i++) {
+    const t = distance(target, EYE) / speed;
+    const miss = target.y - flightPoint(EYE, dir, speed, t).y;
+    dir = unit({ ...dir, y: dir.y + miss / (speed * t) });
+  }
+  return dir;
+}
+
+function run(engine: VoltBowEngine, seconds: number, eachTick?: () => void): VoltBowEvent[] {
+  const events: VoltBowEvent[] = [];
+  for (let t = 0; t < seconds; t += TICK) {
+    events.push(...engine.step(TICK));
+    eachTick?.();
+  }
+  return events;
+}
+
+function shoot(engine: VoltBowEngine, target: Vec3, isCharged = false): VoltBowEvent[] {
+  engine.loose({ pos: EYE, dir: aimAt(target), pull: 1, isCharged });
+  return run(engine, 1.4);
+}
+
+function started(): VoltBowEngine {
+  const engine = new VoltBowEngine();
+  shoot(engine, rules.GONG);
+  return engine;
+}
+
+/** Puts one raider alone and still at a distance. */
+function facing(engine: VoltBowEngine, kind: Raider['kind'], z = -12, x = 0): Raider {
+  const raider: Raider = {
+    id: 9000 + Math.abs(z * 10 + x), kind, pos: { x, y: rules.STREET_Y, z }, hp: rules.RAIDERS[kind].hp,
+    speed: 0, lane: x, walked: 0, isAttacking: false, blowS: 1, hurtS: 9,
+  };
+  engine.getState().raiders = [...engine.getState().raiders.filter(({ id }) => id >= 9000), raider];
+  return raider;
+}
+
+const headOf = ({ pos, kind }: Raider): Vec3 => ({ ...pos, y: pos.y + rules.RAIDERS[kind].head.y });
+const bodyOf = ({ pos }: Raider): Vec3 => ({ ...pos, y: pos.y + 0.75 });
+
+describe('VoltBowEngine', () => {
+  it('waits for an arrow in the gong, so the first shot is the lesson', () => {
+    const engine = new VoltBowEngine();
+    run(engine, 5);
+    expect(engine.getState()).toMatchObject({ status: 'ready', raiders: [] });
+    const events = shoot(engine, rules.GONG).map(({ type }) => type);
+    expect(events).toContain('gong');
+    expect(engine.getState()).toMatchObject({ status: 'wave', wave: 1, shots: 0 });
+  });
+
+  it('keeps the arrow on the string after a weak pull', () => {
+    const engine = new VoltBowEngine();
+    expect(engine.loose({ pos: EYE, dir: { x: 0, y: 0, z: -1 }, pull: 0.1, isCharged: false })).toEqual([]);
+    expect(engine.getState().arrows).toHaveLength(0);
+  });
+
+  it('makes arrows fall, and fly further with a longer draw', () => {
+    const range = (pull: number): number => {
+      const engine = new VoltBowEngine();
+      engine.loose({ pos: EYE, dir: { x: 0, y: 0, z: -1 }, pull, isCharged: false });
+      run(engine, 2);
+      return -engine.getState().stuck[0].pos.z;
+    };
+    expect(range(0.8)).toBeGreaterThan(range(0.4));
+  });
+
+  it('kills with one arrow and pays double for the head and more from afar', () => {
+    const points = (part: (raider: Raider) => Vec3, z: number): number => {
+      const engine = started();
+      const events = shoot(engine, part(facing(engine, 'gacha', z)));
+      return events.find(({ type }) => type === 'raider-down')?.points ?? 0;
+    };
+    expect(points(bodyOf, -9)).toBe(100);
+    expect(points(headOf, -9)).toBe(200);
+    expect(points(headOf, -20)).toBeGreaterThan(200);
+  });
+
+  it('stops arrows with the shield; the head and a charged arrow get past it', () => {
+    const engine = started();
+    const guard = facing(engine, 'guard');
+    expect(shoot(engine, bodyOf(guard)).map(({ type }) => type)).toContain('blocked');
+    expect(engine.getState().raiders).toContain(guard);
+    shoot(engine, bodyOf(guard), true);
+    expect(engine.getState().raiders).not.toContain(guard);
+  });
+
+  it('needs three arrows in the head of a brute', () => {
+    const engine = started();
+    const brute = facing(engine, 'brute');
+    shoot(engine, headOf(brute));
+    shoot(engine, headOf(brute));
+    expect(engine.getState().raiders).toContain(brute);
+    shoot(engine, headOf(brute));
+    expect(engine.getState().raiders).not.toContain(brute);
+  });
+
+  it('blows up a battery with everyone around it', () => {
+    const engine = started();
+    const [battery] = rules.BATTERIES;
+    facing(engine, 'guard', battery.z - 1.2, -1.4);
+    facing(engine, 'gacha', battery.z + 1, -1);
+    const events = shoot(engine, { ...battery, y: battery.y + 0.45 });
+    expect(events.filter(({ type }) => type === 'raider-down')).toHaveLength(2);
+    expect(engine.getState().batteries[0].isWhole).toBe(false);
+  });
+
+  it('rests the bowl after each charge', () => {
+    const engine = started();
+    expect(engine.takeCharge()).toBe(true);
+    expect(engine.takeCharge()).toBe(false);
+    run(engine, rules.BOWL_REST_S + 0.1);
+    expect(engine.takeCharge()).toBe(true);
+  });
+
+  it('gives volleys for a lantern, and a volley is one shot of three arrows', () => {
+    const engine = started();
+    facing(engine, 'gacha', -28);
+    engine.getState().lanterns = [{ id: 1, pos: { x: 0, y: 1.2, z: -14 }, heading: 1, ageS: 0 }];
+    shoot(engine, { x: 0.3, y: 1.2, z: -14 });
+    expect(engine.getState().volleys).toBe(rules.VOLLEYS_PER_LANTERN);
+    const { shots } = engine.getState();
+    engine.loose({ pos: EYE, dir: { x: 0, y: 0, z: -1 }, pull: 1, isCharged: false });
+    expect(engine.getState().arrows).toHaveLength(3);
+    expect(engine.getState()).toMatchObject({ shots: shots + 1, volleys: rules.VOLLEYS_PER_LANTERN - 1 });
+  });
+
+  it('multiplies the points of a streak and loses it with a miss', () => {
+    const engine = started();
+    for (let i = 0; i < rules.STREAK_STEP; i++) shoot(engine, headOf(facing(engine, 'gacha')));
+    expect(engine.getState().multiplier).toBe(2);
+    facing(engine, 'gacha', -25, 2);
+    expect(shoot(engine, { x: -1, y: rules.STREET_Y, z: -10 }).map(({ type }) => type)).toContain('streak-lost');
+    expect(engine.getState()).toMatchObject({ streak: 0, multiplier: 1 });
+  });
+
+  it('is lost when nobody defends, and the gong starts again', () => {
+    const engine = started();
+    const events = run(engine, 120);
+    expect(events.some(({ type }) => type === 'gameover')).toBe(true);
+    expect(engine.getState()).toMatchObject({ status: 'gameover', barrier: 0 });
+    shoot(engine, rules.GONG);
+    expect(engine.getState()).toMatchObject({ status: 'wave', wave: 1, barrier: rules.BARRIER_MAX, score: 0 });
+  });
+});
+
+/** A player who shoots every `everyS` seconds at the closest raider and errs by up to `errorM` at 10 m. */
+function play(everyS: number, errorM: number): { engine: VoltBowEngine; seconds: number } {
+  const engine = started();
+  let seed = 7;
+  const random = (): number => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1;
+  let waitS = 0;
+  let seconds = 0;
+  while (['wave', 'break'].includes(engine.getState().status) && seconds < 900) {
+    engine.step(TICK);
+    seconds += TICK;
+    waitS -= TICK;
+    const [target] = [...engine.getState().raiders].sort((a, b) => b.pos.z - a.pos.z);
+    if (waitS > 0 || !target) continue;
+    waitS = everyS;
+    const far = distance(EYE, target.pos);
+    const lead = target.isAttacking ? 0 : (target.speed * far) / launchSpeed(1);
+    const at = target.kind === 'gacha' ? bodyOf(target) : headOf(target);
+    const off = (errorM * far) / 10;
+    engine.loose({ pos: EYE, dir: aimAt({ x: at.x + random() * off, y: at.y + random() * off, z: at.z + lead }), pull: 1, isCharged: false });
+  }
+  return { engine, seconds };
+}
+
+describe('balance', () => {
+  it('lets a decent archer win, in 2 to 6 minutes', () => {
+    const { engine, seconds } = play(1.8, 0.3);
+    expect(engine.getState().status).toBe('victory');
+    expect(seconds).toBeGreaterThan(120);
+    expect(seconds).toBeLessThan(360);
+  });
+
+  it('lets a beginner get past the first two waves but not win at once', () => {
+    const { engine } = play(3.2, 0.75);
+    expect(engine.getState().wave).toBeGreaterThanOrEqual(3);
+    expect(engine.getState().status).toBe('gameover');
+  });
+});

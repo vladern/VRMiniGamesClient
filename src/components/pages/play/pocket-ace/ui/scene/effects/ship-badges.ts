@@ -2,7 +2,7 @@ import type { Three, ThreeObject } from '../../../../../../shared/aframe/three.t
 import { OVERDRIVE_CHARGES, START_SHIELDS } from '../../../domain/pocket-ace.constants';
 import type { PocketAceState, Vec3 } from '../../../domain/pocket-ace.types';
 import { PALETTE } from '../pocket-ace-palette.constants';
-import { TextPlate } from '../text-plate';
+import { TextPlate } from '../../../../../../shared/aframe/text-plate';
 import { glowMaterial } from './glow-material';
 import { hiddenThreat } from './hidden-threat';
 import { Instances } from './instances';
