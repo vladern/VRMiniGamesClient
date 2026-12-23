@@ -111,8 +111,10 @@ export class VoltBowRenderer {
         return blast(isHeadshot ? RED : AMBER, 0.3, 10);
       case 'blocked':
         return blast(PINK, 0.25, 12);
+      case 'ricochet':
+        return blast('#ffd9a0', 0.14, 9);
       case 'ground':
-        return blast('#8fa8d8', 0.14, 5);
+        return blast('#8fa8d8', 0.1, 4);
       case 'raider-down':
         blast(RAIDER_COLOR[raider?.kind ?? 'gacha'], raider?.kind === 'brute' ? 1.3 : 0.75, 20, 7);
         return this.pops.add(isHeadshot ? `HEAD +${points}` : `+${points}`, at, isHeadshot ? '#ffffff' : '#ffe08a');

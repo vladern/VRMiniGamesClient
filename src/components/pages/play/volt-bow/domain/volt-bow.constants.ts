@@ -21,15 +21,21 @@ export const GONG_R = 0.56;
 export const BOWL = { x: 0.62, y: 0.98, z: -0.86 } as const satisfies Vec3;
 export const BOWL_REST_S = 7;
 
-export const GRAVITY = 9.8;
-export const ARROW_MIN_SPEED = 7;
-export const ARROW_MAX_SPEED = 38;
+export const GRAVITY = 9.81;
+export const ARROW_MIN_SPEED = 3;
+export const ARROW_MAX_SPEED = 30;
 export const ARROW_LIFE_S = 5;
 /** Forgiveness around whatever an arrow has to hit. */
 export const ARROW_R = 0.06;
 /** Under this pull the arrow stays on the string. */
-export const MIN_PULL = 0.15;
-export const STUCK_S = 6;
+export const MIN_PULL = 0.1;
+export const STUCK_S = 20;
+export const LOOSE_S = 12;
+/** An arrow goes this deep, and up to 10 cm more when it is fast. */
+export const BITE_M = 0.07;
+/** It sticks when it comes in this straight (cosine) and this fast; otherwise it bounces. */
+export const STICK_COS = 0.3;
+export const STICK_SPEED = 6;
 export const VOLLEY_SPREAD = 0.055;
 export const VOLLEYS_PER_LANTERN = 4;
 

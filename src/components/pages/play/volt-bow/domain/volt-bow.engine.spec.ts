@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { flightPoint, launchSpeed } from './engine/arrow-flight';
+import { flightPoint, launchSpeed, tipAtLaunch } from './engine/arrow-flight';
 import { distance, sub, unit } from './engine/vec';
 import * as rules from './volt-bow.constants';
 import { VoltBowEngine } from './volt-bow.engine';
@@ -12,9 +12,11 @@ const TICK = 1 / 72;
 function aimAt(target: Vec3): Vec3 {
   const speed = launchSpeed(1);
   let dir = unit(sub(target, EYE));
-  for (let i = 0; i < 6; i++) {
-    const t = distance(target, EYE) / speed;
-    const miss = target.y - flightPoint(EYE, dir, speed, t).y;
+  for (let i = 0; i < 12; i++) {
+    const tip = tipAtLaunch(EYE, dir, 1);
+    let t = distance(target, tip) / speed;
+    for (let j = 0; j < 4; j++) t *= distance(target, tip) / distance(flightPoint(tip, dir, speed, t), tip);
+    const miss = target.y - flightPoint(tip, dir, speed, t).y;
     dir = unit({ ...dir, y: dir.y + miss / (speed * t) });
   }
   return dir;
@@ -65,7 +67,7 @@ describe('VoltBowEngine', () => {
 
   it('keeps the arrow on the string after a weak pull', () => {
     const engine = new VoltBowEngine();
-    expect(engine.loose({ pos: EYE, dir: { x: 0, y: 0, z: -1 }, pull: 0.1, isCharged: false })).toEqual([]);
+    expect(engine.loose({ pos: EYE, dir: { x: 0, y: 0, z: -1 }, pull: 0.05, isCharged: false })).toEqual([]);
     expect(engine.getState().arrows).toHaveLength(0);
   });
 
@@ -95,6 +97,7 @@ describe('VoltBowEngine', () => {
     const guard = facing(engine, 'guard');
     expect(shoot(engine, bodyOf(guard)).map(({ type }) => type)).toContain('blocked');
     expect(engine.getState().raiders).toContain(guard);
+    expect(engine.getState().loose.length).toBeGreaterThan(0);
     shoot(engine, bodyOf(guard), true);
     expect(engine.getState().raiders).not.toContain(guard);
   });
@@ -131,7 +134,7 @@ describe('VoltBowEngine', () => {
     const engine = started();
     facing(engine, 'gacha', -28);
     engine.getState().lanterns = [{ id: 1, pos: { x: 0, y: 1.2, z: -14 }, heading: 1, ageS: 0 }];
-    shoot(engine, { x: 0.3, y: 1.2, z: -14 });
+    shoot(engine, { x: 0.7, y: 1.2, z: -14 });
     expect(engine.getState().volleys).toBe(rules.VOLLEYS_PER_LANTERN);
     const { shots } = engine.getState();
     engine.loose({ pos: EYE, dir: { x: 0, y: 0, z: -1 }, pull: 1, isCharged: false });

@@ -1,4 +1,5 @@
 import type { Vec3 } from '../volt-bow.types';
+import type { Solid, SolidHit } from './hit-tests.types';
 import { add, along, dot, scale, sub } from './vec';
 
 /* How far along the way from `a` to `b`, from 0 to 1, something is hit; null if it is not. */
@@ -40,4 +41,25 @@ export function hitPlate(a: Vec3, b: Vec3, middle: Vec3, halfWidth: number, half
   const t = (a.z - middle.z) / (a.z - b.z);
   const at = add(a, scale(sub(b, a), t));
   return Math.abs(at.x - middle.x) <= halfWidth && Math.abs(at.y - middle.y) <= halfHeight ? t : null;
+}
+
+/** The side of a box that the way from `a` to `b` goes in through. */
+export function hitSolid(a: Vec3, b: Vec3, { min, max }: Solid): SolidHit | null {
+  let enter = -1;
+  let leave = 1;
+  const normal = { x: 0, y: 0, z: 0 };
+  for (const axis of ['x', 'y', 'z'] as const) {
+    const way = b[axis] - a[axis];
+    if (Math.abs(way) < 1e-9) {
+      if (a[axis] < min[axis] || a[axis] > max[axis]) return null;
+      continue;
+    }
+    const near = ((way > 0 ? min : max)[axis] - a[axis]) / way;
+    const far = ((way > 0 ? max : min)[axis] - a[axis]) / way;
+    leave = Math.min(leave, far);
+    if (near <= enter) continue;
+    enter = near;
+    Object.assign(normal, { x: 0, y: 0, z: 0, [axis]: -Math.sign(way) });
+  }
+  return enter >= 0 && enter <= leave ? { t: enter, normal } : null;
 }

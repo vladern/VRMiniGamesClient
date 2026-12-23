@@ -1,19 +1,17 @@
 import type { ModelLibrary } from '../../../../../../shared/aframe/model-library';
 import type { Three, ThreeObject } from '../../../../../../shared/aframe/three.types';
 import { InstancePool } from '../../../../../../shared/effects/instance-pool';
-import { FULL_DRAW_M, STRING_REST_M } from '../../../domain/engine/bow-draw';
+import { ARROW_LENGTH_M, ARROW_SPIN } from '../../../domain/engine/arrow-body.constants';
 import { add, length, scale, unit } from '../../../domain/engine/vec';
 import type { Vec3, VoltBowState } from '../../../domain/volt-bow.types';
-import type { BowHold } from '../../input/bow-hold.types';
-import { ARROW_LENGTH_M } from '../../input/hand-axes.constants';
+import type { BowHold, HeldArrow } from '../../input/bow-hold.types';
 import { MODELS } from '../models.constants';
 import { CYAN, PINK, PLASMA } from '../palette.constants';
 
 const MAX_ARROWS = 90;
-/** How much of an arrow goes into what it hits. */
-const BURIED_M = 0.12;
-const TRAIL_S = 0.075;
-const TRAIL_PIECES = 5;
+/** A glint behind the arrow, only to follow it with the eye. */
+const TRAIL_S = 0.05;
+const TRAIL_PIECES = 4;
 
 /** Every arrow: on the string, in the hand, in the air and stuck; and the light they leave behind. */
 export class ArrowSwarm {
@@ -37,21 +35,22 @@ export class ArrowSwarm {
     this.ahead = new T.Vector3(0, 0, -1);
   }
 
-  draw({ arrows, stuck, raiders, volleys }: VoltBowState, hold: BowHold | null, dots: readonly Vec3[], nowS: number): void {
+  draw({ arrows, stuck, loose, raiders, volleys }: VoltBowState, hold: BowHold | null, dots: readonly Vec3[], nowS: number): void {
     this.arrows ??= this.load();
     for (const pool of [this.arrows, this.glows, this.orbs]) pool?.begin();
-    for (const { pos, vel, isCharged, ageS } of arrows) {
-      const dir = unit(vel);
-      this.arrow(add(pos, scale(dir, -STRING_REST_M - FULL_DRAW_M)), dir, isCharged, nowS);
-      this.trail(pos, vel, Math.min(ageS, TRAIL_S), isCharged ? PLASMA : CYAN);
+    for (const { pos, dir, vel, isCharged, ageS } of arrows) {
+      const nock = add(pos, scale(dir, -ARROW_LENGTH_M));
+      this.arrow(nock, dir, isCharged, nowS, ageS * ARROW_SPIN);
+      this.trail(nock, vel, Math.min(ageS, TRAIL_S), isCharged ? PLASMA : CYAN);
     }
     for (const { pos, dir, raider } of stuck) {
       const carrier = raider === null ? null : raiders.find(({ id }) => id === raider);
       if (raider !== null && !carrier) continue;
       const tip = carrier ? add(pos, carrier.pos) : pos;
-      this.arrow(add(tip, scale(dir, BURIED_M - ARROW_LENGTH_M)), dir, false, nowS);
+      this.arrow(add(tip, scale(dir, -ARROW_LENGTH_M)), dir, false, nowS);
     }
-    if (hold) this.held(hold, volleys > 0, nowS);
+    for (const { pos, dir } of loose) this.arrow(add(pos, scale(dir, -ARROW_LENGTH_M / 2)), dir, false, nowS);
+    if (hold?.arrow) this.held(hold.arrow, hold.isCharged, volleys > 0, nowS);
     dots.forEach((dot, i) => this.orb(dot, 0.022 + i * 0.0035, CYAN, 0.8 * (1 - i / dots.length)));
     for (const pool of [this.arrows, this.glows, this.orbs]) pool?.end();
   }
@@ -70,18 +69,16 @@ export class ArrowSwarm {
     return pool;
   }
 
-  /** The next arrow: on the string, or in the free hand until it takes the string. */
-  private held({ rest, forward, pull, isCharged, arrowHand }: BowHold, isVolley: boolean, nowS: number): void {
-    const back = STRING_REST_M + pull * FULL_DRAW_M;
-    const dir = arrowHand?.forward ?? forward;
-    const nock = arrowHand?.pos ?? add(rest, scale(forward, -back));
+  /** The next arrow: on the string or in the free hand. */
+  private held({ nock, dir }: HeldArrow, isCharged: boolean, isVolley: boolean, nowS: number): void {
     this.arrow(nock, dir, isCharged, nowS);
     if (isVolley) this.orb(add(nock, scale(dir, ARROW_LENGTH_M - 0.05)), 0.035, PINK, 0.9);
   }
 
-  private arrow(nock: Vec3, dir: Vec3, isCharged: boolean, nowS: number): void {
+  private arrow(nock: Vec3, dir: Vec3, isCharged: boolean, nowS: number, spin = 0): void {
     if (this.arrows) {
       this.point(this.arrows.next, nock, dir);
+      this.arrows.next.rotateZ(spin);
       this.arrows.next.scale.setScalar(1);
       this.arrows.push(isCharged ? '#ffb48a' : '#ffffff', isCharged ? 1.6 : 1);
     }
@@ -100,8 +97,8 @@ export class ArrowSwarm {
       const left = 1 - i / TRAIL_PIECES;
       const { next } = this.glows;
       this.point(next, add(pos, scale(vel, step * (i + 0.5))), unit(vel));
-      next.scale.set(0.012 * left, 0.012 * left, piece);
-      this.glows.push(color, 0.75 * left);
+      next.scale.set(0.007 * left, 0.007 * left, piece);
+      this.glows.push(color, 0.4 * left);
     }
   }
 

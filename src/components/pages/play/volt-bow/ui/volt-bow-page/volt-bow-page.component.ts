@@ -9,7 +9,7 @@ import { VoltBowEngine } from '../../domain/volt-bow.engine';
 import type { Shot, VoltBowEvent } from '../../domain/volt-bow.types';
 import { VOLT_BOW_SOUNDS, provideVoltBow } from '../composition-root';
 import { boardText } from '../feedback/board-text';
-import { BowHaptics } from '../feedback/bow-haptics';
+import { BowFeel } from '../feedback/bow-feel';
 import { hintFor } from '../feedback/hint-for';
 import { soundFor } from '../feedback/sound-for';
 import { BowHands } from '../input/bow-hands';
@@ -35,7 +35,7 @@ export class VoltBowPageComponent implements AfterViewInit, OnDestroy {
   private readonly voices = inject(VOLT_BOW_SOUNDS);
   private readonly scene = viewChild(VoltBowSceneComponent);
   private readonly engine = new VoltBowEngine();
-  private readonly haptics = new BowHaptics();
+  private readonly feel = new BowFeel();
   private readonly frames = new XrFrameLoop(
     () => this.scene()?.scene,
     (time) => this.onFrame(time)
@@ -119,8 +119,7 @@ export class VoltBowPageComponent implements AfterViewInit, OnDestroy {
     this.hasShot = true;
     this.hands.spend();
     this.flat.spend();
-    this.scene()?.pulse(this.hands.bowHand, 0.4 + 0.6 * shot.pull, 90);
-    this.scene()?.pulse(this.hands.freeHand, 0.3, 30);
+    this.feel.shoot(shot.pull);
     this.react(events);
   }
 
@@ -150,8 +149,8 @@ export class VoltBowPageComponent implements AfterViewInit, OnDestroy {
     const dt = Math.min(0.05, Math.max(0.001, (time - this.lastTime) / 1000));
     this.lastTime = time;
     const isPaused = this.isPaused();
-    this.hold = scene.inVr() ? this.hands.update(scene.hands()) : this.flatHold(isPaused ? 0 : dt);
-    if (scene.inVr()) this.feelBow(isPaused);
+    this.hold = scene.inVr() ? this.hands.update(scene.hands(), scene.eye(), isPaused ? 0 : dt) : this.flatHold(isPaused ? 0 : dt);
+    if (!isPaused) this.feelBow(dt);
     if (!isPaused) this.react(this.engine.step(dt));
     const state = this.engine.getState();
     const help = isPaused ? [] : hintFor(state, this.hold, scene.inVr(), this.hasShot);
@@ -173,14 +172,15 @@ export class VoltBowPageComponent implements AfterViewInit, OnDestroy {
   }
 
   /** The ticks of the string, and the bowl that lights the arrow. */
-  private feelBow(isPaused: boolean): void {
+  private feelBow(dt: number): void {
     const { hold } = this;
-    if (isPaused || !hold) return;
-    for (const { hand, intensity, durationMs } of this.haptics.next(hold.isDrawing, hold.pull, hold.isInReach)) {
+    if (!hold) return;
+    const { pulses, sounds } = this.feel.next(hold, dt);
+    for (const { hand, intensity, durationMs } of pulses) {
       this.scene()?.pulse(hand === 'bow' ? this.hands.bowHand : this.hands.freeHand, intensity, durationMs);
-      if (hand === 'string' && hold.isDrawing) this.play('creak', { volume: 0.4 + hold.pull * 0.6, pitch: 0.8 + hold.pull * 0.6 });
     }
-    if (!this.hands.isInBowl() || !this.engine.takeCharge()) return;
+    for (const sound of sounds) this.play(...sound);
+    if (!this.scene()?.inVr() || !this.hands.isInBowl() || !this.engine.takeCharge()) return;
     this.hands.light();
     this.scene()?.pulse(this.hands.freeHand, 0.9, 160);
     this.react([{ type: 'charged', at: BOWL }]);

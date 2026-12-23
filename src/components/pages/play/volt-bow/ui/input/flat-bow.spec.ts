@@ -12,7 +12,7 @@ describe('FlatBow', () => {
     const bow = new FlatBow();
     expect(bow.release(bow.update(EYE, AHEAD, REST, 0.1))).toBeNull();
     bow.press();
-    expect(bow.update(EYE, AHEAD, REST, 0.05).pull).toBeLessThan(MIN_PULL);
+    expect(bow.update(EYE, AHEAD, REST, 0.03).pull).toBeLessThan(MIN_PULL);
     const hold = bow.update(EYE, AHEAD, REST, 1);
     expect(hold.pull).toBe(1);
     expect(bow.release(hold)).toMatchObject({ pull: 1, isCharged: false });

@@ -13,9 +13,15 @@ export interface HandPose {
 
 export type HandPoses = Record<Side, HandPose | null>;
 
+/** The next arrow, not shot yet. */
+export interface HeldArrow {
+  nock: Vec3;
+  dir: Vec3;
+}
+
 /** Everything the scene needs to draw the bow and its arrow. */
 export interface BowHold {
-  /** Point of the bow the arrow rests on. */
+  /** Point of the bow the arrow lies on. */
   rest: Vec3;
   forward: Vec3;
   up: Vec3;
@@ -23,8 +29,10 @@ export interface BowHold {
   pull: number;
   isDrawing: boolean;
   isCharged: boolean;
-  /** Free hand, with the next arrow; null while it draws, and on a flat screen. */
-  arrowHand: HandPose | null;
-  /** The free hand is close enough to take the string. */
+  /** In the free hand, on its way to the bow or on the string; null until the next one comes. */
+  arrow: HeldArrow | null;
+  /** The free hand can take the string. */
   isInReach: boolean;
+  /** Held in the right hand: the open side for the arrow goes to the other side. */
+  isMirrored: boolean;
 }

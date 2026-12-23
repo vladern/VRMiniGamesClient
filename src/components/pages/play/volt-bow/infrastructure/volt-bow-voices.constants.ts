@@ -12,9 +12,18 @@ const melody = (notes: readonly number[], everyS: number, lengthS: number, gain:
 
 /** Every sound of the game, made from nothing: no recordings. */
 export const VOICES: Record<VoltBowSound, readonly Voice[]> = {
+  fetch: [
+    { wave: 'noise', from: 1800, to: 4200, lengthS: 0.09, gain: 0.05, filter: 'bandpass' },
+    { wave: 'triangle', from: 640, to: 520, lengthS: 0.03, gain: 0.03, delayS: 0.07 },
+  ],
+  nock: [
+    { wave: 'triangle', from: 980, to: 560, lengthS: 0.035, gain: 0.12, attackS: 0.001 },
+    { wave: 'noise', from: 2600, to: 1500, lengthS: 0.025, gain: 0.14, filter: 'bandpass', attackS: 0.001 },
+  ],
+  slide: [{ wave: 'noise', from: 700, to: 1500, lengthS: 0.2, gain: 0.07, filter: 'bandpass', attackS: 0.04 }],
   creak: [
-    { wave: 'noise', from: 900, to: 700, lengthS: 0.03, gain: 0.05, filter: 'bandpass' },
-    { wave: 'triangle', from: 210, to: 190, lengthS: 0.025, gain: 0.03 },
+    { wave: 'noise', from: 1150, to: 800, lengthS: 0.022, gain: 0.07, filter: 'bandpass', attackS: 0.001 },
+    { wave: 'triangle', from: 260, to: 210, lengthS: 0.02, gain: 0.03, attackS: 0.001 },
   ],
   loose: [
     { wave: 'triangle', from: 190, to: 82, lengthS: 0.22, gain: 0.26, attackS: 0.002 },
@@ -52,7 +61,12 @@ export const VOICES: Record<VoltBowSound, readonly Voice[]> = {
     { wave: 'sawtooth', from: 163, to: 165, lengthS: 1.1, gain: 0.1, attackS: 0.12 },
   ],
   clear: melody([523.25, 659.25, 783.99, 1046.5], 0.1, 0.32, 0.1),
-  thud: [{ wave: 'noise', from: 700, to: 140, lengthS: 0.09, gain: 0.16, filter: 'lowpass' }],
+  thud: [
+    { wave: 'noise', from: 1500, to: 180, lengthS: 0.07, gain: 0.26, filter: 'lowpass', attackS: 0.001 },
+    // The shaft goes on shaking for a moment
+    { wave: 'triangle', from: 172, to: 158, lengthS: 0.22, gain: 0.1, attackS: 0.002 },
+  ],
+  ricochet: [...struck(760, 0.16, 0.08), { wave: 'triangle', from: 420, to: 330, lengthS: 0.05, gain: 0.07, delayS: 0.13 }, { wave: 'triangle', from: 390, to: 320, lengthS: 0.04, gain: 0.04, delayS: 0.24 }],
   lost: melody([440, 369.99, 311.13, 220, 146.83], 0.2, 0.5, 0.12, 'sawtooth'),
   won: melody([523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5, 1318.5], 0.13, 0.42, 0.12),
 };

@@ -43,8 +43,13 @@ export interface Raider {
 
 export interface Arrow {
   id: number;
+  /** Its tip, that has nearly all the weight. */
   pos: Vec3;
   vel: Vec3;
+  /** Where it points: not always where it flies. */
+  dir: Vec3;
+  /** How it turns: axis and radians per second. */
+  turn: Vec3;
   isCharged: boolean;
   /** Where it left the bow, for the distance bonus. */
   from: Vec3;
@@ -56,11 +61,23 @@ export interface Arrow {
 /** An arrow that stays where it hit. */
 export interface StuckArrow {
   id: number;
+  /** Its tip, already inside. */
   pos: Vec3;
   dir: Vec3;
   leftS: number;
   /** Raider that carries it; `pos` is then counted from its feet. */
   raider: number | null;
+}
+
+/** An arrow that bounced: it falls and lies on the street. */
+export interface LooseArrow {
+  id: number;
+  /** Its middle. */
+  pos: Vec3;
+  vel: Vec3;
+  dir: Vec3;
+  turn: Vec3;
+  leftS: number;
 }
 
 export interface Battery {
@@ -79,6 +96,7 @@ export interface Lantern {
 }
 
 export interface Shot {
+  /** Point of the bow the arrow lies on. */
   pos: Vec3;
   dir: Vec3;
   /** How far the string is drawn, from 0 to 1. */
@@ -111,6 +129,7 @@ export interface VoltBowState {
   waiting: number;
   arrows: Arrow[];
   stuck: StuckArrow[];
+  loose: LooseArrow[];
   batteries: Battery[];
   lanterns: Lantern[];
   /** Shots left that fly as three arrows. */
@@ -134,6 +153,7 @@ export type VoltBowEventType =
   | 'raider-down'
   | 'blast'
   | 'ground'
+  | 'ricochet'
   | 'lantern-down'
   | 'barrier-hit'
   | 'charged'

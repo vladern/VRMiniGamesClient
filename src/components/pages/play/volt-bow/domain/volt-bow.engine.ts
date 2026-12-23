@@ -1,10 +1,12 @@
-import { launchSpeed } from './engine/arrow-flight';
-import { hitPost, hitSphere } from './engine/hit-tests';
+import { flyArrow, launchSpeed, tipAtLaunch } from './engine/arrow-flight';
+import { bounceOff, tumble } from './engine/arrow-tumble';
+import { hitPost, hitSolid, hitSphere } from './engine/hit-tests';
 import { raiderHit } from './engine/raider-hit';
 import type { RaiderHit } from './engine/raider-hit.types';
 import { march, newRaider } from './engine/raider-march';
-import { add, along, distance, scale, sub, unit } from './engine/vec';
+import { add, along, distance, dot, length, scale, sub, unit } from './engine/vec';
 import { waveQueue } from './engine/wave-queue';
+import { SOLIDS } from './street-solids.constants';
 import * as rules from './volt-bow.constants';
 import type { Arrow, Battery, Raider, RaiderKind, Shot, Vec3, VoltBowEvent, VoltBowState } from './volt-bow.types';
 
@@ -39,7 +41,7 @@ export class VoltBowEngine {
     const turns = isVolley ? [0, -rules.VOLLEY_SPREAD, rules.VOLLEY_SPREAD] : [0];
     for (const turn of turns) {
       const way = unit({ x: aim.x * Math.cos(turn) - aim.z * Math.sin(turn), y: aim.y, z: aim.z * Math.cos(turn) + aim.x * Math.sin(turn) });
-      state.arrows.push({ id: ++this.lastId, pos: { ...pos }, vel: scale(way, speed), isCharged, from: { ...pos }, ageS: 0, shot });
+      state.arrows.push({ id: ++this.lastId, pos: tipAtLaunch(pos, way, pull), vel: scale(way, speed), dir: way, turn: { x: 0, y: 0, z: 0 }, isCharged, from: { ...pos }, ageS: 0, shot });
     }
     this.flying.set(shot, { left: turns.length, hasHit: false });
     if (isVolley) state.volleys -= 1;
@@ -64,7 +66,7 @@ export class VoltBowEngine {
     const batteries = rules.BATTERIES.map((pos, id) => ({ id, pos, isWhole: true }));
     return {
       status: 'ready', wave: 0, waves: rules.WAVES.length, score: 0, streak: 0, multiplier: 1, barrier: rules.BARRIER_MAX,
-      raiders: [], waiting: 0, arrows: [], stuck: [], batteries, lanterns: [], volleys: 0, bowlS: 0, breakS: 0, shots: 0, hits: 0, headshots: 0,
+      raiders: [], waiting: 0, arrows: [], stuck: [], loose: [], batteries, lanterns: [], volleys: 0, bowlS: 0, breakS: 0, shots: 0, hits: 0, headshots: 0,
     };
   }
 
@@ -77,6 +79,8 @@ export class VoltBowEngine {
     state.bowlS = Math.max(0, state.bowlS - dt);
     for (const stuck of state.stuck) stuck.leftS -= dt;
     state.stuck = state.stuck.filter(({ leftS }) => leftS > 0);
+    for (const loose of state.loose) tumble(loose, dt);
+    state.loose = state.loose.filter(({ leftS, pos }) => leftS > 0 && pos.y > rules.STREET_Y - 4);
     if (state.status === 'break') {
       state.breakS -= dt;
       if (state.breakS <= 0) this.startWave();
@@ -87,8 +91,8 @@ export class VoltBowEngine {
   }
 
   private ringGong(at: Vec3): void {
-    const { arrows, stuck } = this.state;
-    this.state = { ...this.fresh(), arrows, stuck };
+    const { arrows, stuck, loose } = this.state;
+    this.state = { ...this.fresh(), arrows, stuck, loose };
     this.events.push({ type: 'gong', at });
     this.startWave();
   }
@@ -167,8 +171,7 @@ export class VoltBowEngine {
     for (const arrow of [...this.state.arrows]) {
       const from = arrow.pos;
       arrow.ageS += dt;
-      arrow.vel.y -= rules.GRAVITY * dt;
-      const to = add(from, scale(arrow.vel, dt));
+      const to = flyArrow(arrow, dt);
       if (this.meet(arrow, from, to) || arrow.ageS > rules.ARROW_LIFE_S) this.land(arrow);
       else arrow.pos = to;
     }
@@ -183,7 +186,14 @@ export class VoltBowEngine {
       first = t;
       act = then;
     };
-    if (!this.isFighting()) consider(hitSphere(from, to, rules.GONG, rules.GONG_R), (at) => this.ringGong(at));
+    consider(hitSphere(from, to, rules.GONG, rules.GONG_R), (at) => {
+      if (!this.isFighting()) this.ringGong(at);
+      this.bounce(arrow, at, { x: 0, y: 0, z: 1 });
+    });
+    for (const solid of SOLIDS) {
+      const hit = hitSolid(from, to, solid);
+      consider(hit?.t ?? null, (at) => this.hitStreet(arrow, at, hit!.normal));
+    }
     for (const raider of this.state.raiders) {
       const hit = raiderHit(from, to, raider);
       consider(hit?.t ?? null, (at) => this.hitRaider(arrow, raider, hit!, at));
@@ -200,7 +210,7 @@ export class VoltBowEngine {
     }
     const isOverStreet = Math.abs(to.x) < rules.STREET_HALF + 0.3 && to.z > rules.PORTAL_Z - 3;
     if (isOverStreet && to.y <= rules.STREET_Y) {
-      consider((from.y - rules.STREET_Y) / (from.y - to.y), (at) => this.hitGround(arrow, at));
+      consider((from.y - rules.STREET_Y) / (from.y - to.y), (at) => this.hitStreet(arrow, at, { x: 0, y: 1, z: 0 }));
     }
     if (first > 1) return false;
     act(along(from, to, first));
@@ -211,7 +221,7 @@ export class VoltBowEngine {
     const dir = unit(arrow.vel);
     if (arrow.isCharged) return this.countHit(arrow), this.blast(at, rules.CHARGE_BLAST_R);
     if (part === 'shield') {
-      this.stick(arrow, at, raider);
+      this.state.loose.push(bounceOff(arrow, at, { x: 0, y: 0, z: 1 }));
       this.events.push({ type: 'blocked', at, dir });
       return;
     }
@@ -262,15 +272,24 @@ export class VoltBowEngine {
     this.events.push({ type: 'lantern-down', at: { ...pos }, points });
   }
 
-  private hitGround(arrow: Arrow, at: Vec3): void {
+  /** The street itself: it sticks when it comes in straight and fast, or glances off. */
+  private hitStreet(arrow: Arrow, at: Vec3, normal: Vec3): void {
     if (arrow.isCharged) return this.blast(at, rules.CHARGE_BLAST_R);
+    const isStraight = -dot(unit(arrow.vel), normal) > rules.STICK_COS;
+    if (!isStraight || length(arrow.vel) < rules.STICK_SPEED) return this.bounce(arrow, at, normal);
     this.stick(arrow, at, null);
     this.events.push({ type: 'ground', at, dir: unit(arrow.vel) });
   }
 
-  private stick({ id, vel }: Arrow, at: Vec3, raider: Raider | null): void {
-    const pos = raider ? sub(at, raider.pos) : at;
-    this.state.stuck.push({ id, pos, dir: unit(vel), leftS: rules.STUCK_S, raider: raider?.id ?? null });
+  private bounce(arrow: Arrow, at: Vec3, normal: Vec3): void {
+    this.state.loose.push(bounceOff(arrow, at, normal));
+    this.events.push({ type: 'ricochet', at, dir: unit(arrow.vel) });
+  }
+
+  private stick({ id, vel, dir }: Arrow, at: Vec3, raider: Raider | null): void {
+    const deep = rules.BITE_M + 0.1 * Math.min(1, length(vel) / 10) + ((id * 7) % 6) / 120;
+    const tip = add(at, scale(dir, deep));
+    this.state.stuck.push({ id, pos: raider ? sub(tip, raider.pos) : tip, dir, leftS: rules.STUCK_S, raider: raider?.id ?? null });
   }
 
   /** The first arrow of a shot that hits makes the streak grow. */

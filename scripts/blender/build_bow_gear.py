@@ -14,52 +14,65 @@ import hard_surface_kit as k  # noqa: E402
 from hard_surface_kit import MODELS, ball, box, curve, cyl, finish, lathe, part, prism, reset, ring, tube  # noqa: E402
 
 
+# The arrow lies right over the fist, that holds the bow at the origin, and close to the middle of the bow.
+ARROW_Z = 0.06
+MIDDLE_Z = 0.02
+STRING_Y = -0.186
+
+
 def bow() -> dict:
     tips = {}
+    c = MIDDLE_Z
     with part("riser"):
-        tube(curve((0, 0.0, -0.075), (0, -0.012, 0), (0, 0.0, 0.075), 7), [0.017, 0.019, 0.020, 0.020, 0.020, 0.019, 0.017], "rubber", 14, flat=1.35)
+        tube(curve((0, 0.0, -0.062), (0, -0.012, -0.008), (0, 0.0, 0.044), 7), [0.017, 0.019, 0.020, 0.020, 0.020, 0.019, 0.018], "rubber", 14, flat=1.35)
+        # Over the fist the metal goes aside, to let the arrow through the middle
+        window = [(0, 0.0, 0.040), (0.016, 0.006, 0.049), (0.029, 0.015, 0.064), (0.030, 0.027, 0.092), (0.018, 0.040, 0.122), (0, 0.047, 0.155), (0, 0.048, 0.20), (0, 0.045, c + 0.215)]
+        tube(window, [0.016, 0.016, 0.014, 0.014, 0.017, 0.020, 0.018, 0.016], "hull", 8, flat=1.5)
+        tube(curve((0, 0.0, -0.058), (0, 0.055, -0.10), (0, 0.045, c - 0.215), 7), [0.016, 0.019, 0.021, 0.021, 0.020, 0.018, 0.016], "hull", 8, flat=1.6)
         for s in (-1, 1):
-            tube(curve((0, 0.0, s * 0.07), (0, 0.055, s * 0.12), (0, 0.045, s * 0.215), 7), [0.016, 0.019, 0.021, 0.021, 0.020, 0.018, 0.016], "hull", 8, flat=1.6)
-            prism([(-0.016, -0.045), (0.016, -0.045), (0.022, 0.03), (0, 0.055), (-0.022, 0.03)], 0.050, (0, 0.046, s * 0.165), (0, 0 if s > 0 else 180, 0), "plate", 0.004)
-            box((0.046, 0.016, 0.055), (0, 0.040, s * 0.155), mat="glow-cyan", bevel=0.002)
-            cyl(0.020, 0.052, (0, 0.045, s * 0.215), (0, 90, 0), "steel", 16, chamfer=0.004)
-            ring(0.014, 0.0035, (0.027, 0.045, s * 0.215), (0, 90, 0), "glow-cyan", 16)
-            ring(0.014, 0.0035, (-0.027, 0.045, s * 0.215), (0, 90, 0), "glow-cyan", 16)
-        # Shelf where the arrow rests, and the lamp of the charge
-        box((0.030, 0.045, 0.010), (0.012, 0.024, 0.086), mat="steel", bevel=0.002)
-        cyl(0.011, 0.018, (0, 0.066, 0.10), (90, 0, 0), "steel", 14, chamfer=0.003)
-        cyl(0.008, 0.021, (0, 0.066, 0.10), (90, 0, 0), "glow-cyan", 12)
-        cyl(0.008, 0.10, (0, 0.10, -0.095), (90, 0, 0), "steel", 10)
-        cyl(0.015, 0.035, (0, 0.155, -0.095), (90, 0, 0), "plate", 14, chamfer=0.004)
-        ring(0.0145, 0.003, (0, 0.150, -0.095), (90, 0, 0), "glow-magenta", 14)
+            z = c + s * 0.172
+            prism([(-0.016, -0.045), (0.016, -0.045), (0.022, 0.03), (0, 0.055), (-0.022, 0.03)], 0.050, (0, 0.046, z), (0, 0 if s > 0 else 180, 0), "plate", 0.004)
+            box((0.046, 0.016, 0.050), (0, 0.040, z), mat="glow-cyan", bevel=0.002)
+            cyl(0.020, 0.052, (0, 0.045, c + s * 0.215), (0, 90, 0), "steel", 16, chamfer=0.004)
+            for x in (-0.027, 0.027):
+                ring(0.014, 0.0035, (x, 0.045, c + s * 0.215), (0, 90, 0), "glow-cyan", 16)
+        # Shelf where the arrow rests, with its small fork
+        box((0.044, 0.030, 0.007), (0.008, 0.016, ARROW_Z - 0.0085), mat="steel", bevel=0.0015)
+        box((0.004, 0.022, 0.014), (-0.012, 0.016, ARROW_Z - 0.002), mat="steel", bevel=0.001)
+        cyl(0.008, 0.09, (0, 0.10, -0.090), (90, 0, 0), "steel", 10)
+        cyl(0.015, 0.035, (0, 0.150, -0.090), (90, 0, 0), "plate", 14, chamfer=0.004)
+        ring(0.0145, 0.003, (0, 0.145, -0.090), (90, 0, 0), "glow-magenta", 14)
     for s, n in ((1, "t"), (-1, "b")):
-        pocket = (0, 0.045, s * 0.215)
-        tip = (0, -0.115, s * 0.62)
-        path = curve(pocket, (0, 0.075, s * 0.42), tip, 12)
+        pocket = (0, 0.045, c + s * 0.215)
+        tip = (0, STRING_Y + 0.014, c + s * 0.725)
+        path = curve(pocket, (0, 0.085, c + s * 0.47), tip, 14)
         with part(f"limb_{n}", pocket):
-            tube(path, [0.017, 0.0175, 0.017, 0.0165, 0.016, 0.015, 0.014, 0.013, 0.012, 0.011, 0.010, 0.009], "plate", 8, flat=0.55)
-            tube([(p[0], p[1] + 0.0105, p[2]) for p in path[1:10]], [0.004] * 9, "glow-cyan", 6)
-            for i in (2, 5, 8):
+            tube(path, [0.0175 - 0.00065 * i for i in range(14)], "plate", 8, flat=0.55)
+            tube([(p[0], p[1] + 0.0105, p[2]) for p in path[1:12]], [0.004] * 11, "glow-cyan", 6)
+            for i in (2, 6, 10):
                 a, b = path[i], path[i + 1]
                 tube([a, a + (b - a) * 0.45], 0.0195 - i * 0.0006, "steel", 8, flat=0.75)
-            ending = [tip, (0, -0.128, s * 0.645), (0, -0.112, s * 0.672)]
+            ending = [tip, (0, STRING_Y, c + s * 0.75), (0, STRING_Y + 0.016, c + s * 0.777)]
             tube(ending, [0.010, 0.010, 0.006], "steel", 8)
-            ball(0.0095, (0, -0.128, s * 0.645), mat="glow-magenta", seg=10)
-        tips[f"tip_{n}"] = (f"limb_{n}", (0, -0.128, s * 0.645))
+            ball(0.0095, (0, STRING_Y, c + s * 0.75), mat="glow-magenta", seg=10)
+        tips[f"tip_{n}"] = (f"limb_{n}", (0, STRING_Y, c + s * 0.75))
     return tips
 
 
 def arrow() -> dict:
+    """0.8 m from the nock, at the origin, to the tip."""
     with part("arrow"):
-        tube([(0, 0.01, 0), (0, 0.66, 0)], 0.0042, "plate", 7)
-        tube([(0, 0.20, 0), (0, 0.56, 0)], 0.0050, "glow-cyan", 6)
-        lathe([(0, 0.085), (0.0035, 0.07), (0.0125, 0.012), (0.006, 0.0), (0.006, -0.02), (0, -0.02)], (0, 0.66, 0), (-90, 0, 0), "steel", 6, smooth=20)
-        cyl(0.0072, 0.022, (0, 0.012, 0), (90, 0, 0), "glow-magenta", 8)
+        tube([(0, 0.01, 0), (0, 0.72, 0)], 0.0042, "plate", 8)
+        for y0, y1 in ((0.165, 0.18), (0.66, 0.70)):
+            tube([(0, y0, 0), (0, y1, 0)], 0.0050, "glow-cyan", 8)
+        lathe([(0, 0.085), (0.0035, 0.07), (0.0125, 0.012), (0.006, 0.0), (0.006, -0.03), (0, -0.03)], (0, 0.715, 0), (-90, 0, 0), "steel", 6, smooth=20)
+        cyl(0.0068, 0.022, (0, 0.012, 0), (90, 0, 0), "glow-magenta", 8)
         for i in range(3):
             a = math.radians(90 + i * 120)
             deg = 90 - math.degrees(a)
-            mid = (0.018 * math.cos(a), 0.085, 0.018 * math.sin(a))
-            box((0.0022, 0.10, 0.026), mid, (0, deg, 0), "glow-cyan" if i else "glow-magenta", 0.0)
+            for y, long, high in ((0.052, 0.036, 0.024), (0.086, 0.036, 0.019), (0.118, 0.032, 0.012)):  # vane, lower towards the tip
+                mid = ((0.003 + high / 2) * math.cos(a), y, (0.003 + high / 2) * math.sin(a))
+                box((0.0016, long, high), mid, (0, deg, 0), "glow-cyan" if i else "glow-magenta", 0.0)
     return {}
 
 

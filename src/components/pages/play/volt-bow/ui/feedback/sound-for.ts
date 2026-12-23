@@ -24,6 +24,8 @@ export function soundFor({ type, at, isHeadshot, pull }: VoltBowEvent): [VoltBow
       return ['blast', place];
     case 'ground':
       return ['thud', place];
+    case 'ricochet':
+      return ['ricochet', place];
     case 'lantern-down':
       return ['lantern', place];
     case 'barrier-hit':

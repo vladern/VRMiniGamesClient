@@ -150,7 +150,8 @@ export class VoltBowSceneComponent implements OnDestroy {
     if (camera) camera.rotation.x += (to - camera.rotation.x) * k;
   }
 
-  private eye(): Vec3 {
+  /** Where the player looks from. */
+  eye(): Vec3 {
     const three = getThree();
     const camera = this.cameraRef().nativeElement.object3D;
     if (!three || !camera) return { x: 0, y: 1.6, z: 0 };
