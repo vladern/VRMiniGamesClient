@@ -11,7 +11,8 @@ const MAX_AT_ONCE = 20;
 
 /** Plays the .ogg files of the game, each from its place in the yard. A missing file just stays silent. */
 export class VoltBowSamplePlayer implements VoltBowSamples {
-  private context: AudioContext | null = null;
+  /** The music shares it: if the steps sound, the music does too. */
+  context: AudioContext | null = null;
   private readonly takes = new Map<VoltBowSample, AudioBuffer[]>();
   private readonly lastAt = new Map<VoltBowSample, number>();
   private sounding = 0;

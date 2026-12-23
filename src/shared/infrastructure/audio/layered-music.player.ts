@@ -1,8 +1,10 @@
 import type { LayeredMusic } from '../../domain/ports/layered-music.port';
-import type { Deck } from './layered-music.types';
+import type { Deck, LayeredMusicOptions, MissedLoad } from './layered-music.types';
 
 const VOLUME = 0.42;
 const FADE_S = 1.2;
+/** A track that fails to load is asked for again, a few times, with a pause between. */
+const RETRY = { times: 4, afterMs: 3000 };
 
 /**
  * Plays each track as two loops locked to the same clock: a base layer that always sounds and an
@@ -16,14 +18,16 @@ export class LayeredMusicPlayer<Track extends string> implements LayeredMusic<Tr
   private analyser: AnalyserNode | null = null;
   private spectrum = new Uint8Array(0);
   private level = 0;
-  /** Tracks that could not be loaded; they are not asked for again. */
-  private readonly missing = new Set<Track>();
+  private readonly missed = new Map<Track, MissedLoad>();
 
   /** `folder` holds `<track>-base.ogg` and `<track>-intense.ogg` for each track. */
-  constructor(private readonly folder: string) {}
+  constructor(
+    private readonly folder: string,
+    private readonly options: LayeredMusicOptions = {}
+  ) {}
 
   play(track: Track, next?: Track): void {
-    if (this.wanted === track || this.missing.has(track)) return;
+    if (this.wanted === track || this.isResting(track)) return;
     const ctx = this.context();
     if (!ctx) return;
     this.wanted = track;
@@ -39,7 +43,7 @@ export class LayeredMusicPlayer<Track extends string> implements LayeredMusic<Tr
       })
       .catch(() => {
         // A missing or undecodable track leaves the game without music, nothing else.
-        this.missing.add(track);
+        this.missed.set(track, { times: (this.missed.get(track)?.times ?? 0) + 1, atMs: performance.now() });
         if (this.wanted === track) this.wanted = null;
       });
   }
@@ -76,12 +80,18 @@ export class LayeredMusicPlayer<Track extends string> implements LayeredMusic<Tr
     const ctx = this.ctx;
     this.ctx = null;
     this.analyser = null;
-    if (ctx) setTimeout(() => void ctx.close().catch(() => undefined), 200);
+    if (ctx && !this.options.context) setTimeout(() => void ctx.close().catch(() => undefined), 200);
+  }
+
+  private isResting(track: Track): boolean {
+    const missed = this.missed.get(track);
+    return missed !== undefined && (missed.times >= RETRY.times || performance.now() - missed.atMs < RETRY.afterMs);
   }
 
   private context(): AudioContext | null {
-    if (!this.ctx && typeof AudioContext !== 'undefined') {
-      this.ctx = new AudioContext();
+    if (this.ctx) return this.ctx;
+    this.ctx = this.options.context ? this.options.context() : typeof AudioContext === 'undefined' ? null : new AudioContext();
+    if (this.ctx) {
       this.analyser = this.ctx.createAnalyser();
       this.analyser.fftSize = 512;
       this.spectrum = new Uint8Array(this.analyser.frequencyBinCount);
@@ -109,7 +119,7 @@ export class LayeredMusicPlayer<Track extends string> implements LayeredMusic<Tr
     const now = ctx.currentTime;
     const out = ctx.createGain();
     out.gain.setValueAtTime(0, now);
-    out.gain.linearRampToValueAtTime(VOLUME, now + 0.4);
+    out.gain.linearRampToValueAtTime(this.options.volume ?? VOLUME, now + 0.4);
     out.connect(this.analyser ?? ctx.destination);
     const intense = ctx.createGain();
     intense.gain.value = this.level;

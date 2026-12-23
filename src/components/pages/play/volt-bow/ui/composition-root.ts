@@ -10,11 +10,18 @@ export const VOLT_BOW_SOUNDS = new InjectionToken<VoltBowSounds>('VOLT_BOW_SOUND
 export const VOLT_BOW_SAMPLES = new InjectionToken<VoltBowSamples>('VOLT_BOW_SAMPLES');
 export const VOLT_BOW_MUSIC = new InjectionToken<VoltBowMusic>('VOLT_BOW_MUSIC');
 
+const MUSIC_VOLUME = 0.6;
+
 /** Each visit to the game gets its own players, disposed with the page. */
 export function provideVoltBow(): Provider[] {
   return [
     { provide: VOLT_BOW_SOUNDS, useFactory: () => new VoltBowSynth(new AudioOutput()) },
-    { provide: VOLT_BOW_SAMPLES, useFactory: () => new VoltBowSamplePlayer() },
-    { provide: VOLT_BOW_MUSIC, useFactory: () => new LayeredMusicPlayer<VoltBowTrack>('/volt-bow/music') },
+    VoltBowSamplePlayer,
+    { provide: VOLT_BOW_SAMPLES, useExisting: VoltBowSamplePlayer },
+    {
+      provide: VOLT_BOW_MUSIC,
+      deps: [VoltBowSamplePlayer],
+      useFactory: (samples: VoltBowSamplePlayer) => new LayeredMusicPlayer<VoltBowTrack>('/volt-bow/music', { volume: MUSIC_VOLUME, context: () => samples.context }),
+    },
   ];
 }
