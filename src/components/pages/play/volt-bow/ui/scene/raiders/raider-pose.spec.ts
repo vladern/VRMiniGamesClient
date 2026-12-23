@@ -3,7 +3,7 @@ import { newRaider } from '../../../domain/engine/raider-march';
 import type { Raider } from '../../../domain/volt-bow.types';
 import { raiderPose } from './raider-pose';
 
-const raider = (changes: Partial<Raider>): Raider => ({ ...newRaider(1, 'gacha', 0, 1), ...changes });
+const raider = (changes: Partial<Raider>): Raider => ({ ...newRaider(1, 'grunt', 'bridge', 0, 1), ...changes });
 
 describe('raiderPose', () => {
   it('moves the legs against each other while it walks', () => {

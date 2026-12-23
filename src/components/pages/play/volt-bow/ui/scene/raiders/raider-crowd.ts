@@ -1,25 +1,25 @@
 import type { ModelLibrary } from '../../../../../../shared/aframe/model-library';
 import type { Three, ThreeObject } from '../../../../../../shared/aframe/three.types';
 import { InstancePool } from '../../../../../../shared/effects/instance-pool';
-import { STREET_Y } from '../../../domain/volt-bow.constants';
+import { groundY } from '../../../domain/engine/ground';
 import type { Raider, RaiderKind, VoltBowEvent } from '../../../domain/volt-bow.types';
 import { RAIDER_MODELS } from '../models.constants';
 import { raiderPose } from './raider-pose';
 import type { RaiderPart } from './raider-pose.types';
 import type { Wreck } from './wreck.types';
 
-const KINDS: readonly RaiderKind[] = ['gacha', 'guard', 'brute'];
-/** Robots on the street plus the ones still falling apart. */
+const KINDS: readonly RaiderKind[] = ['grunt', 'guard', 'brute'];
+/** Robots in the yard plus the ones still falling apart. */
 const MAX_OF_A_KIND = 30;
 const WRECK_S = 1.7;
 const GRAVITY = 9;
-const REST_Y = STREET_Y + 0.12;
+/** Half of a piece that lies on the ground. */
+const THICK_M = 0.12;
 const FLASH_POWER = 5;
-/** The dark metal is lifted a little, so the robots stand out from the street. */
-const METAL_POWER = 2.2;
-const EYES_POWER = 1.7;
+const METAL_POWER = 1;
+const EYES_POWER = 2.6;
 
-/** Every robot of the street: one draw call for each part of each kind. */
+/** Every robot of the yard: one draw call for each part of each kind. */
 export class RaiderCrowd {
   readonly group: ThreeObject;
   private readonly pools = new Map<RaiderKind, Map<RaiderPart, { pool: InstancePool; joint: ThreeObject }>>();
@@ -92,7 +92,7 @@ export class RaiderCrowd {
     const { lift, lean, roll, turns, headTurn } = raiderPose(raider);
     const { root, limb } = this;
     root.position.set(raider.pos.x, raider.pos.y + lift, raider.pos.z);
-    root.rotation.set(lean, 0, roll);
+    root.rotation.set(lean, raider.yaw, roll);
     for (const [part, { joint }] of parts) {
       limb.position.copy(joint);
       limb.rotation.set(turns[part], part === 'head' ? headTurn : 0, 0);
@@ -139,8 +139,9 @@ export class RaiderCrowd {
     at.position.z += speed.z * dt;
     at.rotateX(spin.x * dt);
     at.rotateZ(spin.z * dt);
-    if (at.position.y < REST_Y && speed.y < 0) {
-      at.position.y = REST_Y;
+    const restY = groundY(at.position) + THICK_M;
+    if (at.position.y < restY && speed.y < 0) {
+      at.position.y = restY;
       speed.y *= -0.35;
       for (const way of [speed, spin]) {
         way.x *= 0.5;

@@ -11,7 +11,7 @@ const SWING = 0.5;
 const CALL_POWER = 0.9;
 
 /** What the arrows can hit besides the robots: the gong, the batteries and the lanterns. */
-export class StreetProps {
+export class YardProps {
   readonly group: ThreeObject;
   private gong: ThreeObject = null;
   private gongLook: ThreeObject = null;

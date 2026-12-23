@@ -1,20 +1,24 @@
 import { flyArrow, launchSpeed, tipAtLaunch } from './engine/arrow-flight';
 import { bounceOff, tumble } from './engine/arrow-tumble';
-import { hitPost, hitSolid, hitSphere } from './engine/hit-tests';
+import { hitPost, hitSlope, hitSolid, hitSphere } from './engine/hit-tests';
 import { raiderHit } from './engine/raider-hit';
 import type { RaiderHit } from './engine/raider-hit.types';
 import { march, newRaider } from './engine/raider-march';
-import { add, along, distance, dot, length, scale, sub, unit } from './engine/vec';
+import { BLOCK_FALLS_S, isBridgeOpen } from './engine/traps';
+import { add, along, distance, dot, length, scale, sub, turned, unit } from './engine/vec';
 import { waveQueue } from './engine/wave-queue';
-import { SOLIDS } from './street-solids.constants';
+import { SOLIDS } from './yard-solids.constants';
+import { BLOCK, DECK, DECK_SLOPE, GATE, SLOPES, TARGETS, TARGET_R, YARD_Y } from './yard.constants';
 import * as rules from './volt-bow.constants';
-import type { Arrow, Battery, Raider, RaiderKind, Shot, Vec3, VoltBowEvent, VoltBowState } from './volt-bow.types';
+import type { Arrow, Battery, Raider, RaiderKind, Shot, TrapId, Vec3, VoltBowEvent, VoltBowState } from './volt-bow.types';
 
-const LANES = [-1.9, 0.9, -0.5, 1.9, -1.2, 0.2, 1.4];
+const LANES = [-0.7, 0.5, -0.1, 0.8, -0.4, 0.2, 0.6];
+/** Whatever falls under this is gone. */
+const UNDER_Y = -14;
 /** Longest step of the simulation: a fast arrow moves less than a head in it. */
 const MAX_STEP_S = 1 / 60;
 
-/** Rules of Volt Bow: raiders walk to the barrier, arrows fly and fall, and what they hit. */
+/** Rules of Volt Bow: raiders walk to the gate, arrows fly and fall, and what they hit. */
 export class VoltBowEngine {
   private state = this.fresh();
   private queue: RaiderKind[] = [];
@@ -65,8 +69,8 @@ export class VoltBowEngine {
   private fresh(): VoltBowState {
     const batteries = rules.BATTERIES.map((pos, id) => ({ id, pos, isWhole: true }));
     return {
-      status: 'ready', wave: 0, waves: rules.WAVES.length, score: 0, streak: 0, multiplier: 1, barrier: rules.BARRIER_MAX,
-      raiders: [], waiting: 0, arrows: [], stuck: [], loose: [], batteries, lanterns: [], volleys: 0, bowlS: 0, breakS: 0, shots: 0, hits: 0, headshots: 0,
+      status: 'ready', wave: 0, waves: rules.WAVES.length, score: 0, streak: 0, multiplier: 1, gate: rules.GATE_MAX,
+      raiders: [], waiting: 0, arrows: [], stuck: [], loose: [], batteries, traps: { bridge: null, block: null }, lanterns: [], volleys: 0, bowlS: 0, breakS: 0, shots: 0, hits: 0, headshots: 0,
     };
   }
 
@@ -80,7 +84,7 @@ export class VoltBowEngine {
     for (const stuck of state.stuck) stuck.leftS -= dt;
     state.stuck = state.stuck.filter(({ leftS }) => leftS > 0);
     for (const loose of state.loose) tumble(loose, dt);
-    state.loose = state.loose.filter(({ leftS, pos }) => leftS > 0 && pos.y > rules.STREET_Y - 4);
+    state.loose = state.loose.filter(({ leftS, pos }) => leftS > 0 && pos.y > UNDER_Y);
     if (state.status === 'break') {
       state.breakS -= dt;
       if (state.breakS <= 0) this.startWave();
@@ -109,6 +113,7 @@ export class VoltBowEngine {
     this.lanternsLeft = spec.lanterns;
     this.nextLanternS = 7;
     for (const battery of state.batteries) battery.isWhole = true;
+    state.traps = { bridge: null, block: null };
     this.events.push({ type: 'wave' });
   }
 
@@ -121,16 +126,39 @@ export class VoltBowEngine {
       for (const kind of this.queue.splice(0, spec.group)) {
         const id = ++this.lastId;
         const place = state.waiting;
-        state.raiders.push(newRaider(id, kind, LANES[place % LANES.length], 1 + ((place * 37) % 11) / 60 + state.wave * 0.02));
+        state.raiders.push(newRaider(id, kind, spec.routes[place % spec.routes.length], LANES[place % LANES.length], 1 + ((place * 37) % 11) / 60 + state.wave * 0.02));
         state.waiting -= 1;
       }
     }
-    for (const { kind, pos } of march(state.raiders, dt)) {
-      state.barrier = Math.max(0, state.barrier - rules.RAIDERS[kind].damage);
-      this.events.push({ type: 'barrier-hit', at: { x: pos.x, y: pos.y + rules.RAIDERS[kind].body.top, z: rules.BARRIER_Z } });
+    for (const { kind, pos } of march(state.raiders, dt, isBridgeOpen(state.traps))) {
+      state.gate = Math.max(0, state.gate - rules.RAIDERS[kind].damage);
+      this.events.push({ type: 'gate-hit', at: { x: GATE.x, y: pos.y + rules.RAIDERS[kind].body.top, z: pos.z } });
     }
-    if (state.barrier <= 0) return this.end('gameover');
+    if (state.gate <= 0) return this.end('gameover');
+    this.runTraps(dt);
     this.flyLanterns(dt);
+  }
+
+  private setOff(id: TrapId): void {
+    this.state.traps[id] = 0;
+    this.events.push({ type: id === 'bridge' ? 'bridge-open' : 'block-drop', at: { ...TARGETS[id] } });
+  }
+
+  private runTraps(dt: number): void {
+    const { raiders, traps } = this.state;
+    const before = traps.block;
+    for (const id of ['bridge', 'block'] as const) if (traps[id] !== null) traps[id] += dt;
+    if (isBridgeOpen(traps)) {
+      for (const raider of raiders.filter(({ route, pos }) => route === 'bridge' && pos.z > DECK.from && pos.z < DECK.to)) this.crush(raider, raider.pos);
+    }
+    if (before === null || before >= BLOCK_FALLS_S || traps.block! < BLOCK_FALLS_S) return;
+    const at = { x: BLOCK.x, y: YARD_Y, z: BLOCK.z };
+    this.events.push({ type: 'block-land', at });
+    for (const raider of raiders.filter(({ pos }) => distance(pos, at) < BLOCK.crushR)) this.crush(raider, at);
+  }
+
+  private crush(raider: Raider, from: Vec3): void {
+    this.hurt(raider, raider.hp, raider.pos, unit({ ...sub(raider.pos, from), y: -1 }), false);
   }
 
   private flyLanterns(dt: number): void {
@@ -156,7 +184,7 @@ export class VoltBowEngine {
     if (state.wave >= state.waves) return this.end('victory');
     state.status = 'break';
     state.breakS = rules.BREAK_S;
-    state.barrier = Math.min(rules.BARRIER_MAX, state.barrier + rules.BARRIER_REPAIR);
+    state.gate = Math.min(rules.GATE_MAX, state.gate + rules.GATE_REPAIR);
     this.events.push({ type: 'wave-clear' });
   }
 
@@ -192,7 +220,19 @@ export class VoltBowEngine {
     });
     for (const solid of SOLIDS) {
       const hit = hitSolid(from, to, solid);
-      consider(hit?.t ?? null, (at) => this.hitStreet(arrow, at, hit!.normal));
+      consider(hit?.t ?? null, (at) => this.hitYard(arrow, at, hit!.normal));
+    }
+    for (const slope of isBridgeOpen(this.state.traps) ? SLOPES : [...SLOPES, DECK_SLOPE]) {
+      const hit = hitSlope(from, to, slope);
+      consider(hit?.t ?? null, (at) => this.hitYard(arrow, at, hit!.normal));
+    }
+    for (const id of ['bridge', 'block'] as const) {
+      if (this.state.traps[id] !== null || this.state.status !== 'wave') continue;
+      consider(hitSphere(from, to, TARGETS[id], TARGET_R), (at) => {
+        this.countHit(arrow);
+        this.stick(arrow, at, null);
+        this.setOff(id);
+      });
     }
     for (const raider of this.state.raiders) {
       const hit = raiderHit(from, to, raider);
@@ -208,10 +248,6 @@ export class VoltBowEngine {
     for (const { id, pos } of this.state.lanterns) {
       consider(hitSphere(from, to, pos, rules.LANTERN_R + rules.ARROW_R), () => this.burstLantern(arrow, id, pos));
     }
-    const isOverStreet = Math.abs(to.x) < rules.STREET_HALF + 0.3 && to.z > rules.PORTAL_Z - 3;
-    if (isOverStreet && to.y <= rules.STREET_Y) {
-      consider((from.y - rules.STREET_Y) / (from.y - to.y), (at) => this.hitStreet(arrow, at, { x: 0, y: 1, z: 0 }));
-    }
     if (first > 1) return false;
     act(along(from, to, first));
     return true;
@@ -221,7 +257,7 @@ export class VoltBowEngine {
     const dir = unit(arrow.vel);
     if (arrow.isCharged) return this.countHit(arrow), this.blast(at, rules.CHARGE_BLAST_R);
     if (part === 'shield') {
-      this.state.loose.push(bounceOff(arrow, at, { x: 0, y: 0, z: 1 }));
+      this.state.loose.push(bounceOff(arrow, at, turned({ x: 0, y: 0, z: 1 }, raider.yaw)));
       this.events.push({ type: 'blocked', at, dir });
       return;
     }
@@ -272,8 +308,8 @@ export class VoltBowEngine {
     this.events.push({ type: 'lantern-down', at: { ...pos }, points });
   }
 
-  /** The street itself: it sticks when it comes in straight and fast, or glances off. */
-  private hitStreet(arrow: Arrow, at: Vec3, normal: Vec3): void {
+  /** The yard itself: it sticks when it comes in straight and fast, or glances off. */
+  private hitYard(arrow: Arrow, at: Vec3, normal: Vec3): void {
     if (arrow.isCharged) return this.blast(at, rules.CHARGE_BLAST_R);
     const isStraight = -dot(unit(arrow.vel), normal) > rules.STICK_COS;
     if (!isStraight || length(arrow.vel) < rules.STICK_SPEED) return this.bounce(arrow, at, normal);

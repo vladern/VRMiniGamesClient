@@ -4,7 +4,7 @@ import type { BowHold } from '../input/bow-hold.types';
 
 /** The next thing to do, until the player has knocked down the first machine. Empty when no help is needed. */
 export function hintFor({ status, score }: VoltBowState, hold: BowHold | null, isInVr: boolean, hasShot: boolean): readonly string[] {
-  if (status === 'wave' && score === 0) return ['KEEP THE MACHINES AWAY FROM THE BARRIER', 'HEADS PAY DOUBLE'];
+  if (status === 'wave' && score === 0) return ['KEEP THE MACHINES AWAY FROM THE GATE', 'SHOOT THE ROUND TARGETS TO SET OFF THE TRAPS'];
   if (status !== 'ready') return [];
   if (!isInVr) return hold?.isDrawing ? ['AIM AT THE GONG AND LET GO'] : ['HOLD TO DRAW THE BOW, LET GO TO SHOOT'];
   if (!hold) return ['TURN ON BOTH CONTROLLERS'];

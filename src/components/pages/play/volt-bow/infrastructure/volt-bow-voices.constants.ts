@@ -47,7 +47,16 @@ export const VOICES: Record<VoltBowSound, readonly Voice[]> = {
     { wave: 'noise', from: 1900, to: 70, lengthS: 0.95, gain: 0.6, filter: 'lowpass', attackS: 0.004 },
     { wave: 'sine', from: 120, to: 32, lengthS: 0.6, gain: 0.5, attackS: 0.004 },
   ],
-  barrier: [
+  bridge: [
+    ...struck(190, 0.34, 0.26),
+    { wave: 'noise', from: 420, to: 160, lengthS: 0.55, gain: 0.22, filter: 'bandpass', delayS: 0.05 },
+    ...struck(120, 0.4, 0.3).map((voice) => ({ ...voice, delayS: 0.32 })),
+  ],
+  slam: [
+    { wave: 'sine', from: 95, to: 34, lengthS: 0.6, gain: 0.7, attackS: 0.002 },
+    { wave: 'noise', from: 900, to: 90, lengthS: 0.5, gain: 0.5, filter: 'lowpass', attackS: 0.002 },
+  ],
+  gate: [
     { wave: 'sawtooth', from: 92, to: 58, lengthS: 0.32, gain: 0.2 },
     { wave: 'noise', from: 2600, to: 1300, lengthS: 0.2, gain: 0.12, filter: 'bandpass' },
   ],

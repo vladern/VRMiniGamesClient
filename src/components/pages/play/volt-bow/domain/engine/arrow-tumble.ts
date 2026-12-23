@@ -1,6 +1,7 @@
-import { GRAVITY, LOOSE_S, STREET_HALF, STREET_Y } from '../volt-bow.constants';
+import { GRAVITY, LOOSE_S } from '../volt-bow.constants';
 import type { Arrow, LooseArrow, Vec3 } from '../volt-bow.types';
 import { ARROW_LENGTH_M, BOUNCE } from './arrow-body.constants';
+import { groundY } from './ground';
 import { add, cross, dot, length, scale, unit } from './vec';
 
 const HALF_M = ARROW_LENGTH_M / 2;
@@ -8,7 +9,8 @@ const HALF_M = ARROW_LENGTH_M / 2;
 const STILL = 0.35;
 const FLOOR_BOUNCE = 0.3;
 const FLOOR_GRIP = 0.55;
-const FLOOR_Y = STREET_Y + 0.012;
+/** Half of the shaft. */
+const THICK_M = 0.012;
 
 /** An arrow that hit something hard: it bounces off and tumbles. `normal` points out of what it hit. */
 export function bounceOff({ id, vel, dir }: Arrow, at: Vec3, normal: Vec3): LooseArrow {
@@ -22,17 +24,18 @@ export function bounceOff({ id, vel, dir }: Arrow, at: Vec3, normal: Vec3): Loos
   return { id, pos, vel: back, dir, turn: add(add(turn, kick), wobble), leftS: LOOSE_S };
 }
 
-/** One step of an arrow that nobody shoots anymore: it falls, hits the street and ends up lying on it. */
+/** One step of an arrow that nobody shoots anymore: it falls, hits the ground and ends up lying on it. */
 export function tumble(arrow: LooseArrow, dt: number): void {
   arrow.leftS -= dt;
-  const isStill = length(arrow.vel) < STILL && Math.abs(arrow.dir.y) < 0.02 && arrow.pos.y < FLOOR_Y + 0.02;
+  const floorY = groundY(arrow.pos) + THICK_M;
+  const isStill = length(arrow.vel) < STILL && Math.abs(arrow.dir.y) < 0.02 && arrow.pos.y < floorY + 0.02;
   if (isStill) return;
   arrow.vel.y -= GRAVITY * dt;
   arrow.pos = add(arrow.pos, scale(arrow.vel, dt));
   arrow.dir = unit(add(arrow.dir, scale(cross(arrow.turn, arrow.dir), dt)));
   const low = arrow.pos.y - Math.abs(arrow.dir.y) * HALF_M;
-  if (low >= FLOOR_Y || Math.abs(arrow.pos.x) > STREET_HALF + 0.3) return;
-  arrow.pos.y += FLOOR_Y - low;
+  if (low >= floorY) return;
+  arrow.pos.y += floorY - low;
   // The end that touches is held back, so the other one comes down.
   const touching = scale(arrow.dir, arrow.dir.y > 0 ? -HALF_M : HALF_M);
   const push = Math.max(0, -arrow.vel.y);

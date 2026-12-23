@@ -4,9 +4,10 @@ import { SOUND_PLAYER } from '../../../../../../shared/di/sound-player.token';
 import { isTyping } from '../../../../../../shared/utils/dom-events';
 import { clearAframeFullscreen } from '../../../../../shared/aframe/clear-fullscreen';
 import { XrFrameLoop } from '../../../../../shared/aframe/xr-frame-loop';
-import { BOWL, STREET_Y } from '../../domain/volt-bow.constants';
+import { BOWL } from '../../domain/volt-bow.constants';
 import { VoltBowEngine } from '../../domain/volt-bow.engine';
 import type { Shot, VoltBowEvent } from '../../domain/volt-bow.types';
+import { YARD_Y } from '../../domain/yard.constants';
 import { VOLT_BOW_SOUNDS, provideVoltBow } from '../composition-root';
 import { boardText } from '../feedback/board-text';
 import { BowFeel } from '../feedback/bow-feel';
@@ -48,7 +49,7 @@ export class VoltBowPageComponent implements AfterViewInit, OnDestroy {
   protected readonly flat = new FlatBow();
   readonly isPaused = signal(false);
   readonly isRunning = signal(false);
-  /** Help on a flat screen; the headset has its own, over the street. */
+  /** Help on a flat screen; the headset has its own, over the yard. */
   readonly hint = signal('');
 
   constructor() {
@@ -160,7 +161,7 @@ export class VoltBowPageComponent implements AfterViewInit, OnDestroy {
       hold: this.hold,
       board: boardText(state, isPaused),
       hint: scene.inVr() ? help : [],
-      dots: !scene.inVr() && this.hold?.isDrawing ? pathDots(this.hold, STREET_Y, DOTS.everyM, DOTS.max) : [],
+      dots: !scene.inVr() && this.hold?.isDrawing ? pathDots(this.hold, YARD_Y, DOTS.everyM, DOTS.max) : [],
       nowS: time / 1000,
       dt: isPaused ? 0 : dt,
     });
@@ -202,7 +203,7 @@ export class VoltBowPageComponent implements AfterViewInit, OnDestroy {
     for (const event of events) {
       const voice = soundFor(event);
       if (voice) this.play(...voice);
-      if (event.type === 'barrier-hit') for (const side of ['left', 'right'] as const) this.scene()?.pulse(side, 0.35, 60);
+      if (event.type === 'gate-hit') for (const side of ['left', 'right'] as const) this.scene()?.pulse(side, 0.35, 60);
       if (event.type === 'gong' || event.type === 'gameover' || event.type === 'victory') this.syncMusic();
     }
   }

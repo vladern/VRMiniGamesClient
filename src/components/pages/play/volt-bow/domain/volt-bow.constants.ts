@@ -1,24 +1,18 @@
+import { YARD_Y } from './yard.constants';
 import type { RaiderKind, RaiderSpec, Vec3, WaveSpec } from './volt-bow.types';
 
-/* Meters and seconds. The player stands at the origin and looks to -Z. The places match scripts/blender/build_bow_street.py. */
+/* Meters and seconds. The places are in yard.constants.ts. */
 
-/** Height of the street under the balcony. */
-export const STREET_Y = -3.2;
-export const STREET_HALF = 3;
-/** Where the raiders come out, inside the tunnel. */
-export const PORTAL_Z = -30;
-export const BARRIER_Z = -6;
-/** Where the first row stops to beat the barrier. */
-export const ATTACK_Z = -7;
-export const BARRIER_MAX = 100;
-/** What the barrier gets back when a wave ends. */
-export const BARRIER_REPAIR = 15;
+export const GATE_MAX = 100;
+/** What the gate gets back when a wave ends. */
+export const GATE_REPAIR = 15;
 export const BLOW_EVERY_S = 1.3;
 
-export const GONG = { x: 0, y: 2.16, z: -5.95 } as const satisfies Vec3;
+/** It hangs from a post on the left, at the height of the eyes. */
+export const GONG = { x: -3.2, y: 1.7, z: -7.6 } as const satisfies Vec3;
 export const GONG_R = 0.56;
 /** The bowl of plasma on the parapet. */
-export const BOWL = { x: 0.62, y: 0.98, z: -0.86 } as const satisfies Vec3;
+export const BOWL = { x: 0.62, y: 0.86, z: -0.92 } as const satisfies Vec3;
 export const BOWL_REST_S = 7;
 
 export const GRAVITY = 9.81;
@@ -50,10 +44,13 @@ export const LANTERN_SPEED = 1.5;
 export const LANTERN_REACH = 9;
 
 export const BATTERIES: readonly Vec3[] = [
-  { x: -2.35, y: STREET_Y, z: -11.5 },
-  { x: 2.35, y: STREET_Y, z: -16 },
-  { x: -2.35, y: STREET_Y, z: -21.5 },
+  { x: -4.6, y: YARD_Y, z: -10.4 },
+  { x: 4.6, y: YARD_Y, z: -7.4 },
+  { x: -9.3, y: YARD_Y, z: -14.2 },
 ];
+
+/** An open bridge stops the raiders of that way for this long. */
+export const BRIDGE_OPEN_S = 7;
 
 export const BREAK_S = 5;
 /** Shots in a row for each step of the multiplier. */
@@ -65,25 +62,25 @@ export const FAR_POINTS = 5;
 export const LANTERN_POINTS = 150;
 
 export const RAIDERS: Record<RaiderKind, RaiderSpec> = {
-  gacha: { hp: 1, speed: 1.2, damage: 2, points: 100, head: { y: 1.38, r: 0.26 }, body: { r: 0.33, top: 1.05 } },
+  grunt: { hp: 1, speed: 1.45, damage: 2, points: 100, head: { y: 1.61, r: 0.19 }, body: { r: 0.28, top: 1.46 } },
   guard: {
     hp: 1,
-    speed: 0.95,
+    speed: 1.25,
     damage: 4,
     points: 200,
-    head: { y: 1.53, r: 0.23 },
-    body: { r: 0.33, top: 1.2 },
-    shield: { ahead: 0.44, halfWidth: 0.5, bottom: 0.38, top: 1.48 },
+    head: { y: 1.61, r: 0.19 },
+    body: { r: 0.28, top: 1.46 },
+    shield: { ahead: 0.42, halfWidth: 0.43, bottom: 0.37, top: 1.49 },
   },
-  brute: { hp: 6, speed: 0.68, damage: 10, points: 500, head: { y: 1.97, r: 0.36 }, body: { r: 0.58, top: 1.5 } },
+  brute: { hp: 6, speed: 0.95, damage: 10, points: 500, head: { y: 2.2, r: 0.24 }, body: { r: 0.45, top: 1.98 } },
 };
 /** An arrow in the head of a raider with a lot of life takes this much. */
 export const HEAD_DAMAGE = 2;
 
 export const WAVES: readonly WaveSpec[] = [
-  { raiders: [{ kind: 'gacha', count: 6 }], group: 1, everyS: 4, lanterns: 0 },
-  { raiders: [{ kind: 'gacha', count: 10 }], group: 2, everyS: 7.5, lanterns: 1 },
-  { raiders: [{ kind: 'gacha', count: 7 }, { kind: 'guard', count: 4 }], group: 2, everyS: 6.5, lanterns: 1 },
-  { raiders: [{ kind: 'gacha', count: 9 }, { kind: 'guard', count: 4 }, { kind: 'brute', count: 1 }], group: 2, everyS: 5.6, lanterns: 2 },
-  { raiders: [{ kind: 'gacha', count: 12 }, { kind: 'guard', count: 6 }, { kind: 'brute', count: 3 }], group: 3, everyS: 7.2, lanterns: 2 },
+  { raiders: [{ kind: 'grunt', count: 6 }], group: 1, everyS: 4, lanterns: 0, routes: ['bridge', 'ramp'] },
+  { raiders: [{ kind: 'grunt', count: 10 }], group: 2, everyS: 7.5, lanterns: 1, routes: ['ramp', 'canal', 'bridge'] },
+  { raiders: [{ kind: 'grunt', count: 7 }, { kind: 'guard', count: 4 }], group: 2, everyS: 6.5, lanterns: 1, routes: ['bridge', 'canal', 'ramp'] },
+  { raiders: [{ kind: 'grunt', count: 9 }, { kind: 'guard', count: 4 }, { kind: 'brute', count: 1 }], group: 2, everyS: 6.4, lanterns: 2, routes: ['ramp', 'bridge', 'canal'] },
+  { raiders: [{ kind: 'grunt', count: 11 }, { kind: 'guard', count: 5 }, { kind: 'brute', count: 2 }], group: 3, everyS: 8.6, lanterns: 2, routes: ['ramp', 'bridge', 'canal'] },
 ];

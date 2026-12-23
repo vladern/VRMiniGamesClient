@@ -1,6 +1,7 @@
 import type { Vec3 } from '../volt-bow.types';
-import type { Solid, SolidHit } from './hit-tests.types';
-import { add, along, dot, scale, sub } from './vec';
+import { slopeY } from './ground';
+import type { Slope, Solid, SolidHit } from './hit-tests.types';
+import { add, along, dot, scale, sub, unit } from './vec';
 
 /* How far along the way from `a` to `b`, from 0 to 1, something is hit; null if it is not. */
 
@@ -62,4 +63,16 @@ export function hitSolid(a: Vec3, b: Vec3, { min, max }: Solid): SolidHit | null
     Object.assign(normal, { x: 0, y: 0, z: 0, [axis]: -Math.sign(way) });
   }
   return enter >= 0 && enter <= leave ? { t: enter, normal } : null;
+}
+
+/** The top of a slope, that is thin: under it there is air. */
+export function hitSlope(a: Vec3, b: Vec3, slope: Slope): SolidHit | null {
+  const over = slopeY(slope, a);
+  const under = slopeY(slope, b);
+  if (over === null || under === null || a.y < over || b.y >= under) return null;
+  const { from, to } = slope;
+  const long = Math.hypot(to.x - from.x, to.z - from.z);
+  const rise = (to.y - from.y) / long;
+  const normal = unit({ x: (-rise * (to.x - from.x)) / long, y: 1, z: (-rise * (to.z - from.z)) / long });
+  return { t: (a.y - over) / (a.y - over + under - b.y), normal };
 }

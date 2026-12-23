@@ -14,3 +14,9 @@ export function unit(a: Vec3): Vec3 {
   const size = length(a);
   return size > 1e-6 ? scale(a, 1 / size) : { x: 0, y: 0, z: -1 };
 }
+
+/** Turned around the vertical: +Z goes towards +X. */
+export function turned({ x, y, z }: Vec3, yaw: number): Vec3 {
+  const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
+  return { x: x * cos + z * sin, y, z: z * cos - x * sin };
+}

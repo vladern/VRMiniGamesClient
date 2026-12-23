@@ -20,7 +20,7 @@ import type { VoltBowFrame } from '../scene/volt-bow-renderer.types';
 import { BOW_AT, FOV, PITCH, TURN } from './flat-view.constants';
 import type { FlatAim } from './flat-view.types';
 
-/** The balcony, the street and whatever happens there; and the controllers or the pointer. */
+/** The corner of the wall, the yard and whatever happens there; and the controllers or the pointer. */
 @Component({
   selector: 'vrmg-volt-bow-scene',
   schemas: [CUSTOM_ELEMENTS_SCHEMA],

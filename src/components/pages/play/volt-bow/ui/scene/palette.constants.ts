@@ -1,5 +1,4 @@
 import type { ReflectedRoom } from '../../../../../shared/aframe/reflections.types';
-import type { SearchLight } from '../../../../../shared/scenery/search-lights.types';
 import type { RaiderKind } from '../../domain/volt-bow.types';
 
 export const CYAN = '#4df0ff';
@@ -8,26 +7,23 @@ export const RED = '#ff3b4a';
 export const PINK = '#ff4fb8';
 export const PLASMA = '#ff7a2a';
 
-export const RAIDER_COLOR: Record<RaiderKind, string> = { gacha: AMBER, guard: '#b06bff', brute: '#ff5a3a' };
+export const RAIDER_COLOR: Record<RaiderKind, string> = { grunt: AMBER, guard: '#b06bff', brute: '#ff5a3a' };
 
-/** What the metal of the robots, the bow and the street reflects. */
-export const STREET_ROOM: ReflectedRoom = {
-  shell: '#141430',
+/** Where the sun is, low over the city on the left. The same as in scripts/blender/build_bow_yard.py. */
+export const SUN_AT = { x: -0.62, y: 0.4, z: -0.5 } as const;
+
+/** What the metal of the robots and the bow reflects: the sun, the pink horizon, the blue sky and the light concrete. */
+export const YARD_ROOM: ReflectedRoom = {
+  shell: '#23243c',
   panels: [
-    { color: '#cfe0ff', power: 4, at: [2, 5.6, 1], size: [4, 0.1, 3] },
-    { color: '#00f5d4', power: 5, at: [-5.7, 1, 0], size: [0.1, 1, 8] },
-    { color: '#ff2e97', power: 5, at: [5.7, 2, 0], size: [0.1, 1, 8] },
-    { color: '#ffb35a', power: 3, at: [0, 0.5, -5.7], size: [8, 1.6, 0.1] },
-    { color: '#ffd9a0', power: 2, at: [0, 2, 5.7], size: [8, 2, 0.1] },
+    { color: '#ffb27a', power: 14, at: [-5.6, 1.6, -4.2], size: [0.1, 1.6, 2.4] },
+    { color: '#c0626a', power: 1.6, at: [0, 0.4, -5.7], size: [11, 1.8, 0.1] },
+    { color: '#8d5a72', power: 1.2, at: [5.7, 0.6, 0], size: [0.1, 2, 11] },
+    { color: '#93a7e0', power: 2.4, at: [0, 5.7, 1], size: [9, 0.1, 8] },
+    { color: '#cbb8a4', power: 0.8, at: [0, -5.6, 0], size: [11, 0.1, 11] },
+    { color: '#e6d8d4', power: 2.2, at: [1, 1.6, 5.7], size: [9, 3, 0.1] },
   ],
 };
 
-export const SKY = { low: '#1b1440', high: '#05040f', haze: '#5a2468' };
 /** The mist that hides the feet of the city. */
-export const MIST = { low: '#150d2b', high: '#432259' };
-
-export const BEAMS: readonly SearchLight[] = [
-  { at: [-26, 2, -34], color: '#2f4a7c', length: 60, heading: 0.35, lean: 0.55, swing: 0.45, speed: 0.22 },
-  { at: [15, 1, -44], color: '#2f4a7c', length: 64, heading: 0.5, lean: 0.42, swing: 0.4, speed: 0.19 },
-  { at: [30, 2, -32], color: '#40357a', length: 58, heading: -0.35, lean: 0.55, swing: 0.45, speed: 0.24 },
-];
+export const MIST = { low: '#3a2238', high: '#a85f58' };

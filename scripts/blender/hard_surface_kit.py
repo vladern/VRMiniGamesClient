@@ -29,6 +29,9 @@ SURFACES: dict[str, tuple] = {
     "glass": ((0.05, 0.6, 0.8), 0.0, 0.1, None, 0, 0.0),
     "rubber": ((0.012, 0.012, 0.015), 0.0, 0.85, None, 0, 0.0),
     "rock": ((0.05, 0.045, 0.05), 0.0, 0.9, None, 0, 0.0),
+    "graphite": ((0.060, 0.064, 0.074), 0.0, 0.40, None, 0, 0.0),
+    "copper": ((0.62, 0.28, 0.14), 1.0, 0.27, None, 0, 0.0),
+    "bone": ((0.62, 0.60, 0.55), 0.0, 0.5, None, 0, 0.0),
     "horn": ((0.55, 0.22, 0.03), 0.1, 0.45, (1.0, 0.36, 0.04), 0.85, 0.0),
 }
 GLOWS = {
@@ -306,6 +309,11 @@ def stored(color) -> np.ndarray:
     return np.where(c <= 0.0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - 0.055)
 
 
+def add_mesh(bm: bmesh.types.BMesh, mat: str) -> bpy.types.Object:
+    """A shape of its own, already in its place."""
+    return _add(bm, mat)
+
+
 def add_painted(bm: bmesh.types.BMesh) -> bpy.types.Object:
     """Neon that brings its own colors in the color layer `Col` of its corners."""
     ob = _add(bm, "glow-white")
@@ -383,6 +391,41 @@ def ball(r, loc=(0, 0, 0), rot=(0, 0, 0), mat="hull", seg=24, scale=(1, 1, 1)):
     n = max(6, seg // 2)
     return lathe([(r * math.sin(math.pi * i / n), -r * math.cos(math.pi * i / n)) for i in range(n + 1)],
                  loc, rot, mat, seg, scale, 60)
+
+
+def oval(size, loc=(0, 0, 0), rot=(0, 0, 0), mat="hull", round_up=1.0, round_side=1.0, taper=(1.0, 1.0), seg=24):
+    """Something between a ball (1) and a soft block (near 0): seen from the side and from above. `taper` widens the top."""
+    def bend(v, power):
+        return math.copysign(abs(v) ** power, v)
+
+    bm = bmesh.new()
+    rows = []
+    n = seg // 2
+    for i in range(n + 1):
+        up = -math.pi / 2 + math.pi * i / n
+        out, z = bend(math.cos(up), round_up), bend(math.sin(up), round_up)
+        wide = [1 + (t - 1) * (z + 1) / 2 for t in taper]
+        around = [0] if i in (0, n) else [2 * math.pi * j / seg for j in range(seg)]
+        k = 0 if i in (0, n) else out / 2
+        rows.append([bm.verts.new((size[0] * k * bend(math.cos(a), round_side) * wide[0], size[1] * k * bend(math.sin(a), round_side) * wide[1], size[2] / 2 * z)) for a in around])
+    for a, b in zip(rows, rows[1:]):
+        for j in range(seg):
+            face = list(dict.fromkeys((a[j % len(a)], a[(j + 1) % len(a)], b[(j + 1) % len(b)], b[j % len(b)])))
+            if len(face) > 2:
+                bm.faces.new(face)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return _add(bm, mat, place(loc, rot), 60)
+
+
+def capsule(start, end, r1, r2, mat="hull", seg=14):
+    """Bar with round ends."""
+    a, b = Vector(start), Vector(end)
+    long, n = (b - a).length, 4
+    low = [(r1 * math.sin(math.pi / 2 * i / n), -r1 * math.cos(math.pi / 2 * i / n)) for i in range(n + 1)]
+    high = [(r2 * math.cos(math.pi / 2 * i / n), long + r2 * math.sin(math.pi / 2 * i / n)) for i in range(n + 1)]
+    ob = lathe(low + [(max(r, 0), z) for r, z in high], mat=mat, seg=seg, smooth=60)
+    ob.data.transform(Matrix.Translation(a) @ (b - a).to_track_quat("Z", "Y").to_matrix().to_4x4())
+    return ob
 
 
 def prism(outline, thick, loc=(0, 0, 0), rot=(0, 0, 0), mat="hull", bevel=0.0, shrink=1.0):

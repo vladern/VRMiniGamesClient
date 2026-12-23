@@ -6,7 +6,7 @@ export const MIST_VERTEX = `
   }
 `;
 
-/** Slow banks of mist lit by the neon of the streets below. */
+/** Slow banks of mist lit by the last sun. */
 export const MIST_FRAGMENT = `
   uniform float time;
   uniform vec3 low;

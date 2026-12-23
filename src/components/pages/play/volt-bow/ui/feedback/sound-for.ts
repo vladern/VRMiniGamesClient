@@ -28,8 +28,14 @@ export function soundFor({ type, at, isHeadshot, pull }: VoltBowEvent): [VoltBow
       return ['ricochet', place];
     case 'lantern-down':
       return ['lantern', place];
-    case 'barrier-hit':
-      return ['barrier', { ...place, volume: 0.7 }];
+    case 'bridge-open':
+      return ['bridge', { ...place, volume: 1 }];
+    case 'block-drop':
+      return ['clank', place];
+    case 'block-land':
+      return ['slam', { ...place, volume: 1 }];
+    case 'gate-hit':
+      return ['gate', { ...place, volume: 0.7 }];
     case 'charged':
       return ['charge', {}];
     case 'gameover':

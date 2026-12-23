@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { MIN_PULL, STREET_Y } from '../../domain/volt-bow.constants';
+import { MIN_PULL } from '../../domain/volt-bow.constants';
+import { YARD_Y } from '../../domain/yard.constants';
 import { FlatBow } from './flat-bow';
 import { pathDots } from './path-dots';
 
@@ -26,12 +27,12 @@ describe('FlatBow', () => {
 });
 
 describe('pathDots', () => {
-  it('goes further with a longer draw and ends at the street', () => {
+  it('goes further with a longer draw and ends at the ground', () => {
     const bow = new FlatBow();
     bow.press();
-    const weak = pathDots(bow.update(EYE, AHEAD, REST, 0.2), STREET_Y, 1, 60);
-    const full = pathDots(bow.update(EYE, AHEAD, REST, 1), STREET_Y, 1, 60);
+    const weak = pathDots(bow.update(EYE, AHEAD, REST, 0.2), YARD_Y, 1, 60);
+    const full = pathDots(bow.update(EYE, AHEAD, REST, 1), YARD_Y, 1, 60);
     expect(full.length).toBeGreaterThan(weak.length);
-    expect(weak[weak.length - 1].y).toBeLessThan(STREET_Y + 1);
+    expect(weak[weak.length - 1].y).toBeLessThan(YARD_Y + 1);
   });
 });

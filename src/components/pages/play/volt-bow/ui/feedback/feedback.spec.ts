@@ -12,8 +12,8 @@ describe('boardText', () => {
     expect(boardText(state({}), false).lines[0]).toContain('GONG');
   });
 
-  it('shows what is left of the barrier', () => {
-    const [, bar] = boardText(state({ status: 'wave', wave: 1, barrier: 31 }), false).lines;
+  it('shows what is left of the gate', () => {
+    const [, bar] = boardText(state({ status: 'wave', wave: 1, gate: 31 }), false).lines;
     expect(bar).toContain('████░░░░░░');
   });
 

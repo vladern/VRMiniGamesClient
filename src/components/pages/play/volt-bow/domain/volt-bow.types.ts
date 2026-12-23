@@ -7,12 +7,16 @@ export interface Vec3 {
 /** `ready`: waits for the gong. `wave`: raiders are coming. `break`: a short rest between waves. */
 export type RunStatus = 'ready' | 'wave' | 'break' | 'gameover' | 'victory';
 
-export type RaiderKind = 'gacha' | 'guard' | 'brute';
+export type RouteId = 'ramp' | 'bridge' | 'canal';
+/** What an arrow in a target sets off. */
+export type TrapId = 'bridge' | 'block';
+
+export type RaiderKind = 'grunt' | 'guard' | 'brute';
 
 export interface RaiderSpec {
   hp: number;
   speed: number;
-  /** What each blow takes from the barrier. */
+  /** What each blow takes from the gate. */
   damage: number;
   points: number;
   /** Middle and radius of the head, the weak point. */
@@ -30,8 +34,13 @@ export interface Raider {
   pos: Vec3;
   hp: number;
   speed: number;
-  /** Side of the street it keeps to. */
+  route: RouteId;
+  /** Meters of its way behind it. */
+  at: number;
+  /** Meters to the right of the middle of its way. */
   lane: number;
+  /** Where it looks: turn around the vertical, 0 is +Z. */
+  yaw: number;
   /** Meters walked, for the steps. */
   walked: number;
   isAttacking: boolean;
@@ -69,7 +78,7 @@ export interface StuckArrow {
   raider: number | null;
 }
 
-/** An arrow that bounced: it falls and lies on the street. */
+/** An arrow that bounced: it falls and lies on the ground. */
 export interface LooseArrow {
   id: number;
   /** Its middle. */
@@ -90,7 +99,7 @@ export interface Battery {
 export interface Lantern {
   id: number;
   pos: Vec3;
-  /** Which way it crosses the street. */
+  /** Which way it crosses the yard. */
   heading: 1 | -1;
   ageS: number;
 }
@@ -111,6 +120,8 @@ export interface WaveSpec {
   /** How many come out together. */
   group: number;
   lanterns: number;
+  /** The ways they come by, in turns. */
+  routes: readonly RouteId[];
 }
 
 export interface VoltBowState {
@@ -123,7 +134,7 @@ export interface VoltBowState {
   streak: number;
   multiplier: number;
   /** 0 to 100. */
-  barrier: number;
+  gate: number;
   raiders: Raider[];
   /** Raiders of this wave that are still to come out. */
   waiting: number;
@@ -131,6 +142,8 @@ export interface VoltBowState {
   stuck: StuckArrow[];
   loose: LooseArrow[];
   batteries: Battery[];
+  /** Seconds since each trap was set off; null while it can still be. They are ready again on each wave. */
+  traps: Record<TrapId, number | null>;
   lanterns: Lantern[];
   /** Shots left that fly as three arrows. */
   volleys: number;
@@ -155,7 +168,10 @@ export type VoltBowEventType =
   | 'ground'
   | 'ricochet'
   | 'lantern-down'
-  | 'barrier-hit'
+  | 'bridge-open'
+  | 'block-drop'
+  | 'block-land'
+  | 'gate-hit'
   | 'charged'
   | 'streak-lost'
   | 'gameover'

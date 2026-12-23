@@ -7,7 +7,7 @@ export interface VoltBowFrame {
   state: VoltBowState;
   hold: BowHold | null;
   board: BoardText;
-  /** Help that floats over the street, in the headset. */
+  /** Help that floats over the yard, in the headset. */
   hint: readonly string[];
   /** Path of the arrow, on a flat screen. */
   dots: readonly Vec3[];

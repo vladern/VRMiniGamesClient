@@ -1,4 +1,4 @@
-import { BARRIER_MAX } from '../../domain/volt-bow.constants';
+import { GATE_MAX } from '../../domain/volt-bow.constants';
 import type { VoltBowState } from '../../domain/volt-bow.types';
 import type { BoardText } from './board-text.types';
 
@@ -9,7 +9,7 @@ const BLOCKS = 10;
 
 /** The two lines of the board on the torii. */
 export function boardText(state: VoltBowState, isPaused: boolean): BoardText {
-  const { status, wave, waves, score, multiplier, barrier, breakS, volleys } = state;
+  const { status, wave, waves, score, multiplier, gate, breakS, volleys } = state;
   if (isPaused) return { lines: ['PAUSED', 'TRIGGER TO GO ON'], color: AMBER };
   switch (status) {
     case 'ready':
@@ -17,14 +17,14 @@ export function boardText(state: VoltBowState, isPaused: boolean): BoardText {
     case 'break':
       return { lines: [`WAVE ${wave} CLEAR`, `NEXT ONE IN ${Math.ceil(breakS)}`], color: CYAN };
     case 'gameover':
-      return { lines: [`THE BARRIER FELL · ${score}`, 'GONG: TRY AGAIN'], color: RED };
+      return { lines: [`THE GATE FELL · ${score}`, 'GONG: TRY AGAIN'], color: RED };
     case 'victory':
-      return { lines: [`THE STREET IS SAFE · ${score}`, `${accuracy(state)}% HITS · ${state.headshots} HEADSHOTS`], color: AMBER };
+      return { lines: [`THE GATE HOLDS · ${score}`, `${accuracy(state)}% HITS · ${state.headshots} HEADSHOTS`], color: AMBER };
     case 'wave': {
-      const full = Math.ceil((barrier / BARRIER_MAX) * BLOCKS);
+      const full = Math.ceil((gate / GATE_MAX) * BLOCKS);
       const bar = '█'.repeat(full) + '░'.repeat(BLOCKS - full);
       const bonus = volleys > 0 ? ` · TRIPLE ${volleys}` : multiplier > 1 ? ` · x${multiplier}` : '';
-      return { lines: [`WAVE ${wave}/${waves} · ${score}${bonus}`, `BARRIER ${bar}`], color: barrier > 35 ? CYAN : RED };
+      return { lines: [`WAVE ${wave}/${waves} · ${score}${bonus}`, `GATE ${bar}`], color: gate > 35 ? CYAN : RED };
     }
   }
 }

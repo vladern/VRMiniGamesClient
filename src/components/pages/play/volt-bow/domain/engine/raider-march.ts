@@ -1,33 +1,37 @@
-import { ATTACK_Z, BLOW_EVERY_S, PORTAL_Z, RAIDERS, STREET_HALF, STREET_Y } from '../volt-bow.constants';
-import type { Raider, RaiderKind } from '../volt-bow.types';
+import { BLOW_EVERY_S, RAIDERS } from '../volt-bow.constants';
+import type { Raider, RaiderKind, RouteId } from '../volt-bow.types';
+import { DECK } from '../yard.constants';
+import { routeLength, routePoint } from './route';
 
-/** Room that each raider keeps to the one ahead of it. */
-const ROOM_M = 1.05;
+/** Free room between two raiders, besides their bodies. */
+const ROOM_M = 0.3;
+/** Raiders stop this far from an open bridge. */
+const EDGE_M = 0.7;
 
-export function newRaider(id: number, kind: RaiderKind, lane: number, rush: number): Raider {
+export function newRaider(id: number, kind: RaiderKind, route: RouteId, lane: number, rush: number): Raider {
   const { hp, speed } = RAIDERS[kind];
-  const pos = { x: lane * 0.55, y: STREET_Y, z: PORTAL_Z };
-  return { id, kind, pos, hp, speed: speed * rush, lane, walked: 0, isAttacking: false, blowS: BLOW_EVERY_S * 0.6, hurtS: 9 };
+  return { id, kind, route, at: 0, ...routePoint(route, 0, lane), hp, speed: speed * rush, lane, walked: 0, isAttacking: false, blowS: BLOW_EVERY_S * 0.6, hurtS: 9 };
 }
 
-/** Moves everyone one step. Returns the ones that hit the barrier now. */
-export function march(raiders: Raider[], dt: number): Raider[] {
+/** Meters that a raider still has to walk to the gate. */
+export const metersLeft = ({ route, at }: Raider): number => routeLength(route) - at;
+
+/** Moves everyone one step. Returns the ones that hit the gate now. */
+export function march(raiders: Raider[], dt: number, isBridgeOpen: boolean): Raider[] {
   const blows: Raider[] = [];
-  // The first ones go first, so that the rest can queue behind them.
-  const inOrder = [...raiders].sort((a, b) => b.pos.z - a.pos.z);
+  // The ones closer to the gate go first, so that the rest can queue behind them.
+  const inOrder = [...raiders].sort((a, b) => metersLeft(a) - metersLeft(b));
   inOrder.forEach((raider, i) => {
     raider.hurtS += dt;
-    const stopZ = inOrder.slice(0, i).reduce((stop, { pos, kind }) => {
-      const wide = RAIDERS[kind].body.r + RAIDERS[raider.kind].body.r + 0.1;
-      return Math.abs(pos.x - raider.pos.x) < wide ? Math.min(stop, pos.z - ROOM_M) : stop;
-    }, ATTACK_Z);
-    const step = Math.max(0, Math.min(raider.speed * dt, stopZ - raider.pos.z));
-    raider.pos.z += step;
-    raider.walked += step;
-    // They come out of the tunnel together and spread over the street.
-    const target = Math.max(-STREET_HALF + 0.6, Math.min(STREET_HALF - 0.6, raider.lane));
-    raider.pos.x += (target - raider.pos.x) * Math.min(1, dt * 0.5);
-    raider.isAttacking = raider.pos.z >= ATTACK_Z - 0.02;
+    const step = Math.min(raider.speed * dt, metersLeft(raider));
+    const next = routePoint(raider.route, raider.at + step, raider.lane);
+    const isAtEdge = isBridgeOpen && raider.route === 'bridge' && raider.pos.z <= DECK.from && next.pos.z > DECK.from - EDGE_M;
+    if (step > 0 && !isAtEdge && !inOrder.slice(0, i).some((other) => isInTheWay(raider, next.pos, other))) {
+      raider.at += step;
+      raider.walked += step;
+      Object.assign(raider, next);
+    }
+    raider.isAttacking = metersLeft(raider) < 0.02;
     if (!raider.isAttacking) return;
     raider.blowS -= dt;
     if (raider.blowS > 0) return;
@@ -35,4 +39,14 @@ export function march(raiders: Raider[], dt: number): Raider[] {
     blows.push(raider);
   });
   return blows;
+}
+
+/** Only who is close and ahead stops a raider: one that comes from another way must not hold it from behind. */
+function isInTheWay({ kind, pos, yaw }: Raider, next: Raider['pos'], other: Raider): boolean {
+  const x = other.pos.x - next.x;
+  const z = other.pos.z - next.z;
+  if (Math.abs(other.pos.y - pos.y) > 1.5) return false;
+  const room = RAIDERS[kind].body.r + RAIDERS[other.kind].body.r + ROOM_M;
+  const isAhead = x * Math.sin(yaw) + z * Math.cos(yaw) > Math.hypot(x, z) * 0.6;
+  return isAhead && Math.hypot(x, z) < room;
 }
