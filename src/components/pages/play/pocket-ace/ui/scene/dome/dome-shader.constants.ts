@@ -102,21 +102,52 @@ void main() {
 
 export const FLOOR_VERTEX = /* glsl */ `
 varying vec2 vAt;
+varying vec3 vWorld;
 void main() {
   vAt = position.xy;
+  vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`;
 
-/** The same LEDs underfoot: tiles that light up with the bass, and rings that leave from the middle. */
+/** The same LEDs underfoot: tiles that light up with the bass, and rings that leave from the middle. Polished: it reflects the bars and the text of the wall. */
 export const FLOOR_FRAGMENT = /* glsl */ `
 uniform vec3 tint;
+uniform vec3 hudInk;
+uniform vec3 titleInk;
+uniform float bars[${BAR_COUNT}];
+uniform sampler2D leds;
+uniform vec2 ledCount;
 uniform float bass;
 uniform float timeS;
+uniform vec3 middle;
+uniform float wallR;
 varying vec2 vAt;
+varying vec3 vWorld;
 
+const float PI = 3.14159265;
 const float TILE_M = 0.3;
 const float TILE_LEDS = 12.0;
 ${LED_LIB}
+
+/** Light that comes from the wall in this direction, seen from the middle of the dome. Softer than the wall itself. */
+vec3 wallLight(vec3 dir) {
+  float turn = atan(dir.x, -dir.z);
+  float rise = asin(clamp(dir.y, -1.0, 1.0));
+  float row = (rise + 0.10) / 0.022;
+  float lane = abs(turn) / PI * ${BAR_COUNT * 4}.0;
+  int bar = int(mod(floor(lane), ${BAR_COUNT}.0));
+  float level = 0.0;
+  for (int i = 0; i < ${BAR_COUNT}; i++) if (i == bar) level = bars[i];
+  float isBar = smoothstep(-0.6, 0.6, row) * (1.0 - smoothstep(level * 10.0 - 1.0, level * 10.0 + 1.0, row));
+  float gap = smoothstep(0.5, 0.3, abs(fract(lane) - 0.5));
+  vec3 light = mix(tint, titleInk, clamp(row / 10.0, 0.0, 1.0)) * isBar * gap * 0.62;
+  vec2 wall = vec2((turn + 0.70) / 1.40, (rise - 0.32) / 0.42);
+  if (wall.x > 0.0 && wall.x < 1.0 && wall.y > 0.0 && wall.y < 1.0) {
+    float ink = texture2D(leds, (floor(wall * ledCount) + 0.5) / ledCount).r;
+    light += (ink > 0.75 ? titleInk : hudInk) * step(0.25, ink) * 0.45;
+  }
+  return light + tint * 0.02;
+}
 
 void main() {
   vec2 cell = vAt / TILE_M * TILE_LEDS;
@@ -133,6 +164,15 @@ void main() {
   light += (1.0 - step(0.5 * TILE_M / TILE_LEDS, abs(far - 0.65))) * (0.3 + bass * 0.5);
   light *= 1.0 - smoothstep(1.2, 1.75, far) * 0.6;
   vec3 color = vec3(0.003, 0.003, 0.009) + tint * light * dotShape(cell, 0.42);
+  vec3 look = normalize(vWorld - cameraPosition);
+  // Each tile is a little off level, so the reflection breaks at the joints.
+  vec3 up = normalize(vec3((dice(tile) - 0.5) * 0.012, 1.0, (dice(tile + 7.0) - 0.5) * 0.012));
+  vec3 away = reflect(look, up);
+  vec3 from = vWorld - middle;
+  float along = dot(from, away);
+  float reach = -along + sqrt(max(0.0, along * along - dot(from, from) + wallR * wallR));
+  float shine = 0.3 + 0.9 * pow(1.0 - clamp(-look.y, 0.0, 1.0), 2.5);
+  color += wallLight(normalize(from + away * reach)) * shine * (1.0 - edge * 0.6);
   gl_FragColor = vec4(color, 1.0);
   #include <colorspace_fragment>
 }`;
