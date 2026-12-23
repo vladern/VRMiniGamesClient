@@ -9,20 +9,20 @@ const LAYOUTS: Record<ScreenKind, SceneLayout> = {
     next: { position: '2.1 1.88 -3.95', rotation: '0 -28 0', scale: '1 1 1' },
     rival: { position: '-2.6 2.3 -4.25', rotation: '0 26 0', scale: '1 1 1' },
   },
-  // The board fills the height; a wide screen still has room for the side panels.
+  // The board and the neon sign fill the height; a wide screen still has room for the side panels.
   tablet: {
-    rig: '0 0.9 0.35',
-    fov: 60,
+    rig: '0 1.42 0.35',
+    fov: 65,
     sidePanels: true,
     next: { position: '2.1 1.88 -3.95', rotation: '0 -28 0', scale: '1 1 1' },
     rival: { position: '-2.6 2.3 -4.25', rotation: '0 26 0', scale: '1 1 1' },
   },
   // Almost square: only the next piece and a small rival board fit beside the board.
   phone: {
-    rig: '0 0.9 0.35',
-    fov: 55,
+    rig: '0 1.42 0.35',
+    fov: 65,
     sidePanels: false,
-    next: { position: '1.94 3.2 -4.3', rotation: '0 -12 0', scale: '0.62 0.62 0.62' },
+    next: { position: '2.02 3.2 -4.3', rotation: '0 -12 0', scale: '0.78 0.78 0.78' },
     rival: { position: '-1.97 2.6 -4.4', rotation: '0 8 0', scale: '0.33 0.33 0.33' },
   },
 };
