@@ -116,7 +116,8 @@ export class VolleySceneComponent implements AfterViewInit, VolleyStage {
   sync(state: TablePongState, now: number, handY: number | null): void {
     this.ownPaddle().moveTo(state.p1X, state.p1Z);
     this.rivalPaddle().moveTo(state.p2X, state.p2Z);
-    this.opponent().follow(state.p2X, state.p2Z, now);
+    this.arena().update(this.scene, now);
+    this.opponent().follow(state, now);
     this.ball().sync(state, now);
     this.syncTether(state, handY);
   }
@@ -125,8 +126,9 @@ export class VolleySceneComponent implements AfterViewInit, VolleyStage {
     this.ball().showShockwave(x, z, color, now);
   }
 
-  cheer(amount: number): void {
+  cheer(amount: number, isRivalPoint: boolean): void {
     this.arena().cheer(amount);
+    this.opponent().feel(isRivalPoint ? 'joy' : 'grief');
   }
 
   @HostListener('window:resize')

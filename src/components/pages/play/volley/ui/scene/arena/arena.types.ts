@@ -6,6 +6,18 @@ import type { ThreeObject } from '../../../../../../shared/aframe/three.types';
 
 export type Seat = ArenaLayout['seats'][number];
 
+/** A tube or a ball of the body of a spectator. */
+export interface FanPart {
+  /** Radius at the top, at the bottom, and height. */
+  size: [number, number, number];
+  at: [number, number, number];
+  /** 1 keeps the whole color of the clothes. */
+  shade: number;
+  roll?: number;
+  flat?: number;
+  round?: boolean;
+}
+
 export interface AframeGlobal {
   components: Record<string, unknown>;
   registerComponent: (name: string, definition: Record<string, unknown>) => void;

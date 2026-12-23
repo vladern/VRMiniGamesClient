@@ -2,12 +2,9 @@ import { Disposables } from '../../../../../../shared/aframe/disposables';
 import type { Three } from '../../../../../../shared/aframe/three.types';
 import { buildArenaLayout } from '../volley-arena-layout';
 import { ArenaCrowd } from './arena-crowd';
-import { buildSkyline } from './arena-skyline';
-import { buildStands } from './arena-stands';
-import { buildStars } from './arena-stars';
 import type { ArenaContext } from './arena.types';
 
-/** `vrmg-volley-arena`: stands with an animated crowd, city skyline and stars. */
+/** `vrmg-volley-arena`: the animated crowd of the stands. */
 export function volleyArenaDefinition(three: Three): Record<string, unknown> {
   return {
     schema: {
@@ -22,12 +19,7 @@ export function volleyArenaDefinition(three: Three): Record<string, unknown> {
       this.crowd = new ArenaCrowd(three, layout.seats, this.owned);
       this.crowd.update(0, this.data.reducedMotion);
       this.skipFrame = false;
-      const group = new three.Group();
-      group.add(buildStands(three, layout, this.owned));
-      group.add(this.crowd.group);
-      group.add(buildSkyline(three, layout.buildings, this.owned));
-      group.add(buildStars(three, this.owned));
-      this.el.setObject3D('arena', group);
+      this.el.setObject3D('arena', this.crowd.group);
     },
 
     /** Called on points: the crowd jumps and waves harder for a moment. */

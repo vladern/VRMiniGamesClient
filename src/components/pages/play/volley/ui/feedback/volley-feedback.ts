@@ -50,7 +50,7 @@ export class VolleyFeedback {
   cheer(ownPoint: boolean): void {
     const amount = ownPoint ? 1 : 0.6;
     this.sound.playCrowdCheer(amount);
-    this.stage()?.cheer(amount);
+    this.stage()?.cheer(amount, !ownPoint);
   }
 
   clear(): void {

@@ -1,65 +1,16 @@
-<!-- 3D rooftop arena: stands with an animated crowd, city skyline and stars -->
+<!-- The crowd. The stands, the court and the city are in the models of `NightCity` -->
 <a-entity
   #crowd
   [attr.vrmg-volley-arena]="'centerX: 0; centerZ: ' + tableCenterZ + '; reducedMotion: ' + reducedMotion"
 ></a-entity>
-<a-light type="ambient" color="#d0dcff" intensity="0.78"></a-light>
-<a-light type="directional" color="#8fa8ff" intensity="0.55" position="0 5 3"></a-light>
+<a-light type="hemisphere" color="#9fb4ea" ground-color="#2a1c44" intensity="1"></a-light>
+<a-light type="directional" color="#e6efff" intensity="1.1" position="-3 6 2"></a-light>
+<a-light type="directional" color="#8fa8ff" intensity="0.6" position="4 5 -6"></a-light>
 
-<!-- Arcade arena: glossy floor, light beams over the table, neon pillars and the CYBER VOLLEY sign -->
-<a-circle
-  radius="5.5"
-  rotation="-90 0 0"
-  position="0 0.001 -1.5"
-  material="color: #05060d; metalness: 0.7; roughness: 0.22"
-></a-circle>
-<a-plane
-  position="0 0.004 -1.5"
-  rotation="-90 0 0"
-  width="14"
-  height="14"
-  segments-width="14"
-  segments-height="14"
-  material="color: #00f5d4; wireframe: true; opacity: 0.07; transparent: true; depthWrite: false"
-></a-plane>
-<a-ring
-  radius-inner="1.55"
-  radius-outer="1.6"
-  rotation="-90 0 0"
-  [attr.position]="'0 0.006 ' + tableCenterZ"
-  material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 1; shader: flat; opacity: 0.55; transparent: true"
-></a-ring>
-
-<!-- Spotlight over the table, with a soft visible beam -->
+<!-- Spotlight over the table -->
 <a-light type="spot" color="#e6f7ff" intensity="0.6" angle="38" penumbra="0.6" distance="7" [attr.position]="'0 3.6 ' + tableCenterZ" rotation="-90 0 0"></a-light>
 
-<!-- Neon pillars around the arena -->
-@for (pillar of pillars; track $index) {
-  <a-entity [attr.position]="pillar.x + ' 0 ' + pillar.z">
-    <a-box width="0.22" height="3.2" depth="0.22" position="0 1.6 0" material="color: #0b0f22; metalness: 0.5; roughness: 0.4"></a-box>
-    <a-box width="0.04" height="3.0" depth="0.235" position="0 1.6 0" [attr.material]="'color: ' + pillar.color + '; emissive: ' + pillar.color + '; emissiveIntensity: 1.2; shader: flat'"></a-box>
-    <a-box width="0.235" height="3.0" depth="0.04" position="0 1.6 0" [attr.material]="'color: ' + pillar.color + '; emissive: ' + pillar.color + '; emissiveIntensity: 1.2; shader: flat'"></a-box>
-  </a-entity>
-}
-
-<!-- Background light beams sweeping the arena -->
-@for (beam of beams; track $index) {
-  <a-entity [attr.position]="beam.x + ' 0 ' + beam.z" [attr.rotation]="'0 0 ' + beam.tilt">
-    <a-cone
-      radius-bottom="0.5"
-      radius-top="0.03"
-      height="6"
-      open-ended="true"
-      position="0 3 0"
-      [attr.material]="'color: ' + beam.color + '; shader: flat; opacity: 0.07; transparent: true; side: double; depthWrite: false'"
-      [attr.animation]="reducedMotion ? null : 'property: rotation; from: 0 0 -' + beam.swing + '; to: 0 0 ' + beam.swing + '; dir: alternate; loop: true; dur: ' + beam.dur + '; easing: easeInOutSine'"
-    ></a-cone>
-  </a-entity>
-}
-
 <!-- CYBER VOLLEY neon sign over the far end; the model origin is its bottom center. Placed so the flat-screen camera sees all of it -->
-<a-entity position="0 1.44 -6" scale="0.73 0.73 0.73">
+<a-entity position="0 1.74 -6.4" scale="0.78 0.78 0.78">
   <a-entity gltf-model="url(/models/volley/volley-sign.glb)"></a-entity>
-  <a-light type="point" color="#ff2e97" intensity="0.8" distance="3.5" position="0.8 0.45 0.7"></a-light>
-  <a-light type="point" color="#16dcea" intensity="0.8" distance="3.5" position="-0.8 1.3 0.7"></a-light>
 </a-entity>

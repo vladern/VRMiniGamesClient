@@ -54,12 +54,4 @@ describe('buildArenaLayout', () => {
       expect(s.stick).toBeLessThan(ARENA_STICK_COLORS.length);
     }
   });
-
-  it('places the skyline beyond the stands', () => {
-    const outer = layout.tiers[layout.tiers.length - 1].radius + layout.tiers[layout.tiers.length - 1].depth;
-    for (const b of layout.buildings) {
-      expect(Math.hypot(b.x - center.x, b.z - center.z)).toBeGreaterThan(outer + 10);
-      expect(b.height).toBeGreaterThan(5);
-    }
-  });
 });

@@ -1,6 +1,5 @@
 /**
- * Procedural rooftop arena for Cyber Volley: stands with a crowd around the deck and a city skyline
- * beyond them. Pure data (world space, meters; the player stands at the origin facing -z), so the
+ * Procedural rooftop arena for Cyber Volley: the crowd of the stands around the deck. Pure data (world space, meters; the player stands at the origin facing -z), so the
  * A-Frame component only turns it into instanced meshes.
  */
 
@@ -28,22 +27,10 @@ export interface ArenaSeat {
   scale: number;
 }
 
-export interface ArenaBuilding {
-  x: number;
-  z: number;
-  width: number;
-  depth: number;
-  height: number;
-  rotY: number;
-  /** Neon roof strip color index into ARENA_STICK_COLORS, or -1. */
-  neon: number;
-}
-
 export interface ArenaLayout {
   center: { x: number; z: number };
   tiers: ArenaTier[];
   seats: ArenaSeat[];
-  buildings: ArenaBuilding[];
   /** Arc covered by the stands, centered on -z (radians). */
   arc: number;
 }
@@ -59,6 +46,5 @@ export interface ArenaOptions {
   seatSpacing?: number;
   /** Stands cover this arc in front and to the sides; the gap is behind the player. */
   arcDeg?: number;
-  buildingCount?: number;
   stickShare?: number;
 }

@@ -1,4 +1,4 @@
-import type { ArenaBuilding, ArenaLayout, ArenaOptions, ArenaSeat, ArenaTier } from './volley-arena-layout.types';
+import type { ArenaLayout, ArenaOptions, ArenaSeat, ArenaTier } from './volley-arena-layout.types';
 import { ARENA_BODY_COLORS, ARENA_STICK_COLORS } from './volley-arena-layout.constants';
 
 function mulberry32(seed: number): () => number {
@@ -15,11 +15,11 @@ function mulberry32(seed: number): () => number {
 export function buildArenaLayout(options: ArenaOptions = {}): ArenaLayout {
   const center = options.center ?? { x: 0, z: 0 };
   const rnd = mulberry32(options.seed ?? 7);
-  const tierCount = options.tierCount ?? 5;
-  const firstRadius = options.firstRadius ?? 6.5;
+  const tierCount = options.tierCount ?? 4;
+  const firstRadius = options.firstRadius ?? 7.2;
   const tierDepth = options.tierDepth ?? 0.9;
-  const tierRise = options.tierRise ?? 0.42;
-  const spacing = options.seatSpacing ?? 0.62;
+  const tierRise = options.tierRise ?? 0.34;
+  const spacing = options.seatSpacing ?? 0.5;
   const arc = ((options.arcDeg ?? 290) * Math.PI) / 180;
   const stickShare = options.stickShare ?? 0.45;
 
@@ -50,21 +50,5 @@ export function buildArenaLayout(options: ArenaOptions = {}): ArenaLayout {
     }
   }
 
-  const buildings: ArenaBuilding[] = [];
-  const buildingCount = options.buildingCount ?? 64;
-  for (let i = 0; i < buildingCount; i++) {
-    const a = (i / buildingCount) * Math.PI * 2 + (rnd() - 0.5) * 0.08;
-    const r = 26 + rnd() * 22;
-    buildings.push({
-      x: center.x + Math.sin(a) * r,
-      z: center.z - Math.cos(a) * r,
-      width: 3 + rnd() * 5,
-      depth: 3 + rnd() * 5,
-      height: 6 + rnd() * rnd() * 34,
-      rotY: rnd() * Math.PI,
-      neon: rnd() < 0.35 ? Math.floor(rnd() * ARENA_STICK_COLORS.length) : -1,
-    });
-  }
-
-  return { center, tiers, seats, buildings, arc };
+  return { center, tiers, seats, arc };
 }

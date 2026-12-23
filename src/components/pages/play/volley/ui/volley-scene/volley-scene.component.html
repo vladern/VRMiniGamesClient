@@ -8,9 +8,8 @@
     (enter-vr)="onVrChange(true)"
     (exit-vr)="onVrChange(false)"
   >
-    <a-sky color="#04030c" radius="200"></a-sky>
     <a-entity vrmgVolleyArena></a-entity>
-    <a-entity vrmgVolleyScoreboard position="0 6 -8.6" [stats]="stats()" [mode]="mode()"></a-entity>
+    <a-entity vrmgVolleyScoreboard position="4.5 3.25 -8.2" rotation="0 -28 0" scale="0.44 0.44 0.44" [stats]="stats()" [mode]="mode()"></a-entity>
 
     <!-- The table: everything inside is in table space (y = 0 is the table top) -->
     <a-entity [attr.position]="'0 ' + tableTopY() + ' ' + tableCenterZ">
