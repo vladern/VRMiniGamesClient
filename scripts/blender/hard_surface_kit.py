@@ -334,6 +334,9 @@ def lathe(profile, loc=(0, 0, 0), rot=(0, 0, 0), mat="hull", seg=20, scale=(1, 1
             if len(unique) > 2:
                 bm.faces.new(unique)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if len({z for _, z in profile}) == 1:  # a flat sheet has no inside: it looks up
+        down = [f for f in bm.faces if f.normal.z < 0]
+        bmesh.ops.reverse_faces(bm, faces=down)
     return _add(bm, mat, place(loc, rot, scale), smooth)
 
 
@@ -705,8 +708,21 @@ def finish_tiled(out: Path, tiles: dict, tile_m: dict, extra: dict | None = None
         ob.data.materials.append(target)
         for p in ob.data.polygons:
             p.material_index = 0
+        near_first(ob)
     export(out, quality)
     print(f"{out.name}: {triangles(everything)} triangles, {out.stat().st_size // 1024} KB, meshes {[o.name for o in everything]}")
+
+
+def near_first(ob: bpy.types.Object, eye=(0, 0, 1.5)) -> None:
+    """Orders the faces from the player outwards. The GPU then skips what is hidden behind instead of painting it twice."""
+    bpy.context.scene.cursor.location = eye
+    bpy.ops.object.select_all(action="DESELECT")
+    ob.select_set(True)
+    bpy.context.view_layer.objects.active = ob
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.mesh.sort_elements(type="CURSOR_DISTANCE", elements={"FACE"})
+    bpy.ops.object.mode_set(mode="OBJECT")
 
 
 def _paint(objects: list, color: tuple) -> None:
@@ -739,5 +755,7 @@ def set_pivots(joined: dict) -> None:
 
 def export(out: Path, quality: int = 82) -> None:
     out.parent.mkdir(parents=True, exist_ok=True)
+    for mat in bpy.data.materials:  # the back of a solid part is never seen, and drawing it is not free
+        mat.use_backface_culling = mat.surface_render_method != "BLENDED"
     bpy.ops.export_scene.gltf(filepath=str(out), export_format="GLB", export_yup=True, export_image_format="WEBP",
                               export_image_quality=quality, export_animations=False, export_tangents=False)

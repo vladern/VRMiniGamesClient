@@ -15,8 +15,14 @@ export class EnemyStock {
   private readonly library = new ModelLibrary();
   private flame: ThreeObject = null;
 
+  /** The first enemy starts to download with the page. */
+  constructor() {
+    this.library.preload([toUrl(LOOKS.scout.model)]);
+  }
+
+  /** The others, one after another in the order they appear. */
   preload(): void {
-    this.library.preload([...new Set(Object.values(LOOKS).map(({ model }) => toUrl(model)))]);
+    void this.library.preloadInTurn([...new Set(Object.values(LOOKS).map(({ model }) => toUrl(model)))]);
   }
 
   /** Null until the model is ready. */

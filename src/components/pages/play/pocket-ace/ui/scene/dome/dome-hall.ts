@@ -1,11 +1,13 @@
 import type { Three, ThreeObject } from '../../../../../../shared/aframe/three.types';
 import { ModelLibrary } from '../../../../../../shared/aframe/model-library';
-import { shineAtNight } from '../../../../../../shared/scenery/night-materials';
+import { SceneryCoat } from '../../../../../../shared/scenery/scenery-coat';
 import { follow } from '../easing';
+import { DOME_ROOM } from '../pocket-ace-environment';
 
 const HALL = '/models/pocket-ace/hall.glb';
 /** Dark enough to never compete with the bullets. */
-const METAL_LIGHT = 0.5;
+const METAL_LIGHT = 0.4;
+const METAL_SHINE = 0.3;
 const NEON_LIGHT = 0.2;
 const NEON_BEAT = 0.22;
 
@@ -13,12 +15,17 @@ const NEON_BEAT = 0.22;
 export class DomeHall {
   readonly group: ThreeObject;
   private readonly library = new ModelLibrary();
+  private readonly coat = new SceneryCoat();
   private neon: ThreeObject = null;
   private isPlaced = false;
   private light = NEON_LIGHT;
 
-  constructor(private readonly T: Three) {
+  constructor(
+    private readonly T: Three,
+    webgl: ThreeObject
+  ) {
     this.group = new T.Group();
+    this.coat.reflect(T, webgl, DOME_ROOM, METAL_SHINE);
     this.library.preload([HALL]);
   }
 
@@ -30,13 +37,14 @@ export class DomeHall {
 
   dispose(): void {
     this.library.dispose();
+    this.coat.dispose();
   }
 
   private place(): void {
     const model = this.library.copy(HALL);
     if (!model) return;
     this.isPlaced = true;
-    shineAtNight(this.T, model);
+    this.coat.wear(this.T, model, true);
     model.traverse((node: ThreeObject) => {
       if (!node.isMesh) return;
       if (node.material.name.startsWith('neon')) this.neon = node.material;

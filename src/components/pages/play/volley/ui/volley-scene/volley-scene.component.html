@@ -16,6 +16,7 @@
       <!-- Arcade table model: playing surface at y = 0, legs 0.8 m long, stretched to the set height -->
       <a-entity
         gltf-model="url(/models/volley/volley-table.glb)"
+        (model-loaded)="onTableLoaded($event)"
         [attr.scale]="'1 ' + (tableTopY() / 0.8) + ' 1'"
       ></a-entity>
 

@@ -14,6 +14,7 @@ import {
 import { prefersReducedMotion } from '../../../../../../shared/utils/prefers-reduced-motion';
 import type { AframeEntity, AframeObject3D, AframeScene } from '../../../../../shared/aframe/aframe.types';
 import { SceneReflections } from '../../../../../shared/aframe/scene-reflections';
+import { SceneryCoat } from '../../../../../shared/scenery/scenery-coat';
 import { getThree } from '../../../../../shared/aframe/three-global';
 import type { Three } from '../../../../../shared/aframe/three.types';
 import type { AblastState, Vec3 } from '../../domain/ablast.types';
@@ -98,6 +99,7 @@ export class AblastSceneComponent implements OnDestroy {
   private readonly threatWatch = new ThreatWatch();
   private readonly stock = new EnemyStock();
   private readonly reflections = new SceneReflections();
+  protected readonly coat = new SceneryCoat();
   private blasts: AblastBlasts | null = null;
   private visor: AblastVisorScreen | null = null;
   private warp: AblastWarpFx | null = null;
@@ -112,6 +114,7 @@ export class AblastSceneComponent implements OnDestroy {
     this.blasts?.dispose();
     this.stock.dispose();
     this.reflections.dispose();
+    this.coat.dispose();
   }
 
   update(frame: AblastFrame): void {
@@ -131,7 +134,9 @@ export class AblastSceneComponent implements OnDestroy {
     this.createEffects(three, camera);
     this.warp?.update(dt);
     this.blasts?.update(state.explosions, dt);
-    this.reflections.show(this.scene, sectorRoom(SECTORS[this.scenery()]), 1.4);
+    const room = sectorRoom(SECTORS[this.scenery()]);
+    this.reflections.show(this.scene, room, 1.4);
+    if (this.scene.renderer) this.coat.reflect(three, this.scene.renderer, room, 1.4);
     this.syncVisor(frame);
   }
 

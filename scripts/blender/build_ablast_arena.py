@@ -38,7 +38,7 @@ def band(r0: float, r1: float, z: float, mat: str, start=0.0, span=360.0, rise=0
 
 def deck() -> None:
     # Rings of floor close together, so the shade kept in the vertices is smooth
-    lathe([(0, 0)] + [(r, 0) for r in (0.5, 1.02)], mat="plate", seg=48)
+    cyl(1.02, 0.06, (0, 0, -0.03), mat="plate", seg=48)
     lathe([(1.02, 0), (1.03, -0.03), (1.13, -0.03), (1.14, 0)], mat="dark", seg=96)
     band(1.05, 1.11, -0.028, "glow-cyan")
     lathe([(1.14, 0), (1.6, 0), (2.1, 0), (2.14, 0)], mat="hull", seg=96)
@@ -158,7 +158,8 @@ def loops() -> None:
 
 
 def main() -> None:
-    out = Path(sys.argv[sys.argv.index("--") + 1]) if "--" in sys.argv else MODELS / "ablast" / "arena.glb"
+    args = [a for a in sys.argv[1:] if a != "--"]
+    out = Path(args[0]) if args else MODELS / "ablast" / "arena.glb"
     size = 1024
     reset()
     with part("scenery"):
@@ -167,7 +168,7 @@ def main() -> None:
         for y in (1.82, -1.82):
             arch(y)
         loops()
-    hull = tile_material("hull", metal(size, panel_height(size), (0.26, 0.28, 0.35)))
+    hull = tile_material("hull", metal(size, panel_height(size), (0.20, 0.22, 0.28), painted=True))
     neon, glass = flat_material("neon", CYAN, 1.0), flat_material("glass", (0.05, 0.75, 0.9), 0.25, 0.16)
     # One metal for everything, in lighter and darker tones
     finish_tiled(out, {k: hull for k in ("hull", "plate", "steel", "dark")},

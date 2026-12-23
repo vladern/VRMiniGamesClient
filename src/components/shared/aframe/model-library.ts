@@ -5,17 +5,24 @@ import { getThree } from './three-global';
 export class ModelLibrary {
   private readonly models = new Map<string, ThreeObject>();
   private readonly requested = new Set<string>();
+  private readonly downloads = new Map<string, Promise<ArrayBuffer>>();
   private isDisposed = false;
 
+  /** Starts to download at once, even while A-Frame itself is still on its way. */
   preload(urls: readonly string[]): void {
-    for (const url of urls) this.request(url);
+    for (const url of urls) void this.request(url);
+  }
+
+  /** One after another, the first ones as soon as possible: they don't share the network with what comes later. */
+  async preloadInTurn(urls: readonly string[]): Promise<void> {
+    for (const url of urls) if (!this.isDisposed) await this.request(url);
   }
 
   /** A copy with its own material, so it can flash alone; null until the file is ready. */
   copy(url: string): ThreeObject | null {
     const model = this.models.get(url);
     if (!model) {
-      this.request(url);
+      void this.request(url);
       return null;
     }
     const copy = model.clone(true);
@@ -35,16 +42,27 @@ export class ModelLibrary {
     this.models.clear();
   }
 
-  private request(url: string): void {
+  private async request(url: string): Promise<void> {
     const three = getThree();
-    if (!three || this.requested.has(url)) return;
+    if (this.requested.has(url)) return;
+    const download = this.downloads.get(url) ?? this.download(url);
+    this.downloads.set(url, download);
+    if (!three) return;
     this.requested.add(url);
-    new three.GLTFLoader().load(
-      url,
-      (file: ThreeObject) => (this.isDisposed ? this.free(file.scene) : this.models.set(url, file.scene)),
-      undefined,
-      (error: unknown) => console.warn(`Could not load the model ${url}`, error)
-    );
+    try {
+      const file: ThreeObject = await new three.GLTFLoader().parseAsync(await download, '');
+      this.downloads.delete(url);
+      if (this.isDisposed) this.free(file.scene);
+      else this.models.set(url, file.scene);
+    } catch (error) {
+      console.warn(`Could not load the model ${url}`, error);
+    }
+  }
+
+  private async download(url: string): Promise<ArrayBuffer> {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.arrayBuffer();
   }
 
   private free(model: ThreeObject): void {

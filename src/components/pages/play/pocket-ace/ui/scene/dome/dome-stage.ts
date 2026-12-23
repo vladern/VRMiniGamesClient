@@ -30,7 +30,7 @@ export class DomeStage {
   private written = '';
   private waveS = 0;
 
-  constructor(T: Three) {
+  constructor(T: Three, webgl: ThreeObject) {
     this.texture = new T.DataTexture(this.leds, LED_COLUMNS, LED_ROWS, T.RedFormat);
     this.tint = new T.Color('#3a5bff');
     this.wanted = new T.Color();
@@ -65,7 +65,7 @@ export class DomeStage {
     shell.position.set(ARENA_CENTER.x, ARENA_CENTER.y, ARENA_CENTER.z);
     ground.rotation.x = -Math.PI / 2;
     this.group = new T.Group();
-    this.hall = new DomeHall(T);
+    this.hall = new DomeHall(T, webgl);
     this.group.add(this.hall.group, ground, shell);
     shell.renderOrder = -1;
   }

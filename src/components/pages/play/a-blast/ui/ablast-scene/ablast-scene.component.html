@@ -10,7 +10,7 @@
   @for (sector of sectors; track $index) {
     <a-entity vrmgAblastSector [sector]="sector" [attr.visible]="scenery() === $index"></a-entity>
   }
-  <a-entity vrmgAblastPlatform [sector]="sectors[scenery()]"></a-entity>
+  <a-entity vrmgAblastPlatform [sector]="sectors[scenery()]" [coat]="coat"></a-entity>
 
   <a-entity #rig [attr.position]="rigPosition()">
     <a-camera

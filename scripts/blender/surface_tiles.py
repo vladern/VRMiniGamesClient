@@ -32,6 +32,11 @@ def normal_of(height: np.ndarray, strength: float) -> np.ndarray:
     return n / np.linalg.norm(n, axis=-1, keepdims=True) * 0.5 + 0.5
 
 
+def relief(height: np.ndarray, strength: float) -> np.ndarray:
+    """Light and shadow of the bumps with the light from the upper left. Drawn in the color, it saves the game a normal map."""
+    return np.clip(1 + (height - np.roll(height, (-2, -2), (0, 1))) * strength, 0.35, 1.9)[..., None]
+
+
 def mix(a, b, k):
     return a + (np.asarray(b, np.float32) - a) * k[..., None]
 
@@ -51,8 +56,9 @@ def scratches(size: int, seed: int, count: int) -> np.ndarray:
     return out
 
 
-def metal(size: int, height: np.ndarray, base=(0.10, 0.11, 0.145), seed: int = 3) -> dict[str, np.ndarray]:
-    """Worn dark panels over the given panel height map (0.5 is flat)."""
+def metal(size: int, height: np.ndarray, base=(0.10, 0.11, 0.145), seed: int = 3, painted: bool = False) -> dict[str, np.ndarray]:
+    """Worn dark panels over the given panel height map (0.5 is flat). `painted` gives one texture with everything in its color,
+    for scenery: the game draws it with a cheap material (scenery-coat.ts)."""
     cloud, fine = noise(size, seed, 1.7), noise(size, seed + 1, 0.9, 8)
     grooves = np.clip((0.42 - height) * 4, 0, 1)
     raised = np.clip((height - 0.52) * 6, 0, 1)
@@ -66,6 +72,9 @@ def metal(size: int, height: np.ndarray, base=(0.10, 0.11, 0.145), seed: int = 3
     rough = np.clip(0.30 + 0.34 * cloud + 0.10 * (fine - 0.5) + grooves * 0.4 - edge * 0.12, 0.12, 1)
     occlusion = np.clip(0.55 + blur(height, 6) * 0.9, 0, 1) * (1 - 0.6 * grooves)
     orm = np.stack([occlusion, rough, np.full_like(rough, 0.85) * (1 - grooves * 0.5)], -1)
+    if painted:
+        shade = relief(height + fine * 0.02, 5.0) * (0.35 + 0.65 * occlusion[..., None])
+        return {"color": to_srgb(color * shade * (1.25 - 0.5 * rough[..., None]))}
     return {"color": to_srgb(color), "orm": orm, "normal": normal_of(height + fine * 0.012, 5.0)}
 
 
@@ -96,8 +105,8 @@ def wet_roof(size: int, seed: int = 21) -> dict[str, np.ndarray]:
     rough = np.clip(0.72 - 0.42 * wet - 0.24 * pool + 0.1 * (fine - 0.5), 0.05, 1)
     flat = height * (1 - pool) + 0.5 * pool
     alpha = np.clip(0.97 - 0.30 * wet - 0.36 * pool, 0, 1)
-    orm = np.stack([1 - joint * 0.5, rough, np.zeros_like(rough)], -1)
-    return {"color": to_srgb(color), "orm": orm, "normal": normal_of(flat, 3.2), "alpha": alpha}
+    color *= relief(flat, 4.0) * (1.2 - 0.4 * rough[..., None])
+    return {"color": to_srgb(color), "alpha": alpha}
 
 
 LIGHTS = np.array([(1.0, 0.72, 0.36), (1.0, 0.86, 0.62), (0.55, 0.85, 1.0), (0.92, 0.96, 1.0)], np.float32)

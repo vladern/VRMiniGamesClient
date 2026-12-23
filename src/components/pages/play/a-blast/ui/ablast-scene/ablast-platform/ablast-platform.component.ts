@@ -8,6 +8,8 @@ import {
   viewChildren,
 } from '@angular/core';
 import type { AframeEntity } from '../../../../../../shared/aframe/aframe.types';
+import { getThree } from '../../../../../../shared/aframe/three-global';
+import type { SceneryCoat } from '../../../../../../shared/scenery/scenery-coat';
 import type { AblastSector } from '../../scene/ablast-sectors.types';
 import { paintNeonTrim } from '../../scene/neon-trim';
 
@@ -20,6 +22,7 @@ import { paintNeonTrim } from '../../scene/neon-trim';
 })
 export class AblastPlatformComponent {
   readonly sector = input.required<AblastSector>();
+  readonly coat = input.required<SceneryCoat>();
 
   private readonly trims = viewChildren<ElementRef<AframeEntity>>('trim');
 
@@ -30,7 +33,9 @@ export class AblastPlatformComponent {
   }
 
   protected onModelLoaded(event: Event): void {
-    this.paint(event.currentTarget as AframeEntity, this.sector().accent);
+    const part = event.currentTarget as AframeEntity;
+    this.coat().wear(getThree(), part.getObject3D?.('mesh'));
+    this.paint(part, this.sector().accent);
   }
 
   private paint(part: AframeEntity, color: string): void {

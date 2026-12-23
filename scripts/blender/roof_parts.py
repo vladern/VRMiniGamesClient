@@ -140,6 +140,6 @@ def floor_material(size: int = 1024):
 
 def metal_material(size: int = 1024):
     from surface_tiles import metal
-    return k.tile_material("hull", metal(size, k.panel_height(size), (0.20, 0.21, 0.27)))
+    return k.tile_material("hull", metal(size, k.panel_height(size), (0.20, 0.21, 0.27), painted=True))
 
 

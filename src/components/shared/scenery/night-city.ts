@@ -6,18 +6,20 @@ import { getThree } from '../aframe/three-global';
 import type { Three, ThreeObject } from '../aframe/three.types';
 import { mirrored } from './mirrored';
 import type { NightCityPlan } from './night-city.types';
-import { shineAtNight } from './night-materials';
+import { SceneryCoat } from './scenery-coat';
 import { SKY_FRAGMENT, SKY_VERTEX } from './night-sky.constants';
 import { SearchLights } from './search-lights';
 import { SkyTraffic } from './sky-traffic';
 
 const CITY = '/models/shared/city.glb';
 const REFLECTION_POWER = 1.1;
+const METAL_SHINE = 0.9;
 
 /** A rooftop at night with the city around it and everything mirrored in its wet floor. Call `update` each frame. */
 export class NightCity {
   private readonly library = new ModelLibrary();
   private readonly reflections = new SceneReflections();
+  private readonly coat = new SceneryCoat();
   private readonly isStill = prefersReducedMotion();
   private group: ThreeObject = null;
   private sky: ThreeObject = null;
@@ -37,6 +39,7 @@ export class NightCity {
     if (!three || !world) return;
     this.timeS += dt;
     this.reflections.show(scene, this.plan.room, REFLECTION_POWER);
+    if (scene.renderer) this.coat.reflect(three, scene.renderer, this.plan.room, METAL_SHINE);
     if (!this.group) this.build(three, world);
     for (const url of this.waiting) this.place(three, url);
     this.lights?.update(this.timeS);
@@ -45,11 +48,12 @@ export class NightCity {
 
   dispose(): void {
     this.group?.removeFromParent();
-    this.group?.traverse((node: ThreeObject) => node.material?.dispose());
     this.sky?.geometry.dispose();
+    this.sky?.material.dispose();
     this.lights?.dispose();
     this.traffic?.dispose();
     this.reflections.dispose();
+    this.coat.dispose();
     this.library.dispose();
   }
 
@@ -77,7 +81,9 @@ export class NightCity {
     const model = this.library.copy(url);
     if (!model) return;
     this.waiting.delete(url);
-    shineAtNight(T, model);
-    this.group.add(model, mirrored(model));
+    const reflection = mirrored(model);
+    this.coat.wear(T, model);
+    this.coat.wear(T, reflection, true);
+    this.group.add(model, reflection);
   }
 }

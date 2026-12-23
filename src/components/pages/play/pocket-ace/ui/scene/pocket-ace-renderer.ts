@@ -87,7 +87,7 @@ export class PocketAceRenderer {
     this.pickups = [buildSwarm(T, new T.OctahedronGeometry(0.035, 0), PALETTE.charge, MAX_PICKUPS)];
     this.beam = buildBeam(T);
     this.bossBar = buildBossBar(T);
-    this.stage = new DomeStage(T);
+    this.stage = new DomeStage(T, webgl);
     this.lasers = new LaserBeams(T);
     this.arrivals = new ArrivalMarks(T);
     this.shields = new ShieldBubbles(T);

@@ -15,7 +15,9 @@ import {
 import { MatchSession } from '../../../../../../shared/application/match/match-session';
 import { ensureArcadeModelTintComponent } from '../../../../../shared/aframe/aframe-model-tint.helper';
 import type { AframeEntity, AframeScene } from '../../../../../shared/aframe/aframe.types';
+import { getThree } from '../../../../../shared/aframe/three-global';
 import { isXrPresenting } from '../../../../../shared/aframe/xr-presenting';
+import { matte } from '../../../../../shared/scenery/matte';
 import type { PongAiDifficulty, PongMode } from '../../domain/pong.types';
 import { TABLE_HALF_L } from '../../domain/table-pong.constants';
 import type { TablePongState } from '../../domain/table-pong.types';
@@ -141,6 +143,10 @@ export class VolleySceneComponent implements AfterViewInit, VolleyStage {
         canvas?.clientHeight || stage.clientHeight || (window.innerWidth <= 680 ? 230 : 470)
       )
     );
+  }
+
+  protected onTableLoaded(event: Event): void {
+    matte(getThree(), (event.currentTarget as AframeEntity).getObject3D?.('mesh'));
   }
 
   protected onVrChange(inVr: boolean): void {
