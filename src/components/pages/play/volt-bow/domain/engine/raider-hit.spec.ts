@@ -12,10 +12,11 @@ function shootAt(kind: RaiderKind, height: number, x = 0, fromZ = 1, yaw = 0) {
 }
 
 describe('raiderHit', () => {
-  it('tells the eye from the ball and the legs', () => {
-    expect(shootAt('grunt', 1.3)).toBe('eye');
-    expect(shootAt('grunt', 1.3, 0, -1)).toBe('body');
-    expect(shootAt('grunt', 0.4, 0.36)).toBe('body');
+  it('tells the eye from the body, the ram and the legs', () => {
+    expect(shootAt('grunt', 0.9)).toBe('eye');
+    expect(shootAt('grunt', 0.9, 0, -1)).toBe('body');
+    expect(shootAt('grunt', 1.3)).toBe('body');
+    expect(shootAt('grunt', 0.4, 0.25)).toBe('body');
   });
 
   it('misses beside, over and between the legs of the raider', () => {
@@ -35,7 +36,12 @@ describe('raiderHit', () => {
     expect(shootAt('guard', 1.3, 0, 1, Math.PI / 2)).toBe('eye');
   });
 
+  it('turns the head of the dog to the player only as far as its neck lets it', () => {
+    expect(shootAt('grunt', 0.9, 0.24, 1, Math.PI / 2)).toBe('body');
+    expect(shootAt('grunt', 0.9, 0.61, 1, Math.PI / 2)).toBe('eye');
+  });
+
   it('finds a raider that a fast arrow jumps over in one step', () => {
-    expect(shootAt('grunt', 1.3, 0, 5)).toBe('eye');
+    expect(shootAt('grunt', 0.9, 0, 5)).toBe('eye');
   });
 });

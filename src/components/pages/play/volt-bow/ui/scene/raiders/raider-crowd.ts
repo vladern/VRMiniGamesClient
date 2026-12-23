@@ -124,7 +124,10 @@ export class RaiderCrowd {
     at.position.z += speed.z * dt;
     at.rotateX(spin.x * dt);
     at.rotateZ(spin.z * dt);
-    const restY = groundY(at.position) + (part === 'eye' ? RAIDERS[kind].ball.r : THICK_M);
+    const { ball, more } = RAIDERS[kind];
+    // A round head, or the trunk of a long body, doesn't lie flat.
+    const isBulky = part === 'eye' || (part === 'body' && more);
+    const restY = groundY(at.position) + (isBulky ? ball.r * 0.85 : THICK_M);
     if (at.position.y < restY && speed.y < 0) {
       at.position.y = restY;
       speed.y *= -0.35;

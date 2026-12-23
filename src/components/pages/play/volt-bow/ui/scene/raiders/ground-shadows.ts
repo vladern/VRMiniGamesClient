@@ -40,8 +40,8 @@ export class GroundShadows {
   draw(raiders: readonly Raider[]): void {
     this.pool.begin();
     for (const { kind, pos } of raiders) {
-      const { ball } = RAIDERS[kind];
-      this.spot(pos.x, pos.y, pos.z, ball.r * 2.8, ball.r * 2.8);
+      const { ball, wide } = RAIDERS[kind];
+      this.spot(pos.x, pos.y, pos.z, wide * 2.8, wide * 2.8);
       if (Math.abs(pos.y - YARD_Y) > 0.02) continue;
       // The shadow of a ball is an oval, away from the feet.
       const far = ball.y * STRETCH;

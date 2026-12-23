@@ -1,10 +1,12 @@
 import { BLOW_EVERY_S, RAIDERS } from '../volt-bow.constants';
-import type { Raider, RaiderKind, RouteId } from '../volt-bow.types';
+import type { Raider, RaiderKind, RaiderSpec, RouteId } from '../volt-bow.types';
 import { DECK } from '../yard.constants';
 import { routeLength, routePoint } from './route';
 
 /** Free room between two raiders, besides their bodies. */
 const ROOM_M = 0.3;
+/** Cosine of the widest angle that still counts as ahead. */
+const AHEAD = 0.6;
 /** Raiders stop this far from an open bridge. */
 const EDGE_M = 0.7;
 
@@ -46,7 +48,9 @@ function isInTheWay({ kind, pos, yaw }: Raider, next: Raider['pos'], other: Raid
   const x = other.pos.x - next.x;
   const z = other.pos.z - next.z;
   if (Math.abs(other.pos.y - pos.y) > 1.5) return false;
-  const room = RAIDERS[kind].wide + RAIDERS[other.kind].wide + ROOM_M;
-  const isAhead = x * Math.sin(yaw) + z * Math.cos(yaw) > Math.hypot(x, z) * 0.6;
-  return isAhead && Math.hypot(x, z) < room;
+  const far = Math.hypot(x, z);
+  /** 1 when it is right in front, 0 at the edge of what counts as ahead. */
+  const inLine = ((x * Math.sin(yaw) + z * Math.cos(yaw)) / far - AHEAD) / (1 - AHEAD);
+  const halfOf = ({ wide, long = wide }: RaiderSpec): number => wide + (long - wide) * inLine;
+  return inLine > 0 && far < halfOf(RAIDERS[kind]) + halfOf(RAIDERS[other.kind]) + ROOM_M;
 }

@@ -1,16 +1,21 @@
 import { RAIDERS } from '../volt-bow.constants';
-import type { Raider, Vec3 } from '../volt-bow.types';
+import type { Vec3, Watcher } from '../volt-bow.types';
 import { add, turned } from './vec';
 
-/** The eye looks a little up (radians) and sits this far from the middle of the ball, in radii. */
-const EYE_UP = 0.157;
-const EYE_AHEAD = 0.78;
-
-/** Turn of the ball around the vertical: wherever a raider walks, it looks at the player, that stands at the origin. */
-export const eyeYaw = ({ pos }: Pick<Raider, 'pos'>): number => Math.atan2(-pos.x, -pos.z);
-
-export function eyeAt({ kind, pos }: Pick<Raider, 'kind' | 'pos'>): Vec3 {
-  const { y, r } = RAIDERS[kind].ball;
-  const ahead = turned({ x: 0, y: 0, z: Math.cos(EYE_UP) * EYE_AHEAD * r }, eyeYaw({ pos }));
-  return add(pos, { ...ahead, y: y + Math.sin(EYE_UP) * EYE_AHEAD * r });
+/** Where the eye looks, around the vertical: at the player, that stands at the origin, as far as the neck lets it. */
+export function eyeYaw({ kind, pos, yaw }: Watcher): number {
+  const { neck } = RAIDERS[kind];
+  const from = neck ? neckAt(pos, yaw, neck.z) : pos;
+  const toPlayer = Math.atan2(-from.x, -from.z);
+  if (!neck) return toPlayer;
+  const turn = Math.atan2(Math.sin(toPlayer - yaw), Math.cos(toPlayer - yaw));
+  return yaw + Math.min(neck.most, Math.max(-neck.most, turn));
 }
+
+export function eyeAt(raider: Watcher): Vec3 {
+  const { eye, neck } = RAIDERS[raider.kind];
+  const from = neckAt(raider.pos, raider.yaw, neck?.z ?? 0);
+  return add(from, turned({ x: 0, y: eye.y, z: eye.out }, eyeYaw(raider)));
+}
+
+const neckAt = (pos: Vec3, yaw: number, z: number): Vec3 => add(pos, turned({ x: 0, y: 0, z }, yaw));

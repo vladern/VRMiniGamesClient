@@ -1,4 +1,4 @@
-"""Volt Bow raiders: a steel ball with one eye that walks on thin legs.
+"""Volt Bow raiders: a robot dog with a battering ram (dog_parts.py), and steel balls with one eye that walk on thin legs.
 
     python scripts/blender/build_bow_robots.py [NAME ...]      grunt, guard, brute
 
@@ -16,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bpy  # noqa: E402, F401 - before bmesh: the pip version of Blender needs it
 import bmesh  # noqa: E402
 import hard_surface_kit as k  # noqa: E402
+from dog_parts import dog  # noqa: E402
 from hard_surface_kit import MODELS, capsule, cyl, finish, lathe, oval, part, place, reset, ring  # noqa: E402
 
 SKIN, DARK = "brushed", "gunmetal"
@@ -114,16 +115,8 @@ def walker(r: float, high: float, glow: str, thick: float, places: list, hip: fl
     leg(places[0], hip, *bones, thick)
 
 
-def small(glow: str) -> None:
-    walker(0.36, 1.25, glow, 0.038, [(0.44, 0), (-0.44, 0)], 1.06, (0.56, 0.60))
-
-
-def grunt() -> None:
-    small("amber")
-
-
 def guard() -> None:
-    small("violet")
+    walker(0.36, 1.25, "violet", 0.038, [(0.44, 0), (-0.44, 0)], 1.06, (0.56, 0.60))
     with part("shield", (0, -0.58, 0.80)):
         plate((0, -0.58, 0.80), (0.50, 0.44), 1.1, 0.035)
         ring(0.11, 0.010, (0, -0.582, 0.80), (90, 0, 0), "glow-violet", 32)
@@ -135,7 +128,7 @@ def brute() -> None:
     walker(0.62, 1.68, "red", 0.062, [(x, y) for x in (0.52, -0.52) for y in (0.52, -0.52)], 1.36, (0.74, 0.84))
 
 
-BUILDERS = {"grunt": grunt, "guard": guard, "brute": brute}
+BUILDERS = {"grunt": dog, "guard": guard, "brute": brute}
 
 
 def main() -> None:

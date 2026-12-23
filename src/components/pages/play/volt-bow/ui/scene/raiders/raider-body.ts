@@ -41,7 +41,7 @@ export class RaiderBody {
   /** `joints` has the place of each part in the model. `act` gets a matrix that the next part overwrites. */
   eachPart(raider: Raider, joints: ReadonlyMap<RaiderPart, ThreeObject>, act: (part: RaiderPart, at: ThreeObject, flash: number) => void): void {
     const walk = this.walks.get(raider.id) ?? newWalk(raider);
-    const { shift, lean, roll, turn, eyeTurn, eyeUp, flash } = raiderPose(raider, walk);
+    const { shift, lean, roll, turn, eyeTurn, eyeUp, ram, flash } = raiderPose(raider, walk);
     const { hipY } = LEGS[raider.kind];
     const { root, limb } = this;
     const aside = turned(shift, walk.yaw);
@@ -49,7 +49,7 @@ export class RaiderBody {
     root.rotation.set(lean, walk.yaw + turn, roll);
     for (const [part, joint] of joints) {
       if (part === 'thigh' || part === 'shin' || part === 'foot') continue;
-      limb.position.set(joint.x, joint.y - hipY, joint.z);
+      limb.position.set(joint.x, joint.y - hipY, joint.z + (part === 'ram' ? ram : 0));
       limb.rotation.set(part === 'eye' ? eyeUp : 0, part === 'eye' ? eyeTurn : 0, 0);
       root.updateMatrixWorld(true);
       act(part, limb.matrixWorld, flash);

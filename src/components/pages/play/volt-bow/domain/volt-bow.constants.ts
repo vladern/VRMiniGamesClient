@@ -61,14 +61,20 @@ export const FAR_FROM_M = 10;
 export const FAR_POINTS = 5;
 export const LANTERN_POINTS = 150;
 
-/** The sizes match scripts/blender/build_bow_robots.py. */
-const SMALL = { ball: { y: 1.25, r: 0.36 }, eye: { r: 0.15 }, legs: [{ x: 0.36, z: 0 }, { x: -0.36, z: 0 }], wide: 0.36 } as const;
-
+/** The sizes match scripts/blender/build_bow_robots.py and dog_parts.py. */
 export const RAIDERS: Record<RaiderKind, RaiderSpec> = {
-  grunt: { ...SMALL, hp: 1, speed: 1.9, damage: 1, points: 100 },
-  guard: { ...SMALL, hp: 1, speed: 1.6, damage: 3, points: 200, shield: { ahead: 0.55, halfWidth: 0.5, bottom: 0.36, top: 1.24 } },
+  // A robot dog with a battering ram on its back.
+  grunt: {
+    hp: 1, speed: 1.9, damage: 1, points: 100, ball: { y: 0.84, r: 0.22 }, eye: { r: 0.13, y: 0.885, out: 0.29 }, neck: { z: 0.37, most: 1 }, wide: 0.36, long: 0.6, blowY: 1.235,
+    more: [{ y: 0.86, z: -0.33, r: 0.2 }, { y: 0.84, z: 0.5, r: 0.2 }, { y: 1.235, z: -0.12, r: 0.1 }, { y: 1.235, z: 0.18, r: 0.1 }, { y: 1.235, z: 0.54, r: 0.15 }],
+    legs: [{ x: 0.25, z: 0.27 }, { x: -0.25, z: 0.27 }, { x: 0.25, z: -0.38 }, { x: -0.25, z: -0.38 }],
+  },
+  guard: {
+    hp: 1, speed: 1.6, damage: 3, points: 200, ball: { y: 1.25, r: 0.36 }, eye: { r: 0.15, y: 1.294, out: 0.277 }, wide: 0.36,
+    legs: [{ x: 0.36, z: 0 }, { x: -0.36, z: 0 }], shield: { ahead: 0.55, halfWidth: 0.5, bottom: 0.36, top: 1.24 },
+  },
   brute: {
-    hp: 6, speed: 1.35, damage: 8, points: 500, ball: { y: 1.68, r: 0.62 }, eye: { r: 0.26 }, wide: 0.6,
+    hp: 6, speed: 1.35, damage: 8, points: 500, ball: { y: 1.68, r: 0.62 }, eye: { r: 0.26, y: 1.756, out: 0.478 }, wide: 0.6,
     legs: [{ x: 0.62, z: 0.62 }, { x: -0.62, z: 0.62 }, { x: 0.62, z: -0.62 }, { x: -0.62, z: -0.62 }],
   },
 };

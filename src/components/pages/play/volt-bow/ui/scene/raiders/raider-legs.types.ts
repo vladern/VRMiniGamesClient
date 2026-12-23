@@ -34,6 +34,8 @@ export interface GaitSpec {
   lean: number;
   rock: number;
   twist: number;
+  /** Share of its blow that the ram on its back does, instead of the whole body. */
+  ram: number;
 }
 
 export interface Foot {

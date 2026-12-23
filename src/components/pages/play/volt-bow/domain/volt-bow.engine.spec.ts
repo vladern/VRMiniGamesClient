@@ -87,14 +87,14 @@ describe('VoltBowEngine', () => {
   });
 
   it('kills with one arrow and pays double for the eye and more from afar', () => {
-    const points = (part: (raider: Raider) => Vec3, z: number): number => {
+    const points = (part: (raider: Raider) => Vec3, z: number, x = 0): number => {
       const engine = started();
-      const events = shoot(engine, part(facing(engine, 'grunt', z)));
+      const events = shoot(engine, part(facing(engine, 'grunt', z, x)));
       return events.find(({ type }) => type === 'raider-down')?.points ?? 0;
     };
     expect(points(bodyOf, -9)).toBe(100);
     expect(points(eyeAt, -9)).toBe(200);
-    expect(points(eyeAt, -17)).toBeGreaterThan(200);
+    expect(points(eyeAt, -17, 5)).toBeGreaterThan(200);
   });
 
   it('stops arrows with the shield; the eye and a charged arrow get past it', () => {

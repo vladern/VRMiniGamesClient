@@ -19,14 +19,22 @@ export interface RaiderSpec {
   /** What each blow takes from the gate. */
   damage: number;
   points: number;
-  /** The body is a ball; `y` is its middle. */
+  /** The body, or the middle of a long one, is a ball; `y` is its height. */
   ball: { y: number; r: number };
-  /** The weak point, that looks at the player from the ball. */
-  eye: { r: number };
+  /** The rest of a long body: more balls, `z` meters ahead. */
+  more?: readonly { y: number; z: number; r: number }[];
+  /** The weak point, that looks at the player from this far ahead of its neck. */
+  eye: { r: number; y: number; out: number };
+  /** The neck is `z` meters ahead, and turns this many radians to each side at most. Without it, the eye looks anywhere. */
+  neck?: { z: number; most: number };
   /** Where its legs stand, while it looks to +Z. */
   legs: readonly { x: number; z: number }[];
   /** From its middle to its legs: the room it takes. */
   wide: number;
+  /** Half its length, for a body longer than wide: the ones behind keep clear of it. */
+  long?: number;
+  /** Height of its blows, when it doesn't hit with the ball. */
+  blowY?: number;
   /** Plate carried in front of the body. */
   shield?: { ahead: number; halfWidth: number; bottom: number; top: number };
 }
@@ -53,6 +61,9 @@ export interface Raider {
   /** Seconds since the last arrow hurt it. */
   hurtS: number;
 }
+
+/** What it takes to know where a raider looks. */
+export type Watcher = Pick<Raider, 'kind' | 'pos' | 'yaw'>;
 
 export interface Arrow {
   id: number;

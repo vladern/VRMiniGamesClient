@@ -132,7 +132,8 @@ export class VoltBowEngine {
     }
     for (const { kind, pos } of march(state.raiders, dt, isBridgeOpen(state.traps))) {
       state.gate = Math.max(0, state.gate - rules.RAIDERS[kind].damage);
-      this.events.push({ type: 'gate-hit', at: { x: GATE.x, y: pos.y + rules.RAIDERS[kind].ball.y, z: pos.z } });
+      const { ball, blowY = ball.y } = rules.RAIDERS[kind];
+      this.events.push({ type: 'gate-hit', at: { x: GATE.x, y: pos.y + blowY, z: pos.z } });
     }
     if (state.gate <= 0) return this.end('gameover');
     this.runTraps(dt);

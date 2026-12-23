@@ -31,12 +31,22 @@ describe('raiderPose', () => {
   });
 
   it('pulls back before a blow and is ahead when it lands', () => {
-    expect(poseOf({ isAttacking: true, blowS: 0.22 }).shift.z).toBeLessThan(-0.2);
-    expect(poseOf({ isAttacking: true, blowS: 0 }).shift.z).toBeCloseTo(0.34);
+    expect(poseOf({ kind: 'guard', isAttacking: true, blowS: 0.22 }).shift.z).toBeLessThan(-0.2);
+    expect(poseOf({ kind: 'guard', isAttacking: true, blowS: 0 }).shift.z).toBeCloseTo(0.34);
+  });
+
+  it('hits with the ram on its back more than with the body', () => {
+    const [back, ahead] = [0.22, 0].map((blowS) => poseOf({ isAttacking: true, blowS }));
+    expect(back.ram).toBeLessThan(-0.15);
+    expect(ahead.ram).toBeGreaterThan(0.25);
+    expect(ahead.shift.z).toBeGreaterThan(0);
+    expect(ahead.shift.z).toBeLessThan(ahead.ram);
   });
 
   it('keeps its eye on the player wherever it walks', () => {
-    expect(poseOf({ pos: { x: -10, y: 0, z: 0 }, yaw: 0 }).eyeTurn).toBeCloseTo(Math.PI / 2);
+    const aside = { pos: { x: -10, y: 0, z: 0 }, yaw: 0 };
+    expect(poseOf({ ...aside, kind: 'guard' }).eyeTurn).toBeCloseTo(Math.PI / 2);
+    expect(poseOf(aside).eyeTurn).toBeCloseTo(1);
   });
 
   it('leans back and flashes when an arrow hurts it', () => {

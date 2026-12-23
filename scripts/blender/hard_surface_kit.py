@@ -42,6 +42,8 @@ SURFACES |= {
     "cord": ((0.36, 0.25, 0.13), 0.0, 0.85, None, 0, 0.0),
     "cord-teal": ((0.012, 0.17, 0.19), 0.0, 0.85, None, 0, 0.0),
     "shell": ((0.56, 0.55, 0.51), 0.0, 0.38, None, 0, 0.0),
+    "armor": ((0.47, 0.46, 0.42), 0.0, 0.46, None, 0, 0.0),
+    "iron": ((0.120, 0.112, 0.105), 0.85, 0.42, None, 0, 0.35),
     "leather-red": ((0.155, 0.024, 0.014), 0.0, 0.66, None, 0, 0.0),
     "carbon": ((0.030, 0.032, 0.036), 0.0, 0.34, None, 0, 0.0),
     "brass": ((0.50, 0.32, 0.12), 1.0, 0.34, None, 0, 0.0),
@@ -59,8 +61,10 @@ GRAINS = {"wood": ((170, 170, 7), 0.25, 0.75), "leather": ((420, 420, 420), 0.5,
           "feather": ((60, 60, 700), 0.4, 0.6), "feather-red": ((60, 60, 700), 0.4, 0.6), "feather-blue": ((60, 60, 700), 0.4, 0.6)}
 # Cloth of two tones, with squares of this many meters.
 WEAVES = {"carbon": 0.0028}
-# Paint that chips off at the edges, and what is under it.
-CHIPS = {"shell": (0.075, 0.050, 0.038)}
+# Paint that chips off at the edges: what is under it, how small the spots are, and how many (less is more).
+CHIPS = {"shell": ((0.075, 0.050, 0.038), 70, 0.60), "armor": ((0.060, 0.046, 0.040), 34, 0.635)}
+# Rust in big soft stains.
+RUST = {"armor": 0.55, "iron": 0.9}
 GLOWS = {
     "cyan": (0.0, 0.92, 0.80), "blue": (0.10, 0.50, 1.0), "orange": (1.0, 0.30, 0.02), "amber": (1.0, 0.55, 0.03), "magenta": (1.0, 0.05, 0.42),
     "violet": (0.42, 0.10, 1.0), "red": (1.0, 0.05, 0.03), "white": (0.95, 0.98, 1.0),
@@ -255,11 +259,19 @@ def surface(name: str) -> bpy.types.Material:
             color = mix(weave.outputs["Fac"], color, tuple(c * 2.6 for c in base))
         if name in CHIPS:
             scuffs = new("ShaderNodeTexNoise")
-            scuffs.inputs["Scale"].default_value, scuffs.inputs["Detail"].default_value = 70, 8
+            under, small, most = CHIPS[name]
+            scuffs.inputs["Scale"].default_value, scuffs.inputs["Detail"].default_value = small, 8
             link(geometry.outputs["Position"], scuffs.inputs["Vector"])
-            spots = math_node("MULTIPLY", math_node("SUBTRACT", scuffs.outputs[0], 0.60), 9.0)
+            spots = math_node("MULTIPLY", math_node("SUBTRACT", scuffs.outputs[0], most), 9.0)
             color = mix(math_node("MULTIPLY", math_node("SUBTRACT", 0.62, scuffs.outputs[0]), 1.1), color, tuple(c * 0.62 for c in base))
-            color = mix(math_node("ADD", math_node("MULTIPLY", edge, 3.0), spots), color, CHIPS[name])
+            color = mix(math_node("ADD", math_node("MULTIPLY", edge, 3.0), spots), color, under)
+        if name in RUST:
+            stains = new("ShaderNodeTexNoise")
+            stains.inputs["Scale"].default_value, stains.inputs["Detail"].default_value = 6.5, 9
+            stains.inputs["Roughness"].default_value = 0.68
+            link(geometry.outputs["Position"], stains.inputs["Vector"])
+            much = math_node("MULTIPLY", math_node("SUBTRACT", stains.outputs[0], 0.54), 5.0 * RUST[name])
+            color = mix(math_node("MULTIPLY", much, RUST[name]), color, (0.135, 0.058, 0.028))
         if worn:
             color = mix(edge, color, (0.50, 0.53, 0.60))
         shade = math_node("ADD", math_node("MULTIPLY", ao.outputs["AO"], 0.75), 0.25)

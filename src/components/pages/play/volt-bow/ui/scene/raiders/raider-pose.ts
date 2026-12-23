@@ -18,12 +18,17 @@ const RAM_DIP = 0.35;
 /** The ball is loose in its cup: it nods this much, and late, when the body lands. */
 const NOD = 1.6;
 const NOD_LATE = 0.9;
+/** A ram on the back slides further than a body would move, and rattles at each step. */
+const RAM_SLIDE = 1.75;
+const RATTLE = 0.35;
 
 /** Where the body goes over its feet. The feet are the ones that walk (see raider-walk.ts); the body only follows them. */
-export function raiderPose({ kind, isAttacking, blowS, hurtS, pos }: Raider, walk: Walk): RaiderPose {
-  const { legs, sway, low, bounce, lean: runLean, rock, twist } = LEGS[kind];
+export function raiderPose(raider: Raider, walk: Walk): RaiderPose {
+  const { kind, isAttacking, blowS, hurtS } = raider;
+  const { legs, sway, low, bounce, lean: runLean, rock, twist, ram: ramShare } = LEGS[kind];
   const flash = Math.max(0, 1 - hurtS / HURT_S);
-  const ram = isAttacking ? ramAt(blowS) : 0;
+  const blow = isAttacking ? ramAt(blowS) : 0;
+  const ram = blow * (1 - ramShare);
   const shift = { x: 0, y: -Math.abs(ram) * RAM_DIP, z: ram - flash * 0.12 };
   const cycle = 2 * Math.PI * (walk.phase - low);
   shift.y -= bounce * Math.cos(2 * cycle) * walk.pace;
@@ -35,7 +40,7 @@ export function raiderPose({ kind, isAttacking, blowS, hurtS, pos }: Raider, wal
   // The ball rolls in its cup, so the eye stays level while the body leans.
   const turn = twist * Math.sin(cycle) * walk.pace;
   const nod = bounce * NOD * Math.cos(2 * cycle - NOD_LATE) * walk.pace;
-  return { shift, lean, roll: -shift.x * ROLL, turn, eyeTurn: eyeYaw({ pos }) - walk.yaw - turn, eyeUp: nod - lean * 0.7 - flash * 0.4, flash };
+  return { shift, lean, roll: -shift.x * ROLL, turn, eyeTurn: eyeYaw(raider) - walk.yaw - turn, eyeUp: nod - lean * 0.7 - flash * 0.4, ram: ramShare * (blow * RAM_SLIDE + nod * RATTLE), flash };
 }
 
 /** Meters ahead of its place along a blow: `leftS` goes down to 0 at the hit. */
