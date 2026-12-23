@@ -1,27 +1,11 @@
-<a-light type="ambient" color="#4a5a86" intensity="0.6"></a-light>
+<a-light type="ambient" color="#4a5a86" intensity="0.35"></a-light>
 <a-entity [attr.light]="'type: hemisphere; color: ' + sector().fill + '; groundColor: #1b1030; intensity: 0.85'"></a-entity>
 <a-light type="directional" color="#ffffff" intensity="1.15" position="1 6 5"></a-light>
 <a-light type="directional" [attr.color]="sector().accent" intensity="0.9" position="0 4 -9"></a-light>
 <a-light type="point" color="#ff2e97" intensity="0.7" distance="16" position="-7 3 -8"></a-light>
 
-<!-- Deck, railing and background arches (scripts/generate_ablast_arena.py) -->
-<a-entity #trim gltf-model="url(/models/ablast/arena-deck.glb)" (model-loaded)="onModelLoaded($event)"></a-entity>
-<a-entity #trim gltf-model="url(/models/ablast/arena-rail.glb)" (model-loaded)="onModelLoaded($event)"></a-entity>
-<!-- Canopy arches: feet land on the railing pillars at 202.5/337.5 deg and 22.5/157.5 deg -->
-<a-entity
-  #trim
-  gltf-model="url(/models/ablast/arena-arch.glb)"
-  position="0 0 -1.82"
-  scale="0.488 0.488 0.488"
-  (model-loaded)="onModelLoaded($event)"
-></a-entity>
-<a-entity
-  #trim
-  gltf-model="url(/models/ablast/arena-arch.glb)"
-  position="0 0 1.82"
-  scale="0.488 0.488 0.488"
-  (model-loaded)="onModelLoaded($event)"
-></a-entity>
+<!-- Deck, railing, canopy arches and the far loops (scripts/blender/build_ablast_arena.py) -->
+<a-entity #trim gltf-model="url(/models/ablast/arena.glb)" (model-loaded)="onModelLoaded($event)"></a-entity>
 
 <!-- Thruster under the deck -->
 <a-entity

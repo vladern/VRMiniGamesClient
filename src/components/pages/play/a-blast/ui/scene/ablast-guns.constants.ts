@@ -10,6 +10,8 @@ export const BARREL_PITCH_RAD = Math.atan2(BARREL_AXIS.y, -BARREL_AXIS.z);
 export const MUZZLE = { x: 0, y: -0.18, z: -0.12 } as const;
 export const AIM = { x: 0, y: -1.9688, z: -1.0144 } as const;
 
+export const HAND_MODEL = 'url(/models/ablast/hand.glb)';
+
 /** `reach`: metres the muzzle sticks out past the pulse gun's. */
 export const GUNS: readonly { weapon: AblastWeaponId; model: string; reach: number }[] = [
   { weapon: 'pulse', model: 'url(/models/ablast/gun.glb)', reach: 0 },

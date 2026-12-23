@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  type OnDestroy,
   computed,
   inject,
   input,
@@ -10,16 +11,19 @@ import {
 } from '@angular/core';
 import { prefersReducedMotion } from '../../../../../../../shared/utils/prefers-reduced-motion';
 import type { AframeEntity } from '../../../../../../shared/aframe/aframe.types';
-import type { AblastEnemy } from '../../../domain/ablast.types';
+import type { ThreeObject } from '../../../../../../shared/aframe/three.types';
+import type { AblastEnemy, Vec3 } from '../../../domain/ablast.types';
 import { droneMotion } from '../../scene/ablast-motion';
-import { enemyHaloMaterial, enemyLook } from '../../scene/ablast-visuals';
+import { enemyHaloMaterial } from '../../scene/ablast-visuals';
+import type { EnemyRig } from '../../scene/enemies/enemy-rig';
+import type { EnemyStock } from '../../scene/enemies/enemy-stock';
 
 const DEG = Math.PI / 180;
 const HEAD_HEIGHT = 1.55;
 /** Ring of the drones; it grows with the bosses so it is not hidden inside them. */
 const MIN_HALO_RADIUS = 0.62;
 
-/** An enemy with its thruster, its shield and the ring that warns of a shot. */
+/** An enemy with its moving body, its shield and the ring that warns of a shot. */
 @Component({
   selector: 'a-entity[vrmgAblastEnemy]',
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
@@ -27,25 +31,21 @@ const MIN_HALO_RADIUS = 0.62;
   templateUrl: './ablast-enemy.component.html',
   host: { '[attr.position]': "enemy().x + ' ' + enemy().y + ' ' + enemy().z" },
 })
-export class AblastEnemyComponent {
+export class AblastEnemyComponent implements OnDestroy {
   readonly enemy = input.required<AblastEnemy>();
 
-  protected readonly look = computed(() => enemyLook(this.enemy().type));
   protected readonly haloRadius = computed(() => Math.max(MIN_HALO_RADIUS, this.enemy().radius * 1.1));
   protected readonly haloMaterial = computed(() => enemyHaloMaterial(this.enemy()));
-  protected readonly flamePosition = computed(() => {
-    const { radius } = this.enemy();
-    return `0 ${radius > 1 ? -radius * 0.95 : -0.42} -0.12`;
-  });
 
   private readonly element = inject<ElementRef<AframeEntity>>(ElementRef);
   private readonly pivot = viewChild.required<ElementRef<AframeEntity>>('pivot');
-  private readonly flame = viewChild.required<ElementRef<AframeEntity>>('flame');
   private readonly reducedMotion = prefersReducedMotion();
   private spawnedS: number | null = null;
+  private rig: EnemyRig | null = null;
 
   /** Follows the live enemy, facing the player. */
-  sync(enemy: AblastEnemy, playerX: number, playerZ: number, nowS: number): void {
+  sync(enemy: AblastEnemy, playerX: number, playerZ: number, nowS: number, stock: EnemyStock): void {
+    this.rig ??= this.wear(stock);
     const body = this.element.nativeElement.object3D;
     body?.position.set(enemy.x, enemy.y, enemy.z);
     body?.lookAt(playerX, HEAD_HEIGHT, playerZ);
@@ -70,6 +70,30 @@ export class AblastEnemyComponent {
     pivot.position.set(motion.shakeX, motion.bobY, 0);
     pivot.rotation.set(motion.pitchDeg * DEG, 0, motion.rollDeg * DEG);
     pivot.scale.set(scale, scale, scale);
-    this.flame().nativeElement.object3D?.scale.set(1, motion.flameScale, 1);
+    this.rig?.update(enemy, nowS, this.reducedMotion);
+  }
+
+  /** Where it was last drawn. */
+  enemyPosition(): Vec3 {
+    const { x, y, z } = this.element.nativeElement.object3D?.position ?? this.enemy();
+    return { x, y, z };
+  }
+
+  /** Gives the body away, for the wreck of a destroyed enemy. */
+  release(): EnemyRig | null {
+    const { rig } = this;
+    this.rig = null;
+    return rig;
+  }
+
+  ngOnDestroy(): void {
+    this.release()?.dispose();
+  }
+
+  private wear(stock: EnemyStock): EnemyRig | null {
+    const pivot: ThreeObject = this.pivot().nativeElement.object3D;
+    const rig = pivot ? stock.build(this.enemy()) : null;
+    if (rig) pivot.add(rig.model);
+    return rig;
   }
 }

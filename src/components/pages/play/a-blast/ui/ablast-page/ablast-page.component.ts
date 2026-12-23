@@ -322,8 +322,7 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
   /** Renders the templates again only when something they show has changed. */
   private updateSnapshot(state: AblastState): void {
     const key = renderKey(state);
-    // Explosions are drawn from their age, so they need every frame.
-    if (key === this.lastRenderKey && state.explosions.length === 0) return;
+    if (key === this.lastRenderKey) return;
     this.lastRenderKey = key;
     this.snapshot.set(cloneState(state));
   }

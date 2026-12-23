@@ -17,5 +17,3 @@ export interface DroneMotion {
   scale: number;
   flameScale: number;
 }
-
-export interface Spark { x: number; y: number; z: number; size: number; opacity: number }

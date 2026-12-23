@@ -32,6 +32,7 @@ const DEG = Math.PI / 180;
 })
 export class AblastHandComponent {
   readonly weapon = input.required<AblastWeaponId>();
+  readonly side = input.required<'left' | 'right'>();
   readonly sightColor = input.required<string>();
 
   protected readonly muzzleShift = computed(() => muzzleShiftAttr(this.weapon()));

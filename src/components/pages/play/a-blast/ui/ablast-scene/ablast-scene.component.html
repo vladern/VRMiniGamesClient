@@ -35,6 +35,7 @@
       #left
       vrmgAblastHand
       [weapon]="state().weapon"
+      side="left"
       sightColor="#24caff"
       meta-touch-controls="hand: left; model: false"
       (triggerdown)="handPress.emit('left')"
@@ -44,6 +45,7 @@
       #right
       vrmgAblastHand
       [weapon]="state().weapon"
+      side="right"
       sightColor="#00f5d4"
       meta-touch-controls="hand: right; model: false"
       (triggerdown)="handPress.emit('right')"
@@ -52,7 +54,7 @@
   </a-entity>
 
   @if (state().status === 'menu') {
-    <a-entity gltf-model="url(/models/ablast/drone.glb)" position="0 1.65 -6.5" scale="1.3 1.3 1.3"></a-entity>
+    <a-entity vrmgAblastEnemy [enemy]="menuDrone"></a-entity>
   }
   @for (enemy of state().enemies; track enemy.id) {
     <a-entity vrmgAblastEnemy [enemy]="enemy"></a-entity>
@@ -62,9 +64,6 @@
   }
   @for (bullet of state().bullets; track bullet.id) {
     <a-entity vrmgAblastBullet [bullet]="bullet"></a-entity>
-  }
-  @for (explosion of state().explosions; track explosion.id) {
-    <a-entity vrmgAblastExplosion [explosion]="explosion"></a-entity>
   }
 </a-scene>
 

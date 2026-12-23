@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { droneMotion, easeOutBack, explosionSparks, popScale } from './ablast-motion';
+import { droneMotion, easeOutBack, popScale } from './ablast-motion';
 import type { DroneMotionInput } from './ablast-motion.types';
 
 const base: DroneMotionInput = {
@@ -45,19 +45,6 @@ describe('ablast motion', () => {
     const idle = droneMotion({ ...base, reducedMotion: true });
     const charging = droneMotion({ ...base, reducedMotion: true, isCharging: true });
     expect(charging.flameScale).toBeGreaterThan(idle.flameScale);
-  });
-
-  it('spreads deterministic sparks outward and fades them', () => {
-    const start = explosionSparks(0, 0.5, 1, 7);
-    const mid = explosionSparks(0.25, 0.5, 1, 7);
-    const end = explosionSparks(0.5, 0.5, 1, 7);
-    expect(start).toHaveLength(10);
-    expect(explosionSparks(0.25, 0.5, 1, 7)).toEqual(mid);
-    expect(start.every((s) => s.x === 0 && s.z === 0 && s.opacity === 1)).toBe(true);
-    const dist = (s: { x: number; y: number; z: number }) => Math.hypot(s.x, s.y, s.z);
-    expect(dist(mid[0])).toBeGreaterThan(dist(start[0]));
-    expect(end.every((s) => s.opacity === 0)).toBe(true);
-    expect(explosionSparks(0.1, 0.5, 1, 7, 0)).toEqual([]);
   });
 
   it('pops a changed value briefly, never under reduced motion', () => {

@@ -1,4 +1,4 @@
-import type { DroneMotion, DroneMotionInput, Spark } from './ablast-motion.types';
+import type { DroneMotion, DroneMotionInput } from './ablast-motion.types';
 
 export const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
 
@@ -37,38 +37,6 @@ export function droneMotion(i: DroneMotionInput): DroneMotion {
   const flameScale = (i.isCharging ? 1.5 : 1) * (0.85 + 0.2 * Math.sin(i.timeS * 31 + i.id * 2.3));
 
   return { bobY, shakeX, rollDeg, pitchDeg, scale, flameScale };
-}
-
-export function explosionSparks(age: number, maxAge: number, scale: number, seed: number, count = 10): Spark[] {
-  if (count <= 0) return [];
-  const t = maxAge > 0 ? clamp01(age / maxAge) : 1;
-  const travel = (1 - (1 - t) * (1 - t)) * scale * 1.8;
-
-  const sparks: Spark[] = [];
-  for (let k = 0; k < count; k++) {
-    const yN = 1 - (2 * (k + 0.5)) / count;
-    const r = Math.sqrt(1 - yN * yN);
-    const theta = k * 2.399963229728653 + seed * 0.7;
-    const dirX = Math.cos(theta) * r;
-    const dirY = yN;
-    const dirZ = Math.sin(theta) * r;
-
-    const xRaw = dirX * travel;
-    const yRaw = dirY * travel - t * t * 0.35 * scale;
-    const zRaw = dirZ * travel;
-    const sizeRaw = 0.03 + 0.11 * (1 - t);
-    const opacityRaw = 1 - t;
-
-    sparks.push({
-      x: Math.round(xRaw * 1000) / 1000,
-      y: Math.round(yRaw * 1000) / 1000,
-      z: Math.round(zRaw * 1000) / 1000,
-      size: Math.round(sizeRaw * 1000) / 1000,
-      opacity: Math.round(opacityRaw * 1000) / 1000
-    });
-  }
-
-  return sparks;
 }
 
 export function popScale(sinceChangeS: number, reducedMotion: boolean): number {

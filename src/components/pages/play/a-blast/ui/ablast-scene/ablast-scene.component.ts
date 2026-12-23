@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { prefersReducedMotion } from '../../../../../../shared/utils/prefers-reduced-motion';
 import type { AframeEntity, AframeObject3D, AframeScene } from '../../../../../shared/aframe/aframe.types';
+import { SceneReflections } from '../../../../../shared/aframe/scene-reflections';
 import { getThree } from '../../../../../shared/aframe/three-global';
 import type { Three } from '../../../../../shared/aframe/three.types';
 import type { AblastState, Vec3 } from '../../domain/ablast.types';
@@ -23,12 +24,15 @@ import { edgeCue, hitCueOpacity } from '../scene/ablast-threat';
 import type { ThreatCue } from '../scene/ablast-threat.types';
 import { AblastVisorScreen } from '../scene/ablast-visor.screen';
 import { AblastWarpFx } from '../scene/ablast-warp.fx';
+import { AblastBlasts } from '../scene/effects/ablast-blasts';
+import { EnemyStock } from '../scene/enemies/enemy-stock';
+import { MENU_DRONE } from '../scene/enemies/menu-drone.constants';
+import { sectorRoom } from '../scene/sector-room';
 import { ThreatWatch } from '../scene/threat-watch';
 import { visorModel } from '../scene/visor-model';
 import { AblastBulletComponent } from './ablast-bullet/ablast-bullet.component';
 import { AblastDesktopGunComponent } from './ablast-desktop-gun/ablast-desktop-gun.component';
 import { AblastEnemyComponent } from './ablast-enemy/ablast-enemy.component';
-import { AblastExplosionComponent } from './ablast-explosion/ablast-explosion.component';
 import { AblastHandComponent } from './ablast-hand/ablast-hand.component';
 import { AblastPickupComponent } from './ablast-pickup/ablast-pickup.component';
 import { AblastPlatformComponent } from './ablast-platform/ablast-platform.component';
@@ -47,7 +51,6 @@ const FLAT_VISOR_ZOOM = 1.5;
     AblastBulletComponent,
     AblastDesktopGunComponent,
     AblastEnemyComponent,
-    AblastExplosionComponent,
     AblastHandComponent,
     AblastPickupComponent,
     AblastPlatformComponent,
@@ -73,6 +76,7 @@ export class AblastSceneComponent implements OnDestroy {
 
   readonly inVr = signal(false);
   protected readonly sectors = SECTORS;
+  protected readonly menuDrone = MENU_DRONE;
   protected readonly rigPosition = computed(
     () => `${this.state().playerX.toFixed(3)} 0 ${this.state().playerZ.toFixed(3)}`
   );
@@ -92,6 +96,9 @@ export class AblastSceneComponent implements OnDestroy {
 
   private readonly reducedMotion = prefersReducedMotion();
   private readonly threatWatch = new ThreatWatch();
+  private readonly stock = new EnemyStock();
+  private readonly reflections = new SceneReflections();
+  private blasts: AblastBlasts | null = null;
   private visor: AblastVisorScreen | null = null;
   private warp: AblastWarpFx | null = null;
 
@@ -102,6 +109,9 @@ export class AblastSceneComponent implements OnDestroy {
   ngOnDestroy(): void {
     this.visor?.dispose();
     this.warp?.dispose();
+    this.blasts?.dispose();
+    this.stock.dispose();
+    this.reflections.dispose();
   }
 
   update(frame: AblastFrame): void {
@@ -120,6 +130,8 @@ export class AblastSceneComponent implements OnDestroy {
     this.syncThreats(frame, three, camera);
     this.createEffects(three, camera);
     this.warp?.update(dt);
+    this.blasts?.update(state.explosions, dt);
+    this.reflections.show(this.scene, sectorRoom(SECTORS[this.scenery()]), 1.4);
     this.syncVisor(frame);
   }
 
@@ -188,8 +200,10 @@ export class AblastSceneComponent implements OnDestroy {
   /** The components belong to the last snapshot; move each one to where its actor is now. */
   private syncActors(state: AblastState, nowS: number): void {
     for (const view of this.enemies()) {
-      const enemy = state.enemies.find((e) => e.id === view.enemy().id);
-      if (enemy) view.sync(enemy, state.playerX, state.playerZ, nowS);
+      const { id } = view.enemy();
+      const enemy = id === MENU_DRONE.id ? MENU_DRONE : state.enemies.find((e) => e.id === id);
+      if (enemy) view.sync(enemy, state.playerX, state.playerZ, nowS, this.stock);
+      else this.blasts?.wreck(view, state.explosions);
     }
     for (const view of this.pickups()) {
       const pickup = state.pickups.find((p) => p.id === view.pickup().id);
@@ -218,6 +232,8 @@ export class AblastSceneComponent implements OnDestroy {
     if (this.visor || !world) return;
     this.visor = new AblastVisorScreen(three, camera, !this.reducedMotion);
     this.warp = new AblastWarpFx(three, world, this.reducedMotion);
+    this.blasts = new AblastBlasts(three, world, this.reducedMotion);
+    this.stock.preload();
   }
 
   private syncVisor({ state, dt, visor }: AblastFrame): void {

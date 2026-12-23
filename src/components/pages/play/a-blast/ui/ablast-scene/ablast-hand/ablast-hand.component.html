@@ -1,5 +1,5 @@
 <a-entity #gun>
-  <a-entity vrmgAblastGunModel [weapon]="weapon()" position="0 0.015 0.03"></a-entity>
+  <a-entity vrmgAblastGunModel [weapon]="weapon()" [side]="side()" position="0 0.015 0.03"></a-entity>
   <!-- Longer guns push the muzzle forward along the same barrel axis -->
   <a-entity [attr.position]="muzzleShift()">
     <a-entity #muzzle position="0 -0.18 -0.12"></a-entity>

@@ -1,21 +1,5 @@
-<a-entity #pivot>
-  <a-entity
-    [attr.gltf-model]="look().model"
-    [attr.scale]="look().scale + ' ' + look().scale + ' ' + look().scale"
-  ></a-entity>
-  <a-entity #flame [attr.position]="flamePosition()">
-    <a-entity
-      rotation="180 0 0"
-      position="0 -0.25 0"
-      geometry="primitive: cone; radiusBottom: 0.13; radiusTop: 0.01; height: 0.5; segmentsRadial: 10; openEnded: true"
-      [attr.material]="'shader: flat; color: ' + look().accent + '; transparent: true; opacity: 0.75; depthWrite: false; blending: additive; side: double'"
-    ></a-entity>
-    <a-entity
-      geometry="primitive: sphere; radius: 0.1; segmentsWidth: 8; segmentsHeight: 6"
-      material="shader: flat; color: #ffffff; transparent: true; opacity: 0.9; depthWrite: false; blending: additive"
-    ></a-entity>
-  </a-entity>
-</a-entity>
+<!-- The model goes in here once it is loaded -->
+<a-entity #pivot></a-entity>
 @if (enemy().invulnerable) {
   <!-- Warden shield: gone as soon as its last node dies -->
   <a-entity
@@ -26,7 +10,7 @@
 @if (enemy().hitFlash > 0 || enemy().isCharging) {
   <a-ring
     [attr.radius-inner]="haloRadius()"
-    [attr.radius-outer]="haloRadius() * 1.19"
+    [attr.radius-outer]="haloRadius() * 1.06"
     segments-theta="40"
     [attr.material]="haloMaterial()"
   ></a-ring>
