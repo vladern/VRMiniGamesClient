@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   HostListener,
+  type OnDestroy,
   type ElementRef,
   computed,
   inject,
@@ -14,15 +15,16 @@ import {
 import { MatchSession } from '../../../../../../shared/application/match/match-session';
 import { ensureArcadeModelTintComponent } from '../../../../../shared/aframe/aframe-model-tint.helper';
 import type { AframeEntity, AframeScene } from '../../../../../shared/aframe/aframe.types';
+import type { TetrisState } from '../../domain/tetris.types';
 import type { Hand } from '../input/beam-grab.types';
 import type { TetrisOpponent } from '../online/tetris-opponent';
+import { BlocksStage } from '../scene/blocks-stage';
 import { currentScreen, sceneLayout } from '../scene/tetris-scene-layout';
 import { registerTetrisComponents } from '../scene/aframe-components/register-tetris-components';
 import { LaserHands } from '../scene/laser-hands';
 import { WELL_Y, WELL_Z } from '../scene/tetris-scene.constants';
 import type { TetrisSceneView } from '../scene/tetris-scene.view';
 import type { TetrisStats } from '../tetris-stats';
-import { TetrisCorridorComponent } from './tetris-corridor/tetris-corridor.component';
 import { TetrisNextPieceComponent } from './tetris-next-piece/tetris-next-piece.component';
 import { TetrisRivalComponent } from './tetris-rival/tetris-rival.component';
 import { TetrisTelemetryComponent } from './tetris-telemetry/tetris-telemetry.component';
@@ -35,7 +37,6 @@ import { TetrisWellMatchComponent } from './tetris-well-match/tetris-well-match.
 @Component({
   selector: 'vrmg-tetris-scene',
   imports: [
-    TetrisCorridorComponent,
     TetrisNextPieceComponent,
     TetrisRivalComponent,
     TetrisTelemetryComponent,
@@ -49,7 +50,7 @@ import { TetrisWellMatchComponent } from './tetris-well-match/tetris-well-match.
   templateUrl: './tetris-scene.component.html',
   styleUrl: './tetris-scene.component.scss',
 })
-export class TetrisSceneComponent {
+export class TetrisSceneComponent implements OnDestroy {
   readonly view = input.required<TetrisSceneView>();
   readonly stats = input.required<TetrisStats>();
   readonly opponent = input.required<TetrisOpponent>();
@@ -71,6 +72,8 @@ export class TetrisSceneComponent {
     right: this.laserRight()?.nativeElement,
   }));
 
+  private readonly stage = new BlocksStage();
+
   constructor() {
     registerTetrisComponents();
     ensureArcadeModelTintComponent();
@@ -89,9 +92,14 @@ export class TetrisSceneComponent {
     return this.inVr();
   }
 
-  /** Lights of a frame: the rails, and the beam between a hand and the middle of the piece. */
-  light(level: number, glow: number, holder: Hand | null, piece: { x: number; y: number } | null): void {
-    this.frame()?.light(level, glow);
+  ngOnDestroy(): void {
+    this.stage.dispose();
+  }
+
+  /** Draws a frame: the cubes, the lights of the rails, and the beam between a hand and the middle of the piece. */
+  draw(nowMs: number, state: TetrisState, glow: number, holder: Hand | null, piece: { x: number; y: number } | null): void {
+    this.frame()?.light(state.level, glow);
+    this.stage.update(this.scene, state, glow, nowMs);
     const world = (this.scene as AframeEntity).object3D;
     if (world) this.hands.draw(world, holder, piece);
   }

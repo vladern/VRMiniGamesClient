@@ -1,11 +1,11 @@
 <a-entity
   gltf-model="url(/models/blocks/telemetry-monolith.glb)"
-  vrmg-model-tint="color: #00f5d4; emissive: #00f5d4; intensity: 0.72; metalness: 0.6; roughness: 0.28"
+  vrmg-model-tint="color: #4a5478; emissive: #0a4652; intensity: 0.35; metalness: 0.85; roughness: 0.35"
   position="0 0 -0.02"
 ></a-entity>
 <a-plane width="1.45" height="1.65" material="color: #091024; opacity: 0.82; transparent: true"></a-plane>
-<a-box width="1.48" height="0.035" depth="0.04" position="0 0.83 0.01" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.8"></a-box>
-<a-box width="1.48" height="0.035" depth="0.04" position="0 -0.83 0.01" material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 0.8"></a-box>
+<a-box width="1.48" height="0.022" depth="0.03" position="0 0.83 0.01" material="color: #00f5d4; emissive: #00f5d4; emissiveIntensity: 0.8"></a-box>
+<a-box width="1.48" height="0.022" depth="0.03" position="0 -0.83 0.01" material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 0.8"></a-box>
 <a-text value="TELEMETRY" align="center" color="#00f5d4" width="2.8" position="0 0.58 0.02"></a-text>
 <a-text [attr.value]="'SCORE: ' + stats().score()" align="center" color="#ffffff" width="2.9" position="0 0.2 0.02"></a-text>
 <a-text [attr.value]="'LINES: ' + stats().lines()" align="center" color="#d8e8ff" width="2.7" position="0 -0.15 0.02"></a-text>

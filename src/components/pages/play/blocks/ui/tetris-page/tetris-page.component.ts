@@ -353,8 +353,8 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
       const hand = this.grab.holding;
       if (hand) vr?.hands.pulse(hand, 0.12, 12);
     }
-    const { active, level } = this.engine.getState();
-    vr?.light(level, this.rhythm.glow, this.grab.holding, this.engine.hasPiece ? pieceMiddle(active) : null);
+    const state = this.engine.getState();
+    vr?.draw(now, state, this.rhythm.glow, this.grab.holding, this.engine.hasPiece ? pieceMiddle(state.active) : null);
   }
 
   /** The beam of a controller takes the falling piece, carries it and slams it. */

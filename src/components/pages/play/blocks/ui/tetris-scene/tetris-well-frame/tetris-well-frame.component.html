@@ -3,7 +3,7 @@
   [attr.width]="width + 0.04"
   [attr.height]="height + 0.04"
   position="0 0 -0.66"
-  material="color: #050816; opacity: 0.96; roughness: 1; metalness: 0"
+  material="shader: flat; color: #050816; opacity: 0.8; transparent: true; depthWrite: false"
 ></a-plane>
 <a-plane
   [attr.width]="width"
@@ -18,7 +18,7 @@
   [attr.height]="height + 0.04"
   rotation="0 90 0"
   [attr.position]="(-width / 2 - 0.02) + ' 0 -0.24'"
-  material="color: #060a1c; opacity: 0.92; side: double"
+  material="shader: flat; color: #0a1230; opacity: 0.55; transparent: true; side: double; depthWrite: false"
 ></a-plane>
 <a-plane
   width="0.84"
@@ -34,7 +34,7 @@
   [attr.height]="height + 0.04"
   rotation="0 -90 0"
   [attr.position]="(width / 2 + 0.02) + ' 0 -0.24'"
-  material="color: #060a1c; opacity: 0.92; side: double"
+  material="shader: flat; color: #0a1230; opacity: 0.55; transparent: true; side: double; depthWrite: false"
 ></a-plane>
 <a-plane
   width="0.84"

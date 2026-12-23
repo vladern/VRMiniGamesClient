@@ -1,21 +1,3 @@
-@for (cube of view().boardCubes(); track $index) {
-  @if (cube.crystal) {
-    <a-octahedron
-      [attr.position]="cube.position"
-      [attr.radius]="vrCell * 0.52"
-      [attr.material]="crystalMaterial"
-    ></a-octahedron>
-  } @else {
-    <a-box
-      [attr.position]="cube.position"
-      [attr.width]="vrCell - 0.024"
-      [attr.height]="vrCell - 0.024"
-      [attr.depth]="vrCell - 0.01"
-      [attr.vrmg-neon-box]="'color: ' + cube.color + '; intensity: 1.0'"
-    ></a-box>
-  }
-}
-
 <!-- Lit columns: where each column of the falling piece will rest -->
 @for (mark of view().landingMarks(); track $index) {
   <a-box
@@ -48,17 +30,3 @@
     [attr.material]="'color: ' + guide().color + '; emissive: ' + guide().color + '; emissiveIntensity: 1.1; opacity: 0.22; transparent: true; depthWrite: false'"
   ></a-cylinder>
 </a-entity>
-
-@if (view().activeModel(); as activeModel) {
-  <a-entity
-    [attr.position]="activeModel.position"
-    [attr.rotation]="activeModel.rotationZ"
-  >
-    <a-entity
-      [attr.gltf-model]="activeModel.assetRef"
-      [attr.vrmg-neon-tint]="'color: ' + activeModel.color + '; intensity: 1.05'"
-      rotation="90 0 0"
-      [attr.scale]="activeModel.scale"
-    ></a-entity>
-  </a-entity>
-}

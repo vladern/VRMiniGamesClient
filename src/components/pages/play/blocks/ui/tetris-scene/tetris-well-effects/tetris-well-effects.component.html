@@ -34,44 +34,7 @@
   }
 }
 
-@for (ry of view().lineClear().rowYs; track $index) {
-  <a-box
-    [attr.position]="'0 ' + ry + ' 0.04'"
-    [attr.width]="width + 0.45"
-    [attr.height]="vrCell * 1.1"
-    depth="0.34"
-    material="color: #ffffff; emissive: #00f5d4; emissiveIntensity: 1.4; opacity: 0.92; transparent: true"
-    [attr.animation]="reducedMotion ? null : 'property: scale; from: 0.3 1.1 1; to: 1.55 0.05 2.0; dur: 520; easing: easeOutExpo'"
-  ></a-box>
-  <a-torus
-    [attr.position]="'0 ' + ry + ' 0.06'"
-    rotation="78 0 0"
-    radius="0.35"
-    radius-tubular="0.022"
-    material="color: #ff2e97; emissive: #ff2e97; emissiveIntensity: 1.4; opacity: 0.92; transparent: true"
-    [attr.animation]="reducedMotion ? null : 'property: scale; from: 0.35 0.35 0.35; to: 3.8 2.4 2.4; dur: 580; easing: easeOutQuad'"
-  ></a-torus>
-}
-
-@for (shard of view().lineClear().shards; track $index) {
-  <a-octahedron
-    radius="0.06"
-    [attr.position]="shard.startPos"
-    [attr.material]="'color: #ffffff; emissive: ' + shard.color + '; emissiveIntensity: 1.4'"
-    [attr.animation__pos]="reducedMotion ? null : 'property: position; from: ' + shard.startPos + '; to: ' + shard.endPos + '; dur: 680; easing: easeOutCubic'"
-    [attr.animation__rot]="reducedMotion ? null : 'property: rotation; to: ' + shard.endRot + '; dur: 680; easing: linear'"
-    [attr.animation__scale]="reducedMotion ? null : 'property: scale; from: 1.15 1.15 1.15; to: 0.01 0.01 0.01; dur: 680; easing: easeInQuad'"
-  ></a-octahedron>
-}
-
 @if (view().lineClear().banner; as banner) {
-  <a-light
-    type="point"
-    [attr.color]="banner.color"
-    intensity="3.2"
-    distance="5.5"
-    [attr.position]="'0 ' + banner.y + ' 0.65'"
-  ></a-light>
   <a-text
     [attr.value]="banner.label"
     align="center"

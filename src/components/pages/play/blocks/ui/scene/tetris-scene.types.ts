@@ -31,15 +31,6 @@ export interface GuideBeam {
   color: string;
 }
 
-export interface LineClearShard {
-  startPos: string;
-  endPos: string;
-  endRot: string;
-  color: string;
-}
-
 export interface LineClearEffect {
-  rowYs: number[];
-  shards: LineClearShard[];
   banner: { y: number; label: string; color: string } | null;
 }

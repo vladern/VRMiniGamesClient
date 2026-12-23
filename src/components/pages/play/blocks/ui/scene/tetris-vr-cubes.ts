@@ -19,15 +19,11 @@ export function rowY(row: number): number {
 const cellPosition = (col: number, row: number, z: number): string =>
   `${columnX(col).toFixed(3)} ${rowY(row).toFixed(3)} ${z}`;
 
-/** The rows of `clearing`, about to burst, shine white. */
-export function boardCubes(board: (string | null)[][], keyPrefix: string, clearing: readonly number[] = []): VrCube[] {
+export function boardCubes(board: (string | null)[][], keyPrefix: string): VrCube[] {
   return board.flatMap((row, r) =>
     row.flatMap((cell, c) => {
       if (!cell) return [];
-      const color = clearing.includes(r) ? '#ffffff' : cell;
-      return [
-        { key: `${keyPrefix}-${r}-${c}`, position: cellPosition(c, r, 0), color, crystal: color === CRYSTAL_COLOR },
-      ];
+      return [{ key: `${keyPrefix}-${r}-${c}`, position: cellPosition(c, r, 0), color: cell, crystal: cell === CRYSTAL_COLOR }];
     })
   );
 }

@@ -4,7 +4,7 @@
   renderer="antialias: true; colorManagement: true"
   vr-mode-ui="enabled: true"
   background="color: #070514"
-  fog="type: exponential; color: #090618; density: 0.048"
+  fog="type: exponential; color: #17123a; density: 0.0085"
   (enter-vr)="onVrChange(true)"
   (exit-vr)="onVrChange(false)"
 >
@@ -18,15 +18,10 @@
     <a-asset-item id="blocks-model-flag-right" src="/models/blocks/flag-right.glb"></a-asset-item>
     <a-asset-item id="blocks-next-pedestal" src="/models/blocks/next-hologram.glb"></a-asset-item>
   </a-assets>
-  <a-sky color="#070514"></a-sky>
-  <a-light type="ambient" color="#4a3b7a" intensity="0.85"></a-light>
-  <a-light type="directional" color="#d8e8ff" intensity="0.85" position="1.2 4.2 2.8"></a-light>
-  <a-light type="point" color="#00f5d4" intensity="2.2" distance="14" position="0 3.2 -3.6"></a-light>
-  <a-light type="point" color="#ff2e97" intensity="1.8" distance="14" position="0 1.4 -4.2"></a-light>
-  <a-light type="point" color="#9b5de5" intensity="3.6" distance="20" position="-3.4 3.5 -6.5"></a-light>
-  <a-light type="point" color="#9b5de5" intensity="3.6" distance="20" position="3.4 3.5 -6.5"></a-light>
-
-  <a-entity vrmgTetrisCorridor></a-entity>
+  <a-light type="hemisphere" color="#6f7fb8" ground-color="#2a1438" intensity="0.9"></a-light>
+  <a-light type="directional" color="#c9dcff" intensity="0.9" position="1.2 5.2 3.4"></a-light>
+  <a-light type="point" color="#19e6ff" intensity="9" distance="9" position="-2.6 1.6 -3"></a-light>
+  <a-light type="point" color="#ff2e97" intensity="9" distance="9" position="2.6 1.6 -3"></a-light>
 
   <a-entity [attr.position]="'0 ' + wellY + ' ' + wellZ">
     <a-entity vrmgTetrisWellFrame></a-entity>

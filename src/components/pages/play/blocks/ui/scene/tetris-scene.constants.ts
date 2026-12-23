@@ -13,13 +13,8 @@ export const LINE_CLEAR_MS = 780;
 export const HARD_DROP_BEAM_MS = 240;
 export const NOTE_MS = 900;
 
-export const NO_LINE_CLEAR: LineClearEffect = { rowYs: [], shards: [], banner: null };
+export const NO_LINE_CLEAR: LineClearEffect = { banner: null };
 export const NO_GUIDE_BEAM: GuideBeam = { visible: false, x: 0, centerY: 0, height: 0.01, color: '#00f5d4' };
-
-export const CORRIDOR_PILLARS = [-5.0, -8.5, -12.0, -15.5].flatMap((z, i) => [
-  { x: -5.4, z, stripX: -4.93, strip: i % 2 === 0 ? '#ff2e97' : '#9b5de5' },
-  { x: 5.4, z, stripX: 4.93, strip: i % 2 === 0 ? '#ff2e97' : '#9b5de5' },
-]);
 
 export const TELEMETRY_BARS = [
   { x: -0.45, h: 0.55, color: '#00f5d4', dur: 620 },
