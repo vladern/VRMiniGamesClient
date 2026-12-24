@@ -10,6 +10,7 @@
 .arena-grid { display: grid; grid-template-columns: 1fr 290px; gap: 1.1rem; align-items: start; }
 @media (max-width: 960px) { .arena-grid { grid-template-columns: 1fr; } }
 .stage-card { position: relative; padding: 0; overflow: hidden; min-height: 500px; border-color: var(--ab-line); box-shadow: 0 0 0 1px rgba(0, 245, 212, 0.08), 0 0 42px rgba(0, 245, 212, 0.12), 0 24px 60px rgba(0, 0, 0, 0.45); }
+.stage-card:fullscreen { border: 0; border-radius: 0; }
 .stage-card::before, .stage-card::after { content: ''; position: absolute; width: 26px; height: 26px; border: 2px solid var(--ab-cyan); z-index: 5; pointer-events: none; filter: drop-shadow(0 0 6px var(--ab-cyan)); }
 .stage-card::before { top: 10px; left: 10px; border-right: none; border-bottom: none; border-top-left-radius: 6px; }
 .stage-card::after { bottom: 10px; right: 10px; border-left: none; border-top: none; border-bottom-right-radius: 6px; }

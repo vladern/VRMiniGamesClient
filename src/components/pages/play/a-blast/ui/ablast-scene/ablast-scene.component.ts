@@ -15,8 +15,10 @@ import { prefersReducedMotion } from '../../../../../../shared/utils/prefers-red
 import type { AframeEntity, AframeObject3D, AframeScene } from '../../../../../shared/aframe/aframe.types';
 import { SceneReflections } from '../../../../../shared/aframe/scene-reflections';
 import { SceneryCoat } from '../../../../../shared/scenery/scenery-coat';
+import { fullscreenStage } from '../../../../../shared/aframe/fullscreen-stage';
 import { getThree } from '../../../../../shared/aframe/three-global';
 import type { Three } from '../../../../../shared/aframe/three.types';
+import { isXrPresenting } from '../../../../../shared/aframe/xr-presenting';
 import type { AblastState, Vec3 } from '../../domain/ablast.types';
 import type { AimRay, ScreenPoint } from '../input/aim.types';
 import { PointerAimDirective } from '../input/pointer-aim.directive';
@@ -75,7 +77,10 @@ export class AblastSceneComponent implements OnDestroy {
   readonly handRelease = output<HandSide>();
   readonly threat = output<ThreatCue>();
 
+  /** Only while a headset is presenting. */
   readonly inVr = signal(false);
+  /** In the headset, or with the game filling a flat screen. */
+  readonly isImmersed = signal(false);
   protected readonly sectors = SECTORS;
   protected readonly menuDrone = MENU_DRONE;
   protected readonly rigPosition = computed(
@@ -193,8 +198,11 @@ export class AblastSceneComponent implements OnDestroy {
     if (this.inVr()) this.hand(side).pulse(intensity, durationMs);
   }
 
-  protected onVrChange(inVr: boolean): void {
-    this.inVr.set(inVr);
+  /** Without a headset, the same button of A-Frame fills the screen: the gun and the pointer stay. */
+  protected onVrChange(isImmersed: boolean): void {
+    fullscreenStage(this.scene, this.scene.closest<HTMLElement>('.stage-card'));
+    this.isImmersed.set(isImmersed);
+    this.inVr.set(isImmersed && isXrPresenting(this.scene));
     this.vrChange.emit();
   }
 
