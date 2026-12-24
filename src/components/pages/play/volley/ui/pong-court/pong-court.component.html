@@ -22,12 +22,15 @@
   [width]="width"
   [height]="height"
   class="court-canvas"
+  (pointerdown)="onPointerDown($event)"
   (pointermove)="onPointerMove($event)"
+  (pointerup)="pointers.release($event)"
+  (pointercancel)="pointers.release($event)"
 ></canvas>
 <p class="vr-tip mono">
   @if (mode() === 'ai') {
     2D Classic: Move mouse/finger over court or press W / S / Up / Down Arrows · Space to Pause
   } @else {
-    2D Classic 2P Local: Player 1 (W / S or Mouse) · Player 2 (Up / Down Arrows) · Space to Pause
+    2D Classic 2P Local: Player 1 (W / S, Mouse or a finger on the left) · Player 2 (Up / Down Arrows or a finger on the right) · Space to Pause
   }
 </p>

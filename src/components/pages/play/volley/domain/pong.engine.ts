@@ -1,4 +1,5 @@
 import type { PongAiDifficulty, PongInput, PongMatchMeta, PongMode, PongState } from './pong.types';
+import { PaddleSwipe } from './paddle-swipe';
 import {
   AI_DIFFICULTY_PROFILES_2D,
   BALL_SIZE,
@@ -15,7 +16,8 @@ export class PongEngine {
   private aiVelY = 0;
   private aiOffsetY = 0;
   private aiWallLagTimer = 0;
-  private prevP1Y = (PONG_HEIGHT - PADDLE_HEIGHT) / 2;
+  private readonly p1Swipe = new PaddleSwipe();
+  private readonly p2Swipe = new PaddleSwipe();
 
   constructor(mode: PongMode = 'ai') {
     this.state = this.createInitialState(mode);
@@ -26,7 +28,8 @@ export class PongEngine {
     this.aiVelY = 0;
     this.aiOffsetY = 0;
     this.aiWallLagTimer = 0;
-    this.prevP1Y = startY;
+    this.p1Swipe.reset(startY);
+    this.p2Swipe.reset(startY);
     return {
       mode,
       difficulty: this.currentDifficulty,
@@ -128,13 +131,11 @@ export class PongEngine {
     const dt = Math.min(Math.max(0, dtSeconds), 0.05);
     const paddleSpeed = 380;
 
-    // Player 1 movement + tracked paddle swipe velocity
-    const prevY = this.state.p1Y;
+    // Player 1 movement
     if (input.p1Up) this.state.p1Y -= paddleSpeed * dt;
     if (input.p1Down) this.state.p1Y += paddleSpeed * dt;
     this.state.p1Y = this.clampPaddle(this.state.p1Y);
-    const p1VelY = dt > 0 ? (this.state.p1Y - prevY) / dt : 0;
-    this.prevP1Y = this.state.p1Y;
+    const p1VelY = this.p1Swipe.track(this.state.p1Y, dt);
 
     // Player 2 movement (humanized difficulty-tuned AI or human)
     if (this.state.mode === 'ai') {
@@ -155,6 +156,7 @@ export class PongEngine {
       if (input.p2Down) this.state.p2Y += paddleSpeed * dt;
     }
     this.state.p2Y = this.clampPaddle(this.state.p2Y);
+    const p2VelY = this.p2Swipe.track(this.state.p2Y, dt);
 
     if (this.state.serveDelay > 0) {
       this.state.serveDelay = Math.max(0, this.state.serveDelay - dt);
@@ -207,7 +209,7 @@ export class PongEngine {
       this.state.ballY >= this.state.p2Y - BALL_SIZE / 2 &&
       this.state.ballY <= this.state.p2Y + PADDLE_HEIGHT + BALL_SIZE / 2
     ) {
-      this.deflectOffPaddle(this.state.p2Y, -1, 0);
+      this.deflectOffPaddle(this.state.p2Y, -1, p2VelY);
       this.state.ballX = p2Left - BALL_SIZE / 2;
     }
 
@@ -227,7 +229,7 @@ export class PongEngine {
     let speed = Math.min(620, Math.hypot(this.state.ballVX, this.state.ballVY) * 1.06);
     const angle = clamped * (Math.PI / 3.2);
 
-    if (dirX === 1) {
+    if (dirX === 1 || this.state.mode === '2p') {
       const spin = Math.max(-180, Math.min(180, paddleVelY * 0.45));
       this.state.spinY = spin;
       if (Math.abs(spin) >= 90) {

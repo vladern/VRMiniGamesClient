@@ -1,3 +1,21 @@
+<ng-template #levels>
+  @if (mode() === 'ai' && !mp.role()) {
+    <span class="diff-group mono" role="group" aria-label="AI Difficulty">
+      @for (level of difficulties; track level.id) {
+        <button
+          type="button"
+          class="btn btn-sm"
+          [class.btn-primary]="aiDifficulty() === level.id"
+          [class.btn-ghost]="aiDifficulty() !== level.id"
+          (click)="setDifficulty(level.id, $event)"
+        >
+          {{ level.label }}
+        </button>
+      }
+    </span>
+  }
+</ng-template>
+
 <div class="game-shell">
   <div class="game-header">
     <div>
@@ -10,6 +28,7 @@
         class="btn"
         [class.btn-primary]="viewMode() === 'vr'"
         [class.btn-ghost]="viewMode() !== 'vr'"
+        [disabled]="mp.role() === 'guest'"
         (click)="setViewMode('vr', $event)"
       >
         VR Table
@@ -19,6 +38,7 @@
         class="btn"
         [class.btn-primary]="viewMode() === '2d'"
         [class.btn-ghost]="viewMode() !== '2d'"
+        [disabled]="mp.role() === 'guest'"
         (click)="setViewMode('2d', $event)"
       >
         2D Classic
@@ -41,21 +61,7 @@
       >
         2P Local
       </button>
-      @if (mode() === 'ai' && !mp.role()) {
-        <span class="diff-group mono" role="group" aria-label="AI Difficulty">
-          @for (level of difficulties; track level.id) {
-            <button
-              type="button"
-              class="btn btn-sm"
-              [class.btn-primary]="aiDifficulty() === level.id"
-              [class.btn-ghost]="aiDifficulty() !== level.id"
-              (click)="setDifficulty(level.id, $event)"
-            >
-              {{ level.label }}
-            </button>
-          }
-        </span>
-      }
+      <ng-container [ngTemplateOutlet]="levels" />
       <button type="button" class="btn btn-ghost" (click)="togglePause($event)">
         {{ stats.paused() ? 'Resume' : 'Pause' }}
       </button>
@@ -88,6 +94,7 @@
     [startLabel]="stats.paused() ? 'RESUME' : 'PAUSE'"
     [paused]="stats.paused()"
     [viewMode]="viewMode()"
+    [showViewSwitch]="mp.role() !== 'guest'"
     (viewChange)="setViewMode($event)"
     (dpadChange)="onGameboyDpad($event)"
     (pressB)="restart()"
@@ -105,9 +112,10 @@
           [tableTopY]="tableTopY()"
           (vrChange)="onVrChange()"
           (aim)="onAim($event)"
+          (rivalAim)="onRivalAim($event)"
         />
       } @else {
-        <vrmg-pong-court [mode]="mode()" (paddleMove)="onCourtPointer($event)" />
+        <vrmg-pong-court [mode]="mode()" (paddleMove)="onCourtPointer($event)" (rivalMove)="onRivalCourtPointer($event)" />
       }
 
       <vrmg-room-overlay
@@ -123,7 +131,7 @@
           accent="pink"
           eyebrow="GAME PAUSED"
           heading="Paused"
-          note="Press Space or click below to continue the rally"
+          note="Push forward as you hit to smash, sweep sideways to curve"
         >
           <button type="button" class="btn btn-primary" (click)="togglePause($event)">Resume Match</button>
           <button type="button" class="btn btn-ghost" (click)="restart($event)">Reset Match</button>
@@ -158,6 +166,8 @@
       <span>{{ mode() === 'ai' ? 'AI' : 'P2' }} <strong class="pink">{{ stats.p2Score() }}</strong></span>
     </div>
   </vrmg-gameboy-shell>
+
+  <div class="phone-options"><ng-container [ngTemplateOutlet]="levels" /></div>
 
   <div class="bottom-grid">
     @if (mp.status() !== 'idle') {

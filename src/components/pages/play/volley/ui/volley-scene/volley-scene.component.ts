@@ -24,6 +24,7 @@ import { TABLE_HALF_L } from '../../domain/table-pong.constants';
 import type { TablePongState } from '../../domain/table-pong.types';
 import type { VolleyFeedback } from '../feedback/volley-feedback';
 import type { VolleyStage } from '../feedback/volley-feedback.types';
+import { PaddlePointers } from '../input/paddle-pointers';
 import { registerVolleyComponents } from '../scene/arena/register-volley-components';
 import { TABLE_CENTER_Z } from '../scene/pong-vr-model.constants';
 import { projectPointerToTable } from '../scene/pong-vr-model.helper';
@@ -36,6 +37,9 @@ import { VolleyBallComponent } from './volley-ball/volley-ball.component';
 import { VolleyOpponentComponent } from './volley-opponent/volley-opponent.component';
 import { VolleyPaddleComponent } from './volley-paddle/volley-paddle.component';
 import { VolleyScoreboardComponent } from './volley-scoreboard/volley-scoreboard.component';
+
+/** From the finger to the paddle it moves, in pixels. */
+const FINGER_LIFT_PX = 36;
 
 /** The 3D table in its arena, seen from a fixed seat or from a headset. */
 @Component({
@@ -61,7 +65,10 @@ export class VolleySceneComponent implements AfterViewInit, VolleyStage {
   readonly vrChange = output<boolean>();
   /** Where the pointer is on the table, or null when it leaves the screen. */
   readonly aim = output<{ x: number; z: number } | null>();
+  /** The same for player 2, when two people share a touch screen. */
+  readonly rivalAim = output<{ x: number; z: number } | null>();
 
+  protected readonly pointers = new PaddlePointers();
   protected readonly mp = inject(MatchSession);
   protected readonly camera = signal(tableCameraPose(16, 9));
   /** Only while a headset is presenting. */
@@ -154,13 +161,29 @@ export class VolleySceneComponent implements AfterViewInit, VolleyStage {
     this.vrChange.emit(inVr);
   }
 
+  protected onPointerDown(event: PointerEvent): void {
+    const isShared = this.mode() === '2p' && !this.mp.role();
+    this.pointers.press(event, isShared && (this.tableSpot(event, 0)?.z ?? 0) < 0);
+    this.onPointerMove(event);
+  }
+
   protected onPointerMove(event: PointerEvent): void {
     if (this.stats().paused() || this.stats().winner() || isXrPresenting(this.scene)) return;
+    const isSecond = this.pointers.playerOf(event) === 'P2';
+    // A finger covers what is under it, so the paddle of player 1 goes a little ahead of it.
+    const target = this.tableSpot(event, event.pointerType === 'touch' && !isSecond ? FINGER_LIFT_PX : 0);
+    if (target) (isSecond ? this.rivalAim : this.aim).emit(target);
+  }
+
+  protected onPointerLeave(event: PointerEvent): void {
+    (this.pointers.release(event) === 'P2' ? this.rivalAim : this.aim).emit(null);
+  }
+
+  private tableSpot({ clientX, clientY }: PointerEvent, lift: number): { x: number; z: number } | null {
     // Measure the canvas, not the stage: in A-Frame's desktop fullscreen the canvas fills the
     // screen while the stage keeps its embedded size.
     const rect = (this.scene.canvas ?? this.stageRef().nativeElement).getBoundingClientRect();
-    const target = projectPointerToTable(event.clientX, event.clientY, rect, this.camera(), this.tableTopY());
-    if (target) this.aim.emit(target);
+    return projectPointerToTable(clientX, clientY - lift, rect, this.camera(), this.tableTopY());
   }
 
   /** Light from the paddle up to the hand, so the link between both reads clearly. */

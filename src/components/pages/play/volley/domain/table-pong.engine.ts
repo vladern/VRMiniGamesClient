@@ -91,9 +91,13 @@ export class TablePongEngine {
     this.p1Target = null;
   }
 
-  /** P2 paddle position from a remote player, already in this engine's table space. */
+  /** P2 paddle position from a remote player or a second finger, already in this engine's table space. */
   setOpponentPaddle(x: number, z: number): void {
     this.p2Remote = { x, z };
+  }
+
+  clearOpponentPaddle(): void {
+    this.p2Remote = null;
   }
 
   /** Guest view: the host's snapshot turned around so the guest sits at the near end. */

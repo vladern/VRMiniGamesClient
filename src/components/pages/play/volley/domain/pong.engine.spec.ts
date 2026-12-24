@@ -94,4 +94,23 @@ describe('PongEngine', () => {
     chill.step(0.05, IDLE);
     expect(st.ballX).toBe(frozenX);
   });
+
+  it('curves the ball of both players when the paddle sweeps, also when a pointer moves it', () => {
+    for (const side of ['P1', 'P2'] as const) {
+      const engine = new PongEngine('2p');
+      const state = engine.getState();
+      const isFirst = side === 'P1';
+      Object.assign(state, { ballX: isFirst ? 100 : PONG_WIDTH - 100, ballY: 220, ballVX: isFirst ? -320 : 320, ballVY: 0 });
+      let y = 140;
+      for (let i = 0; i < 20 && state.rally === 0; i++) {
+        y += 6;
+        if (isFirst) state.p1Y = y;
+        else engine.setP2Y(y);
+        engine.step(1 / 60, IDLE);
+      }
+      expect(state.rally).toBe(1);
+      expect(state.shotTag).toBe('curve');
+      expect(state.spinY).toBeGreaterThan(90);
+    }
+  });
 });

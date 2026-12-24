@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   type AfterViewInit,
   ChangeDetectionStrategy,
@@ -18,6 +19,7 @@ import { SOUND_PLAYER } from '../../../../../../shared/di/sound-player.token';
 import { isTyping, notifyResize, releaseFocus } from '../../../../../../shared/utils/dom-events';
 import { ensureResponsiveViewportMeta } from '../../../../../../shared/utils/viewport-meta';
 import type { XrFrame } from '../../../../../shared/aframe/aframe.types';
+import { isXrPresenting } from '../../../../../shared/aframe/xr-presenting';
 import { XrFrameLoop } from '../../../../../shared/aframe/xr-frame-loop';
 import { GameboyShellComponent } from '../../../../../shared/gameboy-shell/gameboy-shell.component';
 import type { GameboyDpadEvent } from '../../../../../shared/direction-pad/dpad-tracker.types';
@@ -40,7 +42,8 @@ import { VolleyFeedback } from '../feedback/volley-feedback';
 import { isCapturedKey, pressKey, releaseAllKeys, releaseKey } from '../input/volley-keymap';
 import { VolleyXrHands } from '../input/volley-xr-hands';
 import { MatchHeaderComponent } from '../match-header/match-header.component';
-import { applyGuestPacket, applyHostPacket, guestPacket, hostPacket } from '../online/volley-packets';
+import { applyGuestPacket, applyHostPacket, guestPacket, hostPacket, viewAfter } from '../online/volley-packets';
+import type { VolleyView } from '../online/volley-view.types';
 import { PongCourtComponent } from '../pong-court/pong-court.component';
 import { DEFAULT_TABLE_TOP_Y } from '../scene/pong-vr-model.constants';
 import { VolleySceneComponent } from '../volley-scene/volley-scene.component';
@@ -56,6 +59,7 @@ const MAX_FRAME_SECONDS = 0.05;
 @Component({
   selector: 'vrmg-pong-page',
   imports: [
+    NgTemplateOutlet,
     RouterLink,
     GameboyShellComponent,
     MatchHeaderComponent,
@@ -105,7 +109,7 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
   readonly stats = new VolleyStats();
   readonly leaderboard = new GameLeaderboard(GAME_ID, 5, inject(LeaderboardFinder), inject(ScoreSubmitter));
   readonly invite = new InviteLink('/play/volley', () => this.mp.roomId(), { mode: '2p' });
-  readonly viewMode = signal<'vr' | '2d'>(prefersHandheldLayout() ? '2d' : 'vr');
+  readonly viewMode = signal<VolleyView>(prefersHandheldLayout() ? '2d' : 'vr');
   readonly mode = signal<PongMode>('ai');
   readonly aiDifficulty = signal<PongAiDifficulty>('arcade');
   readonly tableTopY = signal(DEFAULT_TABLE_TOP_Y);
@@ -139,6 +143,8 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
       const packet = this.mp.opponentState();
       const role = this.mp.role();
       if (!packet || !role) return;
+      const view = viewAfter(packet, role, untracked(this.viewMode), this.inHeadset());
+      if (view) untracked(() => this.setViewMode(view));
       if (role === 'host') applyGuestPacket(packet, this.engine3d, this.engine2d);
       else untracked(() => this.onHostPacket(packet));
     });
@@ -188,7 +194,7 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
   // Controls
 
   /** Both views play the same match, so the score goes along. */
-  setViewMode(view: 'vr' | '2d', event?: Event): void {
+  setViewMode(view: VolleyView, event?: Event): void {
     releaseFocus(event);
     if (this.viewMode() === view) return;
     if (view === '2d') {
@@ -259,6 +265,7 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
     if (isTyping(event)) return;
     if (isCapturedKey(event.key) && event.cancelable) event.preventDefault();
     pressKey(this.input, event.key, this.mode() === '2p' && !this.mp.role());
+    this.engine3d.clearPaddleTarget();
     if (event.repeat) return;
     if (event.key === ' ') this.togglePause();
     if (event.key.toLowerCase() === 'r') this.restart();
@@ -267,6 +274,12 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
   @HostListener('window:keyup', ['$event'])
   onKeyUp(event: KeyboardEvent): void {
     releaseKey(this.input, event.key);
+  }
+
+  /** Keys that are down when the page loses the focus never tell that they went up. */
+  @HostListener('window:blur')
+  onBlur(): void {
+    releaseAllKeys(this.input);
   }
 
   setTouchKey(key: keyof TablePongInput, active: boolean): void {
@@ -281,6 +294,17 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
   onAim(target: { x: number; z: number } | null): void {
     if (target) this.engine3d.setPaddleTarget(target.x, target.z);
     else this.engine3d.clearPaddleTarget();
+  }
+
+  /** Player 2 on the same touch screen, at the far end of the table. */
+  onRivalAim(target: { x: number; z: number } | null): void {
+    if (target) this.engine3d.setOpponentPaddle(target.x, target.z);
+    else this.engine3d.clearOpponentPaddle();
+  }
+
+  onRivalCourtPointer(y: number): void {
+    const { paused, winner } = this.engine2d.getState();
+    if (!paused && !winner) this.engine2d.setP2Y(y);
   }
 
   onCourtPointer(y: number): void {
@@ -381,12 +405,16 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
       if (direction) this.engine2d.setP2Y(this.engine2d.getState().p2Y + direction * GUEST_KEY_SPEED * dt);
     }
     this.syncStats();
-    this.mp.sendState(guestPacket(this.engine3d, this.engine2d));
+    this.mp.sendState(guestPacket(this.engine3d, this.engine2d, this.inHeadset()));
+  }
+
+  private inHeadset(): boolean {
+    return isXrPresenting(this.vrScene()?.scene);
   }
 
   private sendMatch(): void {
     const finished = Boolean(this.engine3d.getState().winner || this.engine2d.getState().winner);
-    this.mp.sendState(hostPacket(this.engine3d, this.engine2d), this.stats.p1Score(), finished);
+    this.mp.sendState(hostPacket(this.engine3d, this.engine2d, this.viewMode()), this.stats.p1Score(), finished);
   }
 
   private followHand(frame?: XrFrame): void {
