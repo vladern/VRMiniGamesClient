@@ -4,6 +4,7 @@ import {
   Component,
   type ElementRef,
   type OnDestroy,
+  inject,
   output,
   signal,
   viewChild,
@@ -18,6 +19,7 @@ import { STANDS } from '../../domain/coop/stands.constants';
 import type { Ears } from '../../domain/ports/volt-bow-audio.port';
 import type { Vec3, VoltBowEvent } from '../../domain/volt-bow.types';
 import type { HandPoses, Side } from '../input/bow-hold.types';
+import { BowPointerDirective } from '../input/bow-pointer.directive';
 import { handPose } from '../input/hand-poses';
 import type { FireworkEvent } from '../scene/effects/firework-show.types';
 import type { Footstep } from '../scene/raiders/raider-legs.types';
@@ -33,23 +35,13 @@ import type { FlatAim } from './flat-view.types';
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './volt-bow-scene.component.html',
   styleUrl: './volt-bow-scene.component.scss',
-  host: {
-    '(pointermove)': 'onPointerMove($event)',
-    '(pointerdown)': 'onPointerDown($event)',
-    '(pointerup)': 'onPointerUp($event)',
-    '(pointercancel)': 'cancel.emit()',
-    '(contextmenu)': '$event.preventDefault()',
-  },
+  hostDirectives: [{ directive: BowPointerDirective, outputs: ['draw: drawBow', 'loose', 'cancel', 'charge'] }],
 })
 export class VoltBowSceneComponent implements OnDestroy {
   readonly press = output<Side>();
   readonly release = output<Side>();
   readonly swap = output<Side>();
   readonly pause = output<void>();
-  /** The pointer left without shooting. */
-  readonly cancel = output<void>();
-  /** Right click. */
-  readonly charge = output<void>();
   readonly vrChange = output<void>();
 
   /** Only while a headset is presenting. */
@@ -62,8 +54,8 @@ export class VoltBowSceneComponent implements OnDestroy {
   private readonly leftRef = viewChild.required<ElementRef<AframeEntity>>('left');
   private readonly rightRef = viewChild.required<ElementRef<AframeEntity>>('right');
   private renderer: VoltBowRenderer | null = null;
-  /** Mouse or finger on the stage, from -1 to 1 on each axis. */
-  private pointer = { x: 0, y: 0 };
+  /** Where the player aims on a flat screen. */
+  readonly steering = inject(BowPointerDirective).steering;
 
   get scene(): AframeScene {
     return this.sceneRef().nativeElement;
@@ -105,21 +97,23 @@ export class VoltBowSceneComponent implements OnDestroy {
     return { left: handPose(this.leftRef().nativeElement), right: handPose(this.rightRef().nativeElement) };
   }
 
-  /** Flat screen: looks a little towards the pointer, and closer while the bow is drawn. */
+  /** Flat screen: looks a little towards the point it aims at, and closer while the bow is drawn. */
   flatAim(pull: number, dt: number, isPartyOn: boolean): FlatAim | null {
     const three = getThree();
     const rig: ThreeObject = this.rigRef().nativeElement.object3D;
     const camera: ThreeObject = this.cameraRef().nativeElement.getObject3D?.('camera');
     if (!three || !rig || !camera) return null;
+    this.steering.step(dt);
+    const { spot } = this.steering;
     const k = 1 - Math.exp(-dt * 7);
-    rig.rotation.y += (-this.pointer.x * TURN.y - rig.rotation.y) * k;
-    this.tilt(PITCH + this.pointer.y * TURN.x + (isPartyOn ? TO_SKY : 0), k);
+    rig.rotation.y += (-spot.x * TURN.y - rig.rotation.y) * k;
+    this.tilt(PITCH + spot.y * TURN.x + (isPartyOn ? TO_SKY : 0), k);
     const isTall = camera.aspect < 1;
     camera.fov = (isTall ? FOV.tall : FOV.wide) - FOV.zoom * pull;
     camera.updateProjectionMatrix();
     camera.updateWorldMatrix(true, false);
     const raycaster = new three.Raycaster();
-    raycaster.setFromCamera(this.pointer, camera);
+    raycaster.setFromCamera(spot, camera);
     const { origin, direction } = raycaster.ray;
     const at = new three.Vector3(isTall ? BOW_AT.x * 0.5 : BOW_AT.x, BOW_AT.y, BOW_AT.z).applyMatrix4(camera.matrixWorld);
     return {
@@ -150,28 +144,6 @@ export class VoltBowSceneComponent implements OnDestroy {
     rig?.rotation.set(0, 0, 0);
     if (inVr) this.tilt(0, 1);
     this.vrChange.emit();
-  }
-
-  protected onPointerMove(event: PointerEvent): void {
-    // The canvas and not the element: on the full screen they don't have the same size.
-    const box = (this.scene.canvas ?? (event.currentTarget as HTMLElement)).getBoundingClientRect();
-    this.pointer = {
-      x: Math.max(-1, Math.min(1, ((event.clientX - box.left) / box.width) * 2 - 1)),
-      y: Math.max(-1, Math.min(1, 1 - ((event.clientY - box.top) / box.height) * 2)),
-    };
-  }
-
-  protected onPointerDown(event: PointerEvent): void {
-    if (this.inVr() || (event.target as HTMLElement).tagName === 'BUTTON') return;
-    this.onPointerMove(event);
-    if (event.button === 2) return this.charge.emit();
-    if (event.button !== 0) return;
-    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-    this.press.emit('right');
-  }
-
-  protected onPointerUp(event: PointerEvent): void {
-    if (event.button === 0 && !this.inVr()) this.release.emit('right');
   }
 
   /** The camera itself, not the rig: the player's eyes stay at the same height. */

@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { flightKey } from './ship-keymap';
-import { ShipSteering } from './ship-steering';
+import { directionKey } from './direction-keys';
+import { ScreenSteering } from './screen-steering';
 
-describe('ShipSteering', () => {
-  let steering: ShipSteering;
+describe('ScreenSteering', () => {
+  let steering: ScreenSteering;
   beforeEach(() => {
-    steering = new ShipSteering();
+    steering = new ScreenSteering({ start: { x: 0.5, y: 0 }, keySpeed: 1.5, edge: 0.92 });
     steering.place(0, 0);
   });
 
@@ -41,6 +41,6 @@ describe('ShipSteering', () => {
   });
 
   it('knows WASD and the arrows', () => {
-    expect([flightKey('W'), flightKey('ArrowLeft'), flightKey('p')]).toEqual(['up', 'left', null]);
+    expect([directionKey('W'), directionKey('ArrowLeft'), directionKey('p')]).toEqual(['up', 'left', null]);
   });
 });

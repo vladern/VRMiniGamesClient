@@ -7,6 +7,9 @@ import { SOUND_PLAYER } from '../../../../../../shared/di/sound-player.token';
 import { isTyping } from '../../../../../../shared/utils/dom-events';
 import { clearAframeFullscreen } from '../../../../../shared/aframe/clear-fullscreen';
 import { XrFrameLoop } from '../../../../../shared/aframe/xr-frame-loop';
+import type { GameboyDpadEvent } from '../../../../../shared/direction-pad/dpad-tracker.types';
+import { GameboyShellComponent } from '../../../../../shared/gameboy-shell/gameboy-shell.component';
+import { directionKey } from '../../../../../shared/steering/direction-keys';
 import { GameLeaderboard } from '../../../../../shared/leaderboard/game-leaderboard';
 import { InviteLink } from '../../../../../shared/online-room/invite-link';
 import { OnlineRoomBarComponent } from '../../../../../shared/online-room/online-room-bar/online-room-bar.component';
@@ -16,7 +19,8 @@ import type { ArcherPose } from '../../domain/coop/coop.types';
 import { BOWLS } from '../../domain/coop/stands.constants';
 import { add, scale } from '../../domain/engine/vec';
 import type { VoltBowSound, VoltBowSoundPlace } from '../../domain/ports/volt-bow-sounds.port';
-import type { Shot, Vec3, VoltBowEvent } from '../../domain/volt-bow.types';
+import { GATE_MAX } from '../../domain/volt-bow.constants';
+import type { Shot, Vec3, VoltBowEvent, VoltBowState } from '../../domain/volt-bow.types';
 import { YARD_Y } from '../../domain/yard.constants';
 import { VOLT_BOW_BEST, VOLT_BOW_MUSIC, VOLT_BOW_SAMPLES, VOLT_BOW_SOUNDS, provideVoltBow } from '../composition-root';
 import { boardText } from '../feedback/board-text';
@@ -45,7 +49,14 @@ const DOTS = { everyM: 0.9, max: 13 };
 /** Volt Bow page: joins the engine with the bow in the hands, the scene, the sounds and the vibration. */
 @Component({
   selector: 'vrmg-volt-bow-page',
-  imports: [OnlineRoomBarComponent, RoomOverlayComponent, RoomSocialPanelComponent, RouterLink, VoltBowSceneComponent],
+  imports: [
+    GameboyShellComponent,
+    OnlineRoomBarComponent,
+    RoomOverlayComponent,
+    RoomSocialPanelComponent,
+    RouterLink,
+    VoltBowSceneComponent,
+  ],
   templateUrl: './volt-bow-page.component.html',
   styleUrl: './volt-bow-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -73,6 +84,8 @@ export class VoltBowPageComponent implements AfterViewInit, OnDestroy {
   private hold: BowHold | null = null;
   private lastTime = 0;
   private hasShot = false;
+  private hasLit = false;
+  private readonly isTouch = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
   /** Browsers keep the sound off until the player presses something. */
   private hasPressed = false;
 
@@ -82,6 +95,8 @@ export class VoltBowPageComponent implements AfterViewInit, OnDestroy {
   readonly isRunning = signal(false);
   /** Help on a flat screen; the headset has its own, over the yard. */
   readonly hint = signal('');
+  /** The small screen of the console, on phones. */
+  readonly lcd = signal({ wave: 0, score: 0, gate: 100, bonus: 'x1' });
   /** Why the room was left, when it was not the player's idea. */
   readonly notice = signal('');
 
@@ -154,10 +169,21 @@ export class VoltBowPageComponent implements AfterViewInit, OnDestroy {
     this.setPaused(!this.isPaused());
   }
 
+  /** The A button of the console, or Space. */
+  onButtonDraw(isHeld: boolean): void {
+    if (isHeld) this.onPress('right');
+    else this.onRelease('right');
+  }
+
+  onDpad({ direction, active }: GameboyDpadEvent): void {
+    this.scene()?.steering.hold(`pad-${direction}`, direction, active);
+  }
+
   /** Flat screen: the arrow goes to the bowl by itself. */
   lightFlat(): void {
     if (this.isPaused() || this.flat.isLit || !this.run.takeCharge()) return;
     this.flat.light();
+    this.hasLit = true;
     this.react([{ type: 'charged', at: BOWLS[this.run.seat], archer: this.run.seat }]);
   }
 
@@ -170,10 +196,30 @@ export class VoltBowPageComponent implements AfterViewInit, OnDestroy {
 
   @HostListener('window:keydown', ['$event'])
   onKeyDown(event: KeyboardEvent): void {
-    if (isTyping(event) || event.repeat) return;
+    if (isTyping(event)) return;
     const key = event.key.toLowerCase();
+    const direction = directionKey(key);
+    if (direction || key === ' ') event.preventDefault();
+    if (event.repeat) return;
+    if (direction) this.scene()?.steering.hold(key, direction, true);
+    if (key === ' ') this.onButtonDraw(true);
     if (key === 'p' || key === 'escape') this.onPause();
     if (key === 'c') this.lightFlat();
+  }
+
+  @HostListener('window:keyup', ['$event'])
+  onKeyUp(event: KeyboardEvent): void {
+    const key = event.key.toLowerCase();
+    const direction = directionKey(key);
+    if (direction) this.scene()?.steering.hold(key, direction, false);
+    if (key === ' ' && !isTyping(event)) this.onButtonDraw(false);
+  }
+
+  /** The page gets no "up" events once it loses the focus. */
+  @HostListener('window:blur')
+  onBlur(): void {
+    this.scene()?.steering.release();
+    this.flat.cancel();
   }
 
   private shoot(shot: Shot): void {
@@ -215,8 +261,8 @@ export class VoltBowPageComponent implements AfterViewInit, OnDestroy {
     const state = this.run.getState();
     const { seat, partner } = this.run;
     const stopped = this.whyStopped();
-    const help = stopped ? [] : hintFor(state, this.hold, scene.inVr(), this.hasShot);
-    this.publish(scene.inVr() ? '' : help.join('. '));
+    const help = stopped ? [] : hintFor(state, this.hold, { isInVr: scene.inVr(), hasShot: this.hasShot, lightKey: this.lightKey(scene.inVr()) });
+    this.publish(scene.inVr() ? '' : help.join('. '), state);
     scene.draw({
       state,
       hold: this.hold,
@@ -291,9 +337,14 @@ export class VoltBowPageComponent implements AfterViewInit, OnDestroy {
   }
 
   private whyStopped(): readonly string[] | null {
-    if (this.isPaused()) return ['PAUSED', 'TRIGGER TO GO ON'];
+    if (this.isPaused()) return ['PAUSED', this.scene()?.inVr() ? 'TRIGGER TO GO ON' : 'PRESS TO GO ON'];
     if (this.run.isWaiting) return ['WAITING FOR', this.mp.opponentName().toUpperCase()];
     return this.run.isPartnerPaused ? ['PAUSED BY', this.mp.opponentName().toUpperCase()] : null;
+  }
+
+  private lightKey(isInVr: boolean): string | null {
+    if (isInVr || this.hasLit) return null;
+    return this.isTouch ? 'B OR A SECOND FINGER' : 'RIGHT CLICK OR C';
   }
 
   private loseHost(): void {
@@ -313,8 +364,11 @@ export class VoltBowPageComponent implements AfterViewInit, OnDestroy {
   }
 
   /** Updates the page only on changes, so Angular does no work on most frames. */
-  private publish(hint: string): void {
+  private publish(hint: string, { wave, score, gate, archers }: VoltBowState): void {
     this.hint.set(hint);
+    const { volleys, multiplier } = archers[this.run.seat] ?? archers[0];
+    const lcd = { wave, score, gate: Math.ceil((gate / GATE_MAX) * 100), bonus: volleys > 0 ? `TRIPLE ${volleys}` : `x${multiplier}` };
+    if (JSON.stringify(lcd) !== JSON.stringify(this.lcd())) this.lcd.set(lcd);
     this.isRunning.set(this.isFighting());
   }
 

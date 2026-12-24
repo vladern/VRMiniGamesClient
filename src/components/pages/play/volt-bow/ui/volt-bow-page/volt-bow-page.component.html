@@ -30,13 +30,30 @@
     <p class="notice mono" role="status">{{ notice() }}</p>
   }
 
-  <section class="card stage-card">
+  <vrmg-gameboy-shell
+    gameTitle="VOLT BOW"
+    [showViewSwitch]="false"
+    [diagonals]="true"
+    aLabel="DRAW"
+    bLabel="LIGHT"
+    selectLabel="MUSIC"
+    [startLabel]="isPaused() ? 'RESUME' : 'PAUSE'"
+    [paused]="isPaused()"
+    (dpadChange)="onDpad($event)"
+    (holdA)="onButtonDraw($event)"
+    (pressB)="lightFlat()"
+    (pressSelect)="sound.toggleMusic()"
+    (pressStart)="onPause()"
+  >
+  <section gbScreen class="card stage-card">
     <vrmg-volt-bow-scene
       (press)="onPress($event)"
       (release)="onRelease($event)"
       (swap)="hands.swap($event)"
       (pause)="onPause()"
       (cancel)="flat.cancel()"
+      (drawBow)="onPress('right')"
+      (loose)="onRelease('right')"
       (charge)="lightFlat()"
       (vrChange)="onVrChange()"
     />
@@ -46,7 +63,16 @@
     @if (hint()) {
       <p class="hint mono" aria-live="polite">{{ hint() }}</p>
     }
+    <button type="button" class="stage-light mono" (pointerdown)="lightFlat()">LIGHT</button>
   </section>
+
+  <div gbHud class="gb-lcd mono">
+    <span>WAVE <strong>{{ lcd().wave }}</strong></span>
+    <span>SCR <strong>{{ lcd().score }}</strong></span>
+    <span>GATE <strong [class.danger]="lcd().gate <= 35">{{ lcd().gate }}%</strong></span>
+    <strong class="bonus">{{ lcd().bonus }}</strong>
+  </div>
+  </vrmg-gameboy-shell>
 
   <div class="below">
     @if (mp.status() !== 'idle') {
@@ -71,7 +97,9 @@
     <b>Headset:</b> the bow is in your left hand. Bring the arrow of the other hand to the string, hold the trigger, pull back and let go. The side button of the free
     hand changes hands. Dip the arrow in the burning bowl for an explosive one. The two round targets set off traps. X or B to pause.
     <br />
-    <b>Mouse or finger:</b> hold to draw, move to aim, let go to shoot. Right click or C lights the arrow. P to pause.
+    <b>Mouse or finger:</b> hold to draw, move to aim, let go to shoot. Right click, C or a second finger lights the arrow. P to pause.
+    <br />
+    <b>Keys or console:</b> arrows, WASD or the pad aim. Hold Space or A to draw and let go to shoot. B lights the arrow.
     <br />
     <b>Two players:</b> create a room and send the link. Any of the two can ring the gong; you share the gate and the points, and more machines come.
   </p>

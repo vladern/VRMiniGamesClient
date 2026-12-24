@@ -1,4 +1,4 @@
-import type { GameboyDirection } from '../../../../../shared/direction-pad/dpad-tracker.types';
+import type { GameboyDirection } from '../direction-pad/dpad-tracker.types';
 
 const KEYS: Record<string, GameboyDirection> = {
   w: 'up',
@@ -11,7 +11,7 @@ const KEYS: Record<string, GameboyDirection> = {
   arrowright: 'right',
 };
 
-/** Where a key flies the ship, or null. */
-export function flightKey(key: string): GameboyDirection | null {
+/** The direction of a key, WASD or an arrow, or null. */
+export function directionKey(key: string): GameboyDirection | null {
   return KEYS[key.toLowerCase()] ?? null;
 }

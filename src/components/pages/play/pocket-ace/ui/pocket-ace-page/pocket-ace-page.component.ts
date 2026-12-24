@@ -16,6 +16,7 @@ import { isTyping } from '../../../../../../shared/utils/dom-events';
 import { clearAframeFullscreen } from '../../../../../shared/aframe/clear-fullscreen';
 import { XrFrameLoop } from '../../../../../shared/aframe/xr-frame-loop';
 import { DirectionPadComponent } from '../../../../../shared/direction-pad/direction-pad.component';
+import { directionKey } from '../../../../../shared/steering/direction-keys';
 import type { GameboyDpadEvent } from '../../../../../shared/direction-pad/dpad-tracker.types';
 import { GameboyShellComponent } from '../../../../../shared/gameboy-shell/gameboy-shell.component';
 import { GameLeaderboard } from '../../../../../shared/leaderboard/game-leaderboard';
@@ -26,7 +27,6 @@ import { hudCells, wallLine, wallTitle } from '../feedback/pocket-ace-hud';
 import { PocketAceMusicDirector } from '../feedback/pocket-ace-music-director';
 import { PocketAceSounds } from '../feedback/pocket-ace-sounds';
 import { ShipHaptics } from '../feedback/ship-haptics';
-import { flightKey } from '../input/ship-keymap';
 import { menuFor } from '../menu/menu-for';
 import type { Menu, MenuAction } from '../menu/menu.types';
 import { PocketAceSceneComponent } from '../pocket-ace-scene/pocket-ace-scene.component';
@@ -159,7 +159,7 @@ export class PocketAcePageComponent implements AfterViewInit, OnDestroy {
   @HostListener('window:keydown', ['$event'])
   onKeyDown(event: KeyboardEvent): void {
     if (isTyping(event)) return;
-    const direction = flightKey(event.key);
+    const direction = directionKey(event.key);
     if (direction && !this.menu()) {
       event.preventDefault();
       this.scene()?.steering.hold(event.key.toLowerCase(), direction, true);
@@ -174,7 +174,7 @@ export class PocketAcePageComponent implements AfterViewInit, OnDestroy {
 
   @HostListener('window:keyup', ['$event'])
   onKeyUp({ key }: KeyboardEvent): void {
-    const direction = flightKey(key);
+    const direction = directionKey(key);
     if (direction) this.scene()?.steering.hold(key.toLowerCase(), direction, false);
   }
 

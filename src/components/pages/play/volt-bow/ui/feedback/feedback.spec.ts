@@ -32,9 +32,9 @@ describe('boardText', () => {
 
 describe('hintFor', () => {
   it('teaches one step at a time and then goes away', () => {
-    expect(hintFor(state({}), null, true, false)[0]).toContain('CONTROLLERS');
-    expect(hintFor(state({}), null, false, false)[0]).toContain('HOLD');
-    expect(hintFor(state({ status: 'wave', score: 100 }), null, true, true)).toEqual([]);
+    expect(hintFor(state({}), null, { isInVr: true, hasShot: false, lightKey: null })[0]).toContain('CONTROLLERS');
+    expect(hintFor(state({}), null, { isInVr: false, hasShot: false, lightKey: null })[0]).toContain('HOLD');
+    expect(hintFor(state({ status: 'wave', score: 100 }), null, { isInVr: true, hasShot: true, lightKey: null })).toEqual([]);
   });
 });
 

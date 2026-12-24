@@ -1,5 +1,8 @@
 import { Directive, output } from '@angular/core';
-import { ShipSteering } from './ship-steering';
+import { ScreenSteering } from '../../../../../shared/steering/screen-steering';
+
+/** Keeps the wings on the screen. */
+const EDGE = 0.92;
 
 /** The mouse carries the ship and its click fires the special attack. A finger drags the ship; a second one fires. */
 @Directive({
@@ -14,7 +17,7 @@ import { ShipSteering } from './ship-steering';
 })
 export class ShipPointerDirective {
   readonly special = output<void>();
-  readonly steering = new ShipSteering();
+  readonly steering = new ScreenSteering({ start: { x: 0.15, y: -0.3 }, keySpeed: 1.5, edge: EDGE });
   private finger: { id: number; x: number; y: number } | null = null;
 
   protected press(event: PointerEvent): void {
