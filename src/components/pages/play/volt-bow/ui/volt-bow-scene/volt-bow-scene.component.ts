@@ -10,8 +10,10 @@ import {
 } from '@angular/core';
 import type { AframeEntity, AframeScene } from '../../../../../shared/aframe/aframe.types';
 import { controllerGamepad } from '../../../../../shared/aframe/controller-gamepad';
+import { fullscreenStage } from '../../../../../shared/aframe/fullscreen-stage';
 import { getThree } from '../../../../../shared/aframe/three-global';
 import type { ThreeObject } from '../../../../../shared/aframe/three.types';
+import { isXrPresenting } from '../../../../../shared/aframe/xr-presenting';
 import { STANDS } from '../../domain/coop/stands.constants';
 import type { Ears } from '../../domain/ports/volt-bow-audio.port';
 import type { Vec3, VoltBowEvent } from '../../domain/volt-bow.types';
@@ -50,7 +52,10 @@ export class VoltBowSceneComponent implements OnDestroy {
   readonly charge = output<void>();
   readonly vrChange = output<void>();
 
+  /** Only while a headset is presenting. */
   readonly inVr = signal(false);
+  /** In the headset, or with the game filling a flat screen. */
+  readonly isImmersed = signal(false);
   private readonly sceneRef = viewChild.required<ElementRef<AframeScene>>('scene');
   private readonly rigRef = viewChild.required<ElementRef<AframeEntity>>('rig');
   private readonly cameraRef = viewChild.required<ElementRef<AframeEntity>>('camera');
@@ -73,7 +78,10 @@ export class VoltBowSceneComponent implements OnDestroy {
     if (rig) rig.position.x = STANDS[frame.seat].x;
     const three = getThree();
     const webgl = this.scene.renderer;
-    if (!this.renderer && three && webgl && (this.scene as AframeEntity).object3D) this.renderer = new VoltBowRenderer(three, this.scene);
+    if (!this.renderer && three && webgl && (this.scene as AframeEntity).object3D) {
+      this.renderer = new VoltBowRenderer(three, this.scene);
+      fullscreenStage(this.scene, this.scene.closest<HTMLElement>('.stage-card'));
+    }
     this.renderer?.draw({ ...frame, eye: this.eye() });
   }
 
@@ -133,7 +141,10 @@ export class VoltBowSceneComponent implements OnDestroy {
     }
   }
 
-  protected onVrChange(inVr: boolean): void {
+  /** Without a headset, the same button of A-Frame fills the screen: the pointer still holds the bow. */
+  protected onVrChange(isImmersed: boolean): void {
+    const inVr = isImmersed && isXrPresenting(this.scene);
+    this.isImmersed.set(isImmersed);
     this.inVr.set(inVr);
     const rig = this.rigRef().nativeElement.object3D;
     rig?.rotation.set(0, 0, 0);
@@ -142,7 +153,8 @@ export class VoltBowSceneComponent implements OnDestroy {
   }
 
   protected onPointerMove(event: PointerEvent): void {
-    const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    // The canvas and not the element: on the full screen they don't have the same size.
+    const box = (this.scene.canvas ?? (event.currentTarget as HTMLElement)).getBoundingClientRect();
     this.pointer = {
       x: Math.max(-1, Math.min(1, ((event.clientX - box.left) / box.width) * 2 - 1)),
       y: Math.max(-1, Math.min(1, 1 - ((event.clientY - box.top) / box.height) * 2)),
