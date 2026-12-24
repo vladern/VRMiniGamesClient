@@ -75,7 +75,7 @@ export class GameboyShellComponent {
   @HostListener('window:resize')
   fitWideScreen(): void {
     const isWide = window.matchMedia(HANDHELD_WIDE_QUERY).matches;
-    if (isWide && !this.isWide) this.frame().nativeElement.scrollIntoView({ block: 'start' });
+    if (isWide && !this.isWide) this.scrollToConsole();
     this.isWide = isWide;
   }
 
@@ -101,6 +101,8 @@ export class GameboyShellComponent {
     (event?.currentTarget as HTMLElement | null)?.blur();
     if (mode !== this.viewMode) {
       this.viewChange.emit(mode);
+      // The switch is above the console, out of the screen of a phone on its side.
+      if (this.isWide) this.scrollToConsole();
     }
   }
 
@@ -108,6 +110,10 @@ export class GameboyShellComponent {
     (event?.currentTarget as HTMLElement | null)?.blur();
     if (btn === 'select') this.pressSelect.emit();
     else this.pressStart.emit();
+  }
+
+  private scrollToConsole(): void {
+    this.frame().nativeElement.scrollIntoView({ block: 'start' });
   }
 
   private pressButton(button: 'a' | 'b'): void {
