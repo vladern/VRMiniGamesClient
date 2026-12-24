@@ -10,8 +10,10 @@ import {
 } from '@angular/core';
 import type { AframeEntity, AframeScene } from '../../../../../shared/aframe/aframe.types';
 import { controllerGamepad } from '../../../../../shared/aframe/controller-gamepad';
+import { fullscreenStage } from '../../../../../shared/aframe/fullscreen-stage';
 import { getThree } from '../../../../../shared/aframe/three-global';
 import type { ThreeObject } from '../../../../../shared/aframe/three.types';
+import { isXrPresenting } from '../../../../../shared/aframe/xr-presenting';
 import type { PocketAceEvent, PocketAceShip, Vec3 } from '../../domain/pocket-ace.types';
 import { MenuPanel } from '../menu/menu-panel';
 import type { Menu } from '../menu/menu.types';
@@ -36,7 +38,10 @@ export class PocketAceSceneComponent implements OnDestroy {
   readonly pause = output<void>();
   readonly vrChange = output<void>();
 
+  /** Only while a headset is presenting. */
   readonly inVr = signal(false);
+  /** In the headset, or with the game filling a flat screen. */
+  readonly isImmersed = signal(false);
   private readonly sceneRef = viewChild.required<ElementRef<AframeScene>>('scene');
   private readonly cameraRef = viewChild.required<ElementRef<AframeEntity>>('camera');
   private readonly rightRef = viewChild.required<ElementRef<AframeEntity>>('right');
@@ -103,13 +108,16 @@ export class PocketAceSceneComponent implements OnDestroy {
     }
   }
 
-  protected onVrChange(inVr: boolean): void {
-    this.inVr.set(inVr);
+  /** Without a headset, the same button of A-Frame fills the screen: the mouse still flies the ship. */
+  protected onVrChange(isImmersed: boolean): void {
+    this.isImmersed.set(isImmersed);
+    this.inVr.set(isImmersed && isXrPresenting(this.scene));
     this.vrChange.emit();
   }
 
   protected onPointerMove(event: PointerEvent): void {
-    const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    // The canvas and not the element: on the full screen they don't have the same size.
+    const box = (this.scene.canvas ?? (event.currentTarget as HTMLElement)).getBoundingClientRect();
     this.pointer = {
       x: ((event.clientX - box.left) / box.width) * 2 - 1,
       y: 1 - ((event.clientY - box.top) / box.height) * 2,
@@ -173,6 +181,7 @@ export class PocketAceSceneComponent implements OnDestroy {
     if (!this.renderer && three && world && webgl) {
       this.renderer = new PocketAceRenderer(three, world, webgl);
       this.panel = new MenuPanel(three);
+      fullscreenStage(this.scene, this.scene.closest<HTMLElement>('.stage-card'));
       world.add(this.panel.group);
     }
     return this.renderer;

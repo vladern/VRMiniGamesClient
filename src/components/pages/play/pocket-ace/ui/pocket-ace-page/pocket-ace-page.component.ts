@@ -87,7 +87,7 @@ export class PocketAcePageComponent implements AfterViewInit, OnDestroy {
   }
 
   onVrChange(): void {
-    if (!this.scene()?.inVr()) {
+    if (!this.scene()?.isImmersed()) {
       clearAframeFullscreen();
       this.setPaused(true);
     }
