@@ -4,6 +4,7 @@ import {
   Component,
   type ElementRef,
   type OnDestroy,
+  inject,
   output,
   signal,
   viewChild,
@@ -13,13 +14,18 @@ import { controllerGamepad } from '../../../../../shared/aframe/controller-gamep
 import { fullscreenStage } from '../../../../../shared/aframe/fullscreen-stage';
 import { getThree } from '../../../../../shared/aframe/three-global';
 import type { ThreeObject } from '../../../../../shared/aframe/three.types';
+import { ViewTurn } from '../../../../../shared/aframe/view-turn';
 import { isXrPresenting } from '../../../../../shared/aframe/xr-presenting';
 import type { PocketAceEvent, PocketAceShip, Vec3 } from '../../domain/pocket-ace.types';
+import { ShipPointerDirective } from '../input/ship-pointer.directive';
 import { MenuPanel } from '../menu/menu-panel';
 import type { Menu } from '../menu/menu.types';
 import { PocketAceRenderer } from '../scene/pocket-ace-renderer';
 import type { PocketAceFrame } from '../scene/pocket-ace-renderer.types';
 import { DESKTOP_REACH_M, HAND_POINTING, HAND_UP, SHIP_REACH_M } from '../scene/ship-hold.constants';
+
+/** Enemies stop up to 60° to each side, with room to spare to aim at them. */
+const DOME_REACH = (72 * Math.PI) / 180;
 
 /** The dome around the player, the ship in the right hand and everything that flies. */
 @Component({
@@ -28,10 +34,7 @@ import { DESKTOP_REACH_M, HAND_POINTING, HAND_UP, SHIP_REACH_M } from '../scene/
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './pocket-ace-scene.component.html',
   styleUrl: './pocket-ace-scene.component.scss',
-  host: {
-    '(pointermove)': 'onPointerMove($event)',
-    '(pointerdown)': 'onPointerDown($event)',
-  },
+  hostDirectives: [{ directive: ShipPointerDirective, outputs: ['special'] }],
 })
 export class PocketAceSceneComponent implements OnDestroy {
   readonly trigger = output<void>();
@@ -48,8 +51,10 @@ export class PocketAceSceneComponent implements OnDestroy {
   private readonly leftRef = viewChild.required<ElementRef<AframeEntity>>('left');
   private renderer: PocketAceRenderer | null = null;
   private panel: MenuPanel | null = null;
-  /** Mouse position on the stage, from -1 to 1 on each axis. */
-  private pointer = { x: 0.15, y: -0.3 };
+  private readonly rigRef = viewChild.required<ElementRef<AframeEntity>>('rig');
+  private readonly turn = new ViewTurn(DOME_REACH);
+  /** Where the ship flies on a flat screen. */
+  readonly steering = inject(ShipPointerDirective).steering;
 
   get scene(): AframeScene {
     return this.sceneRef().nativeElement;
@@ -83,7 +88,21 @@ export class PocketAceSceneComponent implements OnDestroy {
     this.renderer?.react(events);
   }
 
-  /** Where the ship should be: ahead of the right controller in VR, under the mouse on a flat screen. */
+  /** Moves the ship with the keys and turns the flat view towards it, so it reaches the enemies at the sides. */
+  steer(dt: number, isFlying: boolean): void {
+    const rig = this.rigRef().nativeElement.object3D;
+    const camera = this.cameraRef().nativeElement.getObject3D?.('camera');
+    if (this.inVr() || !camera) {
+      this.turn.reset();
+    } else {
+      if (isFlying) this.steering.step(dt);
+      const halfWidth = Math.tan((camera.fov * Math.PI) / 360) * camera.aspect;
+      this.turn.follow(isFlying ? this.steering.spot.x : 0, halfWidth, dt);
+    }
+    rig?.rotation.set(0, -this.turn.right, 0);
+  }
+
+  /** Where the ship should be: ahead of the right controller in VR, where it is steered on a flat screen. */
   shipTarget(): PocketAceShip | null {
     return this.inVr() ? this.handShip() : this.pointerShip();
   }
@@ -113,19 +132,6 @@ export class PocketAceSceneComponent implements OnDestroy {
     this.isImmersed.set(isImmersed);
     this.inVr.set(isImmersed && isXrPresenting(this.scene));
     this.vrChange.emit();
-  }
-
-  protected onPointerMove(event: PointerEvent): void {
-    // The canvas and not the element: on the full screen they don't have the same size.
-    const box = (this.scene.canvas ?? (event.currentTarget as HTMLElement)).getBoundingClientRect();
-    this.pointer = {
-      x: ((event.clientX - box.left) / box.width) * 2 - 1,
-      y: 1 - ((event.clientY - box.top) / box.height) * 2,
-    };
-  }
-
-  protected onPointerDown(event: PointerEvent): void {
-    if (event.button === 0 && !this.inVr()) this.trigger.emit();
   }
 
   /** Where the left controller is, or null when it is not on. */
@@ -168,7 +174,7 @@ export class PocketAceSceneComponent implements OnDestroy {
     const camera = this.cameraRef().nativeElement.getObject3D?.('camera');
     if (!three || !camera) return null;
     const raycaster = new three.Raycaster();
-    raycaster.setFromCamera(this.pointer, camera);
+    raycaster.setFromCamera(this.steering.spot, camera);
     const { origin, direction } = raycaster.ray;
     const pos = origin.clone().addScaledVector(direction, DESKTOP_REACH_M);
     return { pos: { x: pos.x, y: pos.y, z: pos.z }, dir: { x: direction.x, y: direction.y, z: direction.z } };

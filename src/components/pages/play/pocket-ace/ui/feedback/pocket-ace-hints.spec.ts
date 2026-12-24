@@ -10,11 +10,11 @@ describe('hintFor', () => {
   const state = engine.getState();
 
   it('teaches one thing at a time and then goes quiet', () => {
-    expect(hintFor(state)).toContain('FIRES BY ITSELF');
+    expect(hintFor(state, 'PULL THE TRIGGER')).toContain('FIRES BY ITSELF');
     state.wave = 3;
-    expect(hintFor(state)).toBe('');
+    expect(hintFor(state, 'PULL THE TRIGGER')).toBe('');
     state.charges = 4;
-    expect(hintFor(state)).toContain('OVERDRIVE');
+    expect(hintFor(state, 'PULL THE TRIGGER')).toContain('OVERDRIVE');
     state.charges = 0;
   });
 
@@ -22,7 +22,7 @@ describe('hintFor', () => {
     state.waveS = 0;
     for (const [wave, kind] of [[5, 'scissor'], [7, 'sower'], [10, 'warden'], [9, 'prism'], [14, 'reactor'], [4, 'hive']] as const) {
       state.wave = wave;
-      const hint = hintFor(state);
+      const hint = hintFor(state, 'PULL THE TRIGGER');
       expect(hint).not.toBe('');
       expect(CAMPAIGN[wave].groups.map((g) => g.kind)).toContain(kind);
       expect(Math.max(...hint.split('\n').map((line) => line.length))).toBeLessThanOrEqual(LED_LINE);

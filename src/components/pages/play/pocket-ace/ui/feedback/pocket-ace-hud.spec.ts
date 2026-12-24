@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { PocketAceEngine } from '../../domain/pocket-ace.engine';
-import { hudLine, wallLine, wallTitle } from './pocket-ace-hud';
+import type { PocketAceState } from '../../domain/pocket-ace.types';
+import { hudCells, wallLine, wallTitle } from './pocket-ace-hud';
+
+const hudLine = (state: PocketAceState): string => hudCells(state).map(({ label, value }) => `${label} ${value}`).join('   ');
 
 describe('pocket ace hud', () => {
   it('shows shields as marks and the overdrive as ready when full', () => {
@@ -22,9 +25,9 @@ describe('pocket ace hud', () => {
   it('shows the wave name first and then a hint', () => {
     const engine = new PocketAceEngine();
     engine.startGame();
-    expect(wallTitle(engine.getState(), false)).toBe('WAVE 1');
+    expect(wallTitle(engine.getState(), false, 'PRESS A')).toBe('WAVE 1');
     engine.getState().bannerS = 0;
-    expect(wallTitle(engine.getState(), false)).toContain('FIRES BY ITSELF');
-    expect(wallTitle(engine.getState(), true)).toBe('PAUSED');
+    expect(wallTitle(engine.getState(), false, 'PRESS A')).toContain('FIRES BY ITSELF');
+    expect(wallTitle(engine.getState(), true, 'PRESS A')).toBe('PAUSED');
   });
 });

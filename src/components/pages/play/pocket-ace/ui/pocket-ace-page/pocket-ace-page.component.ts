@@ -15,14 +15,18 @@ import { SOUND_PLAYER } from '../../../../../../shared/di/sound-player.token';
 import { isTyping } from '../../../../../../shared/utils/dom-events';
 import { clearAframeFullscreen } from '../../../../../shared/aframe/clear-fullscreen';
 import { XrFrameLoop } from '../../../../../shared/aframe/xr-frame-loop';
+import { DirectionPadComponent } from '../../../../../shared/direction-pad/direction-pad.component';
+import type { GameboyDpadEvent } from '../../../../../shared/direction-pad/dpad-tracker.types';
+import { GameboyShellComponent } from '../../../../../shared/gameboy-shell/gameboy-shell.component';
 import { GameLeaderboard } from '../../../../../shared/leaderboard/game-leaderboard';
 import { PocketAceEngine } from '../../domain/pocket-ace.engine';
 import type { PocketAceEvent, PocketAceState, RunMode } from '../../domain/pocket-ace.types';
 import { POCKET_ACE_MUSIC, POCKET_ACE_SAMPLES, providePocketAce } from '../composition-root';
-import { hudLine, wallLine, wallTitle } from '../feedback/pocket-ace-hud';
+import { hudCells, wallLine, wallTitle } from '../feedback/pocket-ace-hud';
 import { PocketAceMusicDirector } from '../feedback/pocket-ace-music-director';
 import { PocketAceSounds } from '../feedback/pocket-ace-sounds';
 import { ShipHaptics } from '../feedback/ship-haptics';
+import { flightKey } from '../input/ship-keymap';
 import { menuFor } from '../menu/menu-for';
 import type { Menu, MenuAction } from '../menu/menu.types';
 import { PocketAceSceneComponent } from '../pocket-ace-scene/pocket-ace-scene.component';
@@ -36,7 +40,7 @@ const TOP_SCORES = 5;
 /** Pocket Ace page: joins the engine with the hand, the scene, the menu and the sounds. */
 @Component({
   selector: 'vrmg-pocket-ace-page',
-  imports: [RouterLink, PocketAceSceneComponent],
+  imports: [RouterLink, DirectionPadComponent, GameboyShellComponent, PocketAceSceneComponent],
   templateUrl: './pocket-ace-page.component.html',
   styleUrl: './pocket-ace-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -54,6 +58,7 @@ export class PocketAcePageComponent implements AfterViewInit, OnDestroy {
     () => this.scene()?.scene,
     (time) => this.onFrame(time)
   );
+  private readonly isTouch = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
   private lastTime = 0;
   private restartLockS = 0;
   private menuKey = '';
@@ -66,7 +71,7 @@ export class PocketAcePageComponent implements AfterViewInit, OnDestroy {
   };
   readonly isPaused = signal(false);
   readonly isPlaying = signal(false);
-  readonly hud = signal(hudLine(this.engine.getState()));
+  readonly hud = signal(hudCells(this.engine.getState()));
   readonly menu = signal<Menu | null>(null);
 
   constructor() {
@@ -117,6 +122,11 @@ export class PocketAcePageComponent implements AfterViewInit, OnDestroy {
     }
   }
 
+  /** Click, Space, a second finger or the A button: on a flat screen the menu has its own buttons. */
+  onSpecial(): void {
+    if (!this.menu()) this.onTrigger();
+  }
+
   /** Trigger, click or Space: picks an option of the headset menu, or fires the special attack during a run. */
   onTrigger(): void {
     this.wakeAudio();
@@ -130,6 +140,17 @@ export class PocketAcePageComponent implements AfterViewInit, OnDestroy {
     this.setPaused(!this.isPaused());
   }
 
+  /** The START button of the console: pauses, or takes the first option of the menu. */
+  onStart(): void {
+    const menu = this.menu();
+    if (!menu) this.onPause();
+    else if (this.restartLockS <= 0) this.choose(menu.options[0].action);
+  }
+
+  onDpad({ direction, active }: GameboyDpadEvent): void {
+    this.scene()?.steering.hold(`pad-${direction}`, direction, active);
+  }
+
   @HostListener('document:visibilitychange')
   onVisibilityChange(): void {
     if (document.hidden) this.setPaused(true);
@@ -137,12 +158,29 @@ export class PocketAcePageComponent implements AfterViewInit, OnDestroy {
 
   @HostListener('window:keydown', ['$event'])
   onKeyDown(event: KeyboardEvent): void {
-    if (isTyping(event) || event.repeat) return;
+    if (isTyping(event)) return;
+    const direction = flightKey(event.key);
+    if (direction && !this.menu()) {
+      event.preventDefault();
+      this.scene()?.steering.hold(event.key.toLowerCase(), direction, true);
+    }
+    if (event.repeat) return;
     if (event.key === 'p' || event.key === 'P' || event.key === 'Escape') return this.onPause();
     // With a menu open these keys press its focused button.
     if ((event.key !== ' ' && event.key !== 'Enter') || this.menu()) return;
     event.preventDefault();
     this.onTrigger();
+  }
+
+  @HostListener('window:keyup', ['$event'])
+  onKeyUp({ key }: KeyboardEvent): void {
+    const direction = flightKey(key);
+    if (direction) this.scene()?.steering.hold(key.toLowerCase(), direction, false);
+  }
+
+  @HostListener('window:blur')
+  onBlur(): void {
+    this.scene()?.steering.release();
   }
 
   private board(gameId: string): GameLeaderboard {
@@ -175,6 +213,7 @@ export class PocketAcePageComponent implements AfterViewInit, OnDestroy {
   private onFrame(time: number): void {
     const dt = Math.min(0.05, Math.max(0.001, (time - this.lastTime) / 1000));
     this.lastTime = time;
+    this.scene()?.steer(dt, this.engine.getState().status === 'playing' && !this.isPaused());
     this.followHand(dt);
     this.engine.setHead(this.scene()?.headPosition() ?? null);
     if (!this.isPaused()) this.react(this.engine.step(dt));
@@ -191,10 +230,16 @@ export class PocketAcePageComponent implements AfterViewInit, OnDestroy {
         dt: this.isPaused() ? 0 : dt * this.engine.timeScale(),
         levels: this.music.levels(BAR_COUNT),
         hud: wallLine(state),
-        title: wallTitle(state, this.isPaused()),
+        title: wallTitle(state, this.isPaused(), this.specialKey()),
       },
       this.menu()
     );
+  }
+
+  /** What the hints call the button of the special attack on this device. */
+  private specialKey(): string {
+    if (this.scene()?.inVr()) return 'PULL THE TRIGGER';
+    return this.isTouch ? 'PRESS A' : 'CLICK OR SPACE';
   }
 
   /** Eases the ship towards the hand, so tremor doesn't shake it but it never lags behind. */
@@ -213,8 +258,8 @@ export class PocketAcePageComponent implements AfterViewInit, OnDestroy {
 
   /** Updates the texts only when they change, so Angular does no work on most frames. */
   private publish(state: PocketAceState): void {
-    const hud = hudLine(state);
-    if (hud !== this.hud()) this.hud.set(hud);
+    const hud = hudCells(state);
+    if (hud.some(({ value }, i) => value !== this.hud()[i].value) || hud[2].label !== this.hud()[2].label) this.hud.set(hud);
     this.isPlaying.set(state.status === 'playing');
     const menu = menuFor({
       state,

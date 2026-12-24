@@ -1,3 +1,5 @@
+@use '../../../../../shared/gameboy-shell/handheld' as *;
+
 :host { --pa-cyan: #5ff3ff; --pa-line: rgba(95, 243, 255, 0.28); }
 .game-shell { max-width: 1280px; margin: 0 auto; padding: 1rem 1.25rem 2rem; }
 .topbar { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 0.6rem; }
@@ -5,7 +7,7 @@
 .title { margin: 0; font-size: 1.5rem; letter-spacing: 0.12em; color: var(--pa-cyan); }
 .sub { margin: 0.25rem 0 0; color: var(--text-muted); font-size: 0.82rem; }
 .actions { display: flex; gap: 0.5rem; align-items: center; }
-.hud { margin: 0 0 0.6rem; color: var(--pa-cyan); font-size: 0.85rem; letter-spacing: 0.08em; }
+.hud { display: flex; flex-wrap: wrap; gap: 0 1.5rem; margin: 0 0 0.6rem; color: var(--pa-cyan); font-size: 0.85rem; letter-spacing: 0.08em; }
 .stage-card { position: relative; padding: 0; overflow: hidden; border-color: var(--pa-line); }
 .stage-card:fullscreen { border: 0; border-radius: 0; }
 .overlay { position: absolute; inset: auto 0 0 0; margin: 1rem; padding: 1rem 1.25rem; background: rgba(7, 11, 31, 0.88); border: 1px solid var(--pa-line); border-radius: 10px; max-width: 560px; }
@@ -17,3 +19,18 @@
 .board h2 { margin: 0 0 0.6rem; font-size: 0.9rem; color: var(--pa-cyan); }
 .board ol { margin: 0; padding: 0; list-style: none; }
 .board li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.25rem 0; font-size: 0.85rem; }
+.gb-lcd, .stage-pad, .stage-special { display: none; }
+@include big-touch {
+  .stage-pad { position: absolute; left: 1rem; bottom: 1rem; z-index: 5; display: grid; opacity: 0.8; }
+  .stage-special { position: absolute; right: 1.5rem; bottom: 2.5rem; z-index: 5; display: grid; place-items: center; width: 84px; height: 84px; border: 2px solid #ff8cc6; border-radius: 50%; background: rgba(255, 46, 151, 0.7); color: #fff; font-size: 1.4rem; touch-action: none; }
+}
+@include handheld {
+  .game-shell { padding: 0.4rem 0.45rem 1.75rem; }
+  .topbar, .hud, .how-to { display: none; }
+  .stage-card { border: none; border-radius: 0; background: transparent; backdrop-filter: none; }
+  .overlay { inset: 0; margin: 0; padding: 0.75rem; display: flex; flex-direction: column; justify-content: center; border: none; border-radius: 0; max-width: none; background: rgba(7, 11, 31, 0.72); text-align: center; }
+  .options { justify-content: center; margin: 0; }
+  .options .btn { min-height: 44px; padding: 0.5rem 0.8rem; font-size: 0.8rem; }
+  .gb-lcd { display: flex; justify-content: space-between; gap: 0.3rem; padding: 0.28rem 0.5rem; background: rgba(10, 15, 28, 0.92); border: 1px solid var(--pa-line); border-radius: 6px; font-size: 0.56rem; color: var(--text-muted); white-space: nowrap; }
+  .gb-lcd strong { color: var(--pa-cyan); }
+}

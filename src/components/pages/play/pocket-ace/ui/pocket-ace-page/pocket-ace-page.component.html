@@ -4,7 +4,7 @@
       <a routerLink="/" class="btn btn-ghost">← Hub</a>
       <div>
         <h1 class="mono title">POCKET ACE</h1>
-        <p class="sub">The ship sits in your right hand and fires by itself. Dodge, and pull the trigger for the special attack.</p>
+        <p class="sub">The ship follows your hand, your mouse or your finger and fires by itself. Dodge, and save up for the special attack.</p>
       </div>
     </div>
     <div class="actions">
@@ -14,10 +14,29 @@
     </div>
   </header>
 
-  <p class="hud mono">{{ hud() }}</p>
+  <p class="hud mono">
+    @for (cell of hud(); track $index) {
+      <span>{{ cell.label }} {{ cell.value }}</span>
+    }
+  </p>
 
-  <section class="card stage-card">
-    <vrmg-pocket-ace-scene (trigger)="onTrigger()" (pause)="onPause()" (vrChange)="onVrChange()" />
+  <vrmg-gameboy-shell
+    gameTitle="POCKET ACE"
+    [showViewSwitch]="false"
+    [diagonals]="true"
+    aLabel="SPECIAL"
+    bLabel="SOUNDS"
+    selectLabel="MUSIC"
+    [startLabel]="!isPlaying() ? 'START' : isPaused() ? 'RESUME' : 'PAUSE'"
+    [paused]="isPaused()"
+    (dpadChange)="onDpad($event)"
+    (pressA)="onSpecial()"
+    (pressB)="sound.toggleSfx()"
+    (pressSelect)="sound.toggleMusic()"
+    (pressStart)="onStart()"
+  >
+  <section gbScreen class="card stage-card">
+    <vrmg-pocket-ace-scene (trigger)="onTrigger()" (special)="onSpecial()" (pause)="onPause()" (vrChange)="onVrChange()" />
     @if (menu(); as open) {
       <div class="overlay">
         <h2 class="mono">{{ open.title }}</h2>
@@ -30,14 +49,24 @@
           }
         </div>
         @if (!isPlaying()) {
-          <p class="muted">
-            Only the red core can be hit. Flat screen: the mouse moves the ship, click or Space for the special attack, P to pause.
-            Headset: enter VR with the button, X on the left controller to pause.
+          <p class="muted how-to">
+            Only the red core can be hit. Mouse, WASD, the pad or a finger moves the ship; click, Space, A or a second finger for
+            the special attack; P to pause. Headset: enter VR with the button, X on the left controller to pause.
           </p>
         }
       </div>
+    } @else {
+      <vrmg-direction-pad class="stage-pad" [diagonals]="true" (dpadChange)="onDpad($event)" />
+      <button type="button" class="stage-special mono" (pointerdown)="onSpecial()">A</button>
     }
   </section>
+
+  <div gbHud class="gb-lcd mono">
+    @for (cell of hud(); track $index) {
+      <span>{{ cell.label }} <strong>{{ cell.value }}</strong></span>
+    }
+  </div>
+  </vrmg-gameboy-shell>
 
   <div class="boards">
     @for (mode of modes; track mode) {

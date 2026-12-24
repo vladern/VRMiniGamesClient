@@ -15,12 +15,15 @@ const ENEMY_HINT_S = 6;
 /** First campaign wave with each enemy. */
 const FIRST_WAVE: Partial<Record<number, EnemyKind>> = { 4: 'hive', 5: 'scissor', 7: 'sower', 9: 'prism', 10: 'warden', 14: 'reactor' };
 
-/** The tutorial: one short hint at a time on the LED wall, inside the first waves and never again. */
-export function hintFor(state: PocketAceState): string {
+/**
+ * The tutorial: one short hint at a time on the LED wall, inside the first waves and never again.
+ * `specialKey` is what fires the special attack on this device.
+ */
+export function hintFor(state: PocketAceState, specialKey: string): string {
   const { mode, wave, waveS, charges, multiplier, grazes, status } = state;
   if (status !== 'playing') return '';
-  if (mode === 'arcade') return wave < 3 && multiplier === BOMB_MIN_MULTIPLIER ? 'TRIGGER: BOMB' : '';
-  if (charges >= OVERDRIVE_CHARGES && wave < 6) return 'PULL THE TRIGGER:\nOVERDRIVE';
+  if (mode === 'arcade') return wave < 3 && multiplier === BOMB_MIN_MULTIPLIER ? `${specialKey}:\nBOMB` : '';
+  if (charges >= OVERDRIVE_CHARGES && wave < 6) return `${specialKey}:\nOVERDRIVE`;
   if (wave === 0) return waveS < 5 ? 'POINT THE SHIP AT THEM\nIT FIRES BY ITSELF' : 'DODGE THE SPARKS\nAT THE LAST MOMENT';
   if (wave === 1) return waveS < 6 ? 'ONLY THE RED CORE\nCAN BE HIT' : 'PICK UP THE\nYELLOW CHARGES';
   if (wave === 2 && grazes < 3) return 'LET BULLETS PASS CLOSE\nFOR EXTRA POINTS';
