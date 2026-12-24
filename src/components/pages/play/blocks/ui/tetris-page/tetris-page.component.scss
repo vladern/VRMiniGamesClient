@@ -7,6 +7,7 @@ h1 { margin: 0; font-size: 1.7rem; display: flex; align-items: center; gap: 0.65
 .mobile-stats { display: none; }
 .game-grid { display: grid; grid-template-columns: 1fr 290px; gap: 1.25rem; align-items: start; }
 .stage-card { position: relative; padding: 0.9rem; overflow: hidden; }
+.stage-card:fullscreen { padding: 0; border: 0; border-radius: 0; }
 .hud-column { display: flex; flex-direction: column; gap: 0.9rem; }
 .hud-card { padding: 0.95rem 1.1rem; }
 .stat-row { display: flex; justify-content: space-between; align-items: center; padding: 0.28rem 0; }

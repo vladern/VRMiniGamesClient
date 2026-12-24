@@ -15,6 +15,7 @@ import {
 import { MatchSession } from '../../../../../../shared/application/match/match-session';
 import { ensureArcadeModelTintComponent } from '../../../../../shared/aframe/aframe-model-tint.helper';
 import type { AframeEntity, AframeScene } from '../../../../../shared/aframe/aframe.types';
+import { fullscreenStage } from '../../../../../shared/aframe/fullscreen-stage';
 import type { TetrisState } from '../../domain/tetris.types';
 import type { Hand } from '../input/beam-grab.types';
 import type { TetrisOpponent } from '../online/tetris-opponent';
@@ -104,7 +105,9 @@ export class TetrisSceneComponent implements OnDestroy {
     if (world) this.hands.draw(world, holder, piece);
   }
 
+  /** Without a headset, the same button of A-Frame fills the screen. */
   protected onVrChange(inVr: boolean): void {
+    fullscreenStage(this.scene, this.scene.closest<HTMLElement>('.stage-card'));
     this.inVr.set(inVr);
     this.vrChange.emit(inVr);
   }
