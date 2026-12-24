@@ -5,9 +5,11 @@
       <span class="badge mono" [class.fast]="mp.transport() === 'webrtc' || mp.transport() === 'local-tab'">
         {{ transportBadge() }}
       </span>
-      <span class="series-pill mono" title="Session wins">
-        {{ mp.myWins() }} - {{ mp.opponentWins() }}
-      </span>
+      @if (!isCoop()) {
+        <span class="series-pill mono" title="Session wins">
+          {{ mp.myWins() }} - {{ mp.opponentWins() }}
+        </span>
+      }
     </div>
     <span class="voice-pill mono" title="Voice chat coming in a future update">Voice soon</span>
   </div>

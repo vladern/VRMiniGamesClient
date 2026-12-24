@@ -1,11 +1,20 @@
 import { type AfterViewInit, ChangeDetectionStrategy, Component, HostListener, type OnDestroy, inject, signal, viewChild } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { MatchSession } from '../../../../../../shared/application/match/match-session';
+import { LeaderboardFinder } from '../../../../../../shared/application/scores/leaderboard-finder';
+import { ScoreSubmitter } from '../../../../../../shared/application/scores/score-submitter';
 import { SOUND_PLAYER } from '../../../../../../shared/di/sound-player.token';
 import { isTyping } from '../../../../../../shared/utils/dom-events';
 import { clearAframeFullscreen } from '../../../../../shared/aframe/clear-fullscreen';
 import { XrFrameLoop } from '../../../../../shared/aframe/xr-frame-loop';
-import { BOWL } from '../../domain/volt-bow.constants';
-import { VoltBowEngine } from '../../domain/volt-bow.engine';
+import { GameLeaderboard } from '../../../../../shared/leaderboard/game-leaderboard';
+import { InviteLink } from '../../../../../shared/online-room/invite-link';
+import { OnlineRoomBarComponent } from '../../../../../shared/online-room/online-room-bar/online-room-bar.component';
+import { RoomOverlayComponent } from '../../../../../shared/online-room/room-overlay/room-overlay.component';
+import { RoomSocialPanelComponent } from '../../../../../shared/room-social-panel/room-social-panel.component';
+import type { ArcherPose } from '../../domain/coop/coop.types';
+import { BOWLS } from '../../domain/coop/stands.constants';
+import { add, scale } from '../../domain/engine/vec';
 import type { VoltBowSound, VoltBowSoundPlace } from '../../domain/ports/volt-bow-sounds.port';
 import type { Shot, Vec3, VoltBowEvent } from '../../domain/volt-bow.types';
 import { YARD_Y } from '../../domain/yard.constants';
@@ -14,22 +23,29 @@ import { boardText } from '../feedback/board-text';
 import { BowFeel } from '../feedback/bow-feel';
 import { hintFor } from '../feedback/hint-for';
 import { RECORDED, STEP_OF } from '../feedback/samples.constants';
+import { RunResults } from '../feedback/run-results';
 import { soundFor } from '../feedback/sound-for';
 import { VoltBowMusicDirector } from '../feedback/volt-bow-music-director';
 import { WarCries } from '../feedback/war-cries';
 import { BowHands } from '../input/bow-hands';
 import type { BowHold, Side } from '../input/bow-hold.types';
 import { FlatBow } from '../input/flat-bow';
+import { FINGERS_M } from '../input/hand-axes.constants';
 import { pathDots } from '../input/path-dots';
+import { CoopRun } from '../online/coop-run';
 import { VoltBowSceneComponent } from '../volt-bow-scene/volt-bow-scene.component';
 
+const GAME_ID = 'volt-bow';
+const TOP_SCORES = 8;
+/** Time that the host needs to save the run of both. */
+const SAVED_AFTER_MS = 2500;
 /** Only the start of the path is drawn: enough to learn the drop, not to aim for you. */
 const DOTS = { everyM: 0.9, max: 13 };
 
 /** Volt Bow page: joins the engine with the bow in the hands, the scene, the sounds and the vibration. */
 @Component({
   selector: 'vrmg-volt-bow-page',
-  imports: [RouterLink, VoltBowSceneComponent],
+  imports: [OnlineRoomBarComponent, RoomOverlayComponent, RoomSocialPanelComponent, RouterLink, VoltBowSceneComponent],
   templateUrl: './volt-bow-page.component.html',
   styleUrl: './volt-bow-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -40,17 +56,20 @@ export class VoltBowPageComponent implements AfterViewInit, OnDestroy {
   private readonly voices = inject(VOLT_BOW_SOUNDS);
   private readonly samples = inject(VOLT_BOW_SAMPLES);
   private readonly music = inject(VOLT_BOW_MUSIC);
-  private readonly bests = inject(VOLT_BOW_BEST);
+  private readonly route = inject(ActivatedRoute);
+  readonly mp = inject(MatchSession);
+  readonly leaderboard = new GameLeaderboard(GAME_ID, TOP_SCORES, inject(LeaderboardFinder), inject(ScoreSubmitter));
+  readonly invite = new InviteLink('/play/volt-bow', () => this.mp.roomId());
+  private readonly results = new RunResults(inject(VOLT_BOW_BEST), this.leaderboard);
   private readonly director = new VoltBowMusicDirector(this.sound, this.music);
   private readonly cries = new WarCries();
   private readonly scene = viewChild(VoltBowSceneComponent);
-  private readonly engine = new VoltBowEngine();
+  private readonly run = new CoopRun(this.mp);
   private readonly feel = new BowFeel();
   private readonly frames = new XrFrameLoop(
     () => this.scene()?.scene,
     (time) => this.onFrame(time)
   );
-  private best = this.bests.load();
   private hold: BowHold | null = null;
   private lastTime = 0;
   private hasShot = false;
@@ -63,21 +82,47 @@ export class VoltBowPageComponent implements AfterViewInit, OnDestroy {
   readonly isRunning = signal(false);
   /** Help on a flat screen; the headset has its own, over the yard. */
   readonly hint = signal('');
+  /** Why the room was left, when it was not the player's idea. */
+  readonly notice = signal('');
 
   constructor() {
     this.sound.setSceneActive(false);
     clearAframeFullscreen();
   }
 
-  ngAfterViewInit(): void {
+  async ngAfterViewInit(): Promise<void> {
     this.startFrames();
+    void this.leaderboard.load();
+    const params = this.route.snapshot.queryParamMap;
+    const room = params.get('room');
+    if (!room) return;
+    if (params.get('role') === 'guest') await this.joinRoom(room);
+    else if (params.get('role') === 'host') await this.mp.attachRoom(room, GAME_ID, 'host');
   }
 
   ngOnDestroy(): void {
     this.frames.stop();
     this.music.dispose();
     this.samples.dispose();
+    this.invite.clear();
+    this.mp.leave();
     clearAframeFullscreen();
+  }
+
+  async hostRoom(): Promise<void> {
+    this.notice.set('');
+    await this.mp.hostMatch(GAME_ID);
+  }
+
+  async joinRoom(code: string): Promise<void> {
+    this.notice.set('');
+    await this.mp.joinMatch(code, GAME_ID);
+  }
+
+  leaveRoom(): void {
+    this.invite.clear();
+    this.isPaused.set(false);
+    this.mp.leave();
   }
 
   onVrChange(): void {
@@ -111,9 +156,9 @@ export class VoltBowPageComponent implements AfterViewInit, OnDestroy {
 
   /** Flat screen: the arrow goes to the bowl by itself. */
   lightFlat(): void {
-    if (this.isPaused() || this.flat.isLit || !this.engine.takeCharge()) return;
+    if (this.isPaused() || this.flat.isLit || !this.run.takeCharge()) return;
     this.flat.light();
-    this.react([{ type: 'charged', at: BOWL }]);
+    this.react([{ type: 'charged', at: BOWLS[this.run.seat], archer: this.run.seat }]);
   }
 
   @HostListener('document:visibilitychange')
@@ -132,7 +177,7 @@ export class VoltBowPageComponent implements AfterViewInit, OnDestroy {
   }
 
   private shoot(shot: Shot): void {
-    const events = this.engine.loose(shot);
+    const events = this.run.loose(shot);
     if (events.length === 0) return;
     this.hasShot = true;
     this.hands.spend();
@@ -147,7 +192,7 @@ export class VoltBowPageComponent implements AfterViewInit, OnDestroy {
   }
 
   private isFighting(): boolean {
-    const { status } = this.engine.getState();
+    const { status } = this.run.getState();
     return status === 'wave' || status === 'break';
   }
 
@@ -164,21 +209,29 @@ export class VoltBowPageComponent implements AfterViewInit, OnDestroy {
     const isPaused = this.isPaused();
     this.hold = scene.inVr() ? this.hands.update(scene.hands(), scene.eye(), isPaused ? 0 : dt) : this.flatHold(isPaused ? 0 : dt);
     if (!isPaused) this.feelBow(dt);
-    if (!isPaused) this.react(this.engine.step(dt));
-    const state = this.engine.getState();
-    const help = isPaused ? [] : hintFor(state, this.hold, scene.inVr(), this.hasShot);
+    this.react(this.run.step({ dt, nowS: time / 1000, pose: this.pose(scene), isPaused }));
+    if (this.run.isOver || (this.run.seat === 1 && this.mp.status() === 'waiting')) this.loseHost();
+    this.results.step(dt);
+    const state = this.run.getState();
+    const { seat, partner } = this.run;
+    const stopped = this.whyStopped();
+    const help = stopped ? [] : hintFor(state, this.hold, scene.inVr(), this.hasShot);
     this.publish(scene.inVr() ? '' : help.join('. '));
     scene.draw({
       state,
       hold: this.hold,
-      board: boardText(state, isPaused, this.best),
+      seat,
+      partner,
+      board: boardText(state, { stopped, seat, best: this.results.best(partner ? 'duo' : 'solo'), place: this.results.place }),
+      cheer: this.results.cheer,
       hint: scene.inVr() ? help : [],
       dots: !scene.inVr() && this.hold?.isDrawing ? pathDots(this.hold, YARD_Y, DOTS.everyM, DOTS.max) : [],
       nowS: time / 1000,
-      dt: isPaused ? 0 : dt,
+      dt: stopped ? 0 : dt,
     });
-    if (this.hasPressed && !document.hidden) this.director.sync(state, isPaused);
-    if (!isPaused) this.hearRaiders(dt);
+    for (const { type, at } of scene.bangs()) this.play(type, { pan: at.x / 14, volume: type === 'firework' ? 0.7 : 0.4 });
+    if (this.hasPressed && !document.hidden) this.director.sync(state, stopped !== null);
+    if (!stopped) this.hearRaiders(dt);
   }
 
   /** Their steps and their cries, each from its place around the player. */
@@ -187,14 +240,14 @@ export class VoltBowPageComponent implements AfterViewInit, OnDestroy {
     if (!scene || !this.hasPressed || !this.sound.sfxEnabled()) return;
     this.samples.listen(scene.ears());
     for (const { kind, at } of scene.footsteps()) this.samples.play(STEP_OF[kind], at);
-    const cry = this.cries.next(this.engine.getState().raiders, dt);
+    const cry = this.cries.next(this.run.getState().raiders, dt);
     if (!cry) return;
     this.samples.play(cry.sample, cry.at);
     scene.shout(cry.raider);
   }
 
   private flatHold(dt: number): BowHold | null {
-    const aim = this.scene()?.flatAim(this.hold?.pull ?? 0, dt);
+    const aim = this.scene()?.flatAim(this.hold?.pull ?? 0, dt, this.results.cheer.length > 0);
     return aim ? this.flat.update(aim.eye, aim.ray, aim.rest, dt) : null;
   }
 
@@ -207,10 +260,10 @@ export class VoltBowPageComponent implements AfterViewInit, OnDestroy {
       this.scene()?.pulse(hand === 'bow' ? this.hands.bowHand : this.hands.freeHand, intensity, durationMs);
     }
     for (const sound of sounds) this.play(...sound);
-    if (!this.scene()?.inVr() || !this.hands.isInBowl() || !this.engine.takeCharge()) return;
+    if (!this.scene()?.inVr() || !this.hands.isInBowl(BOWLS[this.run.seat]) || !this.run.takeCharge()) return;
     this.hands.light();
     this.scene()?.pulse(this.hands.freeHand, 0.9, 160);
-    this.react([{ type: 'charged', at: BOWL }]);
+    this.react([{ type: 'charged', at: BOWLS[this.run.seat], archer: this.run.seat }]);
   }
 
   private play(sound: VoltBowSound, place?: VoltBowSoundPlace, at?: Vec3): void {
@@ -219,13 +272,44 @@ export class VoltBowPageComponent implements AfterViewInit, OnDestroy {
     if (!sample || !this.samples.play(sample, at)) this.voices.play(sound, place);
   }
 
-  /** Keeps the run that has just ended when it is the best one. */
-  private isRecord(): boolean {
-    const { score, wave } = this.engine.getState();
-    if (score <= (this.best?.score ?? 0)) return false;
-    this.best = { score, wave };
-    this.bests.save(this.best);
-    return true;
+  /** The host, or the only player, keeps the points of the run that has just ended. True for a new record. */
+  private finish(): boolean {
+    const { score, wave } = this.run.getState();
+    const friend = this.run.crewMate();
+    void this.results.share({ score, wave }, friend);
+    const isRecord = this.results.keep({ score, wave }, friend ? 'duo' : 'solo');
+    if (isRecord) this.run.tell({ type: 'record' });
+    return isRecord;
+  }
+
+  /** The guest hears from the host if it was a record. */
+  private finishAsGuest(isRecord: boolean): boolean {
+    const { score, wave } = this.run.getState();
+    this.results.keep({ score, wave }, 'duo');
+    setTimeout(() => void this.leaderboard.load(), SAVED_AFTER_MS);
+    return isRecord;
+  }
+
+  private whyStopped(): readonly string[] | null {
+    if (this.isPaused()) return ['PAUSED', 'TRIGGER TO GO ON'];
+    if (this.run.isWaiting) return ['WAITING FOR', this.mp.opponentName().toUpperCase()];
+    return this.run.isPartnerPaused ? ['PAUSED BY', this.mp.opponentName().toUpperCase()] : null;
+  }
+
+  private loseHost(): void {
+    this.notice.set(`${this.mp.opponentName()} has left. You can go on alone.`);
+    this.leaveRoom();
+  }
+
+  /** What the friend sees of this player. */
+  private pose(scene: VoltBowSceneComponent): ArcherPose {
+    const { at: eye, ahead } = scene.ears();
+    const { hold } = this;
+    if (!hold) return { eye, ahead, bow: null };
+    const free = scene.inVr() ? scene.hands()[this.hands.freeHand] : null;
+    const hand = hold.arrow?.nock ?? (free ? add(free.pos, scale(free.forward, FINGERS_M)) : hold.rest);
+    const { rest, forward, up, pull, isCharged, isMirrored, arrow } = hold;
+    return { eye, ahead, bow: { rest, forward, up, pull, isCharged, isMirrored, hand, arrow: arrow?.dir ?? null } };
   }
 
   /** Updates the page only on changes, so Angular does no work on most frames. */
@@ -237,9 +321,15 @@ export class VoltBowPageComponent implements AfterViewInit, OnDestroy {
   private react(events: readonly VoltBowEvent[]): void {
     if (events.length === 0) return;
     this.scene()?.react(events);
+    const { seat } = this.run;
+    const isRecord = events.some(({ type }) => type === 'record');
     for (const event of events) {
-      const voice = soundFor(event.type === 'gameover' && this.isRecord() ? { type: 'record' } : event);
-      if (voice) this.play(...voice, event.at);
+      if (event.type === 'gong') this.results.start();
+      // The guest gets both at once; for the host the record comes out of the end.
+      const isBest = event.type === 'gameover' && (seat === 0 ? this.finish() : this.finishAsGuest(isRecord));
+      if (isBest || event.type === 'record') this.results.celebrate(this.run.getState());
+      const voice = isBest ? soundFor({ type: 'record' }) : soundFor(event, seat);
+      if (voice && !(event.type === 'record' && events.some(({ type }) => type === 'gameover'))) this.play(...voice, event.at);
       if (event.type === 'gate-hit') for (const side of ['left', 'right'] as const) this.scene()?.pulse(side, 0.35, 60);
     }
   }

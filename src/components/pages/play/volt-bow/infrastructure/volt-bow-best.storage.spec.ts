@@ -11,13 +11,13 @@ describe('VoltBowBestStorage', () => {
   it('remembers the best run', () => {
     const storage = storageWith(null);
     const best = new VoltBowBestStorage(storage);
-    expect(best.load()).toBeNull();
-    best.save({ score: 900, wave: 7 });
-    expect(new VoltBowBestStorage(storage).load()).toEqual({ score: 900, wave: 7 });
+    expect(best.load('solo')).toBeNull();
+    best.save({ score: 900, wave: 7 }, 'solo');
+    expect(new VoltBowBestStorage(storage).load('solo')).toEqual({ score: 900, wave: 7 });
   });
 
   it('ignores what it cannot read', () => {
-    expect(new VoltBowBestStorage(storageWith('{oops')).load()).toBeNull();
-    expect(new VoltBowBestStorage(storageWith('null')).load()).toBeNull();
+    expect(new VoltBowBestStorage(storageWith('{oops')).load('solo')).toBeNull();
+    expect(new VoltBowBestStorage(storageWith('null')).load('solo')).toBeNull();
   });
 });

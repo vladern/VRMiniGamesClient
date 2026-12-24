@@ -1,6 +1,6 @@
 import type { RoomRole } from './room.types';
 
-export type MultiplayerGameId = 'neon-tetris' | 'cyber-pong';
+export type MultiplayerGameId = 'neon-tetris' | 'cyber-pong' | 'volt-bow';
 export type MultiplayerRole = RoomRole;
 export type MultiplayerStatus = 'idle' | 'waiting' | 'connected' | 'finished';
 export type MultiplayerTransport = 'idle' | 'local-tab' | 'webrtc' | 'graphql';

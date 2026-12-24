@@ -67,7 +67,7 @@ describe('VoltBowEngine', () => {
     expect(engine.getState()).toMatchObject({ status: 'ready', raiders: [] });
     const events = shoot(engine, rules.GONG).map(({ type }) => type);
     expect(events).toContain('gong');
-    expect(engine.getState()).toMatchObject({ status: 'wave', wave: 1, shots: 0 });
+    expect(engine.getState()).toMatchObject({ status: 'wave', wave: 1, archers: [{ shots: 0 }] });
   });
 
   it('keeps the arrow on the string after a weak pull', () => {
@@ -182,20 +182,20 @@ describe('VoltBowEngine', () => {
     facing(engine, 'grunt', -16, 5);
     engine.getState().lanterns = [{ id: 1, pos: { x: 0, y: 1.2, z: -14 }, heading: 1, ageS: 0 }];
     shoot(engine, { x: 0.7, y: 1.2, z: -14 });
-    expect(engine.getState().volleys).toBe(rules.VOLLEYS_PER_LANTERN);
-    const { shots } = engine.getState();
+    expect(engine.getState().archers[0].volleys).toBe(rules.VOLLEYS_PER_LANTERN);
+    const [{ shots }] = engine.getState().archers;
     engine.loose({ pos: EYE, dir: { x: 0, y: 0, z: -1 }, pull: 1, isCharged: false });
     expect(engine.getState().arrows).toHaveLength(3);
-    expect(engine.getState()).toMatchObject({ shots: shots + 1, volleys: rules.VOLLEYS_PER_LANTERN - 1 });
+    expect(engine.getState()).toMatchObject({ archers: [{ shots: shots + 1, volleys: rules.VOLLEYS_PER_LANTERN - 1 }] });
   });
 
   it('multiplies the points of a streak and loses it with a miss', () => {
     const engine = started();
     for (let i = 0; i < rules.STREAK_STEP; i++) shoot(engine, eyeAt(facing(engine, 'grunt')));
-    expect(engine.getState().multiplier).toBe(2);
+    expect(engine.getState().archers[0].multiplier).toBe(2);
     facing(engine, 'grunt', -16, 5);
     expect(shoot(engine, { x: -1, y: YARD_Y, z: -10 }).map(({ type }) => type)).toContain('streak-lost');
-    expect(engine.getState()).toMatchObject({ streak: 0, multiplier: 1 });
+    expect(engine.getState()).toMatchObject({ archers: [{ streak: 0, multiplier: 1 }] });
   });
 
   it('is lost when nobody defends, and the gong starts again', () => {
@@ -248,5 +248,27 @@ describe('balance', () => {
   it('lets a beginner get past the first two waves', () => {
     const { engine } = play(3.2, 0.75);
     expect(engine.getState().wave).toBeGreaterThanOrEqual(3);
+  });
+
+  it('counts the streak of each archer apart, and shares the score', () => {
+    const engine = started();
+    facing(engine, 'grunt', -12);
+    const shot = { pos: EYE, dir: aimAt(bodyOf(engine.getState().raiders.at(-1)!)), pull: 1, isCharged: false, archer: 1 };
+    engine.loose(shot);
+    run(engine, 1);
+    const [first, second] = engine.getState().archers;
+    expect([first.hits, second.hits, second.streak]).toEqual([0, 1, 1]);
+    expect(engine.getState().score).toBeGreaterThan(0);
+  });
+
+  it('makes up for the time that a shot took to arrive', () => {
+    const late = started();
+    const onTime = started();
+    const shot = { pos: EYE, dir: aimAt({ x: 0, y: YARD_Y, z: -16 }), pull: 1, isCharged: false, archer: 1 };
+    onTime.loose(shot);
+    run(onTime, 0.25);
+    late.loose({ ...shot, lateS: 0.25 });
+    const [a, b] = [onTime, late].map((engine) => engine.getState().arrows.at(-1)!.pos);
+    expect(distance(a, b)).toBeLessThan(0.4);
   });
 });

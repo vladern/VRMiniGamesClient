@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { VoltBowEngine } from '../../domain/volt-bow.engine';
+import { newArcher } from '../../domain/engine/archer';
 import { newRaider } from '../../domain/engine/raider-march';
 import { routeLength } from '../../domain/engine/route';
 import type { Raider, RaiderKind, VoltBowState } from '../../domain/volt-bow.types';
@@ -13,19 +14,19 @@ const state = (changes: Partial<VoltBowState>): VoltBowState => ({ ...new VoltBo
 
 describe('boardText', () => {
   it('says how to start', () => {
-    expect(boardText(state({}), false).lines[0]).toContain('GONG');
+    expect(boardText(state({})).lines[0]).toContain('GONG');
   });
 
   it('shows what is left of the gate', () => {
-    const [, bar] = boardText(state({ status: 'wave', wave: 1, gate: 31 }), false).lines;
+    const [, bar] = boardText(state({ status: 'wave', wave: 1, gate: 31 })).lines;
     expect(bar).toContain('████░░░░░░');
   });
 
   it('compares a run that ends with the best one', () => {
-    const over = state({ status: 'gameover', wave: 6, score: 900, shots: 8, hits: 6 });
-    expect(boardText(over, false, { wave: 8, score: 1500 }).lines).toEqual(['WAVE 6 · 900 · 75% HITS', 'BEST: WAVE 8 · 1500', 'GONG: TRY AGAIN']);
-    expect(boardText(over, false, { wave: 6, score: 900 }).lines[1]).toBe('NEW RECORD');
-    expect(accuracy(state({}))).toBe(0);
+    const over = state({ status: 'gameover', wave: 6, score: 900, archers: [{ ...newArcher(), shots: 8, hits: 6 }] });
+    expect(boardText(over, { best: { wave: 8, score: 1500 } }).lines).toEqual(['WAVE 6 · 900 · 75% HITS', 'BEST: WAVE 8 · 1500', 'GONG: TRY AGAIN']);
+    expect(boardText(over, { best: { wave: 6, score: 900 }, place: 3 }).lines[1]).toBe('NEW RECORD · WORLD #3');
+    expect(accuracy(newArcher())).toBe(0);
   });
 });
 

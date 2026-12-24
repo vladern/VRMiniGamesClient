@@ -15,7 +15,7 @@ import { TabLink } from './tab-link';
 
 /** How often the state goes to the server: as a backup of a direct channel, or as the only way. */
 const BACKUP_SYNC_MS = 2000;
-const SYNC_MS: Record<MultiplayerGameId, number> = { 'cyber-pong': 140, 'neon-tetris': 250 };
+const SYNC_MS: Record<MultiplayerGameId, number> = { 'cyber-pong': 140, 'neon-tetris': 250, 'volt-bow': 200 };
 
 /**
  * One online match: who plays, how the two sides talk and what they said. Packets travel over the

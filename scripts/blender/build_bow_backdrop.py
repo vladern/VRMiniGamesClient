@@ -212,9 +212,39 @@ def shoot(name: str, size, side: float, down: float, up: float, samples: int, qu
     image.pixels.foreach_get(px)
     x = film(px.reshape(h, w, image.channels)[::-1, :, :3] * EXPOSURE)
     srgb = np.where(x <= 0.0031308, x * 12.92, 1.055 * x ** (1 / 2.4) - 0.055)
+    if side == 180:
+        srgb = close_ring(srgb)
     import cv2
     cv2.imwrite(str(OUT / f"{name}.webp"), (np.clip(srgb, 0, 1)[..., ::-1] * 255 + 0.5).astype(np.uint8), [cv2.IMWRITE_WEBP_QUALITY, quality])
     print(name, w, h, (OUT / f"{name}.webp").stat().st_size // 1024, "KB", flush=True)
+
+
+def close_ring(px: np.ndarray) -> np.ndarray:
+    """The land is only built ahead. Behind the player it is its own reflection, and under everything there is dark ground."""
+    import cv2
+    h, w, _ = px.shape
+    out = px.copy()
+    eighth = w // 8
+    ease = lambda t: np.clip(t, 0, 1) ** 2 * (3 - 2 * np.clip(t, 0, 1))
+    i = np.arange(2 * eighth)
+    right, left = px[:, 7 * eighth - 8 - i], px[:, eighth + 7 + i[::-1]]
+    mix = ease((i / (2 * eighth) - 0.35) / 0.3)[None, :, None]
+    rows = ease((np.arange(h) / h - 0.38) / 0.06)[:, None, None]
+    behind = (7 * eighth - 6 + np.arange(2 * eighth + 12)) % w
+    i = np.clip(np.arange(2 * eighth + 12) - 6, 0, 2 * eighth - 1)
+    right, left, mix = right[:, i], left[:, i], mix[:, i]
+    out[:, behind] = px[:, behind] * (1 - rows) + (right * (1 - mix) + left * mix) * rows
+    empty = np.abs(out - px[-1, 0]).sum(2) < 0.08
+    # The first gap under the horizon, a little earlier for the columns around it too.
+    low = int(0.585 * h)
+    ends = low + np.argmax(empty[low:], axis=0) - 3
+    ends = np.min([np.roll(ends, by) for by in range(-3, 4)], axis=0)
+    soil = np.stack([out[max(0, end - 8):end, x].mean(0) for x, end in enumerate(ends)])
+    soil = cv2.blur(np.concatenate([soil] * 3)[None], (81, 1))[0, w:2 * w]
+    for x, end in enumerate(ends):
+        fade = ease(np.arange(h - end) / (0.12 * h))[:, None]
+        out[end:, x] = soil[x] * (1 - fade) + np.array((0.17, 0.12, 0.07)) * fade
+    return out
 
 
 # The same as in build_bow_yard.py, so both halves of the picture match.

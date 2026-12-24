@@ -4,9 +4,15 @@ import { TextPlate } from '../../../../../shared/aframe/text-plate';
 import type { AframeEntity, AframeScene } from '../../../../../shared/aframe/aframe.types';
 import type { Three, ThreeObject } from '../../../../../shared/aframe/three.types';
 import { BlastField } from '../../../../../shared/effects/blast-field';
+import { BOWLS, STANDS } from '../../domain/coop/stands.constants';
 import type { VoltBowEvent } from '../../domain/volt-bow.types';
+import { PartnerAvatar } from './archer/partner-avatar';
 import { ArrowSwarm } from './bow/arrow-swarm';
 import { BowRig } from './bow/bow-rig';
+import { CheerPlate } from './effects/cheer-plate';
+import { FireworkShow } from './effects/firework-show';
+import type { FireworkEvent } from './effects/firework-show.types';
+import { Fireworks } from './effects/fireworks';
 import { ScorePops } from './effects/score-pops';
 import { MODELS, RAIDER_MODELS } from './models.constants';
 import { AMBER, CYAN, PINK, PLASMA, RAIDER_COLOR, RED, YARD_ROOM } from './palette.constants';
@@ -16,12 +22,16 @@ import { CannonFire } from './raiders/cannon-fire';
 import { RaiderCrowd } from './raiders/raider-crowd';
 import { BowlFlame } from './yard/bowl-flame';
 import { LitCoat } from './yard/lit-coat';
+import { SecondBowl } from './yard/second-bowl';
 import { YardParts } from './yard/yard-parts';
 import { YardProps } from './yard/yard-props';
 import { YardStage } from './yard/yard-stage';
 import type { VoltBowFrame } from './volt-bow-renderer.types';
 
 const REFLECTION_POWER = 1.2;
+/** What the night of the fireworks takes to fall, and to go. */
+const NIGHT_S = 1.6;
+
 /** Over the gate, turned to the player. */
 const BOARD_AT = { x: 8, y: 1.05, z: -10.5 };
 
@@ -38,7 +48,15 @@ export class VoltBowRenderer {
   private readonly crowd: RaiderCrowd;
   private readonly bow: BowRig;
   private readonly arrows: ArrowSwarm;
+  private readonly partner: PartnerAvatar;
   private readonly flame: BowlFlame;
+  private readonly bowl: SecondBowl;
+  private readonly show = new FireworkShow();
+  /** Grows while there are fireworks. */
+  private night = 0;
+  private readonly fireworks: Fireworks;
+  private readonly cheer: CheerPlate;
+  private seat = 0;
   private readonly cannons: CannonFire;
   private readonly blasts: BlastField;
   private readonly pops: ScorePops;
@@ -58,7 +76,11 @@ export class VoltBowRenderer {
     this.crowd = new RaiderCrowd(T, this.library);
     this.bow = new BowRig(T, this.library);
     this.arrows = new ArrowSwarm(T, this.library);
-    this.flame = new BowlFlame(T);
+    this.partner = new PartnerAvatar(T, this.library);
+    this.flame = new BowlFlame(T, BOWLS[0]);
+    this.bowl = new SecondBowl(T, this.library);
+    this.fireworks = new Fireworks(T);
+    this.cheer = new CheerPlate(T);
     this.cannons = new CannonFire(T);
     this.blasts = new BlastField(T);
     this.pops = new ScorePops(T);
@@ -69,10 +91,13 @@ export class VoltBowRenderer {
     this.hint.mesh.position.set(0, 1.02, -3);
     this.hint.mesh.renderOrder = 6;
     this.group = new T.Group();
-    const parts = [this.stage, this.parts, this.props, this.crowd, this.cannons, this.bow, this.arrows, this.blasts, this.pops].map(({ group }) => group);
-    this.group.add(...parts, this.shadows.mesh, this.flame.mesh, this.board.mesh, this.hint.mesh);
+    const parts = [this.stage, this.parts, this.props, this.crowd, this.cannons, this.bow, this.partner, this.bowl, this.arrows, this.blasts, this.pops].map(({ group }) => group);
+    this.group.add(...parts, this.shadows.mesh, this.flame.mesh, this.board.mesh, this.hint.mesh, this.fireworks.mesh, this.cheer.mesh);
     (scene as AframeEntity & { object3D: ThreeObject }).object3D.add(this.group);
   }
+
+  /** Fireworks that went up or opened in the last frame. */
+  bangs: readonly FireworkEvent[] = [];
 
   /** Feet of the robots that met the ground in the last frame. */
   get footsteps(): readonly Footstep[] {
@@ -85,10 +110,11 @@ export class VoltBowRenderer {
 
   react(events: readonly VoltBowEvent[]): void {
     this.crowd.react(events);
-    for (const event of events) this.show(event);
+    for (const event of events) this.display(event);
   }
 
-  draw({ state, hold, board, hint, dots, eye, nowS, dt }: VoltBowFrame): void {
+  draw({ state, hold, seat, partner, board, hint, cheer, dots, eye, nowS, dt }: VoltBowFrame): void {
+    this.seat = seat;
     this.reflections.show(this.scene, YARD_ROOM, REFLECTION_POWER);
     this.stage.draw(nowS);
     this.parts.draw(state, dt, nowS);
@@ -97,18 +123,28 @@ export class VoltBowRenderer {
     this.cannons.draw(state.raiders, dt);
     this.shadows.draw(state.raiders);
     this.bow.draw(hold, dt, nowS);
-    this.arrows.draw(state, hold, dots, nowS);
-    this.flame.draw(state.bowlS, dt);
+    const other = this.partner.draw(partner, eye, dt, nowS);
+    const hasVolley = (who: number): boolean => (state.archers[who]?.volleys ?? 0) > 0;
+    this.arrows.draw(state, [{ hold, isVolley: hasVolley(seat) }, { hold: other, isVolley: hasVolley(1 - seat) }], dots, nowS);
+    const bowls = [0, 1].map((who) => (who === seat ? state.archers[who]?.bowlS : partner?.bowlS) ?? 0);
+    this.flame.draw(bowls[0], dt);
+    this.bowl.draw(seat === 1 || partner !== null, bowls[1], dt);
+    this.night = Math.min(1, Math.max(0, this.night + (cheer.length > 0 ? dt : -dt) / NIGHT_S));
+    this.stage.darken(this.night);
+    this.bangs = this.show.step(dt, cheer.length > 0);
+    this.fireworks.draw(this.show);
+    this.cheer.draw(cheer, STANDS[seat].x, dt);
     this.blasts.update(dt);
     this.pops.draw(eye, dt);
     this.board.write(board.lines, board.color);
     this.hint.mesh.visible = hint.length > 0;
+    this.hint.mesh.position.x = STANDS[seat].x;
     if (hint.length > 0) this.hint.write(hint, '#ffffff');
   }
 
   dispose(): void {
     this.group.removeFromParent();
-    for (const part of [this.coat, this.stage, this.parts, this.shadows, this.crowd, this.cannons, this.bow, this.arrows, this.flame, this.blasts, this.pops]) part.dispose();
+    for (const part of [this.coat, this.stage, this.parts, this.shadows, this.crowd, this.cannons, this.bow, this.partner, this.arrows, this.flame, this.bowl, this.fireworks, this.cheer, this.blasts, this.pops]) part.dispose();
     for (const plate of [this.board, this.hint]) {
       plate.mesh.geometry.dispose();
       plate.mesh.material.dispose();
@@ -118,8 +154,8 @@ export class VoltBowRenderer {
     this.library.dispose();
   }
 
-  private show({ type, at, points, raider, isEyeHit }: VoltBowEvent): void {
-    if (type === 'shot') this.bow.shoot();
+  private display({ type, at, points, raider, isEyeHit, archer = 0 }: VoltBowEvent): void {
+    if (type === 'shot') (archer === this.seat ? this.bow : this.partner).shoot();
     if (type === 'gong') this.props.ring();
     if (!at) return;
     const { x, y, z } = at;

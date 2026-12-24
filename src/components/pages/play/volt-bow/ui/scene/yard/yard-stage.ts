@@ -34,6 +34,13 @@ export class YardStage {
     this.coat.blow(nowS);
   }
 
+  /** From 0, the sunset, to 1, night. */
+  darken(night: number): void {
+    this.backdrop.darken(night);
+    this.mist.mesh.visible = night < 0.5;
+    this.coat.darken(night);
+  }
+
   dispose(): void {
     this.backdrop.dispose();
     this.mist.dispose();

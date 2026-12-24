@@ -56,6 +56,16 @@ export const VOICES: Record<VoltBowSound, readonly Voice[]> = {
     { wave: 'noise', from: 5200, to: 900, lengthS: 0.9, gain: 0.3, filter: 'bandpass', attackS: 0.004 },
     { wave: 'triangle', from: 1900, to: 420, lengthS: 0.5, gain: 0.1, attackS: 0.004 },
   ],
+  rocket: [
+    { wave: 'noise', from: 900, to: 3600, lengthS: 0.75, gain: 0.10, filter: 'bandpass', attackS: 0.05 },
+    { wave: 'sine', from: 620, to: 1500, lengthS: 0.7, gain: 0.03, attackS: 0.08 },
+  ],
+  firework: [
+    { wave: 'sine', from: 110, to: 36, lengthS: 0.55, gain: 0.45, attackS: 0.003 },
+    { wave: 'noise', from: 2400, to: 120, lengthS: 0.6, gain: 0.4, filter: 'lowpass', attackS: 0.003 },
+    // The stars crackle as they fall
+    ...Array.from({ length: 14 }, (_, i): Voice => ({ wave: 'noise', from: 5200 + ((i * 1370) % 2600), to: 3000, lengthS: 0.03, gain: 0.10 - i * 0.005, filter: 'highpass', attackS: 0.001, delayS: 0.4 + i * 0.075 + ((i * 37) % 11) / 260 })),
+  ],
   bridge: [
     ...struck(190, 0.34, 0.26),
     { wave: 'noise', from: 420, to: 160, lengthS: 0.55, gain: 0.22, filter: 'bandpass', delayS: 0.05 },

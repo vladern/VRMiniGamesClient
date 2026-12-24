@@ -20,8 +20,8 @@ describe('GameLeaderboard', () => {
 
   it('reloads the list after saving a score', async () => {
     const { board, submitter, finder } = setUp(entry);
-    await board.submit(5, 2);
-    expect(submitter.run).toHaveBeenCalledWith('g', 5, 2);
+    expect(await board.submit(5, 2)).toBe(1);
+    expect(submitter.run).toHaveBeenCalledWith('g', 5, 2, undefined);
     expect(finder.run).toHaveBeenCalledWith('g', 5);
     expect([board.submitted(), board.submitting(), board.entries()]).toEqual([true, false, [entry]]);
     board.startRun();
@@ -30,7 +30,7 @@ describe('GameLeaderboard', () => {
 
   it('can be retried when the server refuses the score, and ignores empty runs', async () => {
     const { board, submitter } = setUp(null);
-    await board.submit(5, 1);
+    expect(await board.submit(5, 1)).toBeNull();
     expect([board.submitted(), board.submitting()]).toEqual([false, false]);
     await board.submit(0, 1);
     expect(submitter.run).toHaveBeenCalledTimes(1);

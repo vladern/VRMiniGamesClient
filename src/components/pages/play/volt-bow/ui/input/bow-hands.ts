@@ -2,7 +2,6 @@ import { alignment, drawBow, nockAtRest, turnTo } from '../../domain/engine/bow-
 import { FULL_DRAW_M, NEXT_ARROW_S, NOCK_M, STRING_REST_M, TURN_S } from '../../domain/engine/bow-draw.constants';
 import { ARROW_LENGTH_M } from '../../domain/engine/arrow-body.constants';
 import { add, along, distance, scale } from '../../domain/engine/vec';
-import { BOWL } from '../../domain/volt-bow.constants';
 import type { Shot, Vec3 } from '../../domain/volt-bow.types';
 import type { BowHold, HandPose, HandPoses, HeldArrow, Side } from './bow-hold.types';
 import { BOWL_REACH_M, FINGERS_M, REST_OVER_GRIP_M } from './hand-axes.constants';
@@ -89,10 +88,10 @@ export class BowHands {
   }
 
   /** True when a plain arrow touches the plasma. */
-  isInBowl(): boolean {
+  isInBowl(bowl: Vec3): boolean {
     const arrow = this.hold?.arrow;
     if (!arrow || this.isCharged) return false;
-    const touches = (at: Vec3): boolean => distance(at, BOWL) < BOWL_REACH_M;
+    const touches = (at: Vec3): boolean => distance(at, bowl) < BOWL_REACH_M;
     return touches(add(arrow.nock, scale(arrow.dir, ARROW_LENGTH_M))) || (!this.drawing && touches(arrow.nock));
   }
 

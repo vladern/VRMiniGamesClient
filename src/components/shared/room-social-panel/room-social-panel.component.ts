@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, ViewChild, effect, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, ViewChild, effect, inject, input } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatchSession } from '../../../shared/application/match/match-session';
 import { SOUND_PLAYER } from '../../../shared/di/sound-player.token';
@@ -13,6 +13,8 @@ import { QUICK_EMOTES } from './room-social-panel.constants';
   styleUrl: './room-social-panel.component.scss',
 })
 export class RoomSocialPanelComponent {
+  /** Friends on the same side have no wins against each other. */
+  readonly isCoop = input(false);
   readonly mp = inject(MatchSession);
   private readonly sound = inject(SOUND_PLAYER);
 

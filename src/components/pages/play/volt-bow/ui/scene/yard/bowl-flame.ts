@@ -1,5 +1,6 @@
 import type { Three, ThreeObject } from '../../../../../../shared/aframe/three.types';
-import { BOWL, BOWL_REST_S } from '../../../domain/volt-bow.constants';
+import { BOWL_REST_S } from '../../../domain/volt-bow.constants';
+import type { Vec3 } from '../../../domain/volt-bow.types';
 
 const VERTEX = `
   varying vec2 vUv;
@@ -46,7 +47,7 @@ export class BowlFlame {
   readonly mesh: ThreeObject;
   private readonly uniforms = { time: { value: 0 }, power: { value: 1 } };
 
-  constructor(T: Three) {
+  constructor(T: Three, at: Vec3) {
     const material = new T.ShaderMaterial({
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
@@ -57,7 +58,7 @@ export class BowlFlame {
       side: T.DoubleSide,
     });
     this.mesh = new T.Mesh(new T.PlaneGeometry(0.34, 0.56).translate(0, 0.28, 0), material);
-    this.mesh.position.set(BOWL.x, BOWL.y - 0.06, BOWL.z);
+    this.mesh.position.set(at.x, at.y - 0.06, at.z);
     this.mesh.frustumCulled = false;
   }
 

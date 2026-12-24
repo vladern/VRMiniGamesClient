@@ -3,7 +3,7 @@ import { ServerRejectedError } from '../../domain/server-rejected.error';
 import type { ArcadeState } from '../arcade-state';
 import type { ScoreEntry } from '../../domain/score/score.types';
 
-/** Saves a finished run. Resolves to null when there is nothing to save or the server refuses it. */
+/** Saves a finished run, of one player or of two together. Resolves to null when there is nothing to save or the server refuses it. */
 export class ScoreSubmitter {
   constructor(
     private readonly scores: ScoreRepository,
@@ -11,11 +11,11 @@ export class ScoreSubmitter {
     private readonly state: ArcadeState
   ) {}
 
-  async run(gameId: string, score: number, level = 1): Promise<ScoreEntry | null> {
+  async run(gameId: string, score: number, level = 1, partnerName?: string): Promise<ScoreEntry | null> {
     if (!Number.isFinite(score) || score <= 0) return null;
     const playerName = this.state.playerHandle();
     try {
-      return await this.scores.submit({ gameId, playerName, score, level }, this.state.sessionToken);
+      return await this.scores.submit({ gameId, playerName, score, level, ...(partnerName && { partnerName }) }, this.state.sessionToken);
     } catch (err) {
       // The server answered and refused the score: it is not offline, so don't pretend it was saved.
       if (err instanceof ServerRejectedError) return null;
@@ -23,7 +23,7 @@ export class ScoreSubmitter {
       const entry: ScoreEntry = {
         id: `local-${Date.now()}`,
         gameId,
-        playerName,
+        playerName: partnerName ? `${playerName} + ${partnerName}` : playerName,
         score,
         level,
         createdAt: new Date().toISOString(),

@@ -1,6 +1,8 @@
 /** Radians. The camera looks down to the yard, and turns this much with the pointer at the border. */
 export const PITCH = -0.2;
 export const TURN = { x: 0.16, y: 0.62 } as const;
+/** How much more it looks up while there are fireworks. */
+export const TO_SKY = 0.24;
 /** Degrees. `tall` is for phones held upright. */
 export const FOV = { wide: 60, tall: 88, zoom: 9 } as const;
 /** The bow, from the camera. */

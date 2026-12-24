@@ -13,7 +13,7 @@
   <vrmg-stage-overlay
     [accent]="accent()"
     [eyebrow]="eyebrow()"
-    heading="Waiting for Opponent"
+    [heading]="isCoop() ? 'Waiting for your friend' : 'Waiting for Opponent'"
     [roomCode]="mp.roomId()"
     note="Share this room code or open another tab to join"
   >

@@ -18,10 +18,12 @@
   @if (mp.roomExpired()) {
     <span class="amber">Room expired</span>
   } @else if (mp.status() === 'waiting') {
-    <span class="amber">Waiting for opponent...</span>
+    <span class="amber">Waiting for {{ isCoop() ? 'your friend' : 'opponent' }}...</span>
     <button type="button" class="btn btn-primary btn-sm" (click)="copy($event)">
       {{ invite().copied() ? 'Copied!' : 'Copy Invite' }}
     </button>
+  } @else if (isCoop()) {
+    <span>WITH <strong class="rival">{{ mp.opponentName() }}</strong></span>
   } @else {
     <span
       >VS <strong class="rival">{{ mp.opponentName() }}</strong> ·

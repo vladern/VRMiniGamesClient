@@ -4,9 +4,12 @@ export interface BestRun {
   wave: number;
 }
 
+/** Two bows get further than one, so each has its own record. */
+export type Crew = 'solo' | 'duo';
+
 export interface VoltBowBest {
-  load(): BestRun | null;
-  save(run: BestRun): void;
+  load(crew: Crew): BestRun | null;
+  save(run: BestRun, crew: Crew): void;
 }
 
 /** Where it is kept: texts by key, null when there is none. */

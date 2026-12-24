@@ -57,6 +57,11 @@ export class LitCoat {
     this.wind.value = nowS;
   }
 
+  /** The light is baked, so the night is a tint over it. */
+  darken(night: number): void {
+    for (const { color } of this.made) color.setRGB(1 - 0.72 * night, 1 - 0.7 * night, 1 - 0.5 * night);
+  }
+
   dispose(): void {
     this.grain.dispose();
     for (const material of this.made) material.dispose();

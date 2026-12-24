@@ -86,7 +86,7 @@ export const RAIDERS: Record<RaiderKind, RaiderSpec> = {
 /** An arrow in the eye of a raider with a lot of life takes this much. */
 export const EYE_DAMAGE = 2;
 
-/** The headset draws no more machines than these at once; the rest of the wave waits its turn. */
+/** For one player; `mostRaiders` gives the number for two. */
 export const MOST_RAIDERS = 14;
 
 /** The first waves; `waveSpec` makes the ones that follow. */

@@ -93,11 +93,11 @@ describe('BowHands', () => {
   it('lights the arrow in the bowl once, and spends it', () => {
     const bow = new BowHands();
     step(bow, ASIDE);
-    expect(bow.isInBowl()).toBe(false);
+    expect(bow.isInBowl(BOWL)).toBe(false);
     step(bow, held(BOWL));
-    expect(bow.isInBowl()).toBe(true);
+    expect(bow.isInBowl(BOWL)).toBe(true);
     bow.light();
-    expect(bow.isInBowl()).toBe(false);
+    expect(bow.isInBowl(BOWL)).toBe(false);
     expect(step(bow, ASIDE)?.isCharged).toBe(true);
     bow.spend();
     expect(step(bow, ASIDE)?.isCharged).toBe(false);

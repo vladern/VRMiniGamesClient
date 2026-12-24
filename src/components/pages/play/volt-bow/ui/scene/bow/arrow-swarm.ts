@@ -35,7 +35,8 @@ export class ArrowSwarm {
     this.ahead = new T.Vector3(0, 0, -1);
   }
 
-  draw({ arrows, stuck, loose, raiders, volleys }: VoltBowState, hold: BowHold | null, dots: readonly Vec3[], nowS: number): void {
+  /** `holds` are the bows with their next arrow; `isVolley` when it is one of three. */
+  draw({ arrows, stuck, loose, raiders }: VoltBowState, holds: readonly { hold: BowHold | null; isVolley: boolean }[], dots: readonly Vec3[], nowS: number): void {
     this.arrows ??= this.load();
     for (const pool of [this.arrows, this.glows, this.orbs]) pool?.begin();
     for (const { pos, dir, vel, isCharged, ageS } of arrows) {
@@ -50,7 +51,7 @@ export class ArrowSwarm {
       this.arrow(add(tip, scale(dir, -ARROW_LENGTH_M)), dir, false, nowS);
     }
     for (const { pos, dir } of loose) this.arrow(add(pos, scale(dir, -ARROW_LENGTH_M / 2)), dir, false, nowS);
-    if (hold?.arrow) this.held(hold.arrow, hold.isCharged, volleys > 0, nowS);
+    for (const { hold, isVolley } of holds) if (hold?.arrow) this.held(hold.arrow, hold.isCharged, isVolley, nowS);
     dots.forEach((dot, i) => this.orb(dot, 0.022 + i * 0.0035, CYAN, 0.8 * (1 - i / dots.length)));
     for (const pool of [this.arrows, this.glows, this.orbs]) pool?.end();
   }

@@ -4,7 +4,7 @@ import { ROOM_GONE_AFTER_MS, ROOM_KEEP_ALIVE_MS } from './match-session.constant
 import type { RoomWatcherEvents } from './room-watcher.types';
 
 const BACKUP_POLL_MS = 2000;
-const POLL_MS: Record<MultiplayerGameId, number> = { 'cyber-pong': 140, 'neon-tetris': 260 };
+const POLL_MS: Record<MultiplayerGameId, number> = { 'cyber-pong': 140, 'neon-tetris': 260, 'volt-bow': 200 };
 
 /** Follows a room on the server: reads it often and keeps it alive while the host waits. */
 export class RoomWatcher {

@@ -1,10 +1,23 @@
-import { WAVES } from '../volt-bow.constants';
+import { MOST_RAIDERS, WAVES } from '../volt-bow.constants';
 import type { WaveSpec } from '../volt-bow.types';
 
 const ROUTES = ['ramp', 'bridge', 'canal'] as const;
 
 /** Any wave, from 1. The first ones are written by hand to teach the game; the rest never end and take turns: a pack of dogs, a wall of shields and a siege. */
-export function waveSpec(wave: number): WaveSpec {
+export function waveSpec(wave: number, crew = 1): WaveSpec {
+  const spec = soloWave(wave);
+  return crew > 1 ? forTwo(spec) : spec;
+}
+
+/** The headset draws no more machines than these at once; the rest of the wave waits its turn. */
+export const mostRaiders = (crew: number): number => (crew > 1 ? MOST_RAIDERS + 2 : MOST_RAIDERS);
+
+/** Two bows shoot twice as much, so more machines come, and closer together. */
+function forTwo({ raiders, everyS, group, ...rest }: WaveSpec): WaveSpec {
+  return { ...rest, group: group + 1, everyS: everyS * 0.85, raiders: raiders.map(({ kind, count }) => ({ kind, count: Math.ceil(count * 1.6) })) };
+}
+
+function soloWave(wave: number): WaveSpec {
   const written = WAVES[wave - 1];
   if (written) return written;
   const past = wave - WAVES.length;

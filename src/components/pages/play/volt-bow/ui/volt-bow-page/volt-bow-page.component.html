@@ -16,6 +16,20 @@
     </div>
   </header>
 
+  <vrmg-online-room-bar
+    heading="PLAY WITH A FRIEND"
+    hostLabel="+ Create a room"
+    leaveLabel="Leave the room"
+    [isCoop]="true"
+    [invite]="invite"
+    (hostRoom)="hostRoom()"
+    (joinRoom)="joinRoom($event)"
+    (leaveRoom)="leaveRoom()"
+  />
+  @if (notice()) {
+    <p class="notice mono" role="status">{{ notice() }}</p>
+  }
+
   <section class="card stage-card">
     <vrmg-volt-bow-scene
       (press)="onPress($event)"
@@ -26,15 +40,39 @@
       (charge)="lightFlat()"
       (vrChange)="onVrChange()"
     />
+    @if (!isRunning()) {
+      <vrmg-room-overlay eyebrow="TWO BOWS, ONE GATE" [isCoop]="true" [invite]="invite" (hostRoom)="hostRoom()" (leaveRoom)="leaveRoom()" />
+    }
     @if (hint()) {
       <p class="hint mono" aria-live="polite">{{ hint() }}</p>
     }
   </section>
+
+  <div class="below">
+    @if (mp.status() !== 'idle') {
+      <vrmg-room-social-panel [isCoop]="true" />
+    }
+    <div class="card panel">
+      <span class="mono label">BEST ARCHERS</span>
+      <ol class="mini-board">
+        @for (entry of leaderboard.entries(); track entry.id) {
+          <li>
+            <span class="name">{{ entry.playerName }}</span>
+            <strong class="mono">{{ entry.score }} · wave {{ entry.level }}</strong>
+          </li>
+        } @empty {
+          <li class="empty">Nobody yet. The first place is yours.</li>
+        }
+      </ol>
+    </div>
+  </div>
 
   <p class="help">
     <b>Headset:</b> the bow is in your left hand. Bring the arrow of the other hand to the string, hold the trigger, pull back and let go. The side button of the free
     hand changes hands. Dip the arrow in the burning bowl for an explosive one. The two round targets set off traps. X or B to pause.
     <br />
     <b>Mouse or finger:</b> hold to draw, move to aim, let go to shoot. Right click or C lights the arrow. P to pause.
+    <br />
+    <b>Two players:</b> create a room and send the link. Any of the two can ring the gong; you share the gate and the points, and more machines come.
   </p>
 </div>

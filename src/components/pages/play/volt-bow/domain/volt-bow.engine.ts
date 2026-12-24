@@ -1,18 +1,20 @@
-import { flyArrow, launchSpeed, tipAtLaunch } from './engine/arrow-flight';
+import { newArcher, setStreak } from './engine/archer';
+import { flyArrow } from './engine/arrow-flight';
+import { arrowTarget } from './engine/arrow-target';
+import type { ArrowHit } from './engine/arrow-target.types';
 import { bounceOff, tumble } from './engine/arrow-tumble';
 import { GATE_MARK, muzzleAt } from './engine/cannon';
-import { hitPost, hitSlope, hitSolid, hitSphere } from './engine/hit-tests';
-import { raiderHit } from './engine/raider-hit';
+import { driftLantern } from './engine/lantern-flight';
+import { launch } from './engine/launch';
 import type { RaiderHit } from './engine/raider-hit.types';
 import { march, newRaider } from './engine/raider-march';
 import { BLOCK_FALLS_S, isBridgeOpen } from './engine/traps';
-import { add, along, distance, dot, length, scale, sub, turned, unit } from './engine/vec';
+import { add, distance, dot, length, scale, sub, turned, unit } from './engine/vec';
 import { waveQueue } from './engine/wave-queue';
-import { rushOf, waveSpec } from './engine/wave-spec';
-import { SOLIDS } from './yard-solids.constants';
-import { BLOCK, DECK, DECK_SLOPE, GATE, SLOPES, TARGETS, TARGET_R, YARD_Y } from './yard.constants';
+import { mostRaiders, rushOf, waveSpec } from './engine/wave-spec';
+import { BLOCK, DECK, GATE, TARGETS, YARD_Y } from './yard.constants';
 import * as rules from './volt-bow.constants';
-import type { Arrow, Battery, Raider, RaiderKind, Shot, TrapId, Vec3, VoltBowEvent, VoltBowState } from './volt-bow.types';
+import type { Archer, Arrow, Battery, Lantern, Raider, RaiderKind, Shot, TrapId, Vec3, VoltBowEvent, VoltBowState } from './volt-bow.types';
 
 const LANES = [-0.7, 0.5, -0.1, 0.8, -0.4, 0.2, 0.6];
 /** Whatever falls under this is gone. */
@@ -22,6 +24,8 @@ const MAX_STEP_S = 1 / 60;
 
 /** Rules of Volt Bow: raiders walk to the gate, arrows fly and fall, and what they hit. */
 export class VoltBowEngine {
+  /** How many defend the gate, 1 or 2. More machines come for two, from the next wave on. */
+  crew = 1;
   private state = this.fresh();
   private queue: RaiderKind[] = [];
   private nextGroupS = 0;
@@ -37,28 +41,27 @@ export class VoltBowEngine {
   }
 
   /** An arrow leaves the string. A weak pull keeps it there: no arrow and no events. */
-  loose({ pos, dir, pull, isCharged }: Shot): VoltBowEvent[] {
+  loose(shot: Shot): VoltBowEvent[] {
+    const { pos, dir, pull, archer: who = 0, lateS = 0 } = shot;
     if (pull < rules.MIN_PULL) return [];
-    const { state } = this;
-    const speed = launchSpeed(pull);
-    const aim = unit(dir);
-    const isVolley = state.volleys > 0;
-    const shot = ++this.lastId;
-    const turns = isVolley ? [0, -rules.VOLLEY_SPREAD, rules.VOLLEY_SPREAD] : [0];
-    for (const turn of turns) {
-      const way = unit({ x: aim.x * Math.cos(turn) - aim.z * Math.sin(turn), y: aim.y, z: aim.z * Math.cos(turn) + aim.x * Math.sin(turn) });
-      state.arrows.push({ id: ++this.lastId, pos: tipAtLaunch(pos, way, pull), vel: scale(way, speed), dir: way, turn: { x: 0, y: 0, z: 0 }, isCharged, from: { ...pos }, ageS: 0, shot });
-    }
-    this.flying.set(shot, { left: turns.length, hasHit: false });
-    if (isVolley) state.volleys -= 1;
-    if (this.isFighting()) state.shots += 1;
-    return [{ type: 'shot', at: { ...pos }, dir: aim, pull }];
+    const archer = this.archer(who);
+    const isVolley = archer.volleys > 0;
+    const id = ++this.lastId;
+    const arrows = launch(shot, isVolley, id, () => ++this.lastId);
+    this.state.arrows.push(...arrows);
+    this.flying.set(id, { left: arrows.length, hasHit: false });
+    if (isVolley) archer.volleys -= 1;
+    if (this.isFighting()) archer.shots += 1;
+    this.events = [{ type: 'shot', at: { ...pos }, dir: unit(dir), pull, archer: who }];
+    for (let left = lateS; left > 1e-6; left -= MAX_STEP_S) this.moveArrows(Math.min(left, MAX_STEP_S), arrows);
+    return this.events;
   }
 
   /** Lights an arrow in the bowl. False while the plasma grows back. */
-  takeCharge(): boolean {
-    if (this.state.bowlS > 0) return false;
-    this.state.bowlS = rules.BOWL_REST_S;
+  takeCharge(who = 0): boolean {
+    const archer = this.archer(who);
+    if (archer.bowlS > 0) return false;
+    archer.bowlS = rules.BOWL_REST_S;
     return true;
   }
 
@@ -71,9 +74,16 @@ export class VoltBowEngine {
   private fresh(): VoltBowState {
     const batteries = rules.BATTERIES.map((pos, id) => ({ id, pos, isWhole: true }));
     return {
-      status: 'ready', wave: 0, score: 0, streak: 0, multiplier: 1, gate: rules.GATE_MAX,
-      raiders: [], waiting: 0, arrows: [], stuck: [], loose: [], batteries, traps: { bridge: null, block: null }, lanterns: [], volleys: 0, bowlS: 0, breakS: 0, shots: 0, hits: 0,
+      status: 'ready', wave: 0, score: 0, archers: Array.from({ length: this.crew }, newArcher), gate: rules.GATE_MAX,
+      raiders: [], waiting: 0, arrows: [], stuck: [], loose: [], batteries, traps: { bridge: null, block: null }, lanterns: [], breakS: 0,
     };
+  }
+
+  /** The second one comes in at any moment. */
+  private archer(who: number): Archer {
+    const { archers } = this.state;
+    while (archers.length <= who) archers.push(newArcher());
+    return archers[who];
   }
 
   private isFighting(): boolean {
@@ -82,7 +92,7 @@ export class VoltBowEngine {
 
   private advance(dt: number): void {
     const { state } = this;
-    state.bowlS = Math.max(0, state.bowlS - dt);
+    for (const archer of state.archers) archer.bowlS = Math.max(0, archer.bowlS - dt);
     for (const stuck of state.stuck) stuck.leftS -= dt;
     state.stuck = state.stuck.filter(({ leftS }) => leftS > 0);
     for (const loose of state.loose) tumble(loose, dt);
@@ -92,7 +102,7 @@ export class VoltBowEngine {
       if (state.breakS <= 0) this.startWave();
     }
     if (state.status === 'wave') this.runWave(dt);
-    this.moveArrows(dt);
+    this.moveArrows(dt, state.arrows);
     if (this.state.status === 'wave') this.checkWaveEnd();
   }
 
@@ -108,7 +118,7 @@ export class VoltBowEngine {
     state.wave += 1;
     state.status = 'wave';
     state.breakS = 0;
-    const spec = waveSpec(state.wave);
+    const spec = waveSpec(state.wave, this.crew);
     this.queue = waveQueue(spec);
     state.waiting = this.queue.length;
     this.nextGroupS = 0.5;
@@ -121,9 +131,9 @@ export class VoltBowEngine {
 
   private runWave(dt: number): void {
     const { state } = this;
-    const spec = waveSpec(state.wave);
+    const spec = waveSpec(state.wave, this.crew);
     this.nextGroupS -= dt;
-    if (this.queue.length > 0 && state.raiders.length <= rules.MOST_RAIDERS - spec.group && (this.nextGroupS <= 0 || state.raiders.length === 0)) {
+    if (this.queue.length > 0 && state.raiders.length <= mostRaiders(this.crew) - spec.group && (this.nextGroupS <= 0 || state.raiders.length === 0)) {
       this.nextGroupS = spec.everyS;
       for (const kind of this.queue.splice(0, spec.group)) {
         const id = ++this.lastId;
@@ -183,11 +193,7 @@ export class VoltBowEngine {
       const heading = this.lanternsLeft % 2 ? -1 : 1;
       state.lanterns.push({ id: ++this.lastId, heading, ageS: 0, pos: { x: -heading * rules.LANTERN_REACH, y: 1.2, z: -14 } });
     }
-    for (const lantern of state.lanterns) {
-      lantern.ageS += dt;
-      lantern.pos.x += lantern.heading * rules.LANTERN_SPEED * dt;
-      lantern.pos.y = 1.2 + Math.sin(lantern.ageS * 1.3) * 0.35;
-    }
+    for (const lantern of state.lanterns) driftLantern(lantern, dt);
     state.lanterns = state.lanterns.filter(({ pos }) => Math.abs(pos.x) <= rules.LANTERN_REACH + 0.01);
   }
 
@@ -203,92 +209,67 @@ export class VoltBowEngine {
   private end(): void {
     this.state.status = 'gameover';
     this.state.lanterns = [];
-    this.state.volleys = 0;
+    for (const archer of this.state.archers) archer.volleys = 0;
     this.events.push({ type: 'gameover' });
   }
 
-  private moveArrows(dt: number): void {
-    for (const arrow of [...this.state.arrows]) {
+  private moveArrows(dt: number, arrows: readonly Arrow[]): void {
+    for (const arrow of arrows.filter((each) => this.state.arrows.includes(each))) {
       const from = arrow.pos;
       arrow.ageS += dt;
       const to = flyArrow(arrow, dt);
-      if (this.meet(arrow, from, to) || arrow.ageS > rules.ARROW_LIFE_S) this.land(arrow);
+      const hit = arrowTarget(from, to, this.state);
+      if (hit) this.strike(arrow, hit);
+      if (hit || arrow.ageS > rules.ARROW_LIFE_S) this.land(arrow);
       else arrow.pos = to;
     }
   }
 
-  /** What the arrow finds first on this step. True when its flight ends. */
-  private meet(arrow: Arrow, from: Vec3, to: Vec3): boolean {
-    let first = 2;
-    let act = (_at: Vec3): void => undefined;
-    const consider = (t: number | null, then: (at: Vec3) => void): void => {
-      if (t === null || t >= first) return;
-      first = t;
-      act = then;
-    };
-    consider(hitSphere(from, to, rules.GONG, rules.GONG_R), (at) => {
-      if (!this.isFighting()) this.ringGong(at);
-      this.bounce(arrow, at, { x: 0, y: 0, z: 1 });
-    });
-    for (const solid of SOLIDS) {
-      const hit = hitSolid(from, to, solid);
-      consider(hit?.t ?? null, (at) => this.hitYard(arrow, at, hit!.normal));
-    }
-    for (const slope of isBridgeOpen(this.state.traps) ? SLOPES : [...SLOPES, DECK_SLOPE]) {
-      const hit = hitSlope(from, to, slope);
-      consider(hit?.t ?? null, (at) => this.hitYard(arrow, at, hit!.normal));
-    }
-    for (const id of ['bridge', 'block'] as const) {
-      if (this.state.traps[id] !== null || this.state.status !== 'wave') continue;
-      consider(hitSphere(from, to, TARGETS[id], TARGET_R), (at) => {
+  private strike(arrow: Arrow, { at, target }: ArrowHit): void {
+    switch (target.what) {
+      case 'gong':
+        if (!this.isFighting()) this.ringGong(at);
+        return this.bounce(arrow, at, { x: 0, y: 0, z: 1 });
+      case 'yard':
+        return this.hitYard(arrow, at, target.normal);
+      case 'trap':
         this.countHit(arrow);
         this.stick(arrow, at, null);
-        this.setOff(id);
-      });
-    }
-    for (const raider of this.state.raiders) {
-      const hit = raiderHit(from, to, raider);
-      consider(hit?.t ?? null, (at) => this.hitRaider(arrow, raider, hit!, at));
-    }
-    for (const battery of this.state.batteries) {
-      if (!battery.isWhole) continue;
-      consider(hitPost(from, to, battery.pos, rules.BATTERY_R, rules.BATTERY_H), () => {
+        return this.setOff(target.id);
+      case 'raider':
+        return this.hitRaider(arrow, target.raider, target.hit, at);
+      case 'battery':
         this.countHit(arrow);
-        this.burst(battery);
-      });
+        return this.burst(target.battery, arrow.archer);
+      case 'lantern':
+        return this.burstLantern(arrow, target.lantern);
     }
-    for (const { id, pos } of this.state.lanterns) {
-      consider(hitSphere(from, to, pos, rules.LANTERN_R + rules.ARROW_R), () => this.burstLantern(arrow, id, pos));
-    }
-    if (first > 1) return false;
-    act(along(from, to, first));
-    return true;
   }
 
   private hitRaider(arrow: Arrow, raider: Raider, { part, tank }: RaiderHit, at: Vec3): void {
     const dir = unit(arrow.vel);
-    if (arrow.isCharged) return this.countHit(arrow), this.blast(at, rules.CHARGE_BLAST_R);
+    if (arrow.isCharged) return this.countHit(arrow), this.blast(at, rules.CHARGE_BLAST_R, arrow.archer);
     if (part === 'shield') {
       this.state.loose.push(bounceOff(arrow, at, turned({ x: 0, y: 0, z: 1 }, raider.yaw)));
       this.events.push({ type: 'blocked', at, dir });
       return;
     }
     this.countHit(arrow);
-    if (tank !== undefined) return this.breakTank(raider, tank, at, dir);
-    this.hurt(raider, part === 'eye' ? rules.EYE_DAMAGE : 1, at, dir, part === 'eye', distance(arrow.from, at));
+    if (tank !== undefined) return this.breakTank(raider, tank, at, dir, arrow.archer);
+    this.hurt(raider, part === 'eye' ? rules.EYE_DAMAGE : 1, at, dir, part === 'eye', arrow.archer, distance(arrow.from, at));
     if (raider.hp > 0) this.stick(arrow, at, raider);
   }
 
   /** Yellow blows up, blue freezes: the machine carries its own traps. */
-  private breakTank(raider: Raider, tank: number, at: Vec3, dir: Vec3): void {
+  private breakTank(raider: Raider, tank: number, at: Vec3, dir: Vec3, who: number): void {
     raider.spent = [...raider.spent, tank];
-    if (!rules.RAIDERS[raider.kind].tanks!.places[tank].isCold) return this.blast(at, rules.CHARGE_BLAST_R);
+    if (!rules.RAIDERS[raider.kind].tanks!.places[tank].isCold) return this.blast(at, rules.CHARGE_BLAST_R, who);
     raider.frozenS = rules.FROZEN_S;
     this.events.push({ type: 'frozen', at });
-    this.hurt(raider, 1, at, dir, false);
+    this.hurt(raider, 1, at, dir, false, who);
   }
 
-  private hurt(raider: Raider, damage: number, at: Vec3, dir: Vec3, isEyeHit: boolean, farM = 0): void {
+  private hurt(raider: Raider, damage: number, at: Vec3, dir: Vec3, isEyeHit: boolean, who = 0, farM = 0): void {
     const { state } = this;
     raider.hp -= damage;
     raider.hurtS = 0;
@@ -300,41 +281,42 @@ export class VoltBowEngine {
     state.raiders = state.raiders.filter(({ id }) => id !== raider.id);
     state.stuck = state.stuck.filter((stuck) => stuck.raider !== raider.id);
     const far = Math.round(Math.max(0, farM - rules.FAR_FROM_M)) * rules.FAR_POINTS;
-    const points = (rules.RAIDERS[raider.kind].points * (isEyeHit ? 2 : 1) + far) * state.multiplier;
+    const points = (rules.RAIDERS[raider.kind].points * (isEyeHit ? 2 : 1) + far) * this.archer(who).multiplier;
     state.score += points;
     this.events.push({ type: 'raider-down', ...about, points });
   }
 
-  private burst(battery: Battery): void {
+  private burst(battery: Battery, who: number): void {
     battery.isWhole = false;
-    this.blast({ ...battery.pos, y: battery.pos.y + rules.BATTERY_H / 2 }, rules.BATTERY_BLAST_R);
+    this.blast({ ...battery.pos, y: battery.pos.y + rules.BATTERY_H / 2 }, rules.BATTERY_BLAST_R, who);
   }
 
   /** Hurts everyone around, shield or not, and sets off the batteries it reaches. */
-  private blast(at: Vec3, r: number): void {
+  private blast(at: Vec3, r: number, who: number): void {
     this.events.push({ type: 'blast', at, points: r });
     for (const raider of [...this.state.raiders]) {
       const middle = { ...raider.pos, y: raider.pos.y + rules.RAIDERS[raider.kind].ball.y };
-      if (distance(at, middle) <= r) this.hurt(raider, rules.BLAST_DAMAGE, middle, unit(sub(middle, at)), false);
+      if (distance(at, middle) <= r) this.hurt(raider, rules.BLAST_DAMAGE, middle, unit(sub(middle, at)), false, who);
     }
     for (const battery of this.state.batteries) {
-      if (battery.isWhole && distance(at, battery.pos) <= r) this.burst(battery);
+      if (battery.isWhole && distance(at, battery.pos) <= r) this.burst(battery, who);
     }
   }
 
-  private burstLantern(arrow: Arrow, id: number, pos: Vec3): void {
+  private burstLantern(arrow: Arrow, { id, pos }: Lantern): void {
     const { state } = this;
+    const archer = this.archer(arrow.archer);
     this.countHit(arrow);
     state.lanterns = state.lanterns.filter((lantern) => lantern.id !== id);
-    state.volleys += rules.VOLLEYS_PER_LANTERN;
-    const points = rules.LANTERN_POINTS * state.multiplier;
+    archer.volleys += rules.VOLLEYS_PER_LANTERN;
+    const points = rules.LANTERN_POINTS * archer.multiplier;
     state.score += points;
     this.events.push({ type: 'lantern-down', at: { ...pos }, points });
   }
 
   /** The yard itself: it sticks when it comes in straight and fast, or glances off. */
   private hitYard(arrow: Arrow, at: Vec3, normal: Vec3): void {
-    if (arrow.isCharged) return this.blast(at, rules.CHARGE_BLAST_R);
+    if (arrow.isCharged) return this.blast(at, rules.CHARGE_BLAST_R, arrow.archer);
     const isStraight = -dot(unit(arrow.vel), normal) > rules.STICK_COS;
     if (!isStraight || length(arrow.vel) < rules.STICK_SPEED) return this.bounce(arrow, at, normal);
     this.stick(arrow, at, null);
@@ -353,12 +335,13 @@ export class VoltBowEngine {
   }
 
   /** The first arrow of a shot that hits makes the streak grow. */
-  private countHit({ shot }: Arrow): void {
+  private countHit({ shot, archer: who }: Arrow): void {
     const flying = this.flying.get(shot);
     if (!flying || flying.hasHit || !this.isFighting()) return;
     flying.hasHit = true;
-    this.state.hits += 1;
-    this.setStreak(this.state.streak + 1);
+    const archer = this.archer(who);
+    archer.hits += 1;
+    setStreak(archer, archer.streak + 1);
   }
 
   private land(arrow: Arrow): void {
@@ -369,13 +352,9 @@ export class VoltBowEngine {
     flying.left -= 1;
     if (flying.left > 0) return;
     this.flying.delete(arrow.shot);
-    if (flying.hasHit || state.streak === 0 || !this.isFighting()) return;
-    if (state.multiplier > 1) this.events.push({ type: 'streak-lost' });
-    this.setStreak(0);
-  }
-
-  private setStreak(streak: number): void {
-    this.state.streak = streak;
-    this.state.multiplier = Math.min(rules.MAX_MULTIPLIER, 1 + Math.floor(streak / rules.STREAK_STEP));
+    const archer = this.archer(arrow.archer);
+    if (flying.hasHit || archer.streak === 0 || !this.isFighting()) return;
+    if (archer.multiplier > 1) this.events.push({ type: 'streak-lost', archer: arrow.archer });
+    setStreak(archer, 0);
   }
 }

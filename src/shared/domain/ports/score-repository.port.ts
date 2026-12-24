@@ -5,6 +5,8 @@ export interface NewScore {
   playerName: string;
   score: number;
   level: number;
+  /** The other player of a co-op run. */
+  partnerName?: string;
 }
 
 /** Shared leaderboards. Rejects with `ServerRejectedError` when the server refuses a score. */

@@ -17,10 +17,12 @@ export const VIEW_VERTEX = `
 export const VIEW_FRAGMENT = `
   uniform sampler2D map;
   uniform float melt;
+  uniform float night;
   varying vec2 vUv;
   void main() {
     vec2 edge = smoothstep(vec2(0.0), vec2(0.05, 0.12), min(vUv, 1.0 - vUv));
-    gl_FragColor = vec4(texture2D(map, vUv).rgb, mix(1.0, edge.x * edge.y, melt));
+    vec3 seen = texture2D(map, vUv).rgb * mix(vec3(1.0), vec3(0.07, 0.075, 0.2), night);
+    gl_FragColor = vec4(seen, mix(1.0, edge.x * edge.y, melt));
     #include <colorspace_fragment>
   }
 `;

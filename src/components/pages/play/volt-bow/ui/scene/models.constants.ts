@@ -12,6 +12,9 @@ export const MODELS = {
   yardPlants: `${FOLDER}/yard-plants.glb`,
   battery: `${FOLDER}/battery.glb`,
   lantern: `${FOLDER}/lantern.glb`,
+  /** Only for two players. */
+  archer: `${FOLDER}/archer.glb`,
+  brazier: `${FOLDER}/brazier.glb`,
 } as const;
 
 export const RAIDER_MODELS: Record<RaiderKind, string> = {

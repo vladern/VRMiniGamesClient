@@ -18,6 +18,8 @@ export class OnlineRoomBarComponent {
   readonly heading = input.required<string>();
   readonly hostLabel = input.required<string>();
   readonly leaveLabel = input.required<string>();
+  /** They play on the same side: a friend instead of a rival, and no series. */
+  readonly isCoop = input(false);
   /** Shown next to the rival's name, such as their points. */
   readonly rivalNote = input('');
   readonly invite = input.required<InviteLink>();

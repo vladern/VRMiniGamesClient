@@ -39,11 +39,13 @@ SURFACES: dict[str, tuple] = {
 SURFACES |= {
     "wood": ((0.105, 0.043, 0.018), 0.0, 0.46, None, 0, 0.0),
     "leather": ((0.070, 0.030, 0.016), 0.0, 0.72, None, 0, 0.0),
+    "cloth": ((0.070, 0.060, 0.050), 0.0, 0.92, None, 0, 0.0),
     "cord": ((0.36, 0.25, 0.13), 0.0, 0.85, None, 0, 0.0),
     "cord-teal": ((0.012, 0.17, 0.19), 0.0, 0.85, None, 0, 0.0),
     "shell": ((0.56, 0.55, 0.51), 0.0, 0.38, None, 0, 0.0),
     "armor": ((0.47, 0.46, 0.42), 0.0, 0.46, None, 0, 0.0),
     "iron": ((0.120, 0.112, 0.105), 0.85, 0.42, None, 0, 0.35),
+    "scrap": ((0.215, 0.198, 0.180), 0.85, 0.46, None, 0, 0.5),
     "leather-red": ((0.155, 0.024, 0.014), 0.0, 0.66, None, 0, 0.0),
     "carbon": ((0.030, 0.032, 0.036), 0.0, 0.34, None, 0, 0.0),
     "brass": ((0.50, 0.32, 0.12), 1.0, 0.34, None, 0, 0.0),
@@ -56,7 +58,7 @@ SURFACES |= {
     "feather-blue": ((0.010, 0.030, 0.12), 0.0, 0.8, None, 0, 0.0),
 }
 # Grain of the materials that have one: how close its lines are along X, Y and Z, how much it stands out, and how dark it gets.
-GRAINS = {"wood": ((170, 170, 7), 0.25, 0.75), "leather": ((420, 420, 420), 0.5, 0.5), "cord": ((500, 500, 500), 0.35, 0.4),
+GRAINS = {"wood": ((170, 170, 7), 0.25, 0.75), "leather": ((420, 420, 420), 0.5, 0.5), "cloth": ((380, 380, 520), 0.45, 0.55), "cord": ((500, 500, 500), 0.35, 0.4),
           "cord-teal": ((500, 500, 500), 0.35, 0.4), "leather-red": ((300, 300, 300), 0.6, 0.55),
           "feather": ((60, 60, 700), 0.4, 0.6), "feather-red": ((60, 60, 700), 0.4, 0.6), "feather-blue": ((60, 60, 700), 0.4, 0.6)}
 # Cloth of two tones, with squares of this many meters.
@@ -64,7 +66,7 @@ WEAVES = {"carbon": 0.0028}
 # Paint that chips off at the edges: what is under it, how small the spots are, and how many (less is more).
 CHIPS = {"shell": ((0.075, 0.050, 0.038), 70, 0.60), "armor": ((0.060, 0.046, 0.040), 34, 0.635)}
 # Rust in big soft stains.
-RUST = {"armor": 0.55, "iron": 0.9}
+RUST = {"armor": 0.55, "iron": 0.9, "scrap": 0.75}
 # Old machines grow moss where the rain stays: on top, in patches.
 MOSS = {"armor"}
 GLOWS = {

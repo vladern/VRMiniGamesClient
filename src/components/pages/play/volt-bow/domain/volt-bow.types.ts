@@ -88,6 +88,8 @@ export interface Arrow {
   ageS: number;
   /** Arrows of one shot share it: a volley counts as one hit or one miss. */
   shot: number;
+  /** Who shot it: 0, or 1 for the second player. */
+  archer: number;
 }
 
 /** An arrow that stays where it hit. */
@@ -134,6 +136,10 @@ export interface Shot {
   /** How far the string is drawn, from 0 to 1. */
   pull: number;
   isCharged: boolean;
+  /** 0 when it is not given. */
+  archer?: number;
+  /** Seconds since it left the bow, when the news of it took a while to arrive. */
+  lateS?: number;
 }
 
 export interface WaveSpec {
@@ -147,14 +153,25 @@ export interface WaveSpec {
   routes: readonly RouteId[];
 }
 
+/** What each player has for themselves; the score and the gate are shared. */
+export interface Archer {
+  /** Shots in a row that hit something. */
+  streak: number;
+  multiplier: number;
+  /** Shots left that fly as three arrows. */
+  volleys: number;
+  /** Seconds until the plasma bowl can charge an arrow again; 0 when it burns. */
+  bowlS: number;
+  shots: number;
+  hits: number;
+}
+
 export interface VoltBowState {
   status: RunStatus;
   /** From 1; 0 before the first gong. */
   wave: number;
   score: number;
-  /** Shots in a row that hit something. */
-  streak: number;
-  multiplier: number;
+  archers: Archer[];
   /** 0 to 100. */
   gate: number;
   raiders: Raider[];
@@ -167,14 +184,8 @@ export interface VoltBowState {
   /** Seconds since each trap was set off; null while it can still be. They are ready again on each wave. */
   traps: Record<TrapId, number | null>;
   lanterns: Lantern[];
-  /** Shots left that fly as three arrows. */
-  volleys: number;
-  /** Seconds until the plasma bowl can charge an arrow again; 0 when it burns. */
-  bowlS: number;
   /** Seconds of rest left. */
   breakS: number;
-  shots: number;
-  hits: number;
 }
 
 export type VoltBowEventType =
@@ -211,4 +222,6 @@ export interface VoltBowEvent {
   isEyeHit?: boolean;
   points?: number;
   pull?: number;
+  /** The player who did it, for what only one of them does. */
+  archer?: number;
 }

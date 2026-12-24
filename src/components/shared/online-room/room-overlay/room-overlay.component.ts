@@ -14,6 +14,8 @@ import type { InviteLink } from '../invite-link';
 export class RoomOverlayComponent {
   readonly accent = input<'cyan' | 'pink'>('cyan');
   readonly eyebrow = input.required<string>();
+  /** They play on the same side: a friend instead of a rival. */
+  readonly isCoop = input(false);
   readonly invite = input.required<InviteLink>();
   readonly hostRoom = output<void>();
   readonly leaveRoom = output<void>();
