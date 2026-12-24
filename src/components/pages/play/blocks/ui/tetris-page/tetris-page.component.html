@@ -38,6 +38,7 @@
       [showViewSwitch]="false"
       bLabel="ROTATE"
       aLabel="DROP"
+      [repeatsTaps]="true"
       selectLabel="MUSIC"
       [startLabel]="stats.paused() ? 'RESUME' : 'PAUSE'"
       [paused]="stats.paused()"
@@ -53,12 +54,13 @@
         [stats]="stats"
         [opponent]="opponent"
         (vrChange)="onVrChange()"
+        (turnPiece)="turn($event)"
       />
 
       <vrmg-room-overlay eyebrow="ONLINE VS LOBBY" [invite]="invite" (hostRoom)="hostRoom()" (leaveRoom)="leaveRoom()" />
 
       @if (stats.paused() && !stats.gameOver() && !vsResult() && mp.status() !== 'waiting') {
-        <vrmg-stage-overlay eyebrow="GAME PAUSED" heading="Paused" note="Press P or click below to resume stacking">
+        <vrmg-stage-overlay eyebrow="GAME PAUSED" heading="Paused" note="Drag the block to move it, tap it to turn it, flick it down to slam it">
           <button type="button" class="btn btn-primary" (click)="togglePause($event)">Resume Game</button>
           <button type="button" class="btn btn-ghost" (click)="restart($event)">Restart</button>
         </vrmg-stage-overlay>
@@ -98,12 +100,12 @@
 
       <div class="card hud-card controls-card">
         <span class="label mono">CONTROLS (PC & TOUCH)</span>
-        <p class="hint">← / → Move · ↑ Rotate · ↓ Soft Drop · Space Hard Drop · P Pause</p>
+        <p class="hint">← / → Move · ↑ Rotate · Z Rotate back · ↓ Soft Drop · Space Hard Drop · P Pause · Or drag the block, tap to rotate, flick down to drop</p>
         <div class="touch-pad">
-          <button type="button" class="btn btn-ghost" (click)="moveLeft($event)">←</button>
+          <button type="button" class="btn btn-ghost" vrmgRepeatPress aria-label="Left" (pressed)="moveLeft()">←</button>
           <button type="button" class="btn btn-ghost" (click)="rotate($event)">↻</button>
-          <button type="button" class="btn btn-ghost" (click)="moveRight($event)">→</button>
-          <button type="button" class="btn btn-ghost" (click)="softDrop($event)">↓</button>
+          <button type="button" class="btn btn-ghost" vrmgRepeatPress aria-label="Right" (pressed)="moveRight()">→</button>
+          <button type="button" class="btn btn-ghost" vrmgRepeatPress aria-label="Down" (pressed)="softDrop()">↓</button>
           <button type="button" class="btn btn-primary span-2" (click)="hardDrop($event)">HARD DROP</button>
         </div>
       </div>

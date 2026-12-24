@@ -21,6 +21,7 @@ import { isTyping, notifyResize, releaseFocus } from '../../../../../../shared/u
 import { ensureResponsiveViewportMeta } from '../../../../../../shared/utils/viewport-meta';
 import { XrFrameLoop } from '../../../../../shared/aframe/xr-frame-loop';
 import type { GameboyDirection } from '../../../../../shared/direction-pad/dpad-tracker.types';
+import { RepeatPressDirective } from '../../../../../shared/direction-pad/repeat-press.directive';
 import { GameboyShellComponent } from '../../../../../shared/gameboy-shell/gameboy-shell.component';
 import { GameLeaderboard } from '../../../../../shared/leaderboard/game-leaderboard';
 import { SubmitScoreButtonComponent } from '../../../../../shared/leaderboard/submit-score-button/submit-score-button.component';
@@ -58,6 +59,7 @@ const HEARTBEAT_MS = 650;
     GameboyShellComponent,
     OnlineRoomBarComponent,
     RematchButtonComponent,
+    RepeatPressDirective,
     RoomOverlayComponent,
     RoomSocialPanelComponent,
     StageOverlayComponent,
@@ -190,17 +192,15 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
     if (dir === 'left') this.moveLeft();
     else if (dir === 'right') this.moveRight();
     else if (dir === 'down') this.softDrop();
-    else this.rotate();
+    else this.rotateBack();
   }
 
-  moveLeft(event?: Event): void {
-    releaseFocus(event);
+  moveLeft(): void {
     if (this.engine.move(-1, 0)) this.sound.playMove(this.activePan());
     this.afterEngineStep();
   }
 
-  moveRight(event?: Event): void {
-    releaseFocus(event);
+  moveRight(): void {
     if (this.engine.move(1, 0)) this.sound.playMove(this.activePan());
     this.afterEngineStep();
   }
@@ -214,8 +214,7 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
     this.turn(-1);
   }
 
-  softDrop(event?: Event): void {
-    releaseFocus(event);
+  softDrop(): void {
     if (!this.engine.hasPiece) return;
     if (this.engine.softDrop()) this.sound.playSoftDrop(this.activePan());
     this.afterEngineStep();
@@ -346,7 +345,7 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
     const falls = this.rhythm.frame(now, this.engine.getState(), isWaiting);
     const vr = this.vrScene();
     if (vr && !isWaiting) this.xrControls.poll(now, vr.scene, this.grab.holding !== null, this.stats.gameOver());
-    if (vr?.isInVr) this.followBeam(now, vr, isWaiting);
+    if (vr) this.followBeam(now, vr, isWaiting);
     for (let i = 0; i < falls; i++) this.engine.tick();
     if (falls > 0) {
       this.afterEngineStep();
@@ -357,11 +356,12 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
     vr?.draw(now, state, this.rhythm.glow, this.grab.holding, this.engine.hasPiece ? pieceMiddle(state.active) : null);
   }
 
-  /** The beam of a controller takes the falling piece, carries it and slams it. */
-  private followBeam(now: number, { hands }: TetrisSceneComponent, isWaiting: boolean): void {
+  /** The beam of a controller, the mouse or a finger takes the falling piece, carries it and slams it. */
+  private followBeam(now: number, vr: TetrisSceneComponent, isWaiting: boolean): void {
+    const { hands } = vr;
     const { active } = this.engine.getState();
     const from = active.x;
-    const step = this.grab.poll(now, hands.read(), this.engine.hasPiece && !isWaiting ? active : null, from);
+    const step = this.grab.poll(now, vr.holders(), this.engine.hasPiece && !isWaiting ? active : null, from);
     if (step.column !== null) {
       while (active.x !== step.column && this.engine.move(Math.sign(step.column - active.x), 0));
     }
@@ -376,7 +376,7 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
       this.sound.playMove(this.activePan());
       this.syncSignals();
     }
-    this.coach.watch(step, active.x !== from);
+    if (vr.isInVr) this.coach.watch(step, active.x !== from);
     this.sceneView.hint.set(this.engine.hasPiece ? this.coach.hint : '');
   }
 
@@ -386,7 +386,7 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
     for (const hand of ['left', 'right'] as const) vr.hands.pulse(hand, intensity, durationMs);
   }
 
-  private turn(direction: 1 | -1): void {
+  turn(direction: 1 | -1): void {
     if (this.engine.rotate(direction)) this.sound.playRotate(this.activePan());
     this.grab.regrip(this.engine.getState().active.x);
     this.afterEngineStep();

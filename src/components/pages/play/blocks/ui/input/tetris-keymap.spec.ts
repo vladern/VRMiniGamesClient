@@ -9,6 +9,11 @@ describe('tetris keymap', () => {
     expect(tetrisActionFor({ key: 'x', repeat: false })).toBeNull();
   });
 
+  it('turns the block both ways', () => {
+    expect(tetrisActionFor({ key: 'e', repeat: false })).toBe('rotate');
+    for (const key of ['q', 'Z']) expect(tetrisActionFor({ key, repeat: false })).toBe('rotateBack');
+  });
+
   it('repeats movement but not rotation, hard drop or pause', () => {
     expect(tetrisActionFor({ key: 's', repeat: true })).toBe('softDrop');
     for (const key of ['w', ' ', 'p']) expect(tetrisActionFor({ key, repeat: true })).toBeNull();

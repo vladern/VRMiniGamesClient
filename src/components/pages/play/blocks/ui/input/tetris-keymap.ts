@@ -9,6 +9,9 @@ const KEY_ACTIONS: Record<string, TetrisAction> = {
   s: 'softDrop',
   arrowup: 'rotate',
   w: 'rotate',
+  e: 'rotate',
+  q: 'rotateBack',
+  z: 'rotateBack',
   ' ': 'hardDrop',
   p: 'togglePause',
 };

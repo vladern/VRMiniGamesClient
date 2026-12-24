@@ -2,10 +2,10 @@ import type { AframeEntity, XrGamepad } from '../../../../../shared/aframe/afram
 import { controllerGamepad } from '../../../../../shared/aframe/controller-gamepad';
 import { getThree } from '../../../../../shared/aframe/three-global';
 import type { ThreeObject } from '../../../../../shared/aframe/three.types';
-import { intersectRayWithZPlane } from '../../../../../../shared/utils/vr-controller.helper';
-import type { BeamHand, BoardAim, Hand } from '../input/beam-grab.types';
+import type { BeamHand, BoardAim, Hand, Holder } from '../input/beam-grab.types';
+import { boardAim } from './board-aim';
 import { LightBeam } from './light-beam';
-import { VR_CELL, WELL_HEIGHT, WELL_WIDTH, WELL_Y, WELL_Z } from './tetris-scene.constants';
+import { WELL_Y, WELL_Z } from './tetris-scene.constants';
 
 const HANDS: readonly Hand[] = ['left', 'right'];
 const COLOR: Record<Hand, string> = { left: '#00f5d4', right: '#ff2e97' };
@@ -25,7 +25,8 @@ export class LaserHands {
     }));
   }
 
-  pulse(hand: Hand, intensity: number, durationMs: number): void {
+  pulse(hand: Holder, intensity: number, durationMs: number): void {
+    if (hand === 'pointer') return;
     try {
       void this.gamepad(hand)?.hapticActuators?.[0]?.pulse?.(intensity, durationMs);
     } catch {
@@ -34,7 +35,7 @@ export class LaserHands {
   }
 
   /** Joins the hand that holds the piece with its middle, in meters from the middle of the board. */
-  draw(world: ThreeObject, holder: Hand | null, piece: { x: number; y: number } | null): void {
+  draw(world: ThreeObject, holder: Holder | null, piece: { x: number; y: number } | null): void {
     const three = getThree();
     if (!three) return;
     if (!this.beams) {
@@ -55,9 +56,7 @@ export class LaserHands {
 
   private aim(hand: Hand): BoardAim | null {
     const ray = this.ray(hand);
-    const hit = ray ? intersectRayWithZPlane(ray.origin, ray.direction, WELL_Z) : null;
-    if (!hit) return null;
-    return { x: (hit.x + WELL_WIDTH / 2) / VR_CELL, y: (WELL_Y + WELL_HEIGHT / 2 - hit.y) / VR_CELL };
+    return ray ? boardAim(ray.origin, ray.direction) : null;
   }
 
   private ray(hand: Hand): ThreeObject | undefined {

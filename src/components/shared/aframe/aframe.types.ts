@@ -56,6 +56,8 @@ export interface AframeEntity extends HTMLElement {
 export interface AframeScene extends HTMLElement {
   is?: (state: string) => boolean;
   canvas?: HTMLCanvasElement;
+  /** The three.js camera that draws the scene. */
+  camera?: ThreeObject;
   renderer?: {
     xr?: {
       isPresenting?: boolean;

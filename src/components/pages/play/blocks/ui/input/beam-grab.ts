@@ -1,4 +1,4 @@
-import type { BeamHand, BoardAim, GrabStep, Hand } from './beam-grab.types';
+import type { BeamHand, BoardAim, GrabStep, Holder } from './beam-grab.types';
 
 /** Cells away from its column that the hand must go to change it, so the piece never shakes between two. */
 const HOLD_CELLS = 0.65;
@@ -10,18 +10,18 @@ const FREEZE_ROWS = 1.5;
 const IDLE: GrabStep = { event: 'none', column: null };
 
 /**
- * The falling piece held by the beam of a controller. The hand carries it from column to column and a flick
+ * The falling piece held by the beam of a controller, or by a finger or the mouse. The hand carries it from column to column and a flick
  * down slams it. It moves with the hand from where it was taken, so there is no need to aim right at it.
  */
 export class BeamGrab {
-  private holder: Hand | null = null;
+  private holder: Holder | null = null;
   private piece: unknown = null;
   private offset = 0;
   private lastAim: BoardAim = { x: 0, y: 0 };
   private trail: { now: number; y: number; column: number }[] = [];
-  private readonly wasPressed: Record<Hand, boolean> = { left: false, right: false };
+  private readonly wasPressed: Record<Holder, boolean> = { left: false, right: false, pointer: false };
 
-  get holding(): Hand | null {
+  get holding(): Holder | null {
     return this.holder;
   }
 
