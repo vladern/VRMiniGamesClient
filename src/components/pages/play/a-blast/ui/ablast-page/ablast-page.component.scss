@@ -1,3 +1,5 @@
+@use '../../../../../shared/gameboy-shell/handheld' as *;
+
 :host { --ab-cyan: #00f5d4; --ab-laser: #38e8ff; --ab-amber: #ffb703; --ab-orange: #ff7a1a; --ab-magenta: #ff2e97; --ab-danger: #ff4d6d; --ab-glass: rgba(8, 12, 24, 0.78); --ab-line: rgba(0, 245, 212, 0.28); }
 .game-shell { max-width: 1280px; margin: 0 auto; padding: 1rem 1.25rem 2rem; }
 .topbar { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 0.85rem; }
@@ -14,3 +16,19 @@
 .stage-card::before, .stage-card::after { content: ''; position: absolute; width: 26px; height: 26px; border: 2px solid var(--ab-cyan); z-index: 5; pointer-events: none; filter: drop-shadow(0 0 6px var(--ab-cyan)); }
 .stage-card::before { top: 10px; left: 10px; border-right: none; border-bottom: none; border-top-left-radius: 6px; }
 .stage-card::after { bottom: 10px; right: 10px; border-left: none; border-top: none; border-bottom-right-radius: 6px; }
+.gb-lcd { display: none; }
+.stage-pad { display: none; }
+@include big-touch { .stage-pad { position: absolute; left: 1rem; bottom: 1rem; z-index: 5; display: grid; opacity: 0.8; } }
+@include handheld {
+  .game-shell { padding: 0.4rem 0.45rem 1.75rem; }
+  .topbar, .wide-hud { display: none; }
+  .arena-grid { grid-template-columns: minmax(0, 1fr); }
+  .stage-card { min-height: 0; border: none; border-radius: 0; box-shadow: none; }
+  .stage-card::before, .stage-card::after { display: none; }
+  .gb-lcd { display: flex; justify-content: space-between; align-items: center; gap: 0.35rem; padding: 0.28rem 0.5rem; background: rgba(10, 15, 28, 0.92); border: 1px solid var(--ab-line); border-radius: 6px; font-size: 0.66rem; color: var(--text-muted); }
+  .gb-lcd strong { color: var(--text-primary); }
+  .gb-lcd .cyan { color: var(--ab-cyan); }
+  .gb-lcd .amber { color: var(--ab-amber); }
+  .gb-lcd .danger { color: var(--ab-danger); }
+  .gb-lcd .weapon { color: var(--ab-laser); text-transform: uppercase; }
+}

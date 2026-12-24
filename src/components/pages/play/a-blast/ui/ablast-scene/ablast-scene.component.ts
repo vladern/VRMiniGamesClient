@@ -21,6 +21,7 @@ import type { Three } from '../../../../../shared/aframe/three.types';
 import { isXrPresenting } from '../../../../../shared/aframe/xr-presenting';
 import type { AblastState, Vec3 } from '../../domain/ablast.types';
 import type { AimRay, ScreenPoint } from '../input/aim.types';
+import type { FlatView } from '../input/flat-view.types';
 import { PointerAimDirective } from '../input/pointer-aim.directive';
 import { SECTORS } from '../scene/ablast-sectors.constants';
 import { edgeCue, hitCueOpacity } from '../scene/ablast-threat';
@@ -44,8 +45,12 @@ import { AblastSectorComponent } from './ablast-sector/ablast-sector.component';
 import { AblastThreatCuesComponent } from './ablast-threat-cues/ablast-threat-cues.component';
 import { toVec3 } from '../scene/to-vec3';
 
+/** Height of the camera on a flat screen, as in the template. */
+const EYE_HEIGHT = 1.6;
 /** Flat screens use a wide camera that makes the visor look small. */
 const FLAT_VISOR_ZOOM = 1.5;
+/** Shape of the screen that just fits the visor at that zoom; narrower ones, such as phones, shrink it. */
+const VISOR_ASPECT = 1.15;
 
 /** The 3D arena around the player, on a flat screen or in a headset. */
 @Component({
@@ -125,7 +130,9 @@ export class AblastSceneComponent implements OnDestroy {
   update(frame: AblastFrame): void {
     const { state, nowS, dt, guns } = frame;
     // The player moves without a new snapshot, so the rig follows the live state every frame.
-    this.rig().nativeElement.object3D?.position.set(state.playerX, 0, state.playerZ);
+    const rig = this.rig().nativeElement.object3D;
+    rig?.position.set(state.playerX, 0, state.playerZ);
+    rig?.rotation.set(0, this.inVr() ? 0 : -frame.turn, 0);
     this.syncActors(state, nowS);
     this.desktopGun()?.apply(guns.getPose('desktop'));
     this.leftHand().apply(guns.getPose('left'));
@@ -155,24 +162,12 @@ export class AblastSceneComponent implements OnDestroy {
     this.warp?.cancel();
   }
 
-  /** Line of fire through a point of the screen. */
-  pointerRay({ x, y }: ScreenPoint): AimRay | null {
-    const three = getThree();
+  /** What a flat screen shows, to aim in it. Null until the camera is ready. */
+  flatView({ playerX, playerZ }: AblastState): FlatView | null {
     const camera = this.cameraRef().nativeElement.getObject3D?.('camera');
-    if (!three || !camera) return null;
-    const raycaster = new three.Raycaster();
-    raycaster.setFromCamera({ x: (x / 100) * 2 - 1, y: 1 - (y / 100) * 2 }, camera);
-    return { origin: toVec3(raycaster.ray.origin), dir: toVec3(raycaster.ray.direction) };
-  }
-
-  /** Line of fire through the center of the view. */
-  centerRay(): AimRay | null {
-    const three = getThree();
-    const camera = this.cameraRef().nativeElement.object3D;
-    if (!three || !camera) return null;
-    const turn = camera.getWorldQuaternion(new three.Quaternion());
-    const ahead = new three.Vector3(0, 0, -1).applyQuaternion(turn).normalize();
-    return { origin: toVec3(camera.getWorldPosition(new three.Vector3())), dir: toVec3(ahead) };
+    if (!camera) return null;
+    const halfHeight = Math.tan((camera.fov * Math.PI) / 360);
+    return { eye: { x: playerX, y: EYE_HEIGHT, z: playerZ }, halfWidth: halfHeight * camera.aspect, halfHeight, horizon: 50 };
   }
 
   handRay(side: HandSide): AimRay | null {
@@ -253,6 +248,7 @@ export class AblastSceneComponent implements OnDestroy {
     const inVr = this.inVr();
     const accent = SECTORS[this.scenery()].accent;
     const model = visorModel(state, { ...visor, inVr, accent, reducedMotion: this.reducedMotion });
-    this.visor?.update(model, dt, inVr ? 1 : FLAT_VISOR_ZOOM);
+    const aspect = this.cameraRef().nativeElement.getObject3D?.('camera')?.aspect ?? VISOR_ASPECT;
+    this.visor?.update(model, dt, inVr ? 1 : FLAT_VISOR_ZOOM * Math.min(1, aspect / VISOR_ASPECT));
   }
 }

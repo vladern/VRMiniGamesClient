@@ -1,3 +1,5 @@
+@use '../../../../../shared/gameboy-shell/handheld' as *;
+
 :host { position: absolute; inset: 0; display: grid; place-items: center; background: radial-gradient(ellipse at center, rgba(5, 7, 15, 0.35) 0%, rgba(5, 7, 15, 0.82) 75%); backdrop-filter: blur(3px); z-index: 4; padding: 1rem; }
 .overlay-card { text-align: center; padding: 0 0 1.4rem; background: rgba(8, 12, 24, 0.9); border: 1px solid var(--ab-line); border-radius: 16px; max-width: 440px; width: 100%; overflow: hidden; box-shadow: 0 0 40px rgba(0, 245, 212, 0.18); }
 .overlay-card > :not(.overlay-cover) { margin-left: 1.6rem; margin-right: 1.6rem; }
@@ -13,3 +15,13 @@
 .report .rank { font-size: 2rem; color: var(--ab-amber); }
 .launch { min-width: 200px; min-height: 44px; letter-spacing: 0.06em; }
 .muted { color: var(--text-muted); font-size: 0.85rem; }
+@include handheld {
+  :host { padding: 0.5rem; }
+  .overlay-cover { display: none; }
+  .overlay-card { padding-bottom: 0.8rem; }
+  .overlay-card > :not(.overlay-cover) { margin-left: 0.9rem; margin-right: 0.9rem; }
+  .overlay-card h2, :host(.won) h2 { margin: 0.7rem 0.9rem 0.3rem; font-size: 1.05rem; }
+  .report { gap: 0.1rem 1rem; margin-bottom: 0.6rem; font-size: 0.78rem; }
+  .report .rank { font-size: 1.1rem; }
+  .muted { margin: 0.3rem 0 0.6rem; font-size: 0.76rem; }
+}

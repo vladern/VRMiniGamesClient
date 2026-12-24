@@ -1,5 +1,7 @@
-:host { position: relative; display: block; width: 100%; height: 520px; background: #05070f; cursor: crosshair; overflow: hidden; }
-canvas { width: 100%; height: 520px; display: block; }
+@use '../../../../../shared/gameboy-shell/handheld' as *;
+
+:host { position: relative; display: block; width: 100%; height: 520px; background: #05070f; cursor: crosshair; overflow: hidden; touch-action: none; user-select: none; @include handheld-screen; }
+canvas { width: 100%; height: 100%; display: block; }
 .boss-bar { position: absolute; top: 3.4rem; left: 50%; transform: translateX(-50%); width: min(60%, 420px); padding: 0.3rem 0.6rem 0.5rem; background: rgba(5, 7, 15, 0.8); border: 1px solid #9b5de5; border-radius: 10px; color: #e9e3ff; font-size: 0.72rem; letter-spacing: 0.16em; pointer-events: none; z-index: 3; }
 .boss-bar i { display: block; height: 6px; margin-top: 0.3rem; background: #9b5de5; box-shadow: 0 0 10px #9b5de5; border-radius: 3px; }
 .boss-bar.shielded i { background: #6c7a96; box-shadow: none; }

@@ -1,18 +1,23 @@
 import { weaponSpec } from '../../domain/ablast-weapons';
 import { enemyLook } from './ablast-visuals';
-import type { AblastState } from '../../domain/ablast.types';
+import type { AblastState, Vec3 } from '../../domain/ablast.types';
+import { toView } from '../input/flat-view';
+import { COURT_FOCAL, COURT_HORIZON } from './ablast-canvas.constants';
+import { courtEye } from './court-view';
 import type { CanvasStar, ProjectedPoint, ReticleState } from './ablast-canvas-renderer.types';
 import { ABLAST_NEON } from './ablast-visuals.constants';
 
-export function projectPoint(x: number, y: number, z: number, playerX: number, playerZ: number, width: number, height: number): ProjectedPoint {
-  const dz = Math.max(0.8, playerZ - z + 0.5);
-  const scale = 360 / dz;
-  return { sx: width / 2 + (x - playerX) * scale, sy: height * 0.56 - (y - 1.55) * scale, scale };
+export function projectPoint(point: Vec3, eye: Vec3, turn: number, width: number, height: number): ProjectedPoint {
+  const { right, up, ahead } = toView(point, eye, turn);
+  const scale = COURT_FOCAL / Math.max(0.8, ahead);
+  return { sx: width / 2 + right * scale, sy: height * COURT_HORIZON - up * scale, scale };
 }
 
-export function drawAblastFrame(ctx: CanvasRenderingContext2D, state: AblastState, stars: readonly CanvasStar[], reticle: ReticleState): void {
+export function drawAblastFrame(ctx: CanvasRenderingContext2D, state: AblastState, stars: readonly CanvasStar[], reticle: ReticleState, turn = 0): void {
   const w = ctx.canvas.width;
   const h = ctx.canvas.height;
+  const eye = courtEye(state);
+  const project = (point: Vec3): ProjectedPoint => projectPoint(point, eye, turn, w, h);
 
   // a. Background
   const grad = ctx.createLinearGradient(0, 0, 0, h);
@@ -73,7 +78,7 @@ export function drawAblastFrame(ctx: CanvasRenderingContext2D, state: AblastStat
 
   // e. Enemies
   for (const enemy of state.enemies) {
-    const p = projectPoint(enemy.x, enemy.y, enemy.z, state.playerX, state.playerZ, w, h);
+    const p = project(enemy);
     const r = Math.max(8, enemy.radius * p.scale * 0.9);
     const look = enemyLook(enemy.type);
 
@@ -142,7 +147,7 @@ export function drawAblastFrame(ctx: CanvasRenderingContext2D, state: AblastStat
 
   // e2. Weapon cores: diamond + ring with the weapon colour
   for (const pk of state.pickups ?? []) {
-    const p = projectPoint(pk.x, pk.y, pk.z, state.playerX, state.playerZ, w, h);
+    const p = project(pk);
     const r = Math.max(7, pk.radius * p.scale * 0.7);
     const color = weaponSpec(pk.weapon).color;
     ctx.shadowColor = color;
@@ -168,7 +173,7 @@ export function drawAblastFrame(ctx: CanvasRenderingContext2D, state: AblastStat
 
   // f. Bullets
   for (const b of state.bullets) {
-    const p = projectPoint(b.x, b.y, b.z, state.playerX, state.playerZ, w, h);
+    const p = project(b);
     const radius = Math.max(3, b.radius * p.scale * 0.6);
 
     if (b.fromPlayer) {
@@ -180,7 +185,8 @@ export function drawAblastFrame(ctx: CanvasRenderingContext2D, state: AblastStat
       ctx.shadowBlur = 12;
       ctx.beginPath();
       ctx.moveTo(p.sx, p.sy);
-      ctx.lineTo(p.sx - b.vx * 0.02 * p.scale, p.sy + b.vy * 0.02 * p.scale);
+      const across = toView({ x: b.vx, y: 0, z: b.vz }, { x: 0, y: 0, z: 0 }, turn).right;
+      ctx.lineTo(p.sx - across * 0.02 * p.scale, p.sy + b.vy * 0.02 * p.scale);
       ctx.stroke();
     } else {
       ctx.fillStyle = b.color;
@@ -196,7 +202,7 @@ export function drawAblastFrame(ctx: CanvasRenderingContext2D, state: AblastStat
   // g. Explosions
   for (const x of state.explosions) {
     const t = x.maxAge > 0 ? Math.min(1, x.age / x.maxAge) : 1;
-    const p = projectPoint(x.x, x.y, x.z, state.playerX, state.playerZ, w, h);
+    const p = project(x);
     const radius = (0.3 + t * x.scale) * p.scale * 0.5;
 
     ctx.globalAlpha = 1 - t;

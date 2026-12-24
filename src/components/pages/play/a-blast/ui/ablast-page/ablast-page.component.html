@@ -4,7 +4,7 @@
       <a routerLink="/" class="btn btn-ghost">← Hub</a>
       <div>
         <h1 class="mono title"><span class="title-glow">A-BLAST</span> <span class="badge">NEON ORBIT</span></h1>
-        <p class="sub">Aim &amp; Hold/Click (or Space) to blast · WASD to dodge · Dual VR blasters in WebXR</p>
+        <p class="sub">Mouse or finger to aim, hold to blast (or Space) · WASD to dodge · P to pause · Dual VR blasters in WebXR</p>
       </div>
     </div>
 
@@ -18,16 +18,36 @@
       <button type="button" class="btn btn-ghost" (click)="toggleViewMode()">
         {{ viewMode() === '3d' ? '2D Arcade' : '3D WebXR' }}
       </button>
+      @if (snapshot().status === 'playing') {
+        <button type="button" class="btn btn-ghost" (click)="togglePause()">{{ isPaused() ? 'Resume (P)' : 'Pause (P)' }}</button>
+      }
       <button type="button" class="btn btn-primary" (click)="startOrRestart()">
         {{ snapshot().status === 'playing' ? 'Restart' : 'Start Wave' }}
       </button>
     </div>
   </header>
 
-  <vrmg-ablast-hud [state]="snapshot()" [scoreScale]="scoreScale()" />
+  <vrmg-ablast-hud class="wide-hud" [state]="snapshot()" [scoreScale]="scoreScale()" />
 
   <div class="arena-grid">
-    <section class="card stage-card">
+    <vrmg-gameboy-shell
+      gameTitle="A-BLAST"
+      [modeTag]="viewMode() === '3d' ? 'VR 3D' : '2D'"
+      [viewMode]="viewMode() === '3d' ? 'vr' : '2d'"
+      [diagonals]="true"
+      aLabel="FIRE"
+      bLabel="NEXT TARGET"
+      selectLabel="MUSIC"
+      [startLabel]="snapshot().status !== 'playing' ? 'START' : isPaused() ? 'RESUME' : 'PAUSE'"
+      [paused]="isPaused()"
+      (viewChange)="viewMode.set($event === 'vr' ? '3d' : '2d')"
+      (dpadChange)="onDpad($event)"
+      (holdA)="onButtonFire($event)"
+      (pressB)="aimAtNext()"
+      (pressSelect)="toggleMusic()"
+      (pressStart)="onStart()"
+    >
+    <section gbScreen class="card stage-card">
       @if (viewMode() === '3d') {
         <vrmg-ablast-scene
           [state]="snapshot()"
@@ -55,17 +75,24 @@
         <vrmg-run-overlay [state]="snapshot()" (launch)="startOrRestart()" />
       }
 
-      @if (showHandheldDeck()) {
-        <vrmg-gameboy-shell
-          [viewMode]="viewMode() === '3d' ? 'vr' : '2d'"
-          (viewChange)="viewMode.set($event === 'vr' ? '3d' : '2d')"
-          (dpadChange)="onDpad($event)"
-          (pressA)="fireCenter()"
-          (pressB)="fireCenter()"
-          (pressStart)="startOrRestart()"
-        />
+      @if (isPaused()) {
+        <vrmg-stage-overlay eyebrow="GAME PAUSED" heading="Paused" note="Press P or tap below to go on">
+          <button type="button" class="btn btn-primary" (click)="togglePause()">Resume</button>
+          <button type="button" class="btn btn-ghost" (click)="startOrRestart()">Restart</button>
+        </vrmg-stage-overlay>
+      } @else if (snapshot().status === 'playing') {
+        <vrmg-direction-pad class="stage-pad" [diagonals]="true" (dpadChange)="onDpad($event)" />
       }
     </section>
+
+    <div gbHud class="gb-lcd mono">
+      <span>WAVE <strong>{{ snapshot().wave || 1 }}</strong></span>
+      <span>SCR <strong class="cyan">{{ snapshot().score }}</strong></span>
+      <span class="amber">x{{ snapshot().combo || 1 }}</span>
+      <span class="weapon">{{ snapshot().weapon }}</span>
+      <span>SHIELD <strong [class.danger]="snapshot().health <= 2">{{ snapshot().health }}</strong></span>
+    </div>
+    </vrmg-gameboy-shell>
 
     <vrmg-telemetry-panel [state]="snapshot()" [scores]="leaderboard.entries()" />
   </div>

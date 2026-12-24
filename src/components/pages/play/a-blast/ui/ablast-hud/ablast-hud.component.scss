@@ -1,5 +1,4 @@
 :host { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.6rem; margin-bottom: 0.9rem; }
-@media (max-width: 680px) { :host { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .hud-cell { position: relative; display: flex; flex-direction: column; gap: 0.2rem; padding: 0.55rem 0.85rem; background: var(--ab-glass); border: 1px solid var(--ab-line); border-radius: 12px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 0 18px rgba(0, 245, 212, 0.06); overflow: hidden; }
 .hud-cell::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--ab-cyan); box-shadow: 0 0 10px var(--ab-cyan); }
 .hud-lbl { font-size: 0.64rem; letter-spacing: 0.14em; color: var(--text-muted); }

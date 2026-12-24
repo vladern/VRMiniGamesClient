@@ -1,1 +1,1 @@
-export type Trigger = 'pointer' | 'left' | 'right';
+export type Trigger = 'pointer' | 'button' | 'left' | 'right';

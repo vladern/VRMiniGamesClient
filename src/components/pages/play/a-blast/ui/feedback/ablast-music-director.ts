@@ -12,8 +12,8 @@ export class AblastMusicDirector {
     private readonly music: AblastMusic
   ) {}
 
-  sync(state: AblastState): void {
-    if (!this.sound.musicEnabled() || state.status === 'menu' || state.status === 'gameover') {
+  sync(state: AblastState, isPaused = false): void {
+    if (isPaused || !this.sound.musicEnabled() || state.status === 'menu' || state.status === 'gameover') {
       this.music.stop(state.status === 'gameover' ? 1.5 : 0.4);
       return;
     }

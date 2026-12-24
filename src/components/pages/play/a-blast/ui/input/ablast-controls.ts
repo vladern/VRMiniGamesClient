@@ -1,4 +1,4 @@
-import type { GameboyDpadEvent } from '../../../../../shared/gameboy-shell/dpad-tracker.types';
+import type { GameboyDpadEvent } from '../../../../../shared/direction-pad/dpad-tracker.types';
 import type { Trigger } from './ablast-controls.types';
 
 const MOVE_KEYS: Record<string, { x: number; z: number }> = {

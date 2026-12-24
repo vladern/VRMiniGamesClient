@@ -15,11 +15,13 @@ import { SOUND_PLAYER } from '../../../../../../shared/di/sound-player.token';
 import { isTyping } from '../../../../../../shared/utils/dom-events';
 import { prefersReducedMotion } from '../../../../../../shared/utils/prefers-reduced-motion';
 import { clearAframeFullscreen } from '../../../../../shared/aframe/clear-fullscreen';
+import { ViewTurn } from '../../../../../shared/aframe/view-turn';
 import { XrFrameLoop } from '../../../../../shared/aframe/xr-frame-loop';
-import type { GameboyDpadEvent } from '../../../../../shared/gameboy-shell/dpad-tracker.types';
+import { DirectionPadComponent } from '../../../../../shared/direction-pad/direction-pad.component';
+import type { GameboyDpadEvent } from '../../../../../shared/direction-pad/dpad-tracker.types';
 import { GameboyShellComponent } from '../../../../../shared/gameboy-shell/gameboy-shell.component';
-import { prefersHandheldLayout } from '../../../../../shared/gameboy-shell/prefers-handheld-layout';
 import { GameLeaderboard } from '../../../../../shared/leaderboard/game-leaderboard';
+import { StageOverlayComponent } from '../../../../../shared/stage-overlay/stage-overlay.component';
 import { AblastEngine } from '../../domain/ablast.engine';
 import type { AblastEvent, AblastState } from '../../domain/ablast.types';
 import { AblastArcadeComponent } from '../ablast-arcade/ablast-arcade.component';
@@ -36,9 +38,13 @@ import { AblastSounds } from '../feedback/ablast-sounds';
 import { AblastControls } from '../input/ablast-controls';
 import { assistAim, isOnTarget } from '../input/aim-assist';
 import type { AimRay, ScreenPoint } from '../input/aim.types';
+import { fromView, rayThrough } from '../input/flat-view';
+import type { FlatView } from '../input/flat-view.types';
+import { nextTarget } from '../input/next-target';
 import { RunOverlayComponent } from '../run-overlay/run-overlay.component';
 import { SECTORS } from '../scene/ablast-sectors.constants';
 import type { ThreatCue } from '../scene/ablast-threat.types';
+import { courtView } from '../scene/court-view';
 import { AblastWeaponAnimator } from '../scene/ablast-weapon-anim.helper';
 import type { BlasterSlot } from '../scene/ablast-weapon-anim.types';
 import { TelemetryPanelComponent } from '../telemetry-panel/telemetry-panel.component';
@@ -46,7 +52,8 @@ import { isFireKey } from '../input/is-fire-key';
 
 const GAME_ID = 'a-blast';
 const TOP_SCORES = 8;
-const HEAD_HEIGHT = 1.55;
+/** Enemies come from up to 69° to each side, and wander a bit further. */
+const ARENA_REACH = (82 * Math.PI) / 180;
 /** Seconds without restarting after a run, so shots still being fired can't skip the result. */
 const RESTART_LOCK_S = { victory: 6, gameover: 1.5 };
 
@@ -58,8 +65,10 @@ const RESTART_LOCK_S = { victory: 6, gameover: 1.5 };
     AblastArcadeComponent,
     AblastHudComponent,
     AblastSceneComponent,
+    DirectionPadComponent,
     GameboyShellComponent,
     RunOverlayComponent,
+    StageOverlayComponent,
     TelemetryPanelComponent,
   ],
   templateUrl: './ablast-page.component.html',
@@ -74,6 +83,7 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
 
   private readonly engine = new AblastEngine();
   private readonly controls = new AblastControls();
+  private readonly turn = new ViewTurn(ARENA_REACH);
   private readonly guns = new AblastWeaponAnimator();
   private readonly sounds = new AblastSounds(this.sound);
   private readonly announcer = new AblastAnnouncer();
@@ -99,7 +109,7 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
   readonly reticle = signal<ScreenPoint>({ x: 50, y: 50 });
   readonly isLocked = signal(false);
   readonly scoreScale = signal(1);
-  readonly showHandheldDeck = signal(prefersHandheldLayout());
+  readonly isPaused = signal(false);
 
   constructor() {
     this.sound.setSceneActive(false);
@@ -118,7 +128,12 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
   }
 
   onVrChange(): void {
-    if (!this.scene()?.isImmersed()) clearAframeFullscreen();
+    if (!this.scene()?.isImmersed()) {
+      clearAframeFullscreen();
+      this.setPaused(true);
+    } else if (this.scene()?.inVr()) {
+      this.setPaused(false);
+    }
     this.startFrames();
   }
 
@@ -128,11 +143,12 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
 
   toggleMusic(): void {
     this.sound.toggleMusic();
-    this.music.sync(this.engine.getState());
+    this.music.sync(this.engine.getState(), this.isPaused());
   }
 
   startOrRestart(): void {
     this.sound.unlockAudio();
+    this.isPaused.set(false);
     this.isRunSaved = false;
     this.fireCooldown = 0;
     this.restartLockS = 0;
@@ -146,7 +162,29 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
     this.music.sync(this.engine.getState());
   }
 
+  /** The START button of the console. */
+  onStart(): void {
+    if (this.engine.getState().status === 'playing') this.togglePause();
+    else this.startOrRestart();
+  }
+
+  togglePause(): void {
+    this.setPaused(!this.isPaused());
+  }
+
+  private setPaused(isPaused: boolean): void {
+    if (this.engine.getState().status !== 'playing') return;
+    this.isPaused.set(isPaused);
+    this.controls.clear();
+    this.music.sync(this.engine.getState(), isPaused);
+  }
+
   // Input
+
+  @HostListener('document:visibilitychange')
+  onVisibilityChange(): void {
+    if (document.hidden && !this.scene()?.inVr()) this.setPaused(true);
+  }
 
   @HostListener('window:blur')
   onWindowBlur(): void {
@@ -156,12 +194,13 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
   @HostListener('window:keydown', ['$event'])
   onKeyDown(event: KeyboardEvent): void {
     if (isTyping(event)) return;
+    const key = event.key.toLowerCase();
+    if ((key === 'p' || key === 'escape') && !event.repeat) return this.togglePause();
     this.controls.pressKey(event.key);
-    if (!isFireKey(event.key)) return;
+    if (!isFireKey(event.key) || this.isPaused()) return;
     event.preventDefault();
     if (event.repeat || this.fireCooldown > 0) return;
-    this.fireCenter();
-    this.fireCooldown = this.engine.fireCooldown();
+    this.firePointer();
   }
 
   @HostListener('window:keyup', ['$event'])
@@ -175,15 +214,28 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
 
   onAim(point: ScreenPoint): void {
     this.reticle.set(point);
+  }
+
+  /** The B button of the console: the thumbs reach every enemy without covering the screen. */
+  aimAtNext(): void {
     const state = this.engine.getState();
-    this.isLocked.set(state.status === 'playing' && isOnTarget(this.pointerRay(), state));
+    const point = state.status === 'playing' && nextTarget(this.reticle(), state, this.view(), this.turn);
+    if (point) this.reticle.set(point);
   }
 
   onPointerFire(): void {
-    if (this.engine.getState().status !== 'playing') return;
-    this.controls.setTrigger('pointer', true);
-    this.firePointer();
-    this.fireCooldown = this.engine.fireCooldown();
+    this.holdFire('pointer');
+  }
+
+  onButtonFire(held: boolean): void {
+    if (held) this.holdFire('button');
+    else this.controls.setTrigger('button', false);
+  }
+
+  private holdFire(trigger: 'pointer' | 'button'): void {
+    if (this.engine.getState().status !== 'playing' || this.isPaused()) return;
+    this.controls.setTrigger(trigger, true);
+    if (this.fireCooldown <= 0) this.firePointer();
   }
 
   onPointerRelease(): void {
@@ -203,16 +255,11 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
 
   // Shots
 
-  fireCenter(): void {
-    const { status } = this.engine.getState();
-    if (status !== 'playing') return;
-    const ray = this.scene()?.centerRay();
-    if (ray) this.shootFromGun(ray);
-    else this.shoot('desktop', this.bodyRay({ x: 0, y: 0.04, z: -1 }));
-  }
-
+  /** On a flat screen every shot goes to the crosshair, whatever fires it. */
   private firePointer(): void {
+    if (this.engine.getState().status !== 'playing') return;
     this.shootFromGun(this.pointerRay());
+    this.fireCooldown = this.engine.fireCooldown();
   }
 
   private fireHand(side: HandSide): void {
@@ -221,15 +268,12 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
   }
 
   private pointerRay(): AimRay {
-    const { x, y } = this.reticle();
-    const ray = this.scene()?.pointerRay({ x, y });
-    return ray ?? this.bodyRay({ x: (x / 50 - 1) * 0.85, y: (1 - y / 50) * 0.55 + 0.05, z: -1 });
+    return rayThrough(this.reticle(), this.view(), this.turn.right);
   }
 
-  /** The 2D view has no camera: shots start at the head of the player. */
-  private bodyRay(dir: AimRay['dir']): AimRay {
-    const { playerX, playerZ } = this.engine.getState();
-    return { origin: { x: playerX, y: HEAD_HEIGHT, z: playerZ }, dir };
+  private view(): FlatView {
+    const state = this.engine.getState();
+    return this.scene()?.flatView(state) ?? courtView(state);
   }
 
   /** Starts the shot a bit ahead and below the eyes, where the gun is. */
@@ -260,13 +304,15 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
   private onFrame(time: number): void {
     const dt = Math.min(0.05, Math.max(0.001, (time - this.lastTime) / 1000));
     this.lastTime = time;
+    const state = this.engine.getState();
+    if (this.isPaused()) return this.draw(state, 0);
+    this.turnView(dt);
     this.movePlayer(dt);
     this.fireHeld(dt);
     this.guns.step(dt);
     this.engine.setHeadPosition(this.scene()?.headPosition() ?? null);
     this.react(this.engine.step(dt));
 
-    const state = this.engine.getState();
     this.runSeconds += dt;
     this.restartLockS = Math.max(0, this.restartLockS - dt);
     this.announcer.step(dt);
@@ -280,12 +326,22 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
     }
   }
 
+  private turnView(dt: number): void {
+    if (this.scene()?.inVr()) return this.turn.reset();
+    const state = this.engine.getState();
+    const isPlaying = state.status === 'playing';
+    this.turn.follow(isPlaying ? this.reticle().x / 50 - 1 : 0, this.view().halfWidth, dt);
+    this.isLocked.set(isPlaying && isOnTarget(this.pointerRay(), state));
+  }
+
   private movePlayer(dt: number): void {
     const { x, z } = this.controls.movement();
     const stick = this.scene()?.sticks() ?? { x: 0, y: 0 };
     const right = x + stick.x;
     const back = z + stick.y;
-    if (right !== 0 || back !== 0) this.engine.movePlayer(right, back, dt);
+    if (right === 0 && back === 0) return;
+    const move = fromView(right, back, this.turn.right);
+    this.engine.movePlayer(move.x, move.z, dt);
   }
 
   /** Keeps firing while a trigger is held. */
@@ -293,8 +349,7 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
     if (this.fireCooldown > 0) this.fireCooldown -= dt;
     if (this.fireCooldown > 0 || this.engine.getState().status !== 'playing') return;
     const hands = (['left', 'right'] as const).filter((side) => this.controls.isHeld(side));
-    if (this.controls.isHeld('pointer')) this.firePointer();
-    else if (this.controls.isFireKeyHeld()) this.fireCenter();
+    if (this.controls.isHeld('pointer') || this.controls.isHeld('button') || this.controls.isFireKeyHeld()) this.firePointer();
     else if (hands.length > 0) hands.forEach((side) => this.fireHand(side));
     else return;
     this.fireCooldown = this.engine.fireCooldown();
@@ -303,11 +358,12 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
   private draw(state: AblastState, dt: number): void {
     const nowS = performance.now() / 1000;
     this.scoreScale.set(this.scorePop.scale(state.score, nowS));
-    this.arcade()?.draw(state, this.reticle(), this.isLocked());
+    this.arcade()?.draw(state, this.reticle(), this.isLocked(), this.turn.right);
     this.scene()?.update({
       state,
       dt,
       nowS,
+      turn: this.turn.right,
       guns: this.guns,
       lastHit: this.lastHit,
       visor: {

@@ -1,7 +1,9 @@
-:host { position: relative; display: block; width: 100%; height: 520px; background: #05070f; cursor: crosshair; overflow: hidden; }
+@use '../../../../../shared/gameboy-shell/handheld' as *;
+
+:host { position: relative; display: block; width: 100%; height: 520px; background: #05070f; cursor: crosshair; overflow: hidden; touch-action: none; user-select: none; @include handheld-screen; }
 /* The aim is measured on this element, so it has to fill the screen like the canvas does. */
 :host-context(:fullscreen) { height: 100%; }
-a-scene { position: relative; width: 100%; height: 520px; display: block; overflow: hidden; }
+a-scene { position: relative; width: 100%; height: 100%; display: block; overflow: hidden; }
 .crosshair { position: absolute; width: 30px; height: 30px; transform: translate(-50%, -50%); border: 2px solid var(--ab-cyan); border-radius: 50%; pointer-events: none; box-shadow: 0 0 10px rgba(0, 245, 212, 0.7), inset 0 0 6px rgba(0, 245, 212, 0.5); transition: transform 0.08s ease, border-color 0.08s ease, box-shadow 0.08s ease; }
 .crosshair::before, .crosshair::after { content: ''; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); --tick: var(--ab-cyan); }
 .crosshair::before { width: 46px; height: 2px; background: linear-gradient(90deg, var(--tick) 0 20%, transparent 20% 80%, var(--tick) 80% 100%); }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { drawAblastFrame, projectPoint } from './ablast-canvas-renderer';
+import { courtEye } from './court-view';
 import { AblastEngine } from '../../domain/ablast.engine';
 import type { AblastState } from '../../domain/ablast.types';
 import { ABLAST_NEON } from './ablast-visuals.constants';
@@ -80,11 +81,11 @@ describe('ablast-canvas-renderer', () => {
   });
 
   it('projectPoint centres eye-level targets and shrinks with distance', () => {
-    const p = projectPoint(1, 1.55, -5, 1, 0, 760, 460);
+    const p = projectPoint({ x: 1, y: 1.55, z: -5 }, courtEye({ playerX: 1, playerZ: 0 }), 0, 760, 460);
     expect(p.sx).toBe(380);
     expect(p.sy).toBeCloseTo(460 * 0.56);
-    expect(projectPoint(0, 1.55, -10, 0, 0, 760, 460).scale).toBeLessThan(p.scale);
-    expect(projectPoint(0, 1.55, 10, 0, 0, 760, 460).scale).toBe(450);
+    expect(projectPoint({ x: 0, y: 1.55, z: -10 }, courtEye({ playerX: 0, playerZ: 0 }), 0, 760, 460).scale).toBeLessThan(p.scale);
+    expect(projectPoint({ x: 0, y: 1.55, z: 10 }, courtEye({ playerX: 0, playerZ: 0 }), 0, 760, 460).scale).toBe(450);
   });
 
   it('draws a playing frame with one drone gradient per enemy and restores alpha/shadow', () => {
