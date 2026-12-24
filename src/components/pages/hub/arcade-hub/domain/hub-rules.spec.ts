@@ -37,20 +37,22 @@ describe('hub catalog lookups', () => {
     expect(modes('cyber-pong')).toEqual(['solo', 'online', 'local']);
     expect(modes('a-blast')).toEqual(['solo']);
     expect(modes('pocket-ace')).toEqual(['solo']);
+    expect(modes('volt-bow')).toEqual(['solo', 'online']);
     expect(findMeta('nope')).toBeUndefined();
   });
 
   it('filters by device and drops games without a page', () => {
-    const games = ['neon-tetris', 'cyber-pong', 'a-blast', 'pocket-ace', 'mystery'].map(game);
+    const games = ['neon-tetris', 'cyber-pong', 'a-blast', 'pocket-ace', 'volt-bow', 'mystery'].map(game);
     const ids = (f: 'all' | 'vr' | 'mobile') => filterGamesByDevice(games, f).map((g) => g.id);
-    expect(ids('all')).toEqual(['neon-tetris', 'cyber-pong', 'a-blast', 'pocket-ace']);
-    expect(ids('vr')).toEqual(['neon-tetris', 'cyber-pong', 'a-blast', 'pocket-ace']);
+    expect(ids('all')).toEqual(['neon-tetris', 'cyber-pong', 'a-blast', 'pocket-ace', 'volt-bow']);
+    expect(ids('vr')).toEqual(['neon-tetris', 'cyber-pong', 'a-blast', 'pocket-ace', 'volt-bow']);
     expect(ids('mobile')).toEqual(['neon-tetris', 'cyber-pong']);
   });
 
   it('falls back to Cyber Volley when the featured game has no rooms', () => {
     expect(roomGameFor('neon-tetris')).toBe('neon-tetris');
     expect(roomGameFor('cyber-pong')).toBe('cyber-pong');
+    expect(roomGameFor('volt-bow')).toBe('volt-bow');
     expect(roomGameFor('a-blast')).toBe('cyber-pong');
   });
 });

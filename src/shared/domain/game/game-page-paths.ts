@@ -4,4 +4,5 @@ export const GAME_PAGE_PATHS = {
   'cyber-pong': '/games/cyber-volley',
   'a-blast': '/games/a-blast',
   'pocket-ace': '/games/pocket-ace',
+  'volt-bow': '/games/volt-bow',
 } as const;

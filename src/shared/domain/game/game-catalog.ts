@@ -62,6 +62,21 @@ export const DEFAULT_GAMES: GameInfo[] = [
     modeBadge: 'WEBXR 3D · PC',
     highlights: ['Ship in Your Hand', 'Three Bosses', 'Endless Arcade'],
   },
+  {
+    id: 'volt-bow',
+    slug: 'volt-bow',
+    title: 'Volt Bow',
+    tagline: 'Hold the gate with a bow in your hands, alone or side by side with a friend.',
+    description: 'VR archery defense—draw a real bow against endless waves of machines, solo or in two-player co-op.',
+    category: 'WebXR Archery',
+    players: '1-2 Co-op',
+    controls: 'Draw the string with your other hand · Mouse: hold to draw, release to shoot',
+    accentColor: '#ffb43a',
+    coverImage: '/games/volt-bow.jpg',
+    coverAlt: 'Volt Bow: two hooded robot archers draw their bows on a ruined wall while machines close in',
+    modeBadge: 'WEBXR 3D · PC',
+    highlights: ['Real Bow Feel', 'Endless Waves', '2-Player Co-op'],
+  },
 ];
 
 /** Adds local presentation data to the server catalog and keeps games it does not know yet. */

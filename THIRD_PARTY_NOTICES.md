@@ -65,7 +65,7 @@ No third-party samples, meshes or textures.
 | `public/pocket-ace/{music,sounds}/*.ogg` | Composed and synthesized by `scripts/generate_pocket_ace_audio.py`; no samples |
 | Cyber Blocks music (no file) | Composed for this project and synthesized at runtime with Web Audio by `src/components/pages/play/blocks/infrastructure/blocks-synth.ts` from the notes in `blocks-song.constants.ts`; no samples |
 | `public/models/ablast/{drone,brute,warden,hive,gun,hand,arena}.glb`, `public/models/shared/city.glb`, `public/models/blocks/roof.glb`, `public/models/volley/court.glb`, `public/models/pocket-ace/hall.glb` | Modeled part by part by the scripts in `scripts/blender/` with Blender 5.3 (`bpy`) and numpy, including the baked textures, which come from an own generated detail map. The letters of the signs are drawn as neon tubes, no font used (their outlines come from own strokes with shapely, BSD-3-Clause, only when building). They follow the game covers in this file; no third-party meshes, textures or samples |
-| `public/models/volt-bow/*.{glb,webp}` | Modeled and painted part by part by `scripts/blender/build_bow_{robots,gear,yard,backdrop}.py`, `ruins_kit.py`, `bow_parts.py`, `dog_parts.py` and `walker_parts.py` with Blender 5.3 (`bpy`) and numpy, including the baked textures, which come from an own generated detail map. Original designs; no third-party meshes, textures or samples |
+| `public/models/volt-bow/*.{glb,webp}` | Modeled and painted part by part by `scripts/blender/build_bow_{robots,gear,yard,backdrop,archer}.py`, `ruins_kit.py`, `archer_parts.py`, `bow_parts.py`, `dog_parts.py` and `walker_parts.py` with Blender 5.3 (`bpy`) and numpy, including the baked textures, which come from an own generated detail map. Original designs; no third-party meshes, textures or samples |
 | `public/volt-bow/{music,sounds}/*.ogg` | Composed and synthesized by `scripts/generate_volt_bow_audio.py`; no samples |
 | Other Volt Bow sounds (no file) | Synthesized at runtime with Web Audio by `src/components/pages/play/volt-bow/infrastructure/volt-bow-synth.ts`; no samples |
 | `public/favicon.{svg,ico}`, `public/apple-touch-icon.png`, `src/components/shared/brand-mark/` | The Nekovolt cat, drawn by hand as vector shapes for this project; `scripts/generate_favicon.py` makes the bitmap icons |
@@ -105,6 +105,7 @@ commercial use of it. As with any image, the project stays responsible for respe
 | `public/games/cyber-blocks.jpg` | Nano Banana 3 in Google AI Studio, 2026-12-23; prompts kept by the author in `portada-prompts.md` |
 | `public/games/cyber-volley.jpg` | Nano Banana 3 in Google AI Studio, 2026-12-19; prompts kept in `D:\AI\concepts\volley-cover\volley-cover-prompts.md` on the author's PC |
 | `public/games/pocket-ace.jpg` | Nano Banana 3 in Google AI Studio, 2026-12-23, from a capture of the game itself; prompts kept by the author in `pocket-ace-cover/portada-prompts.md` |
+| `public/games/volt-bow.jpg` | Nano Banana 3 in Google AI Studio, 2026-12-23; prompts kept by the author in `volt-bow/portada/portada-prompts.md` |
 | `public/ablast/sky-orbit.jpg` | Nano Banana in Google AI Studio |
 
 ## AI-generated models

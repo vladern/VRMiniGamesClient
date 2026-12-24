@@ -100,4 +100,30 @@ export const GAME_PAGES: Readonly<Record<string, GamePageCopy>> = {
       },
     ],
   },
+  'volt-bow': {
+    genre: 'VR archery defense for one or two players',
+    metaDescription:
+      'Free VR archery game in your browser. Draw your bow, hold the gate against endless waves of machines and team up with a friend. Also on PC.',
+    intro:
+      'Machines come through the ruins and only your bow stands between them and the gate. How many waves can you hold, alone or with a friend at your side?',
+    howToPlay: [
+      'In VR, hold the bow in one hand, put the arrow on the string with the other, pull back and let go. On PC, hold the mouse button to draw and release it to shoot.',
+      'Shoot the gong to start the first wave. The run ends when the machines break the gate.',
+      'Hit the glowing eye for double points, and keep a streak going to raise your multiplier.',
+      'Dip an arrow in the fire to make it burst, and shoot the targets of the bridge and the hanging block to drop them on the machines.',
+    ],
+    questions: [
+      NO_INSTALL,
+      IN_VR,
+      {
+        question: 'How does co-op work?',
+        answer:
+          'Create a room and send your friend the invite link or the room code. You defend the same gate, more machines come, and the score goes to the ranking under both names.',
+      },
+      {
+        question: 'Can I play without a headset?',
+        answer: 'Yes. On a computer you aim and shoot with the mouse, and you can team up with a friend in VR.',
+      },
+    ],
+  },
 };

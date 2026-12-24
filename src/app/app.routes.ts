@@ -48,7 +48,6 @@ export const routes: Routes = [
         (m) => m.PocketAcePageComponent
       ),
   },
-  // Demo, not in the hub yet.
   {
     path: 'play/volt-bow',
     loadComponent: () =>

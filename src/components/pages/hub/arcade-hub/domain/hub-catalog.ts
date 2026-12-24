@@ -104,4 +104,27 @@ export const HUB_CATALOG: readonly HubGameMeta[] = [
       { icon: 'vr', text: 'The ship sits in your right hand, trigger for the special attack' },
     ],
   },
+  {
+    id: 'volt-bow',
+    path: '/play/volt-bow',
+    pagePath: GAME_PAGE_PATHS['volt-bow'],
+    shortName: 'Volt Bow',
+    signText: 'ボルトボウ',
+    accent: '#ffb43a',
+    coverFocus: '49%',
+    devices: ['vr', 'pc'],
+    supportsRooms: true,
+    hasRanking: true,
+    levelUnit: 'Wave',
+    heroBlurb: 'Draw your bow and hold the gate against endless waves of machines, alone or with a friend.',
+    sheetBlurb: 'The waves only end when the gate falls. Aim for the glowing eye: it pays double.',
+    modes: [
+      { id: 'solo', title: 'Solo', description: 'You against the waves.', icon: 'user' },
+      { ...ONLINE_MODE, title: 'Co-op with a friend', description: 'Defend the same gate. Share a room code to play.' },
+    ],
+    controls: [
+      { icon: 'screen', text: 'Mouse to aim, hold the button to draw, release to shoot' },
+      { icon: 'vr', text: 'The bow in one hand, the string in the other' },
+    ],
+  },
 ];
