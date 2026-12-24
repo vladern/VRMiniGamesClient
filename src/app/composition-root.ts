@@ -1,4 +1,4 @@
-import { InjectionToken, type Provider } from '@angular/core';
+import { InjectionToken, type Provider, isDevMode } from '@angular/core';
 import { environment } from '../environments/environment';
 import { PlayerAuthenticator } from '../shared/application/account/player-authenticator';
 import { PlayerRegistrar } from '../shared/application/account/player-registrar';
@@ -30,11 +30,9 @@ import { LocalScoresStorage } from '../shared/infrastructure/storage/local-score
 import { LocalSessionStorage } from '../shared/infrastructure/storage/local-session.storage';
 import type { ArcadeContainer } from './arcade-container.types';
 
-/** On localhost the local server goes first, then the deployed one. */
+/** With `ng serve` the local server goes first, through the proxy, so a headset or a phone in the same network reaches it too. */
 function graphqlEndpoints(): string[] {
-  return typeof window !== 'undefined' && window.location.hostname === 'localhost'
-    ? [environment.localGraphqlUrl, environment.graphqlUrl]
-    : [environment.graphqlUrl];
+  return isDevMode() ? [environment.localGraphqlUrl, environment.graphqlUrl] : [environment.graphqlUrl];
 }
 
 /** Wires every shared use case to its adapters. The only place that knows both sides. */
