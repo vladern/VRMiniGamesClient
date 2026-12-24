@@ -29,9 +29,9 @@ export const HUB_CATALOG: readonly HubGameMeta[] = [
       ONLINE_MODE,
     ],
     controls: [
-      { icon: 'screen', text: 'Arrows or WASD, space to drop' },
-      { icon: 'vr', text: 'Thumbstick to move and rotate' },
-      { icon: 'phone', text: 'On-screen D-pad and buttons' },
+      { icon: 'screen', text: 'Arrows or WASD, space to drop. Or drag the block with the mouse' },
+      { icon: 'vr', text: 'Grab the block with the trigger, flick down to slam it' },
+      { icon: 'phone', text: 'On-screen D-pad and buttons, or drag, tap and flick the block' },
     ],
   },
   {
@@ -56,7 +56,7 @@ export const HUB_CATALOG: readonly HubGameMeta[] = [
         icon: 'bot',
       },
       ONLINE_MODE,
-      { id: 'local', title: '2 players, same screen', description: 'Player 2 uses the arrow keys.', icon: 'gamepad' },
+      { id: 'local', title: '2 players, same screen', description: 'Player 2 uses the arrow keys, or the other half of a touch screen.', icon: 'gamepad' },
     ],
     controls: [
       { icon: 'screen', text: 'Mouse or WASD' },
@@ -72,7 +72,7 @@ export const HUB_CATALOG: readonly HubGameMeta[] = [
     signText: 'エーブラスト',
     accent: 'var(--sign-blue)',
     coverFocus: '58%',
-    devices: ['vr', 'pc'],
+    devices: ['vr', 'pc', 'mobile'],
     supportsRooms: false,
     hasRanking: true,
     levelUnit: 'Wave',
@@ -82,6 +82,7 @@ export const HUB_CATALOG: readonly HubGameMeta[] = [
     controls: [
       { icon: 'screen', text: 'Mouse to aim and shoot, WASD to dodge' },
       { icon: 'vr', text: 'A blaster in each hand, triggers to fire' },
+      { icon: 'phone', text: 'Drag to aim and shoot, D-pad to dodge' },
     ],
   },
   {
@@ -92,7 +93,7 @@ export const HUB_CATALOG: readonly HubGameMeta[] = [
     signText: 'ポケットエース',
     accent: 'var(--sign-orange)',
     coverFocus: '72%',
-    devices: ['vr', 'pc'],
+    devices: ['vr', 'pc', 'mobile'],
     supportsRooms: false,
     hasRanking: false,
     levelUnit: 'Wave',
@@ -100,8 +101,9 @@ export const HUB_CATALOG: readonly HubGameMeta[] = [
     sheetBlurb: 'Only the red core of your ship can be hit. Play it standing or seated.',
     modes: [{ id: 'solo', title: 'Solo', description: 'A campaign of three sectors, or endless Arcade with one hit.', icon: 'user' }],
     controls: [
-      { icon: 'screen', text: 'Mouse to fly, click or Space for the special attack, P to pause' },
+      { icon: 'screen', text: 'Mouse or WASD to fly, click or Space for the special attack, P to pause' },
       { icon: 'vr', text: 'The ship sits in your right hand, trigger for the special attack' },
+      { icon: 'phone', text: 'Drag or D-pad to fly, A for the special attack' },
     ],
   },
   {
@@ -112,7 +114,7 @@ export const HUB_CATALOG: readonly HubGameMeta[] = [
     signText: 'ボルトボウ',
     accent: '#ffb43a',
     coverFocus: '49%',
-    devices: ['vr', 'pc'],
+    devices: ['vr', 'pc', 'mobile'],
     supportsRooms: true,
     hasRanking: true,
     levelUnit: 'Wave',
@@ -123,8 +125,9 @@ export const HUB_CATALOG: readonly HubGameMeta[] = [
       { ...ONLINE_MODE, title: 'Co-op with a friend', description: 'Defend the same gate. Share a room code to play.' },
     ],
     controls: [
-      { icon: 'screen', text: 'Mouse to aim, hold the button to draw, release to shoot' },
+      { icon: 'screen', text: 'Mouse to aim, hold the button to draw, release to shoot, right click to light the arrow' },
       { icon: 'vr', text: 'The bow in one hand, the string in the other' },
+      { icon: 'phone', text: 'Hold to draw, drag to aim, let go to shoot. B lights the arrow' },
     ],
   },
 ];

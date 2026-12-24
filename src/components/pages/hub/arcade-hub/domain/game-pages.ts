@@ -60,7 +60,7 @@ export const GAME_PAGES: Readonly<Record<string, GamePageCopy>> = {
   'a-blast': {
     genre: 'VR wave shooter in your browser',
     metaDescription:
-      'Free VR wave shooter that runs in your browser. Grab two blasters, dodge enemy fire and beat three bosses, in a headset or with a mouse on PC.',
+      'Free VR wave shooter that runs in your browser. Grab two blasters, dodge enemy fire and beat three bosses, in a headset, on PC or on mobile.',
     intro:
       'Drones close in and you have a blaster in each hand. Fight through three sectors, each with its own scenery, enemies and boss.',
     howToPlay: [
@@ -74,18 +74,18 @@ export const GAME_PAGES: Readonly<Record<string, GamePageCopy>> = {
       IN_VR,
       {
         question: 'Can I play without a headset?',
-        answer: 'Yes. On a computer you aim and shoot with the mouse and dodge with WASD.',
+        answer: 'Yes. On a computer you aim and shoot with the mouse and dodge with WASD. On a phone, drag to aim and dodge with the on-screen pad.',
       },
     ],
   },
   'pocket-ace': {
     genre: 'VR bullet hell in the palm of your hand',
     metaDescription:
-      'Free VR bullet hell in your browser. Fly a tiny gunship with your hand, weave through enemy fire and beat three bosses. Also playable with a mouse.',
+      'Free VR bullet hell in your browser. Fly a tiny gunship with your hand, weave through enemy fire and beat three bosses. Also on PC and mobile.',
     intro:
       'You hold a pocket-sized gunship and the fight happens all around you. It fires by itself, so your job is to weave it through the bullets.',
     howToPlay: [
-      'Move your hand, or the mouse, to fly. The ship shoots on its own.',
+      'Move your hand, the mouse or your finger to fly. The ship shoots on its own.',
       'Only the red core of the ship can be hit. Skim past bullets to score extra points.',
       'In the campaign, collect charges to fire a powerful beam, and beat the boss of each of the three sectors.',
       'In Arcade, one hit ends the run. Build up your multiplier, or spend it on a bomb that clears the space around you.',
@@ -96,21 +96,21 @@ export const GAME_PAGES: Readonly<Record<string, GamePageCopy>> = {
       { question: 'Do I need much room?', answer: 'No. You can play standing or seated.' },
       {
         question: 'Can I play without a headset?',
-        answer: 'Yes. On a computer the mouse flies the ship, and a click or the space bar fires the special attack.',
+        answer: 'Yes. On a computer the mouse flies the ship, and a click or the space bar fires the special attack. On a phone, drag it with a finger or use the on-screen pad.',
       },
     ],
   },
   'volt-bow': {
     genre: 'VR archery defense for one or two players',
     metaDescription:
-      'Free VR archery game in your browser. Draw your bow, hold the gate against endless waves of machines and team up with a friend. Also on PC.',
+      'Free VR archery game in your browser. Draw your bow, hold the gate against endless waves of machines and team up with a friend. Also on PC and mobile.',
     intro:
       'Machines come through the ruins and only your bow stands between them and the gate. How many waves can you hold, alone or with a friend at your side?',
     howToPlay: [
-      'In VR, hold the bow in one hand, put the arrow on the string with the other, pull back and let go. On PC, hold the mouse button to draw and release it to shoot.',
+      'In VR, hold the bow in one hand, put the arrow on the string with the other, pull back and let go. On PC or mobile, hold to draw and let go to shoot.',
       'Shoot the gong to start the first wave. The run ends when the machines break the gate.',
       'Hit the glowing eye for double points, and keep a streak going to raise your multiplier.',
-      'Dip an arrow in the fire to make it burst, and shoot the targets of the bridge and the hanging block to drop them on the machines.',
+      'Dip an arrow in the fire to make it burst (right click, or B on a phone), and shoot the targets of the bridge and the hanging block to drop them on the machines.',
     ],
     questions: [
       NO_INSTALL,
@@ -122,7 +122,7 @@ export const GAME_PAGES: Readonly<Record<string, GamePageCopy>> = {
       },
       {
         question: 'Can I play without a headset?',
-        answer: 'Yes. On a computer you aim and shoot with the mouse, and you can team up with a friend in VR.',
+        answer: 'Yes. You aim and shoot with the mouse on a computer or with a finger on a phone, and you can team up with a friend in VR.',
       },
     ],
   },

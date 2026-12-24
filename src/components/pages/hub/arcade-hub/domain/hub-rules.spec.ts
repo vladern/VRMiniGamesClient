@@ -46,7 +46,7 @@ describe('hub catalog lookups', () => {
     const ids = (f: 'all' | 'vr' | 'mobile') => filterGamesByDevice(games, f).map((g) => g.id);
     expect(ids('all')).toEqual(['neon-tetris', 'cyber-pong', 'a-blast', 'pocket-ace', 'volt-bow']);
     expect(ids('vr')).toEqual(['neon-tetris', 'cyber-pong', 'a-blast', 'pocket-ace', 'volt-bow']);
-    expect(ids('mobile')).toEqual(['neon-tetris', 'cyber-pong']);
+    expect(ids('mobile')).toEqual(['neon-tetris', 'cyber-pong', 'a-blast', 'pocket-ace', 'volt-bow']);
   });
 
   it('falls back to Cyber Volley when the featured game has no rooms', () => {
