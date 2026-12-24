@@ -15,6 +15,7 @@ import {
 import { MatchSession } from '../../../../../../shared/application/match/match-session';
 import { ensureArcadeModelTintComponent } from '../../../../../shared/aframe/aframe-model-tint.helper';
 import type { AframeEntity, AframeScene } from '../../../../../shared/aframe/aframe.types';
+import { fullscreenStage } from '../../../../../shared/aframe/fullscreen-stage';
 import { getThree } from '../../../../../shared/aframe/three-global';
 import { isXrPresenting } from '../../../../../shared/aframe/xr-presenting';
 import { matte } from '../../../../../shared/scenery/matte';
@@ -63,8 +64,6 @@ export class VolleySceneComponent implements AfterViewInit, VolleyStage {
 
   protected readonly mp = inject(MatchSession);
   protected readonly camera = signal(tableCameraPose(16, 9));
-  /** A-Frame is in vr-mode: a real XR session or the desktop fullscreen fallback. */
-  protected readonly immersive = signal(false);
   /** Only while a headset is presenting. */
   protected readonly headset = signal(false);
   protected readonly tableCenterZ = TABLE_CENTER_Z;
@@ -78,7 +77,7 @@ export class VolleySceneComponent implements AfterViewInit, VolleyStage {
   protected readonly speech = computed(() => this.mp.opponentReaction()?.text || this.feedback().quip());
   protected readonly showPanel = computed(
     () =>
-      this.immersive() &&
+      this.headset() &&
       (this.stats().paused() ||
         this.stats().winner() !== null ||
         this.mp.status() === 'waiting' ||
@@ -150,7 +149,7 @@ export class VolleySceneComponent implements AfterViewInit, VolleyStage {
   }
 
   protected onVrChange(inVr: boolean): void {
-    this.immersive.set(inVr);
+    fullscreenStage(this.scene, this.scene.closest<HTMLElement>('.court-card'));
     this.headset.set(inVr && isXrPresenting(this.scene));
     this.vrChange.emit(inVr);
   }

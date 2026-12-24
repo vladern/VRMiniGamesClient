@@ -59,7 +59,7 @@
 
       <a-entity vrmgVolleyBall [shotTag]="stats().shotTag()"></a-entity>
 
-      <!-- In-scene status panel: HTML overlays are not visible in a headset or a fullscreen canvas -->
+      <!-- In-scene status panel: HTML overlays are not visible in a headset -->
       @if (showPanel()) {
         <a-entity position="0 0.38 -0.1" rotation="-20 0 0">
           <a-plane width="1.1" height="0.36" material="color: #070b1a; opacity: 0.92; transparent: true; depthWrite: false"></a-plane>
@@ -74,8 +74,8 @@
     <a-entity>
       <a-camera
         [attr.fov]="camera().fovDeg"
-        [attr.position]="immersive() ? '0 1.6 0' : '0 ' + camera().y + ' ' + camera().z"
-        [attr.rotation]="immersive() ? '0 0 0' : camera().pitchDeg + ' 0 0'"
+        [attr.position]="headset() ? '0 1.6 0' : '0 ' + camera().y + ' ' + camera().z"
+        [attr.rotation]="headset() ? '0 0 0' : camera().pitchDeg + ' 0 0'"
         look-controls="enabled: false"
         wasd-controls="enabled: false"
       ></a-camera>

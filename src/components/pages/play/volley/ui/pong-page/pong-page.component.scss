@@ -12,6 +12,7 @@ h1 { margin: 0; font-size: 1.65rem; display: flex; align-items: center; gap: 0.6
 .amber { color: var(--neon-amber); }
 .gb-lcd { display: none; }
 .court-card { position: relative; padding: 0.8rem; display: flex; justify-content: center; margin-bottom: 0.8rem; }
+.court-card:fullscreen { padding: 0; border: 0; border-radius: 0; }
 .social-span { grid-column: 1 / -1; }
 .bottom-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.9rem; }
 .panel { padding: 0.85rem 1.1rem; }
