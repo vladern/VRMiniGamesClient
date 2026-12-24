@@ -20,7 +20,7 @@ import { SOUND_PLAYER } from '../../../../../../shared/di/sound-player.token';
 import { isTyping, notifyResize, releaseFocus } from '../../../../../../shared/utils/dom-events';
 import { ensureResponsiveViewportMeta } from '../../../../../../shared/utils/viewport-meta';
 import { XrFrameLoop } from '../../../../../shared/aframe/xr-frame-loop';
-import type { GameboyDirection } from '../../../../../shared/gameboy-shell/dpad-tracker.types';
+import type { GameboyDirection } from '../../../../../shared/direction-pad/dpad-tracker.types';
 import { GameboyShellComponent } from '../../../../../shared/gameboy-shell/gameboy-shell.component';
 import { GameLeaderboard } from '../../../../../shared/leaderboard/game-leaderboard';
 import { SubmitScoreButtonComponent } from '../../../../../shared/leaderboard/submit-score-button/submit-score-button.component';

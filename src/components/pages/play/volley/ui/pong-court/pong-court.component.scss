@@ -1,3 +1,5 @@
+@use '../../../../../shared/gameboy-shell/handheld' as *;
+
 :host { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 0.45rem; }
 .pong-presence-strip { width: 100%; max-width: 720px; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; font-size: 0.74rem; padding: 0.25rem 0.45rem; background: rgba(9, 13, 28, 0.86); border: 1px solid var(--border-subtle); border-radius: 10px; flex-wrap: wrap; }
 .presence-side { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
@@ -9,7 +11,8 @@
 .court-canvas { width: 100%; max-width: 720px; height: auto; display: block; background: #060811; border-radius: 10px; border: 1px solid rgba(255, 46, 151, 0.35); box-shadow: 0 0 32px rgba(255, 46, 151, 0.12); cursor: ns-resize; touch-action: none; }
 .vr-tip { margin: 0; font-size: 0.74rem; color: var(--text-muted); text-align: center; }
 .amber { color: var(--neon-amber); }
-@media (max-width: 680px) {
+@include handheld {
   .court-canvas { max-height: 230px; width: 100%; border: none; border-radius: 0; box-shadow: none; }
   .vr-tip { display: none; }
 }
+@include handheld-wide { .court-canvas { max-height: max(200px, 100svh - 64px); object-fit: contain; } }

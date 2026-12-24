@@ -20,7 +20,7 @@ import { ensureResponsiveViewportMeta } from '../../../../../../shared/utils/vie
 import type { XrFrame } from '../../../../../shared/aframe/aframe.types';
 import { XrFrameLoop } from '../../../../../shared/aframe/xr-frame-loop';
 import { GameboyShellComponent } from '../../../../../shared/gameboy-shell/gameboy-shell.component';
-import type { GameboyDpadEvent } from '../../../../../shared/gameboy-shell/dpad-tracker.types';
+import type { GameboyDpadEvent } from '../../../../../shared/direction-pad/dpad-tracker.types';
 import { prefersHandheldLayout } from '../../../../../shared/gameboy-shell/prefers-handheld-layout';
 import { GameLeaderboard } from '../../../../../shared/leaderboard/game-leaderboard';
 import { SubmitScoreButtonComponent } from '../../../../../shared/leaderboard/submit-score-button/submit-score-button.component';

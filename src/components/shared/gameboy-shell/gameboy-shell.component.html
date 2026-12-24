@@ -19,7 +19,7 @@
   </div>
 }
 
-<div class="gb-frame" [class.accent-pink]="accent === 'pink'">
+<div #frame class="gb-frame" [class.accent-pink]="accent === 'pink'">
   <div class="gb-top-ridge">
     <a routerLink="/" class="gb-hub-link mono">← HUB</a>
     <span class="gb-title mono">{{ gameTitle }}</span>
@@ -57,69 +57,14 @@
 
   <div class="gb-deck" role="group" aria-label="GameBoy handheld controls">
     <div class="gb-main-row">
-      <div class="gb-dpad" role="group" aria-label="Directional pad">
-        <button
-          type="button"
-          class="dpad-btn dpad-up"
-          [class.active]="activeDirs().up"
-          aria-label="D-Pad Up"
-          (pointerdown)="onDirDown('up', $event)"
-          (pointerup)="onDirUp('up')"
-          (pointercancel)="onDirUp('up')"
-          (pointerleave)="onDirUp('up')"
-          (keydown.enter)="triggerTap('up', $event)"
-          (keydown.space)="triggerTap('up', $event)"
-        >
-          ▲
-        </button>
-        <button
-          type="button"
-          class="dpad-btn dpad-left"
-          [class.active]="activeDirs().left"
-          [class.dimmed]="!horizontalEnabled"
-          aria-label="D-Pad Left"
-          (pointerdown)="onDirDown('left', $event)"
-          (pointerup)="onDirUp('left')"
-          (pointercancel)="onDirUp('left')"
-          (pointerleave)="onDirUp('left')"
-          (keydown.enter)="triggerTap('left', $event)"
-          (keydown.space)="triggerTap('left', $event)"
-        >
-          ◀
-        </button>
-        <div class="dpad-center" aria-hidden="true">
-          <span class="dpad-dimple"></span>
-        </div>
-        <button
-          type="button"
-          class="dpad-btn dpad-right"
-          [class.active]="activeDirs().right"
-          [class.dimmed]="!horizontalEnabled"
-          aria-label="D-Pad Right"
-          (pointerdown)="onDirDown('right', $event)"
-          (pointerup)="onDirUp('right')"
-          (pointercancel)="onDirUp('right')"
-          (pointerleave)="onDirUp('right')"
-          (keydown.enter)="triggerTap('right', $event)"
-          (keydown.space)="triggerTap('right', $event)"
-        >
-          ▶
-        </button>
-        <button
-          type="button"
-          class="dpad-btn dpad-down"
-          [class.active]="activeDirs().down"
-          aria-label="D-Pad Down"
-          (pointerdown)="onDirDown('down', $event)"
-          (pointerup)="onDirUp('down')"
-          (pointercancel)="onDirUp('down')"
-          (pointerleave)="onDirUp('down')"
-          (keydown.enter)="triggerTap('down', $event)"
-          (keydown.space)="triggerTap('down', $event)"
-        >
-          ▼
-        </button>
-      </div>
+      <vrmg-direction-pad
+        class="gb-dpad"
+        [horizontalEnabled]="horizontalEnabled"
+        [diagonals]="diagonals"
+        [repeatsTaps]="repeatsTaps"
+        (dpadChange)="dpadChange.emit($event)"
+        (dpadTap)="dpadTap.emit($event)"
+      />
 
       <div class="gb-ab-well">
         <div class="gb-ab-trough">
@@ -128,7 +73,11 @@
               type="button"
               class="gb-round-btn btn-b mono"
               [attr.aria-label]="'Button B: ' + bLabel"
-              (click)="emitAction('b', $event)"
+              (pointerdown)="onButtonDown('b', $event)"
+              (pointerup)="onButtonUp('b')"
+              (pointercancel)="onButtonUp('b')"
+              (contextmenu)="$event.preventDefault()"
+              (click)="onButtonKey('b', $event)"
             >
               B
             </button>
@@ -139,7 +88,11 @@
               type="button"
               class="gb-round-btn btn-a mono"
               [attr.aria-label]="'Button A: ' + aLabel"
-              (click)="emitAction('a', $event)"
+              (pointerdown)="onButtonDown('a', $event)"
+              (pointerup)="onButtonUp('a')"
+              (pointercancel)="onButtonUp('a')"
+              (contextmenu)="$event.preventDefault()"
+              (click)="onButtonKey('a', $event)"
             >
               A
             </button>

@@ -1,0 +1,22 @@
+/* Phones: the game sits in the handheld console. Keep these in step with prefers-handheld-layout.ts. */
+
+/** Any phone, upright or on its side. The short screens ask for a finger, so a low window on a PC keeps its layout. */
+@mixin handheld {
+  @media (max-width: 680px), (max-height: 500px) and (pointer: coarse) { @content; }
+}
+
+/** A phone on its side: the screen goes in the middle, between the pad and the buttons. */
+@mixin handheld-wide {
+  @media (min-aspect-ratio: 5/4) and (max-height: 500px) and (pointer: coarse) { @content; }
+}
+
+/** Height of the game: what the console leaves free. */
+@mixin handheld-screen {
+  @include handheld { height: clamp(280px, min(100svh - 430px, 100vw - 40px), 420px); min-height: 0; }
+  @include handheld-wide { height: max(200px, 100svh - 64px); }
+}
+
+/** A screen for fingers with room for the page: tablets. What the console gives to a phone goes over the game there. */
+@mixin big-touch {
+  @media (pointer: coarse) and (min-width: 681px) and (min-height: 501px) { @content; }
+}

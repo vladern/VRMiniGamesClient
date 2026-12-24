@@ -1,34 +1,35 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  type ElementRef,
   EventEmitter,
   HostListener,
   Input,
-  OnDestroy,
   Output,
-  signal,
+  inject,
+  viewChild,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import { DpadStateTracker } from './dpad-tracker';
-import type { DirectionState, GameboyDirection, GameboyDpadEvent } from './dpad-tracker.types';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Router, RouterLink, Scroll } from '@angular/router';
+import { DirectionPadComponent } from '../direction-pad/direction-pad.component';
+import type { GameboyDirection, GameboyDpadEvent } from '../direction-pad/dpad-tracker.types';
 import type { GameboyViewMode } from './gameboy-shell.types';
-import { createInitialDirectionState } from './direction-state';
-
+import { HANDHELD_WIDE_QUERY } from './handheld.constants';
 
 /**
  * Wraps the game viewport and projects a tactile Cyberpunk GameBoy handheld
- * console around it on mobile viewports (<= 680px), while staying invisible
+ * console around it on phones, upright or on their side, while staying invisible
  * on desktop/tablet screens.
  */
 @Component({
   selector: 'vrmg-gameboy-shell',
   standalone: true,
-  imports: [RouterLink],
+  imports: [DirectionPadComponent, RouterLink],
   templateUrl: './gameboy-shell.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './gameboy-shell.component.scss',
 })
-export class GameboyShellComponent implements OnDestroy {
+export class GameboyShellComponent {
   @Input() gameTitle = 'ARCADE';
   @Input() accent: 'cyan' | 'pink' = 'cyan';
   @Input() modeTag = 'VR 3D';
@@ -42,62 +43,58 @@ export class GameboyShellComponent implements OnDestroy {
   @Input() viewMode: GameboyViewMode = 'vr';
   /** Off for games with a single view. */
   @Input() showViewSwitch = true;
+  /** On for games that move in any direction: the corners of the pad then press two arms at once. */
+  @Input() diagonals = false;
+  /** On for games that move in steps: holding left, right or down repeats the tap. */
+  @Input() repeatsTaps = false;
 
   @Output() viewChange = new EventEmitter<GameboyViewMode>();
   @Output() dpadChange = new EventEmitter<GameboyDpadEvent>();
   @Output() dpadTap = new EventEmitter<GameboyDirection>();
   @Output() pressA = new EventEmitter<void>();
   @Output() pressB = new EventEmitter<void>();
+  /** The same buttons, for games that need to know how long they are held. */
+  @Output() holdA = new EventEmitter<boolean>();
+  @Output() holdB = new EventEmitter<boolean>();
   @Output() pressSelect = new EventEmitter<void>();
   @Output() pressStart = new EventEmitter<void>();
 
-  private readonly dpad = new DpadStateTracker();
-  readonly activeDirs = signal<DirectionState>(createInitialDirectionState());
+  private readonly frame = viewChild.required<ElementRef<HTMLElement>>('frame');
+  private isWide = false;
 
-  ngOnDestroy(): void {
-    this.releaseAll();
+  constructor() {
+    // The router goes back to the top of the page after opening it, so the console waits for that.
+    inject(Router)
+      .events.pipe(takeUntilDestroyed())
+      .subscribe((event) => {
+        if (event instanceof Scroll) setTimeout(() => this.fitWideScreen());
+      });
   }
 
-  @HostListener('window:pointerup')
-  @HostListener('window:pointercancel')
-  onGlobalPointerRelease(): void {
-    this.releaseAll();
+  /** On a phone turned on its side the console takes the whole height, so the page goes down to it. */
+  @HostListener('window:resize')
+  fitWideScreen(): void {
+    const isWide = window.matchMedia(HANDHELD_WIDE_QUERY).matches;
+    if (isWide && !this.isWide) this.frame().nativeElement.scrollIntoView({ block: 'start' });
+    this.isWide = isWide;
   }
 
-  onDirDown(direction: GameboyDirection, event?: Event): void {
-    if (event?.cancelable) {
-      event.preventDefault();
-    }
-    this.dpadTap.emit(direction);
-    const res = this.dpad.press(direction);
-    if (res.changed) {
-      this.activeDirs.set(res.state);
-      this.dpadChange.emit({ direction, active: true });
-    }
+  onButtonDown(button: 'a' | 'b', event: PointerEvent): void {
+    if (event.button !== 0) return;
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    this.pressButton(button);
   }
 
-  onDirUp(direction: GameboyDirection): void {
-    const res = this.dpad.release(direction);
-    if (res.changed) {
-      this.activeDirs.set(res.state);
-      this.dpadChange.emit({ direction, active: false });
-    }
+  onButtonUp(button: 'a' | 'b'): void {
+    (button === 'a' ? this.holdA : this.holdB).emit(false);
   }
 
-  triggerTap(direction: GameboyDirection, event?: Event): void {
-    if (event?.cancelable) {
-      event.preventDefault();
-    }
-    this.dpadTap.emit(direction);
-  }
-
-  releaseAll(): void {
-    const released = this.dpad.releaseAll();
-    if (released.length === 0) return;
-    for (const dir of released) {
-      this.dpadChange.emit({ direction: dir, active: false });
-    }
-    this.activeDirs.set(this.dpad.snapshot());
+  /** Fingers and mice have already pressed on the way down; this is for the keyboard and screen readers. */
+  onButtonKey(button: 'a' | 'b', event: MouseEvent): void {
+    (event.currentTarget as HTMLElement).blur();
+    if (event.detail !== 0) return;
+    this.pressButton(button);
+    this.onButtonUp(button);
   }
 
   selectView(mode: GameboyViewMode, event?: Event): void {
@@ -107,11 +104,14 @@ export class GameboyShellComponent implements OnDestroy {
     }
   }
 
-  emitAction(btn: 'a' | 'b' | 'select' | 'start', event?: Event): void {
+  emitAction(btn: 'select' | 'start', event?: Event): void {
     (event?.currentTarget as HTMLElement | null)?.blur();
-    if (btn === 'a') this.pressA.emit();
-    else if (btn === 'b') this.pressB.emit();
-    else if (btn === 'select') this.pressSelect.emit();
+    if (btn === 'select') this.pressSelect.emit();
     else this.pressStart.emit();
+  }
+
+  private pressButton(button: 'a' | 'b'): void {
+    (button === 'a' ? this.pressA : this.pressB).emit();
+    (button === 'a' ? this.holdA : this.holdB).emit(true);
   }
 }

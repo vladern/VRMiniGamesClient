@@ -1,3 +1,5 @@
+@use '../../../../../shared/gameboy-shell/handheld' as *;
+
 .game-shell { max-width: 1040px; margin: 0 auto; padding: 1.15rem 1.25rem 3rem; scroll-margin-top: 4.5rem; }
 .game-header { display: flex; justify-content: space-between; align-items: flex-end; gap: 0.85rem; margin-bottom: 0.75rem; flex-wrap: wrap; }
 .back-link { font-size: 0.8rem; color: var(--neon-pink); display: inline-block; margin-bottom: 0.25rem; }
@@ -21,7 +23,7 @@ h1 { margin: 0; font-size: 1.65rem; display: flex; align-items: center; gap: 0.6
 .touch-dpad button { touch-action: none; user-select: none; }
 .mini-board { margin: 0.55rem 0 0; padding-left: 1.25rem; display: flex; flex-direction: column; gap: 0.32rem; font-size: 0.86rem; }
 .mini-board li { display: flex; justify-content: space-between; gap: 0.5rem; }
-@media (max-width: 680px) {
+@include handheld {
   .game-shell { padding: 0.4rem 0.45rem 1.75rem; }
   .game-header { display: none; }
   .court-card { padding: 0; margin-bottom: 0; border: none; border-radius: 0; background: transparent; backdrop-filter: none; }

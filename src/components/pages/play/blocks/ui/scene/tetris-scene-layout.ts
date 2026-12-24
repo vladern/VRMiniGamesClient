@@ -1,3 +1,4 @@
+import { HANDHELD_QUERY, HANDHELD_WIDE_QUERY } from '../../../../../shared/gameboy-shell/handheld.constants';
 import type { SceneLayout, ScreenKind } from './tetris-scene-layout.types';
 
 /** `rig` lifts the camera, which sits 1.6 m above it. `fov` is ignored inside a headset. */
@@ -34,6 +35,7 @@ export function sceneLayout(screen: ScreenKind): SceneLayout {
 /** Same breakpoints as the page styles. */
 export function currentScreen(): ScreenKind {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return 'desktop';
-  if (window.matchMedia('(max-width: 680px)').matches) return 'phone';
+  if (window.matchMedia(HANDHELD_WIDE_QUERY).matches) return 'tablet';
+  if (window.matchMedia(HANDHELD_QUERY).matches) return 'phone';
   return window.matchMedia('(max-width: 880px)').matches ? 'tablet' : 'desktop';
 }

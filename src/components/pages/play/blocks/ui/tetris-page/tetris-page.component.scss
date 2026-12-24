@@ -1,3 +1,5 @@
+@use '../../../../../shared/gameboy-shell/handheld' as *;
+
 .game-shell { max-width: 1120px; margin: 0 auto; padding: 1.25rem 1.25rem 3rem; scroll-margin-top: 4.5rem; }
 .game-header { display: flex; justify-content: space-between; align-items: flex-end; gap: 0.85rem; margin-bottom: 1rem; flex-wrap: wrap; }
 .back-link { font-size: 0.8rem; color: var(--neon-cyan); display: inline-block; margin-bottom: 0.3rem; }
@@ -36,7 +38,7 @@ h1 { margin: 0; font-size: 1.7rem; display: flex; align-items: center; gap: 0.65
   .touch-pad { margin-top: 0.4rem; gap: 0.35rem; }
   .touch-pad button { padding: 0.5rem 0.4rem; font-size: 0.82rem; }
 }
-@media (max-width: 680px) {
+@include handheld {
   /* The game comes first on a phone; the room bar goes under it. */
   .game-shell { display: flex; flex-direction: column; padding: 0.4rem 0.45rem 1.75rem; }
   vrmg-online-room-bar { order: 1; margin-top: 0.75rem; }

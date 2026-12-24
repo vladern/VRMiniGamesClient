@@ -1,0 +1,45 @@
+<button
+  type="button"
+  class="dpad-btn dpad-up"
+  [class.active]="activeDirs().up"
+  aria-label="D-Pad Up"
+  (keydown.enter)="triggerTap('up', $event)"
+  (keydown.space)="triggerTap('up', $event)"
+>
+  ▲
+</button>
+<button
+  type="button"
+  class="dpad-btn dpad-left"
+  [class.active]="activeDirs().left"
+  [class.dimmed]="!horizontalEnabled()"
+  aria-label="D-Pad Left"
+  (keydown.enter)="triggerTap('left', $event)"
+  (keydown.space)="triggerTap('left', $event)"
+>
+  ◀
+</button>
+<div class="dpad-center" aria-hidden="true">
+  <span class="dpad-dimple"></span>
+</div>
+<button
+  type="button"
+  class="dpad-btn dpad-right"
+  [class.active]="activeDirs().right"
+  [class.dimmed]="!horizontalEnabled()"
+  aria-label="D-Pad Right"
+  (keydown.enter)="triggerTap('right', $event)"
+  (keydown.space)="triggerTap('right', $event)"
+>
+  ▶
+</button>
+<button
+  type="button"
+  class="dpad-btn dpad-down"
+  [class.active]="activeDirs().down"
+  aria-label="D-Pad Down"
+  (keydown.enter)="triggerTap('down', $event)"
+  (keydown.space)="triggerTap('down', $event)"
+>
+  ▼
+</button>
