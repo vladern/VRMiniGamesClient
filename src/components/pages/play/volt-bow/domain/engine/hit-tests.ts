@@ -46,6 +46,8 @@ export function hitPlate(a: Vec3, b: Vec3, middle: Vec3, halfWidth: number, half
 
 /** The side of a box that the way from `a` to `b` goes in through. */
 export function hitSolid(a: Vec3, b: Vec3, { min, max }: Solid): SolidHit | null {
+  // Most boxes are nowhere near.
+  if ((a.x < min.x && b.x < min.x) || (a.x > max.x && b.x > max.x) || (a.z < min.z && b.z < min.z) || (a.z > max.z && b.z > max.z) || (a.y > max.y && b.y > max.y)) return null;
   let enter = -1;
   let leave = 1;
   const normal = { x: 0, y: 0, z: 0 };

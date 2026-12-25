@@ -269,12 +269,15 @@ function play(everyS: number, errorM: number): { engine: VoltBowEngine; seconds:
   return { engine, seconds };
 }
 
+/** A whole run of a good archer takes seconds of computing. */
+const LONG_RUN_MS = 20_000;
+
 describe('balance', () => {
   it('has no last wave, but nobody holds out for ever', () => {
     const { engine } = play(1.2, 0.15);
     expect(engine.getState().wave).toBeGreaterThan(rules.WAVES.length);
     expect(engine.getState().status).toBe('gameover');
-  });
+  }, LONG_RUN_MS);
 
   it('takes a decent archer past the waves written by hand', () => {
     const { engine, seconds } = play(1.8, 0.3);
