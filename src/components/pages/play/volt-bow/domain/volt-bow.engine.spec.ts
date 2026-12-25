@@ -50,7 +50,7 @@ function started(): VoltBowEngine {
 function facing(engine: VoltBowEngine, kind: Raider['kind'], z = -12, x = 0): Raider {
   const raider: Raider = {
     id: 9000 + Math.abs(z * 10 + x), kind, pos: { x, y: YARD_Y, z }, hp: rules.RAIDERS[kind].hp, route: 'bridge', at: 0, yaw: 0,
-    speed: 0, lane: x, walked: 0, isAttacking: false, blowS: 1, hurtS: 9, frozenS: 0, spent: [],
+    speed: 0, lane: x, slot: null, walked: 0, isAttacking: false, blowS: 1, hurtS: 9, frozenS: 0, spent: [],
   };
   engine.getState().raiders = [...engine.getState().raiders.filter(({ id }) => id >= 9000), raider];
   return raider;
@@ -198,11 +198,23 @@ describe('VoltBowEngine', () => {
     expect(engine.getState()).toMatchObject({ archers: [{ streak: 0, multiplier: 1 }] });
   });
 
+  it('ends with the machines inside, and shows it before the gong starts again', () => {
+    const engine = started();
+    while (engine.getState().status !== 'gameover') run(engine, TICK);
+    const { score } = engine.getState();
+    expect(engine.getState().raiders.length).toBeGreaterThan(0);
+    shoot(engine, rules.GONG);
+    expect(engine.getState()).toMatchObject({ status: 'gameover', score });
+    run(engine, 30);
+    expect(engine.getState().raiders).toEqual([]);
+  });
+
   it('is lost when nobody defends, and the gong starts again', () => {
     const engine = started();
     const events = run(engine, 120);
     expect(events.some(({ type }) => type === 'gameover')).toBe(true);
     expect(engine.getState()).toMatchObject({ status: 'gameover', gate: 0 });
+    run(engine, rules.FALL_S);
     shoot(engine, rules.GONG);
     expect(engine.getState()).toMatchObject({ status: 'wave', wave: 1, gate: rules.GATE_MAX, score: 0 });
   });

@@ -23,7 +23,8 @@ describe('boardText', () => {
   });
 
   it('compares a run that ends with the best one', () => {
-    const over = state({ status: 'gameover', wave: 6, score: 900, archers: [{ ...newArcher(), shots: 8, hits: 6 }] });
+    const over = state({ status: 'gameover', wave: 6, score: 900, fallenS: 9, archers: [{ ...newArcher(), shots: 8, hits: 6 }] });
+    expect(boardText({ ...over, fallenS: 1 }).lines[0]).toBe('THE GATE HAS FALLEN');
     expect(boardText(over, { best: { wave: 8, score: 1500 } }).lines).toEqual(['WAVE 6 · 900 · 75% HITS', 'BEST: WAVE 8 · 1500', 'GONG: TRY AGAIN']);
     expect(boardText(over, { best: { wave: 6, score: 900 }, place: 3 }).lines[1]).toBe('NEW RECORD · WORLD #3');
     expect(accuracy(newArcher())).toBe(0);

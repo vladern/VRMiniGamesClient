@@ -95,6 +95,15 @@ export const VOICES: Record<VoltBowSound, readonly Voice[]> = {
     { wave: 'triangle', from: 172, to: 158, lengthS: 0.22, gain: 0.1, attackS: 0.002 },
   ],
   ricochet: [...struck(760, 0.16, 0.08), { wave: 'triangle', from: 420, to: 330, lengthS: 0.05, gain: 0.07, delayS: 0.13 }, { wave: 'triangle', from: 390, to: 320, lengthS: 0.04, gain: 0.04, delayS: 0.24 }],
+  // The doors give way, the stones roll down and the fire catches
+  fall: [
+    { wave: 'sine', from: 78, to: 24, lengthS: 1.8, gain: 0.8, attackS: 0.004 },
+    { wave: 'noise', from: 1300, to: 60, lengthS: 2.6, gain: 0.55, filter: 'lowpass', attackS: 0.006 },
+    ...struck(92, 1.2, 0.2).map((voice) => ({ ...voice, delayS: 0.35 })),
+    ...Array.from({ length: 9 }, (_, i): Voice => ({ wave: 'noise', from: 620 - i * 30, to: 90, lengthS: 0.24, gain: 0.34 - i * 0.025, filter: 'lowpass', attackS: 0.002, delayS: 0.5 + i * 0.17 + ((i * 53) % 9) / 90 })),
+    { wave: 'noise', from: 320, to: 520, lengthS: 9, gain: 0.16, filter: 'lowpass', attackS: 2.2, delayS: 0.6 },
+    ...Array.from({ length: 46 }, (_, i): Voice => ({ wave: 'noise', from: 1800 + ((i * 1370) % 3600), to: 1200, lengthS: 0.025, gain: 0.05 + ((i * 29) % 10) / 90, filter: 'bandpass', attackS: 0.001, delayS: 1.2 + i * 0.17 + ((i * 37) % 13) / 60 })),
+  ],
   lost: melody([440, 369.99, 311.13, 220, 146.83], 0.2, 0.5, 0.12, 'sawtooth'),
   won: melody([523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5, 1318.5], 0.13, 0.42, 0.12),
 };

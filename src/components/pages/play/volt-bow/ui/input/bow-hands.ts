@@ -72,7 +72,7 @@ export class BowHands {
     if (!this.drawing || !hold) return null;
     this.drawing = null;
     this.settling = { ageS: 0, from: hold.forward };
-    return { pos: hold.rest, dir: hold.forward, pull: hold.pull, isCharged: this.isCharged };
+    return { pos: hold.rest, dir: hold.forward, up: hold.up, pull: hold.pull, isCharged: this.isCharged };
   }
 
   /** The arrow has gone: the next one is a plain one, and takes a moment to come. */

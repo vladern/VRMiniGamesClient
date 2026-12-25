@@ -7,7 +7,7 @@ import { GATE_MARK, muzzleAt } from './engine/cannon';
 import { driftLantern } from './engine/lantern-flight';
 import { launch } from './engine/launch';
 import type { RaiderHit } from './engine/raider-hit.types';
-import { march, newRaider } from './engine/raider-march';
+import { isInside, march, newRaider } from './engine/raider-march';
 import { BLOCK_FALLS_S, isBridgeOpen } from './engine/traps';
 import { add, distance, dot, length, scale, sub, turned, unit } from './engine/vec';
 import { waveQueue } from './engine/wave-queue';
@@ -75,7 +75,7 @@ export class VoltBowEngine {
     const batteries = rules.BATTERIES.map((pos, id) => ({ id, pos, isWhole: true }));
     return {
       status: 'ready', wave: 0, score: 0, archers: Array.from({ length: this.crew }, newArcher), gate: rules.GATE_MAX,
-      raiders: [], waiting: 0, arrows: [], stuck: [], loose: [], batteries, traps: { bridge: null, block: null }, lanterns: [], breakS: 0,
+      raiders: [], waiting: 0, arrows: [], stuck: [], loose: [], batteries, traps: { bridge: null, block: null }, lanterns: [], breakS: 0, fallenS: 0,
     };
   }
 
@@ -102,6 +102,7 @@ export class VoltBowEngine {
       if (state.breakS <= 0) this.startWave();
     }
     if (state.status === 'wave') this.runWave(dt);
+    else if (state.status === 'gameover') this.storm(dt);
     this.moveArrows(dt, state.arrows);
     if (this.state.status === 'wave') this.checkWaveEnd();
   }
@@ -162,6 +163,15 @@ export class VoltBowEngine {
     this.flyLanterns(dt);
   }
 
+  /** The gate has fallen: whoever is left runs in. */
+  private storm(dt: number): void {
+    const { state } = this;
+    state.fallenS += dt;
+    if (state.fallenS < rules.DOORS_BREAK_S) return;
+    march(state.raiders, dt, isBridgeOpen(state.traps), true);
+    state.raiders = state.raiders.filter((raider) => !isInside(raider));
+  }
+
   private setOff(id: TrapId): void {
     this.state.traps[id] = 0;
     this.events.push({ type: id === 'bridge' ? 'bridge-open' : 'block-drop', at: { ...TARGETS[id] } });
@@ -210,7 +220,7 @@ export class VoltBowEngine {
     this.state.status = 'gameover';
     this.state.lanterns = [];
     for (const archer of this.state.archers) archer.volleys = 0;
-    this.events.push({ type: 'gameover' });
+    this.events.push({ type: 'gameover', at: GATE_MARK });
   }
 
   private moveArrows(dt: number, arrows: readonly Arrow[]): void {
@@ -226,9 +236,10 @@ export class VoltBowEngine {
   }
 
   private strike(arrow: Arrow, { at, target }: ArrowHit): void {
+    const { state } = this;
     switch (target.what) {
       case 'gong':
-        if (!this.isFighting()) this.ringGong(at);
+        if (state.status === 'ready' || state.fallenS > rules.FALL_S) this.ringGong(at);
         return this.bounce(arrow, at, { x: 0, y: 0, z: 1 });
       case 'yard':
         return this.hitYard(arrow, at, target.normal);
@@ -281,7 +292,8 @@ export class VoltBowEngine {
     state.raiders = state.raiders.filter(({ id }) => id !== raider.id);
     state.stuck = state.stuck.filter((stuck) => stuck.raider !== raider.id);
     const far = Math.round(Math.max(0, farM - rules.FAR_FROM_M)) * rules.FAR_POINTS;
-    const points = (rules.RAIDERS[raider.kind].points * (isEyeHit ? 2 : 1) + far) * this.archer(who).multiplier;
+    // The score is closed when the gate falls.
+    const points = this.isFighting() ? (rules.RAIDERS[raider.kind].points * (isEyeHit ? 2 : 1) + far) * this.archer(who).multiplier : 0;
     state.score += points;
     this.events.push({ type: 'raider-down', ...about, points });
   }

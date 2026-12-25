@@ -43,10 +43,10 @@ export class FlatBow {
     this.drawnS = 0;
   }
 
-  release({ rest, forward, pull }: BowHold): Shot | null {
+  release({ rest, forward, up, pull }: BowHold): Shot | null {
     if (!this.isDrawing) return null;
     this.cancel();
-    return { pos: rest, dir: forward, pull, isCharged: this.isCharged };
+    return { pos: rest, dir: forward, up, pull, isCharged: this.isCharged };
   }
 
   cancel(): void {

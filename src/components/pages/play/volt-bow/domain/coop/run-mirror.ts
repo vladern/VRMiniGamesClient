@@ -7,7 +7,7 @@ import { march } from '../engine/raider-march';
 import { routePoint } from '../engine/route';
 import { isBridgeOpen } from '../engine/traps';
 import { unit } from '../engine/vec';
-import { ARROW_LIFE_S, BOWL_REST_S, MIN_PULL } from '../volt-bow.constants';
+import { ARROW_LIFE_S, BOWL_REST_S, DOORS_BREAK_S, MIN_PULL } from '../volt-bow.constants';
 import type { Raider, Shot, VoltBowEvent, VoltBowState } from '../volt-bow.types';
 import type { SharedRun } from './coop.types';
 
@@ -42,7 +42,7 @@ export class RunMirror {
     Object.assign(state, rest);
     state.archers = archers.length > ME ? archers : [...archers, state.archers[ME]];
     state.archers[ME].bowlS = bowlS;
-    march(raiders, lagS, isBridgeOpen(state.traps));
+    march(raiders, lagS, isBridgeOpen(state.traps), state.fallenS > DOORS_BREAK_S);
     state.raiders = raiders.map((raider) => this.ease(raider));
     state.batteries.forEach((battery) => (battery.isWhole = whole.includes(battery.id)));
     const known = new Map(state.arrows.map((arrow) => [arrow.id, arrow]));
@@ -80,6 +80,10 @@ export class RunMirror {
     for (const loose of state.loose) tumble(loose, dt);
     state.loose = state.loose.filter(({ leftS }) => leftS > 0);
     if (state.status === 'break') state.breakS = Math.max(0, state.breakS - dt);
+    if (state.status === 'gameover') {
+      state.fallenS += dt;
+      if (state.fallenS > DOORS_BREAK_S) march(state.raiders, dt, isBridgeOpen(state.traps), true);
+    }
     if (state.status === 'wave') {
       march(state.raiders, dt, isBridgeOpen(state.traps));
       for (const lantern of state.lanterns) driftLantern(lantern, dt);

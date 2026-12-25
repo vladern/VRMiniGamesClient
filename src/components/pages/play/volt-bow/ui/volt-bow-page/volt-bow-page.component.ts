@@ -17,9 +17,10 @@ import { RoomOverlayComponent } from '../../../../../shared/online-room/room-ove
 import { RoomSocialPanelComponent } from '../../../../../shared/room-social-panel/room-social-panel.component';
 import type { ArcherPose } from '../../domain/coop/coop.types';
 import { BOWLS } from '../../domain/coop/stands.constants';
+import { landing } from '../../domain/engine/landing';
 import { add, scale } from '../../domain/engine/vec';
 import type { VoltBowSound, VoltBowSoundPlace } from '../../domain/ports/volt-bow-sounds.port';
-import { GATE_MAX } from '../../domain/volt-bow.constants';
+import { FALL_S, GATE_MAX } from '../../domain/volt-bow.constants';
 import type { Shot, Vec3, VoltBowEvent, VoltBowState } from '../../domain/volt-bow.types';
 import { YARD_Y } from '../../domain/yard.constants';
 import { VOLT_BOW_BEST, VOLT_BOW_MUSIC, VOLT_BOW_SAMPLES, VOLT_BOW_SOUNDS, provideVoltBow } from '../composition-root';
@@ -253,11 +254,11 @@ export class VoltBowPageComponent implements AfterViewInit, OnDestroy {
     const dt = Math.min(0.05, Math.max(0.001, (time - this.lastTime) / 1000));
     this.lastTime = time;
     const isPaused = this.isPaused();
-    this.hold = scene.inVr() ? this.hands.update(scene.hands(), scene.eye(), isPaused ? 0 : dt) : this.flatHold(isPaused ? 0 : dt);
+    this.hold = scene.inVr() ? this.hands.update(scene.hands(), scene.eye(this.hands.freeHand), isPaused ? 0 : dt) : this.flatHold(isPaused ? 0 : dt);
     if (!isPaused) this.feelBow(dt);
     this.react(this.run.step({ dt, nowS: time / 1000, pose: this.pose(scene), isPaused }));
     if (this.run.isOver || (this.run.seat === 1 && this.mp.status() === 'waiting')) this.loseHost();
-    this.results.step(dt);
+    if (this.results.step(dt)) this.play('won');
     const state = this.run.getState();
     const { seat, partner } = this.run;
     const stopped = this.whyStopped();
@@ -272,10 +273,11 @@ export class VoltBowPageComponent implements AfterViewInit, OnDestroy {
       cheer: this.results.cheer,
       hint: scene.inVr() ? help : [],
       dots: !scene.inVr() && this.hold?.isDrawing ? pathDots(this.hold, YARD_Y, DOTS.everyM, DOTS.max) : [],
+      aim: scene.inVr() && this.hold?.isDrawing ? landing(this.hold, state) : null,
       nowS: time / 1000,
       dt: stopped ? 0 : dt,
     });
-    for (const { type, at } of scene.bangs()) this.play(type, { pan: at.x / 14, volume: type === 'firework' ? 0.7 : 0.4 });
+    for (const { type, at } of scene.bangs()) this.play(type, { pan: at.x / 14, volume: type === 'rocket' ? 0.4 : 0.7 });
     if (this.hasPressed && !document.hidden) this.director.sync(state, stopped !== null);
     if (!stopped) this.hearRaiders(dt);
   }
@@ -293,7 +295,9 @@ export class VoltBowPageComponent implements AfterViewInit, OnDestroy {
   }
 
   private flatHold(dt: number): BowHold | null {
-    const aim = this.scene()?.flatAim(this.hold?.pull ?? 0, dt, this.results.cheer.length > 0);
+    const { fallenS } = this.run.getState();
+    const show = this.results.cheer.length > 0 ? 'sky' : fallenS > 0 && fallenS < FALL_S ? 'gate' : null;
+    const aim = this.scene()?.flatAim(this.hold?.pull ?? 0, dt, show);
     return aim ? this.flat.update(aim.eye, aim.ray, aim.rest, dt) : null;
   }
 
@@ -382,9 +386,11 @@ export class VoltBowPageComponent implements AfterViewInit, OnDestroy {
       // The guest gets both at once; for the host the record comes out of the end.
       const isBest = event.type === 'gameover' && (seat === 0 ? this.finish() : this.finishAsGuest(isRecord));
       if (isBest || event.type === 'record') this.results.celebrate(this.run.getState());
-      const voice = isBest ? soundFor({ type: 'record' }) : soundFor(event, seat);
-      if (voice && !(event.type === 'record' && events.some(({ type }) => type === 'gameover'))) this.play(...voice, event.at);
-      if (event.type === 'gate-hit') for (const side of ['left', 'right'] as const) this.scene()?.pulse(side, 0.35, 60);
+      if (event.type === 'gameover') this.play('fall', { pan: 0.8 });
+      const voice = soundFor(event, seat);
+      if (voice) this.play(...voice, event.at);
+      const [strength, forMs] = event.type === 'gameover' ? [1, 700] : event.type === 'gate-hit' ? [0.35, 60] : [0, 0];
+      if (strength > 0) for (const side of ['left', 'right'] as const) this.scene()?.pulse(side, strength, forMs);
     }
   }
 }

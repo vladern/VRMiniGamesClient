@@ -2,6 +2,7 @@ import type { ModelLibrary } from '../../../../../../shared/aframe/model-library
 import type { Three, ThreeObject } from '../../../../../../shared/aframe/three.types';
 import { InstancePool } from '../../../../../../shared/effects/instance-pool';
 import { ARROW_LENGTH_M, ARROW_SPIN } from '../../../domain/engine/arrow-body.constants';
+import { fan } from '../../../domain/engine/launch';
 import { add, length, scale, unit } from '../../../domain/engine/vec';
 import type { Vec3, VoltBowState } from '../../../domain/volt-bow.types';
 import type { BowHold, HeldArrow } from '../../input/bow-hold.types';
@@ -51,7 +52,7 @@ export class ArrowSwarm {
       this.arrow(add(tip, scale(dir, -ARROW_LENGTH_M)), dir, false, nowS);
     }
     for (const { pos, dir } of loose) this.arrow(add(pos, scale(dir, -ARROW_LENGTH_M / 2)), dir, false, nowS);
-    for (const { hold, isVolley } of holds) if (hold?.arrow) this.held(hold.arrow, hold.isCharged, isVolley, nowS);
+    for (const { hold, isVolley } of holds) if (hold?.arrow) this.held(hold.arrow, hold, isVolley, nowS);
     dots.forEach((dot, i) => this.orb(dot, 0.022 + i * 0.0035, CYAN, 0.8 * (1 - i / dots.length)));
     for (const pool of [this.arrows, this.glows, this.orbs]) pool?.end();
   }
@@ -71,9 +72,12 @@ export class ArrowSwarm {
   }
 
   /** The next arrow: on the string or in the free hand. */
-  private held({ nock, dir }: HeldArrow, isCharged: boolean, isVolley: boolean, nowS: number): void {
-    this.arrow(nock, dir, isCharged, nowS);
-    if (isVolley) this.orb(add(nock, scale(dir, ARROW_LENGTH_M - 0.05)), 0.035, PINK, 0.9);
+  private held({ nock, dir }: HeldArrow, { up, isCharged }: BowHold, isVolley: boolean, nowS: number): void {
+    // Three arrows are seen before they fly, so that the hand can turn their fan.
+    for (const way of isVolley ? fan(dir, up) : [dir]) {
+      this.arrow(nock, way, isCharged, nowS);
+      if (isVolley) this.orb(add(nock, scale(way, ARROW_LENGTH_M - 0.05)), 0.024, PINK, 0.8);
+    }
   }
 
   private arrow(nock: Vec3, dir: Vec3, isCharged: boolean, nowS: number, spin = 0): void {

@@ -17,6 +17,8 @@ export interface VoltBowFrame {
   cheer: readonly string[];
   /** Path of the arrow, on a flat screen. */
   dots: readonly Vec3[];
+  /** In the headset with the bow drawn: where the arrow would land. */
+  aim: Vec3 | null;
   eye: Vec3;
   nowS: number;
   /** 0 while the game is paused. */

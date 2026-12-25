@@ -5,8 +5,12 @@ import type { RaiderKind, RaiderSpec, Vec3, WaveSpec } from './volt-bow.types';
 
 export const GATE_MAX = 100;
 /** What the gate gets back when a wave ends. */
-export const GATE_REPAIR = 15;
+export const GATE_REPAIR = 25;
 export const BLOW_EVERY_S = 1.3;
+/** What the gate takes to fall, before the raiders run in. */
+export const DOORS_BREAK_S = 0.7;
+/** The end is seen for this long before the gong starts another run. */
+export const FALL_S = 4.5;
 /** How long the cold canister stops a raider. */
 export const FROZEN_S = 5;
 
@@ -67,12 +71,12 @@ export const LANTERN_POINTS = 150;
 export const RAIDERS: Record<RaiderKind, RaiderSpec> = {
   // A robot dog with a battering ram on its back.
   grunt: {
-    hp: 1, speed: 1.9, damage: 1, points: 100, ball: { y: 0.84, r: 0.22 }, eye: { r: 0.13, y: 0.885, out: 0.29 }, neck: { z: 0.37, most: 1 }, wide: 0.36, long: 0.6, blowY: 1.235,
+    hp: 1, speed: 1.9, damage: 0.6, points: 100, ball: { y: 0.84, r: 0.22 }, eye: { r: 0.13, y: 0.885, out: 0.29 }, neck: { z: 0.37, most: 1 }, wide: 0.36, long: 0.6, blowY: 1.235,
     more: [{ y: 0.86, z: -0.33, r: 0.2 }, { y: 0.84, z: 0.5, r: 0.2 }, { y: 1.235, z: -0.12, r: 0.1 }, { y: 1.235, z: 0.18, r: 0.1 }, { y: 1.235, z: 0.54, r: 0.15 }],
     legs: [{ x: 0.25, z: 0.27 }, { x: -0.25, z: 0.27 }, { x: 0.25, z: -0.38 }, { x: -0.25, z: -0.38 }],
   },
   guard: {
-    hp: 1, speed: 1.6, damage: 3, points: 200, ball: { y: 1.25, r: 0.36 }, eye: { r: 0.15, y: 1.294, out: 0.277 }, wide: 0.36,
+    hp: 1, speed: 1.6, damage: 2, points: 200, ball: { y: 1.25, r: 0.36 }, eye: { r: 0.15, y: 1.294, out: 0.277 }, wide: 0.36,
     legs: [{ x: 0.36, z: 0 }, { x: -0.36, z: 0 }], shield: { ahead: 0.55, halfWidth: 0.5, bottom: 0.36, top: 1.24 },
   },
   // A war machine on six legs. It never reaches the gate: its cannon does.

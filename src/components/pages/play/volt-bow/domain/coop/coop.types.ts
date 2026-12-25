@@ -22,7 +22,7 @@ export interface BowPose {
 }
 
 /** The run as the host sends it: only what the guest can't work out alone. */
-export type SharedRun = Pick<VoltBowState, 'status' | 'wave' | 'score' | 'gate' | 'waiting' | 'breakS' | 'archers' | 'raiders' | 'arrows' | 'stuck' | 'loose' | 'traps' | 'lanterns'> & {
+export type SharedRun = Pick<VoltBowState, 'status' | 'wave' | 'score' | 'gate' | 'waiting' | 'breakS' | 'archers' | 'raiders' | 'arrows' | 'stuck' | 'loose' | 'traps' | 'lanterns' | 'fallenS'> & {
   /** Batteries that are still whole. */
   whole: readonly number[];
 };

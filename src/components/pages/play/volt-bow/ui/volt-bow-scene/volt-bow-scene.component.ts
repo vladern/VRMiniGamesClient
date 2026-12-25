@@ -23,10 +23,11 @@ import { BowPointerDirective } from '../input/bow-pointer.directive';
 import { handPose } from '../input/hand-poses';
 import type { FireworkEvent } from '../scene/effects/firework-show.types';
 import type { Footstep } from '../scene/raiders/raider-legs.types';
+import type { FireBurst } from '../scene/yard/siege-fire.types';
 import { VoltBowRenderer } from '../scene/volt-bow-renderer';
 import type { VoltBowFrame } from '../scene/volt-bow-renderer.types';
-import { BOW_AT, FOV, PITCH, TO_SKY, TURN } from './flat-view.constants';
-import type { FlatAim } from './flat-view.types';
+import { BOW_AT, DRAW_SIDE_M, FOV, PITCH, TO_GATE, TO_SKY, TURN } from './flat-view.constants';
+import type { FlatAim, FlatShow } from './flat-view.types';
 
 /** The corner of the wall, the yard and whatever happens there; and the controllers or the pointer. */
 @Component({
@@ -81,7 +82,7 @@ export class VoltBowSceneComponent implements OnDestroy {
     this.renderer?.react(events);
   }
 
-  bangs(): readonly FireworkEvent[] {
+  bangs(): readonly (FireworkEvent | FireBurst)[] {
     return this.renderer?.bangs ?? [];
   }
 
@@ -98,7 +99,7 @@ export class VoltBowSceneComponent implements OnDestroy {
   }
 
   /** Flat screen: looks a little towards the point it aims at, and closer while the bow is drawn. */
-  flatAim(pull: number, dt: number, isPartyOn: boolean): FlatAim | null {
+  flatAim(pull: number, dt: number, show: FlatShow | null): FlatAim | null {
     const three = getThree();
     const rig: ThreeObject = this.rigRef().nativeElement.object3D;
     const camera: ThreeObject = this.cameraRef().nativeElement.getObject3D?.('camera');
@@ -106,8 +107,8 @@ export class VoltBowSceneComponent implements OnDestroy {
     this.steering.step(dt);
     const { spot } = this.steering;
     const k = 1 - Math.exp(-dt * 7);
-    rig.rotation.y += (-spot.x * TURN.y - rig.rotation.y) * k;
-    this.tilt(PITCH + spot.y * TURN.x + (isPartyOn ? TO_SKY : 0), k);
+    rig.rotation.y += (-spot.x * TURN.y + (show === 'gate' ? TO_GATE : 0) - rig.rotation.y) * k;
+    this.tilt(PITCH + spot.y * TURN.x + (show === 'sky' ? TO_SKY : 0), k);
     const isTall = camera.aspect < 1;
     camera.fov = (isTall ? FOV.tall : FOV.wide) - FOV.zoom * pull;
     camera.updateProjectionMatrix();
@@ -152,12 +153,13 @@ export class VoltBowSceneComponent implements OnDestroy {
     if (camera) camera.rotation.x += (to - camera.rotation.x) * k;
   }
 
-  /** Where the player looks from. */
-  eye(): Vec3 {
+  /** Where the player looks from: the middle of both eyes, or the side of the one that aims. */
+  eye(side?: Side): Vec3 {
     const three = getThree();
-    const camera = this.cameraRef().nativeElement.object3D;
+    const camera: ThreeObject = this.cameraRef().nativeElement.object3D;
     if (!three || !camera) return { x: 0, y: 1.6, z: 0 };
-    const { x, y, z } = camera.getWorldPosition(new three.Vector3());
+    camera.updateWorldMatrix(true, false);
+    const { x, y, z } = new three.Vector3(side ? (side === 'left' ? -DRAW_SIDE_M : DRAW_SIDE_M) : 0, 0, 0).applyMatrix4(camera.matrixWorld);
     return { x, y, z };
   }
 

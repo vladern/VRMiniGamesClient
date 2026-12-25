@@ -209,16 +209,17 @@ def frame() -> None:
 
 
 def sight() -> None:
-    """Open ring in front of the bow, with a thread of light inside: one looks through it, along the arrow."""
-    y, z = 0.128, 0.122
-    bar((0.056, 0.128), (0.100, 0.124), 0.013, 0.007, 0.031, "gunmetal")
-    bar((0.092, 0.124), (0.134, 0.122), 0.010, 0.006, 0.029, "dark")
-    lathe([(0.0225, -0.011), (0.0285, -0.011), (0.0300, -0.008), (0.0300, -0.002), (0.0275, 0.000), (0.0275, 0.006), (0.0290, 0.008), (0.0290, 0.012), (0.0225, 0.012), (0.0225, -0.011)], (0, y, z), (90, 0, 0), "gunmetal", 32)
-    ring(0.0220, 0.0011, (0, y - 0.004, z), (90, 0, 0), "glow-blue", 32)
+    """Ring in front of the bow. One looks through it: the game draws a dot of light in its glass where the arrow will land.
+
+    Its place and its size match ui/scene/bow/sight-glass.ts."""
+    y, z, r = 0.128, 0.128, 0.0340
+    bar((0.056, 0.128), (0.090, 0.127), 0.013, 0.007, 0.031, "gunmetal")
+    bar((0.082, 0.127), (0.134, 0.126), 0.010, 0.006, r + 0.0065, "dark")
+    lathe([(r, -0.011), (r + 0.0055, -0.011), (r + 0.0070, -0.008), (r + 0.0070, -0.002), (r + 0.0045, 0.000), (r + 0.0045, 0.006), (r + 0.0060, 0.008), (r + 0.0060, 0.012), (r, 0.012), (r, -0.011)], (0, y, z), (90, 0, 0), "gunmetal", 40)
+    ring(r - 0.0004, 0.0009, (0, y - 0.009, z), (90, 0, 0), "glow-blue", 40)
     for a in (20, 140, 260):
         c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
-        box((0.010, 0.017, 0.006), (c * 0.0300, y, z + s * 0.0300), (0, -a + 90, 0), "dark", 0.0012)
-    cyl(0.0052, 0.016, (-0.022, y + 0.004, z + 0.027), (90, 0, 0), "brushed", 14, chamfer=0.0012)
+        box((0.010, 0.017, 0.006), (c * (r + 0.0068), y, z + s * (r + 0.0068)), (0, -a + 90, 0), "dark", 0.0012)
 
 
 def joint(s: int) -> None:

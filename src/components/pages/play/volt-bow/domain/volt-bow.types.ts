@@ -55,6 +55,8 @@ export interface Raider {
   at: number;
   /** Meters to the right of the middle of its way. */
   lane: number;
+  /** Its place at the doors, from 0; null until it is close to them and one is free. */
+  slot: number | null;
   /** Where it looks: turn around the vertical, 0 is +Z. */
   yaw: number;
   /** Meters walked, for the steps. */
@@ -133,6 +135,8 @@ export interface Shot {
   /** Point of the bow the arrow lies on. */
   pos: Vec3;
   dir: Vec3;
+  /** Over the thumb of the hand that holds the bow: three arrows open across it. Upright when it is not given. */
+  up?: Vec3;
   /** How far the string is drawn, from 0 to 1. */
   pull: number;
   isCharged: boolean;
@@ -186,6 +190,8 @@ export interface VoltBowState {
   lanterns: Lantern[];
   /** Seconds of rest left. */
   breakS: number;
+  /** Seconds since the gate fell; 0 while it stands. */
+  fallenS: number;
 }
 
 export type VoltBowEventType =

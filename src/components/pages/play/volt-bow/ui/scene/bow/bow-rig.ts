@@ -1,11 +1,13 @@
 import type { ModelLibrary } from '../../../../../../shared/aframe/model-library';
 import type { Three, ThreeObject } from '../../../../../../shared/aframe/three.types';
 import { FULL_DRAW_M, STRING_REST_M } from '../../../domain/engine/bow-draw.constants';
+import type { Vec3 } from '../../../domain/volt-bow.types';
 import type { BowHold } from '../../input/bow-hold.types';
 import { REST_OVER_GRIP_M } from '../../input/hand-axes.constants';
 import { MODELS } from '../models.constants';
 import { CABLE, CORD, CYAN, PLASMA } from '../palette.constants';
 import { BowCharms } from './bow-charms';
+import { SightGlass } from './sight-glass';
 import type { BowSide } from './bow-rig.types';
 
 /** Most that a limb can turn, and halvings to find how much it does. */
@@ -26,6 +28,7 @@ export class BowRig {
   private readonly strings: readonly ThreeObject[];
   private readonly cables: readonly ThreeObject[];
   private readonly charms: BowCharms;
+  private readonly glass: SightGlass;
   private readonly light: ThreeObject;
   private readonly lit: ThreeObject;
   private readonly basis: { x: ThreeObject; y: ThreeObject; z: ThreeObject; turn: ThreeObject };
@@ -49,6 +52,8 @@ export class BowRig {
     this.cables = [0, 1].map(() => new T.Mesh(cable, new T.MeshBasicMaterial({ color: CABLE })));
     this.group.add(...this.strings, ...this.cables);
     this.charms = new BowCharms(T);
+    this.glass = new SightGlass(T);
+    this.group.add(this.glass.mesh);
     const axis = (): ThreeObject => new T.Vector3();
     this.basis = { x: axis(), y: axis(), z: axis(), turn: new T.Matrix4() };
     this.nock = axis();
@@ -61,7 +66,8 @@ export class BowRig {
     this.shakeS = SHAKE_S;
   }
 
-  draw(hold: BowHold | null, dt: number, nowS: number): void {
+  /** `aim` is where the arrow would land, for whoever looks through the ring. */
+  draw(hold: BowHold | null, dt: number, nowS: number, aim: Vec3 | null = null): void {
     this.group.visible = Boolean(hold);
     if (this.sides.length === 0) this.load();
     if (!hold) return this.charms.rest();
@@ -80,9 +86,11 @@ export class BowRig {
     this.cross();
     this.group.updateWorldMatrix(true, true);
     this.charms.draw(dt);
+    this.glass.draw(aim, hold.pull);
   }
 
   dispose(): void {
+    this.glass.dispose();
     this.strings[0].geometry.dispose();
     this.light.dispose();
     this.cables[0].geometry.dispose();

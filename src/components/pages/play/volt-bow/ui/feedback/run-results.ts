@@ -1,7 +1,10 @@
+import { FALL_S } from '../../domain/volt-bow.constants';
 import type { GameLeaderboard } from '../../../../../shared/leaderboard/game-leaderboard';
 import type { BestRun, Crew, VoltBowBest } from '../../domain/ports/volt-bow-best.port';
 
 const CHEER_S = 16;
+/** The gate falls first, and then comes the party. */
+const CHEER_AFTER_S = FALL_S;
 
 /** What happens with the points when a run ends: the best run of this device, the shared list and the party for a record. */
 export class RunResults {
@@ -24,11 +27,14 @@ export class RunResults {
 
   /** Big words, while the party lasts. */
   get cheer(): readonly string[] {
-    return this.cheerS > 0 ? this.words : [];
+    return this.cheerS > 0 && this.cheerS <= CHEER_S ? this.words : [];
   }
 
-  step(dt: number): void {
+  /** True when the party starts. */
+  step(dt: number): boolean {
+    const wasWaiting = this.cheerS > CHEER_S;
     this.cheerS = Math.max(0, this.cheerS - dt);
+    return wasWaiting && this.cheer.length > 0;
   }
 
   /** A new run: the party is over. */
@@ -53,6 +59,6 @@ export class RunResults {
 
   celebrate({ score, wave }: BestRun): void {
     this.words = ['CONGRATULATIONS!', `NEW RECORD: ${score} · WAVE ${wave}`];
-    this.cheerS = CHEER_S;
+    this.cheerS = CHEER_AFTER_S + CHEER_S;
   }
 }

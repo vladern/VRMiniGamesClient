@@ -29,6 +29,9 @@ describe('RunResults', () => {
   it('celebrates for a while, or until the next run', () => {
     const { results } = setUp();
     results.celebrate({ score: 2400, wave: 9 });
+    // The gate falls first.
+    expect(results.cheer).toEqual([]);
+    expect([results.step(4), results.step(1), results.step(1)]).toEqual([false, true, false]);
     expect(results.cheer[0]).toBe('CONGRATULATIONS!');
     expect(results.cheer[1]).toContain('2400');
     results.step(30);

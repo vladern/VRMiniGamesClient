@@ -6,9 +6,9 @@ import * as tuples from './tuples';
 /** Arrows on the ground and in the walls are only sent while they are new: the guest remembers them. */
 const NEW_S = 1.2;
 
-export function runPacket({ status, wave, score, gate, waiting, breakS, archers, raiders, arrows, stuck, loose, traps, lanterns, batteries }: VoltBowState): RunPacket {
+export function runPacket({ status, wave, score, gate, waiting, breakS, fallenS, archers, raiders, arrows, stuck, loose, traps, lanterns, batteries }: VoltBowState): RunPacket {
   return {
-    status, wave, score, gate, waiting, breakS, archers, traps,
+    status, wave, score, gate, waiting, breakS, fallenS, archers, traps,
     raiders: raiders.map(tuples.raiderTuple),
     arrows: arrows.map(tuples.arrowTuple),
     stuck: stuck.filter(({ leftS }) => leftS > STUCK_S - NEW_S).map(tuples.stuckTuple),

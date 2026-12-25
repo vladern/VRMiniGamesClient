@@ -11,7 +11,7 @@ export function hintFor({ status, score, wave }: VoltBowState, hold: BowHold | n
   if (status !== 'ready') return [];
   if (!isInVr) return hold?.isDrawing ? ['AIM AT THE GONG AND LET GO'] : ['HOLD TO DRAW THE BOW, LET GO TO SHOOT'];
   if (!hold) return ['TURN ON BOTH CONTROLLERS'];
-  if (hold.isDrawing) return hold.pull < 0.7 ? ['PULL THE STRING BACK'] : ['AIM AT THE GONG AND LET GO'];
+  if (hold.isDrawing) return hold.pull < 0.7 ? ['PULL THE STRING BACK, TO YOUR CHIN'] : ['LOOK THROUGH THE RING OF THE BOW', 'PUT ITS DOT ON THE GONG AND LET GO'];
   if (hasShot && hold.pull < MIN_PULL) return ['LONGER DRAW, FURTHER ARROW', 'SIDE BUTTON: CHANGE HANDS'];
   return hold.isInReach ? ['HOLD THE TRIGGER'] : ['BRING THE ARROW TO THE STRING'];
 }

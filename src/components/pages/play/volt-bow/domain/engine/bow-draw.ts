@@ -15,8 +15,9 @@ export const turnTo = (from: Vec3, to: Vec3, t: number): Vec3 => unit(along(from
 export function drawBow({ rest, hand, eye, heldS, startDir }: DrawingHands): BowDraw {
   const eased = clamp(heldS / TURN_S);
   const reach = Math.max(0, distance(rest, hand) - STRING_REST_M);
-  const toEye = unit(sub({ ...eye, y: eye.y - UNDER_EYE_M }, hand));
-  const held = along(hand, { x: hand.x + toEye.x, y: hand.y + toEye.y, z: hand.z + toEye.z }, TO_EYE_M * clamp(reach / FULL_DRAW_M));
+  const anchor = { ...eye, y: eye.y - UNDER_EYE_M };
+  const share = Math.min(1, TO_EYE_M / Math.max(1e-6, distance(hand, anchor)));
+  const held = along(hand, anchor, share * clamp(reach / FULL_DRAW_M));
   const dir = turnTo(startDir, unit(sub(rest, held)), eased);
   const back = sub(hand, nockAtRest(rest, dir));
   const isBehind = dot(back, dir) < 0;

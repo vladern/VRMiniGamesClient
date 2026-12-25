@@ -34,6 +34,10 @@ export class YardStage {
     this.coat.blow(nowS);
   }
 
+  burn(fire: number): void {
+    this.coat.burn(fire);
+  }
+
   /** From 0, the sunset, to 1, night. */
   darken(night: number): void {
     this.backdrop.darken(night);

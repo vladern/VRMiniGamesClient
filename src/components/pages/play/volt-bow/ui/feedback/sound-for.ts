@@ -47,9 +47,9 @@ export function soundFor({ type, at, isEyeHit, pull, archer = 0 }: VoltBowEvent,
     case 'charged':
       return ['charge', {}];
     case 'gameover':
-      return ['lost', {}];
+      return ['lost', { volume: 0.7 }];
+    // The party of a record comes after the fall of the gate.
     case 'record':
-      return ['won', {}];
     case 'streak-lost':
       return null;
   }

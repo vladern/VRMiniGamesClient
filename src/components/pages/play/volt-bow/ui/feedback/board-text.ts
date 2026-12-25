@@ -1,4 +1,4 @@
-import { GATE_MAX } from '../../domain/volt-bow.constants';
+import { FALL_S, GATE_MAX } from '../../domain/volt-bow.constants';
 import type { Archer, VoltBowState } from '../../domain/volt-bow.types';
 import type { BoardNews, BoardText } from './board-text.types';
 
@@ -9,7 +9,7 @@ const BLOCKS = 10;
 
 /** The lines of the board over the gate. */
 export function boardText(state: VoltBowState, { stopped, best = null, place = null, seat = 0 }: BoardNews = {}): BoardText {
-  const { status, wave, score, gate, breakS, archers } = state;
+  const { status, wave, score, gate, breakS, fallenS, archers } = state;
   const me = archers[seat] ?? archers[0];
   if (stopped) return { lines: stopped, color: AMBER };
   switch (status) {
@@ -18,6 +18,7 @@ export function boardText(state: VoltBowState, { stopped, best = null, place = n
     case 'break':
       return { lines: [`WAVE ${wave} CLEAR`, `NEXT ONE IN ${Math.ceil(breakS)}`], color: CYAN };
     case 'gameover': {
+      if (fallenS < FALL_S) return { lines: ['THE GATE HAS FALLEN', `YOU HELD OUT UNTIL WAVE ${wave}`], color: RED };
       const isRecord = !best || best.score <= score;
       const rank = place ? ` · WORLD #${place}` : '';
       return { lines: [`WAVE ${wave} · ${score} · ${accuracy(me)}% HITS`, `${isRecord ? 'NEW RECORD' : `BEST: WAVE ${best.wave} · ${best.score}`}${rank}`, 'GONG: TRY AGAIN'], color: isRecord ? AMBER : RED };

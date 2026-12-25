@@ -7,3 +7,6 @@ export interface FlatAim {
   /** Where the bow floats. */
   rest: Vec3;
 }
+
+/** What the camera turns to by itself, when the run ends. */
+export type FlatShow = 'gate' | 'sky';

@@ -22,12 +22,12 @@ const bits = (places: readonly number[]): number => places.reduce((sum, place) =
 const places = (sum: number): number[] => Array.from({ length: 8 }, (_, i) => i).filter((i) => sum & (1 << i));
 
 /** Its place and where it looks come from its way: the guest works them out. */
-export const raiderTuple = ({ id, kind, route, at, lane, hp, speed, walked, isAttacking, blowS, hurtS, frozenS, spent }: Raider): Tuple =>
-  [id, KINDS.indexOf(kind), ROUTES.indexOf(route), short(at), lane, hp, short(speed), short(walked), Number(isAttacking), short(blowS), short(Math.min(9, hurtS)), short(frozenS), bits(spent)];
+export const raiderTuple = ({ id, kind, route, at, lane, hp, speed, walked, isAttacking, blowS, hurtS, frozenS, spent, slot }: Raider): Tuple =>
+  [id, KINDS.indexOf(kind), ROUTES.indexOf(route), short(at), short(lane), hp, short(speed), short(walked), Number(isAttacking), short(blowS), short(Math.min(9, hurtS)), short(frozenS), bits(spent), slot ?? NONE];
 
-export function toRaider([id, kind, route, at, lane, hp, speed, walked, isAttacking, blowS, hurtS, frozenS, spent]: Tuple): Raider {
+export function toRaider([id, kind, route, at, lane, hp, speed, walked, isAttacking, blowS, hurtS, frozenS, spent, slot]: Tuple): Raider {
   const way = ROUTES[route];
-  return { id, kind: KINDS[kind], route: way, at, lane, ...routePoint(way, at, lane), hp, speed, walked, isAttacking: isAttacking === 1, blowS, hurtS, frozenS, spent: places(spent) };
+  return { id, kind: KINDS[kind], route: way, at, lane, ...routePoint(way, at, lane), hp, speed, walked, isAttacking: isAttacking === 1, blowS, hurtS, frozenS, spent: places(spent), slot: slot >= 0 ? slot : null };
 }
 
 export const arrowTuple = ({ id, shot, archer, isCharged, ageS, pos, vel, dir }: Arrow): Tuple => [id, shot, archer, Number(isCharged), short(ageS), ...flat(pos), ...flat(vel), ...flat(dir)];
@@ -71,9 +71,9 @@ export function toEvent(list: Tuple): VoltBowEvent {
   };
 }
 
-export const shotTuple = ({ pull, isCharged, pos, dir }: Shot): Tuple => [short(pull), Number(isCharged), ...flat(pos), ...flat(dir)];
+export const shotTuple = ({ pull, isCharged, pos, dir, up }: Shot): Tuple => [short(pull), Number(isCharged), ...flat(pos), ...flat(dir), ...(up ? flat(up) : [])];
 
-export const toShot = (list: Tuple): Shot => ({ pull: list[0], isCharged: list[1] === 1, pos: vec(list, 2), dir: vec(list, 5) });
+export const toShot = (list: Tuple): Shot => ({ pull: list[0], isCharged: list[1] === 1, pos: vec(list, 2), dir: vec(list, 5), ...(list.length > 8 && { up: vec(list, 8) }) });
 
 export function poseTuple({ eye, ahead, bow }: ArcherPose): Tuple {
   if (!bow) return [...flat(eye), ...flat(ahead)];

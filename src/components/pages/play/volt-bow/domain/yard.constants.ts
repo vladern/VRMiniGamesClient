@@ -10,7 +10,7 @@ const DECK_Y = -2.58;
 /** Middle of the doors, that look to -X. */
 export const GATE = { x: 8.6, y: YARD_Y + 1.5, z: -10.5 } as const satisfies Vec3;
 
-/** The three ways to the gate. All of them end in front of its doors. */
+/** The three ways to the gate. All of them end straight in front of its doors, so that the raiders can spread along them. */
 export const ROUTES: Record<RouteId, readonly Vec3[]> = {
   ramp: [
     { x: -15.6, y: -0.38, z: -29.5 },
@@ -18,7 +18,8 @@ export const ROUTES: Record<RouteId, readonly Vec3[]> = {
     { x: -11.4, y: YARD_Y, z: -14.4 },
     { x: -8.4, y: YARD_Y, z: -7.6 },
     { x: 0.2, y: YARD_Y, z: -6.5 },
-    { x: 7.4, y: YARD_Y, z: -10.4 },
+    { x: 4.9, y: YARD_Y, z: GATE.z },
+    { x: 7.4, y: YARD_Y, z: GATE.z },
   ],
   bridge: [
     { x: 0.2, y: -0.98, z: -38 },
@@ -26,7 +27,8 @@ export const ROUTES: Record<RouteId, readonly Vec3[]> = {
     { x: 0.2, y: DECK_Y, z: -25 },
     { x: 0.2, y: DECK_Y, z: -17.8 },
     { x: 1.6, y: YARD_Y, z: -12.6 },
-    { x: 7.4, y: YARD_Y, z: -10.5 },
+    { x: 4.9, y: YARD_Y, z: GATE.z },
+    { x: 7.4, y: YARD_Y, z: GATE.z },
   ],
   canal: [
     { x: 13, y: CANAL_Y, z: -22 },
@@ -34,7 +36,8 @@ export const ROUTES: Record<RouteId, readonly Vec3[]> = {
     { x: -7.3, y: YARD_Y, z: -14.8 },
     { x: -6.8, y: YARD_Y, z: -9 },
     { x: 0, y: YARD_Y, z: -8.4 },
-    { x: 7.4, y: YARD_Y, z: -10.6 },
+    { x: 4.9, y: YARD_Y, z: GATE.z },
+    { x: 7.4, y: YARD_Y, z: GATE.z },
   ],
 };
 
