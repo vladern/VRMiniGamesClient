@@ -7,7 +7,7 @@ import { march } from '../engine/raider-march';
 import { routePoint } from '../engine/route';
 import { isBridgeOpen } from '../engine/traps';
 import { unit } from '../engine/vec';
-import { ARROW_LIFE_S, BOWL_REST_S, DOORS_BREAK_S, MIN_PULL } from '../volt-bow.constants';
+import { BOWL_REST_S, DOORS_BREAK_S, MIN_PULL, OUT_OF_SIGHT_Y } from '../volt-bow.constants';
 import type { Raider, Shot, VoltBowEvent, VoltBowState } from '../volt-bow.types';
 import type { SharedRun } from './coop.types';
 
@@ -78,7 +78,7 @@ export class RunMirror {
     for (const stuck of state.stuck) stuck.leftS -= dt;
     state.stuck = state.stuck.filter(({ leftS }) => leftS > 0);
     for (const loose of state.loose) tumble(loose, dt);
-    state.loose = state.loose.filter(({ leftS }) => leftS > 0);
+    state.loose = state.loose.filter(({ leftS, pos }) => leftS > 0 && pos.y > OUT_OF_SIGHT_Y);
     if (state.status === 'break') state.breakS = Math.max(0, state.breakS - dt);
     if (state.status === 'gameover') {
       state.fallenS += dt;
@@ -93,7 +93,7 @@ export class RunMirror {
       const from = arrow.pos;
       arrow.ageS += dt;
       const to = flyArrow(arrow, dt);
-      const isOver = arrow.ageS > ARROW_LIFE_S || arrowTarget(from, to, state) !== null;
+      const isOver = to.y < OUT_OF_SIGHT_Y || arrowTarget(from, to, state) !== null;
       arrow.pos = to;
       if (isOver) this.spent.add(arrow.id);
       return !isOver;

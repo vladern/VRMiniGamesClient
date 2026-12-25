@@ -13,6 +13,13 @@ export interface Slope {
   width: number;
 }
 
+/** An upright pole that stands on `foot`. */
+export interface Post {
+  foot: Vec3;
+  r: number;
+  height: number;
+}
+
 export interface SolidHit {
   /** Share of the way, from 0 to 1. */
   t: number;

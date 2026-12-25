@@ -2,23 +2,21 @@ import { newArcher, setStreak } from './engine/archer';
 import { flyArrow } from './engine/arrow-flight';
 import { arrowTarget } from './engine/arrow-target';
 import type { ArrowHit } from './engine/arrow-target.types';
-import { bounceOff, tumble } from './engine/arrow-tumble';
+import { bounceOff, comeLoose, tumble } from './engine/arrow-tumble';
 import { GATE_MARK, muzzleAt } from './engine/cannon';
 import { driftLantern } from './engine/lantern-flight';
 import { launch } from './engine/launch';
 import type { RaiderHit } from './engine/raider-hit.types';
 import { isInside, march, newRaider } from './engine/raider-march';
-import { BLOCK_FALLS_S, isBridgeOpen } from './engine/traps';
+import { BLOCK_FALLS_S, isBridgeOpen, isOnTrap } from './engine/traps';
 import { add, distance, dot, length, scale, sub, turned, unit } from './engine/vec';
 import { waveQueue } from './engine/wave-queue';
 import { mostRaiders, rushOf, waveSpec } from './engine/wave-spec';
 import { BLOCK, DECK, GATE, TARGETS, YARD_Y } from './yard.constants';
 import * as rules from './volt-bow.constants';
-import type { Archer, Arrow, Battery, Lantern, Raider, RaiderKind, Shot, TrapId, Vec3, VoltBowEvent, VoltBowState } from './volt-bow.types';
+import type { Archer, Arrow, Battery, Lantern, Raider, RaiderKind, Shot, StuckArrow, TrapId, Vec3, VoltBowEvent, VoltBowState } from './volt-bow.types';
 
 const LANES = [-0.7, 0.5, -0.1, 0.8, -0.4, 0.2, 0.6];
-/** Whatever falls under this is gone. */
-const UNDER_Y = -14;
 /** Longest step of the simulation: a fast arrow moves less than an eye in it. */
 const MAX_STEP_S = 1 / 60;
 
@@ -96,7 +94,7 @@ export class VoltBowEngine {
     for (const stuck of state.stuck) stuck.leftS -= dt;
     state.stuck = state.stuck.filter(({ leftS }) => leftS > 0);
     for (const loose of state.loose) tumble(loose, dt);
-    state.loose = state.loose.filter(({ leftS, pos }) => leftS > 0 && pos.y > UNDER_Y);
+    state.loose = state.loose.filter(({ leftS, pos }) => leftS > 0 && pos.y > rules.OUT_OF_SIGHT_Y);
     if (state.status === 'break') {
       state.breakS -= dt;
       if (state.breakS <= 0) this.startWave();
@@ -174,6 +172,7 @@ export class VoltBowEngine {
 
   private setOff(id: TrapId): void {
     this.state.traps[id] = 0;
+    this.shakeOff(({ raider, pos }) => raider === null && isOnTrap(id, pos));
     this.events.push({ type: id === 'bridge' ? 'bridge-open' : 'block-drop', at: { ...TARGETS[id] } });
   }
 
@@ -230,7 +229,7 @@ export class VoltBowEngine {
       const to = flyArrow(arrow, dt);
       const hit = arrowTarget(from, to, this.state);
       if (hit) this.strike(arrow, hit);
-      if (hit || arrow.ageS > rules.ARROW_LIFE_S) this.land(arrow);
+      if (hit || to.y < rules.OUT_OF_SIGHT_Y) this.land(arrow);
       else arrow.pos = to;
     }
   }
@@ -251,8 +250,10 @@ export class VoltBowEngine {
         return this.hitRaider(arrow, target.raider, target.hit, at);
       case 'battery':
         this.countHit(arrow);
+        this.drop(arrow, at);
         return this.burst(target.battery, arrow.archer);
       case 'lantern':
+        this.drop(arrow, at);
         return this.burstLantern(arrow, target.lantern);
     }
   }
@@ -266,9 +267,10 @@ export class VoltBowEngine {
       return;
     }
     this.countHit(arrow);
-    if (tank !== undefined) return this.breakTank(raider, tank, at, dir, arrow.archer);
+    if (tank !== undefined) return this.drop(arrow, at), this.breakTank(raider, tank, at, dir, arrow.archer);
     this.hurt(raider, part === 'eye' ? rules.EYE_DAMAGE : 1, at, dir, part === 'eye', arrow.archer, distance(arrow.from, at));
     if (raider.hp > 0) this.stick(arrow, at, raider);
+    else this.drop(arrow, at);
   }
 
   /** Yellow blows up, blue freezes: the machine carries its own traps. */
@@ -290,7 +292,7 @@ export class VoltBowEngine {
     if (isEyeHit && cannon) raider.blowS = cannon.chargeS;
     if (raider.hp > 0) return void this.events.push({ type: 'hurt', ...about });
     state.raiders = state.raiders.filter(({ id }) => id !== raider.id);
-    state.stuck = state.stuck.filter((stuck) => stuck.raider !== raider.id);
+    this.shakeOff((stuck) => stuck.raider === raider.id, raider.pos);
     const far = Math.round(Math.max(0, farM - rules.FAR_FROM_M)) * rules.FAR_POINTS;
     // The score is closed when the gate falls.
     const points = this.isFighting() ? (rules.RAIDERS[raider.kind].points * (isEyeHit ? 2 : 1) + far) * this.archer(who).multiplier : 0;
@@ -333,6 +335,18 @@ export class VoltBowEngine {
     if (!isStraight || length(arrow.vel) < rules.STICK_SPEED) return this.bounce(arrow, at, normal);
     this.stick(arrow, at, null);
     this.events.push({ type: 'ground', at, dir: unit(arrow.vel) });
+  }
+
+  /** What it hit is gone: the arrow falls. */
+  private drop(arrow: Arrow, at: Vec3): void {
+    if (!arrow.isCharged) this.state.loose.push(bounceOff(arrow, at, scale(unit(arrow.vel), -1)));
+  }
+
+  /** What these arrows were stuck in moves or is gone: they fall. `from` is what their places are counted from. */
+  private shakeOff(isGone: (stuck: StuckArrow) => boolean, from: Vec3 = { x: 0, y: 0, z: 0 }): void {
+    const { state } = this;
+    state.loose.push(...state.stuck.filter(isGone).map((stuck) => comeLoose(stuck, add(stuck.pos, from))));
+    state.stuck = state.stuck.filter((stuck) => !isGone(stuck));
   }
 
   private bounce(arrow: Arrow, at: Vec3, normal: Vec3): void {

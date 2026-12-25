@@ -9,10 +9,15 @@ import type { BowHold, HeldArrow } from '../../input/bow-hold.types';
 import { MODELS } from '../models.constants';
 import { CYAN, PINK, PLASMA } from '../palette.constants';
 
-const MAX_ARROWS = 90;
+const MAX_ARROWS = 160;
 /** A glint behind the arrow, only to follow it with the eye. */
-const TRAIL_S = 0.05;
+const TRAIL_S = 0.06;
 const TRAIL_PIECES = 4;
+
+/** From this far on, an arrow is drawn thicker: thinner than a pixel, it would vanish before it hits anything. */
+const THIN_FROM_M = 5;
+const THIN_AT_REST_M = 12;
+const girth = (pos: Vec3, fromM = THIN_FROM_M): number => Math.max(1, length(pos) / fromM);
 
 /** Every arrow: on the string, in the hand, in the air and stuck; and the light they leave behind. */
 export class ArrowSwarm {
@@ -40,10 +45,14 @@ export class ArrowSwarm {
   draw({ arrows, stuck, loose, raiders }: VoltBowState, holds: readonly { hold: BowHold | null; isVolley: boolean }[], dots: readonly Vec3[], nowS: number): void {
     this.arrows ??= this.load();
     for (const pool of [this.arrows, this.glows, this.orbs]) pool?.begin();
+    // First the ones in the hands: they are never the ones that don't fit.
+    for (const { hold, isVolley } of holds) if (hold?.arrow) this.held(hold.arrow, hold, isVolley, nowS);
     for (const { pos, dir, vel, isCharged, ageS } of arrows) {
       const nock = add(pos, scale(dir, -ARROW_LENGTH_M));
-      this.arrow(nock, dir, isCharged, nowS, ageS * ARROW_SPIN);
-      this.trail(nock, vel, Math.min(ageS, TRAIL_S), isCharged ? PLASMA : CYAN);
+      this.arrow(nock, dir, isCharged, nowS, ageS * ARROW_SPIN, girth(nock));
+      // Against the ruins the arrow is only a line: the light of its nock is what the eye follows.
+      if (girth(nock) > 1) this.orb(nock, 0.012 * girth(nock), isCharged ? PLASMA : CYAN, 1.2);
+      this.trail(nock, vel, Math.min(ageS, TRAIL_S * Math.sqrt(girth(nock))), isCharged ? PLASMA : CYAN);
     }
     for (const { pos, dir, raider } of stuck) {
       const carrier = raider === null ? null : raiders.find(({ id }) => id === raider);
@@ -52,7 +61,6 @@ export class ArrowSwarm {
       this.arrow(add(tip, scale(dir, -ARROW_LENGTH_M)), dir, false, nowS);
     }
     for (const { pos, dir } of loose) this.arrow(add(pos, scale(dir, -ARROW_LENGTH_M / 2)), dir, false, nowS);
-    for (const { hold, isVolley } of holds) if (hold?.arrow) this.held(hold.arrow, hold, isVolley, nowS);
     dots.forEach((dot, i) => this.orb(dot, 0.022 + i * 0.0035, CYAN, 0.8 * (1 - i / dots.length)));
     for (const pool of [this.arrows, this.glows, this.orbs]) pool?.end();
   }
@@ -80,11 +88,11 @@ export class ArrowSwarm {
     }
   }
 
-  private arrow(nock: Vec3, dir: Vec3, isCharged: boolean, nowS: number, spin = 0): void {
+  private arrow(nock: Vec3, dir: Vec3, isCharged: boolean, nowS: number, spin = 0, thick = girth(nock, THIN_AT_REST_M)): void {
     if (this.arrows) {
       this.point(this.arrows.next, nock, dir);
       this.arrows.next.rotateZ(spin);
-      this.arrows.next.scale.setScalar(1);
+      this.arrows.next.scale.set(thick, thick, 1);
       this.arrows.push(isCharged ? '#ffb48a' : '#ffffff', isCharged ? 1.6 : 1);
     }
     if (!isCharged) return;
@@ -102,7 +110,7 @@ export class ArrowSwarm {
       const left = 1 - i / TRAIL_PIECES;
       const { next } = this.glows;
       this.point(next, add(pos, scale(vel, step * (i + 0.5))), unit(vel));
-      next.scale.set(0.007 * left, 0.007 * left, piece);
+      next.scale.set(0.007 * left * girth(pos), 0.007 * left * girth(pos), piece);
       this.glows.push(color, 0.4 * left);
     }
   }

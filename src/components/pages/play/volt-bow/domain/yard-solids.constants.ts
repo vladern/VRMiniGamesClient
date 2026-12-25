@@ -1,5 +1,5 @@
-import type { Solid } from './engine/hit-tests.types';
-import { CANAL_Y, YARD_Y } from './yard.constants';
+import type { Post, Solid } from './engine/hit-tests.types';
+import { BLOCK, CANAL_Y, YARD_Y } from './yard.constants';
 
 const UNDER = -10;
 const WALK_Y = -0.75;
@@ -18,6 +18,7 @@ export const SOLIDS: readonly Solid[] = [
   box([8.2, 10.4], [UNDER, YARD_Y], [-12.6, -8.4]),
   // The canal and the terraces around it
   box([-14, 22], [UNDER, CANAL_Y], [-25, -19]),
+  box([11.2, 22], [UNDER, CANAL_Y], [-19, -14.6]),
   box([-6, 22], [UNDER, -2.6], [-32, -25]),
   box([-24, -6], [UNDER, -0.4], [-40, -25]),
   box([-24, -14], [UNDER, -2.1], [-25, -1]),
@@ -47,4 +48,25 @@ export const SOLIDS: readonly Solid[] = [
   // The crane
   box([-13.2, -12], [YARD_Y, 2.6], [-10.8, -9.6]),
   box([-12.8, -7.2], [2.03, 2.37], [-10.35, -10.05]),
+];
+
+/** The block that hangs from the crane, with its foot at a height. */
+export function blockAt(footY: number): Solid {
+  const half = BLOCK.size / 2;
+  return box([BLOCK.x - half, BLOCK.x + half], [footY, footY + BLOCK.high], [BLOCK.z - half, BLOCK.z + half]);
+}
+
+/** With some room for how they lean. */
+const TRUNK_R = 0.35;
+
+/** The post of the gong and the trunks of the trees; an arrow goes through their leaves. */
+export const POSTS: readonly Post[] = [
+  { foot: { x: -3.2, y: YARD_Y, z: -7.86 }, r: 0.08, height: 6.95 },
+  { foot: { x: -17.4, y: -0.4, z: -31 }, r: TRUNK_R, height: 4.1 },
+  { foot: { x: -12.5, y: -0.4, z: -36 }, r: TRUNK_R, height: 3.3 },
+  { foot: { x: -20.9, y: -2.1, z: -19 }, r: TRUNK_R, height: 3.6 },
+  { foot: { x: 7.3, y: 0.4, z: -36 }, r: TRUNK_R, height: 3.9 },
+  { foot: { x: 14.6, y: 0.4, z: -33.5 }, r: TRUNK_R, height: 4.4 },
+  { foot: { x: -4.5, y: -0.4, z: -38 }, r: TRUNK_R, height: 3 },
+  { foot: { x: 18.1, y: -2.6, z: -27 }, r: TRUNK_R, height: 3.3 },
 ];

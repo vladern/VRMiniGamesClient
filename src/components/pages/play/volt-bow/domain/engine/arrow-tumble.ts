@@ -1,5 +1,5 @@
 import { GRAVITY, LOOSE_S } from '../volt-bow.constants';
-import type { Arrow, LooseArrow, Vec3 } from '../volt-bow.types';
+import type { Arrow, LooseArrow, StuckArrow, Vec3 } from '../volt-bow.types';
 import { ARROW_LENGTH_M, BOUNCE } from './arrow-body.constants';
 import { groundY } from './ground';
 import { add, cross, dot, length, scale, unit } from './vec';
@@ -22,6 +22,12 @@ export function bounceOff({ id, vel, dir }: Arrow, at: Vec3, normal: Vec3): Loos
   const wobble = { x: Math.sin(id * 7.3) * 2, y: Math.cos(id * 3.1) * 3, z: Math.sin(id * 5.7) * 2 };
   const pos = add(add(at, scale(dir, -HALF_M)), scale(normal, 0.03));
   return { id, pos, vel: back, dir, turn: add(add(turn, kick), wobble), leftS: LOOSE_S };
+}
+
+/** An arrow that lost what it was stuck in. `at` is where its tip is. */
+export function comeLoose({ id, dir }: StuckArrow, at: Vec3): LooseArrow {
+  const turn = { x: Math.sin(id * 7.3) * 2, y: Math.cos(id * 3.1), z: Math.sin(id * 5.7) * 2 };
+  return { id, pos: add(at, scale(dir, -HALF_M)), vel: { x: 0, y: 0, z: 0 }, dir, turn, leftS: LOOSE_S };
 }
 
 /** One step of an arrow that nobody shoots anymore: it falls, hits the ground and ends up lying on it. */

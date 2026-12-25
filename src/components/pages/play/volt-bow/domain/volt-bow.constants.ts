@@ -24,7 +24,8 @@ export const BOWL_REST_S = 7;
 export const GRAVITY = 9.81;
 export const ARROW_MIN_SPEED = 3;
 export const ARROW_MAX_SPEED = 30;
-export const ARROW_LIFE_S = 5;
+/** An arrow or a piece that falls this low is behind the edges of the map, wherever it is seen from. */
+export const OUT_OF_SIGHT_Y = -25;
 /** Forgiveness around whatever an arrow has to hit. */
 export const ARROW_R = 0.06;
 /** Under this pull the arrow stays on the string. */

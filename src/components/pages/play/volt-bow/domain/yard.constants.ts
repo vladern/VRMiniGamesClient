@@ -44,7 +44,7 @@ export const ROUTES: Record<RouteId, readonly Vec3[]> = {
 /** The part of the bridge that opens, in Z. */
 export const DECK = { from: -25, to: -19, x: 0.2, halfWidth: 1.3, y: DECK_Y } as const;
 /** The block that hangs over the ramp and the canal: its foot while it hangs, and how far it crushes. */
-export const BLOCK = { x: -8.4, z: -10.2, hangsY: -0.9, size: 1.7, crushR: 2.1 } as const;
+export const BLOCK = { x: -8.4, z: -10.2, hangsY: -0.9, size: 1.7, high: 1.5, crushR: 2.1 } as const;
 
 export const TARGETS: Record<TrapId, Vec3> = {
   bridge: { x: 2.65, y: 0.05, z: -18.05 },

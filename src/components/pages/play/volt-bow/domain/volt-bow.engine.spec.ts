@@ -86,6 +86,32 @@ describe('VoltBowEngine', () => {
     expect(range(0.8)).toBeGreaterThan(range(0.4));
   });
 
+  it('keeps every arrow in the air until it hits something or falls behind the edges of the map', () => {
+    for (const dir of [unit({ x: 0, y: 6, z: -1 }), unit({ x: 0.4, y: 1, z: -1 }), unit({ x: -1, y: 0.6, z: -0.3 })]) {
+      const engine = new VoltBowEngine();
+      engine.loose({ pos: EYE, dir, pull: 1, isCharged: false });
+      let last = EYE;
+      for (let t = 0; t < 15 && engine.getState().arrows.length > 0; t += TICK) {
+        last = engine.getState().arrows[0].pos;
+        engine.step(TICK);
+      }
+      const { arrows, stuck, loose } = engine.getState();
+      expect(arrows).toHaveLength(0);
+      expect(stuck.length + loose.length === 1 || last.y < rules.OUT_OF_SIGHT_Y + 1).toBe(true);
+    }
+  });
+
+  it('drops the arrow that kills, and the ones that were stuck in the raider', () => {
+    const engine = started();
+    const brute = facing(engine, 'brute');
+    brute.hp = 3;
+    shoot(engine, eyeAt(brute));
+    expect(engine.getState().stuck.filter(({ raider }) => raider === brute.id)).toHaveLength(1);
+    const before = engine.getState().loose.length;
+    shoot(engine, eyeAt(brute));
+    expect(engine.getState().loose.length - before).toBe(2);
+  });
+
   it('kills with one arrow and pays double for the eye and more from afar', () => {
     const points = (part: (raider: Raider) => Vec3, z: number, x = 0): number => {
       const engine = started();
