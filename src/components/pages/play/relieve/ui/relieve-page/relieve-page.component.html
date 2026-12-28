@@ -11,7 +11,8 @@
     <form (submit)="$event.preventDefault(); prepare()">
       <fieldset [disabled]="step() === 'loading'">
         <legend>Video</legend>
-        <label>From this device <input type="file" accept="video/*" (change)="onFile($event)" /></label>
+        <!-- No "accept": a headset's file picker may grey out the videos whose type it does not know. -->
+        <label>From this device <input type="file" (change)="onFile($event)" /></label>
         <p class="note">Best with 1080p at 24 or 30 frames per second. A short video starts again when it ends.</p>
       </fieldset>
 

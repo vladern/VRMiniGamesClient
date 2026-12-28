@@ -12,6 +12,7 @@ label { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3)
 label strong, label .note { display: block; }
 input, select { font: inherit; accent-color: var(--brand); }
 input[type='file'], select { min-height: 44px; max-width: 100%; }
+input::file-selector-button { min-height: 44px; margin-right: var(--space-3); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-sm); background: var(--brand); color: #141a38; font-weight: 600; cursor: pointer; }
 input[type='radio'], input[type='checkbox'] { flex: none; width: 24px; height: 24px; }
 select { padding: 0 var(--space-3); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--bg-elevated); color: inherit; }
 .message { min-height: 1.5em; font-weight: 600; }
