@@ -19,6 +19,7 @@ import { StereoScreen } from '../scene/stereo-screen';
 import { THREE } from '../scene/three';
 import { BenchRecorder } from './bench-recorder';
 import { DelayedAudio } from './delayed-audio';
+import { DepthFeeder } from './depth-feeder';
 import { FrameWatcher } from './frame-watcher';
 import { SyntheticStereoLayer } from './synthetic-stereo-layer';
 import type { CinemaEvents, CinemaOptions } from './cinema.types';
@@ -47,7 +48,7 @@ export class Cinema {
   private readonly watcher: FrameWatcher;
   private readonly audio: DelayedAudio;
   private readonly recorder = new BenchRecorder();
-  private readonly sent = new Map<number, { time: number; at: number }>();
+  private readonly feeder: DepthFeeder | null;
   private readonly latencies: number[] = [];
   private readonly windows: BenchWindow[] = [];
 
@@ -55,8 +56,6 @@ export class Cinema {
   private synthetic: SyntheticStereoLayer | null = null;
   private relief = true;
   private delay = 0;
-  private jobs = 0;
-  private nextJobAt = 0;
   private lastCapture = -1;
   private captures = 0;
   private cuts = 0;
@@ -92,6 +91,7 @@ export class Cinema {
     this.panel.mesh.visible = false;
     this.scene.add(createCinemaRoom(this.light.texture, this.aspect), this.screen.group, this.panel.mesh);
 
+    this.feeder = depth && new DepthFeeder(depth, options.maxMapsPerSecond);
     this.watcher = new FrameWatcher(video);
     this.audio = new DelayedAudio(video);
   }
@@ -105,15 +105,14 @@ export class Cinema {
         this.events.onLoading(total ? `Downloading the model: ${Math.round((loaded / total) * 100)}%` : 'Downloading the model…'),
       );
       this.depth.onMap = (map) => {
-        const job = this.sent.get(map.id);
-        this.sent.delete(map.id);
+        const job = this.feeder?.finish(map.id);
         if (!job) return;
-        const latency = performance.now() - job.at;
         this.cuts = map.cuts;
         this.depths.add(map, job.time);
-        this.latencies.push(latency);
+        // How far the video has gone since that frame, waits included: what the picture and the audio have to be held back.
+        this.latencies.push(Math.max(0, (this.video.currentTime - job.time) * 1000));
         if (this.latencies.length > LATENCIES_KEPT) this.latencies.shift();
-        this.recorder.depthMap(map.inferenceMs, latency);
+        this.recorder.depthMap(map.inferenceMs, performance.now() - job.at);
       };
       this.depth.onError = (message) => this.events.onError(message);
     }
@@ -170,6 +169,7 @@ export class Cinema {
     void this.renderer.xr.getSession()?.end();
     this.renderer.setAnimationLoop(null);
     this.watcher.dispose();
+    this.feeder?.clear();
     this.depth?.dispose();
     this.audio.dispose();
     this.frames.dispose();
@@ -195,22 +195,23 @@ export class Cinema {
     const session = this.renderer.xr.getSession();
     const now = performance.now();
     this.recorder.frame(time, 1000 / (session?.frameRate ?? (session ? TARGETS.refreshHz : 60)));
-    this.capture(now);
+    this.capture();
+    this.feeder?.feed(now);
     this.present();
     this.measure(now);
     if (session) this.renderer.render(this.scene, this.camera);
     else this.renderPage();
   }
 
-  /** Stores the new frame and hands it to the AI when it is free. */
-  private capture(now: number): void {
+  /** Stores the new frame and offers it to the AI. */
+  private capture(): void {
     const time = this.watcher.take();
     if (time === null || this.video.readyState < 2) return;
     if (time < this.lastCapture) {
       // The video looped or jumped back, so nothing stored belongs to what comes next.
       this.frames.clear();
       this.depths.clear();
-      this.sent.clear();
+      this.feeder?.clear();
     }
     this.lastCapture = time;
     this.captures++;
@@ -219,16 +220,8 @@ export class Cinema {
     const frame = new VideoFrame(this.video);
     try {
       const texture = this.frames.add(this.renderer, frame, time);
-      if (!this.depth) {
-        this.light.update(this.renderer, texture);
-      } else if (this.depth.idle && now >= this.nextJobAt) {
-        const id = ++this.jobs;
-        // Counting from when it was due, not from now, keeps the average rate with any video.
-        const period = 1000 / this.options.maxMapsPerSecond;
-        this.nextJobAt = Math.max(this.nextJobAt + period, now - period);
-        this.sent.set(id, { time, at: now });
-        this.depth.send(id, frame.clone());
-      }
+      if (this.feeder) this.feeder.offer(frame, time);
+      else this.light.update(this.renderer, texture);
     } finally {
       frame.close();
     }

@@ -1,7 +1,10 @@
+import { correlation } from './correlation';
 import { depthRange } from './depth-range';
 
 /** Mean change of the relative depth map above which the shot is taken as a new one. */
 const CUT_THRESHOLD = 0.16;
+/** A map this similar in shape is the same shot, even if something near came in and shifted all the values. */
+const SAME_SHOT_CORRELATION = 0.8;
 /** Weight of the newest map. Lower is steadier, higher follows movement better. */
 const NEW_WEIGHT = 0.6;
 const RANGE_WEIGHT = 0.25;
@@ -16,7 +19,7 @@ export class TemporalDepth {
     const range = depthRange(raw);
     const previous = this.previous?.length === raw.length ? this.previous : null;
     const current = this.relative(raw, range);
-    const isCut = previous !== null && this.difference(previous, current) > CUT_THRESHOLD;
+    const isCut = previous !== null && this.difference(previous, current) > CUT_THRESHOLD && correlation(previous, current) < SAME_SHOT_CORRELATION;
     if (isCut) this.cuts++;
 
     let result = current;

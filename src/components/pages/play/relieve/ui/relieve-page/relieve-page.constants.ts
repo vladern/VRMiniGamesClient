@@ -22,7 +22,7 @@ export const VARIANTS = [
   { id: 'fp32', label: '32-bit (99 MB)' },
 ] as const;
 
-export const DEPTH_SIDES = [252, 280, 336, 392] as const;
+export const DEPTH_SIDES = [196, 224, 252, 280, 336, 392] as const;
 export const MAP_RATES = [
   { value: 12, label: '12' },
   { value: 15, label: '15' },

@@ -72,6 +72,14 @@ describe('TemporalDepth', () => {
     expect(temporal.cuts).toBe(1);
   });
 
+  it('stays in the shot when something near shifts all the values but not the shape', () => {
+    const temporal = new TemporalDepth();
+    const steps = Float32Array.from({ length: 1000 }, (_, i) => i / 999);
+    temporal.push(steps);
+    temporal.push(steps.map((value) => value ** 3));
+    expect(temporal.cuts).toBe(0);
+  });
+
   it('returns a mid plane for a flat image and never NaN', () => {
     expect([...new TemporalDepth().push(new Float32Array(4))]).toEqual([128, 128, 128, 128]);
   });
