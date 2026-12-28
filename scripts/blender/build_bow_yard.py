@@ -8,6 +8,7 @@ Blender axes: x = game x, y = -game z, z = game y. The blocks match src/componen
 yard.glb: near, corner, floor and wide. yard-parts.glb: deck_a, deck_b, block, rope, door_l, door_r, target_bridge, target_block.
 yard-plants.glb: plants, with the light in its color and what the wind moves in its alpha. Pack it afterwards, once, with
     npx @gltf-transform/cli@4 quantize yard-plants.glb yard-plants.glb --quantize-position 14 --quantize-color 8
+and then make both lighter with scripts/models/lighten.mjs (--leaves for the plants, --far for the yard).
 Every other mesh has the lit color on its first UV set and straight UVs in meters on the second one, for the fine grain.
 """
 import math

@@ -6,6 +6,8 @@ export class ModelLibrary {
   private readonly models = new Map<string, ThreeObject>();
   private readonly requested = new Set<string>();
   private readonly downloads = new Map<string, Promise<ArrayBuffer>>();
+  /** Unpacks the files that scripts/models/lighten.mjs has made lighter. It has its own bundle, out of the pages without 3D. */
+  private readonly decoder = import('meshoptimizer/decoder');
   private isDisposed = false;
 
   /** Starts to download at once, even while A-Frame itself is still on its way. */
@@ -50,7 +52,9 @@ export class ModelLibrary {
     if (!three) return;
     this.requested.add(url);
     try {
-      const file: ThreeObject = await new three.GLTFLoader().parseAsync(await download, '');
+      const loader: ThreeObject = new three.GLTFLoader();
+      loader.setMeshoptDecoder((await this.decoder).MeshoptDecoder);
+      const file: ThreeObject = await loader.parseAsync(await download, '');
       this.downloads.delete(url);
       if (this.isDisposed) this.free(file.scene);
       else this.models.set(url, file.scene);

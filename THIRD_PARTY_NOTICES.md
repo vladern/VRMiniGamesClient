@@ -52,8 +52,9 @@ Bundled in the build (the build writes their full license texts to `dist/vr-mini
 | RxJS | 7.8 | Apache-2.0 | https://github.com/ReactiveX/rxjs |
 | tslib | 2.9 | 0BSD | https://github.com/microsoft/tslib |
 | zone.js | 0.15 | MIT | https://github.com/angular/angular |
+| meshoptimizer (only its decoder) | 1.2 | MIT, Copyright © 2016-2026 Arseny Kapoulkine | https://github.com/zeux/meshoptimizer |
 
-Development only, not shipped: Angular CLI and `@angular/build` (MIT), TypeScript (Apache-2.0), Vitest (MIT), `@types/node` (MIT).
+Development only, not shipped: glTF-Transform (MIT, https://github.com/donmccurdy/glTF-Transform, in `scripts/models`), Angular CLI and `@angular/build` (MIT), TypeScript (Apache-2.0), Vitest (MIT), `@types/node` (MIT).
 
 ## Made for this project
 
