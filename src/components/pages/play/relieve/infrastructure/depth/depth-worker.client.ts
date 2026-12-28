@@ -1,0 +1,54 @@
+import type { DepthEstimator, DepthMap, DepthOptions, DepthReady } from '../../domain/ports/depth-estimator.port';
+import type { DepthRequest, DepthResponse } from './depth-worker.types';
+
+/** Talks to the depth worker, one frame at a time: what arrives while it is busy is skipped, never queued. */
+export class DepthWorkerClient implements DepthEstimator {
+  onMap: (map: DepthMap) => void = () => undefined;
+  onError: (message: string) => void = () => undefined;
+  private readonly worker = new Worker(new URL('./depth.worker', import.meta.url), { type: 'module' });
+  private busy = true;
+
+  start(options: DepthOptions, onProgress: (loaded: number, total: number) => void): Promise<DepthReady> {
+    return new Promise((resolve, reject) => {
+      this.worker.onerror = (event) => reject(new Error(event.message || 'The AI could not start.'));
+      this.worker.onmessage = ({ data }: MessageEvent<DepthResponse>) => {
+        switch (data.type) {
+          case 'progress':
+            onProgress(data.loaded, data.total);
+            break;
+          case 'ready':
+            this.busy = false;
+            resolve(data);
+            break;
+          case 'map':
+            this.busy = false;
+            this.onMap(data);
+            break;
+          case 'error':
+            // After a fatal error the worker can't recover, so it stays busy for good.
+            this.busy = data.fatal;
+            reject(new Error(data.message));
+            this.onError(data.message);
+        }
+      };
+      this.post({ type: 'init', ...options });
+    });
+  }
+
+  get idle(): boolean {
+    return !this.busy;
+  }
+
+  send(id: number, frame: VideoFrame): void {
+    this.busy = true;
+    this.post({ type: 'frame', id, frame }, [frame]);
+  }
+
+  dispose(): void {
+    this.worker.terminate();
+  }
+
+  private post(message: DepthRequest, transfer: Transferable[] = []): void {
+    this.worker.postMessage(message, transfer);
+  }
+}

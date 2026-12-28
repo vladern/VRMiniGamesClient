@@ -1,0 +1,102 @@
+<div class="vm-root page">
+  <header>
+    <a routerLink="/" class="vm-btn vm-btn--secondary">← Hub</a>
+    <div>
+      <h1>Relieve</h1>
+      <p>Watch your own 2D videos in 3D, in a cinema. The video stays on this device.</p>
+    </div>
+  </header>
+
+  @if (step() !== 'ready') {
+    <form (submit)="$event.preventDefault(); prepare()">
+      <fieldset [disabled]="step() === 'loading'">
+        <legend>Video</legend>
+        <label>From this device <input type="file" accept="video/*" (change)="onFile($event)" /></label>
+        <p class="note">Best with 1080p at 24 or 30 frames per second. A short video starts again when it ends.</p>
+      </fieldset>
+
+      <fieldset [disabled]="step() === 'loading'">
+        <legend>3D engine</legend>
+        @for (engine of engines; track engine.id) {
+          <label>
+            <input type="radio" name="engine" [value]="engine.id" [checked]="options().engine === engine.id" (change)="set({ engine: engine.id })" />
+            <span><strong>{{ engine.title }}</strong><span class="note">{{ engine.description }}</span></span>
+          </label>
+        }
+      </fieldset>
+
+      <details>
+        <summary>Test settings</summary>
+        <label>AI model
+          <select id="variant" (change)="set({ variant: $any(valueOf($event)) })">
+            @for (variant of variants; track variant.id) {
+              <option [value]="variant.id" [selected]="options().variant === variant.id">{{ variant.label }}</option>
+            }
+          </select>
+        </label>
+        <label>Picture the AI looks at
+          <select id="depth-side" (change)="set({ depthSide: +valueOf($event) })">
+            @for (side of depthSides; track side) {
+              <option [value]="side" [selected]="options().depthSide === side">{{ side }} pixels</option>
+            }
+          </select>
+        </label>
+        <label>Depth maps per second, at most
+          <select (change)="set({ maxMapsPerSecond: +valueOf($event) })">
+            @for (rate of mapRates; track rate.value) {
+              <option [value]="rate.value" [selected]="options().maxMapsPerSecond === rate.value">{{ rate.label }}</option>
+            }
+          </select>
+        </label>
+        <label>Strength of the 3D
+          <input type="range" min="0" max="100" [value]="options().intensity * 100" (change)="set({ intensity: +valueOf($event) / 100 })" />
+        </label>
+        <label>
+          <input type="checkbox" [checked]="options().swapEyes" (change)="set({ swapEyes: !options().swapEyes })" /> Swap eyes
+        </label>
+        <label>Length of the test
+          <select (change)="set({ minutes: +valueOf($event) })">
+            @for (duration of durations; track duration) {
+              <option [value]="duration" [selected]="options().minutes === duration">{{ duration }} min</option>
+            }
+          </select>
+        </label>
+      </details>
+
+      <button id="prepare" type="submit" class="vm-btn vm-btn--primary vm-btn--lg" [disabled]="!source() || step() === 'loading'">Get ready</button>
+    </form>
+  }
+
+  <p id="message" class="message" role="status">{{ message() }}</p>
+
+  <section [hidden]="step() !== 'ready'">
+    <div #stage class="stage"></div>
+    <div class="actions">
+      @if (hasHeadset()) {
+        <button id="enter" type="button" class="vm-btn vm-btn--primary vm-btn--lg" (click)="enterVr()">Enter the cinema</button>
+      }
+      <button id="play-here" type="button" class="vm-btn vm-btn--secondary vm-btn--lg" (click)="playHere()">Play on this screen</button>
+      <button type="button" class="vm-btn vm-btn--secondary vm-btn--lg" (click)="toggleRelief()">Switch 2D / 3D</button>
+      <button id="stop" type="button" class="vm-btn vm-btn--secondary vm-btn--lg" (click)="stop()">Finish</button>
+    </div>
+    <p class="note">In the cinema, the trigger (or a pinch) switches between 2D and 3D, and the grip button shows the figures.</p>
+    <ul id="status">
+      @for (line of status(); track $index) { <li>{{ line }}</li> }
+    </ul>
+  </section>
+
+  @if (report(); as report) {
+    <section id="result">
+      <h2>{{ report.passed ? 'It meets the goals' : 'It misses some goals' }}{{ report.finished ? '' : ' (test not finished)' }}</h2>
+      <table>
+        <thead><tr><th scope="col">Measure</th><th scope="col">Result</th><th scope="col">Goal</th><th scope="col">Met</th></tr></thead>
+        <tbody>
+          @for (check of report.checks; track check.name) {
+            <tr><td>{{ check.name }}</td><td>{{ check.value }}</td><td>{{ check.target }}</td><td>{{ check.passed ? '✓ Yes' : '✗ No' }}</td></tr>
+          }
+        </tbody>
+      </table>
+      <button type="button" class="vm-btn vm-btn--secondary" (click)="copy(report)">{{ copied() ? 'Copied' : 'Copy the results' }}</button>
+    </section>
+  }
+</div>

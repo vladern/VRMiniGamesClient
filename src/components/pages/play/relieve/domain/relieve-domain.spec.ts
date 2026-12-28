@@ -1,0 +1,144 @@
+import { describe, expect, it } from 'vitest';
+import type { BenchWindow } from './bench.types';
+import { depthInputSize } from './depth-input-size';
+import { depthRange } from './depth-range';
+import { evaluateBench } from './evaluate-bench';
+import { frameOffset } from './frame-offset';
+import { nearestTo } from './nearest-to';
+import { newestAt } from './newest-at';
+import { parallaxScale } from './parallax-scale';
+import { percentile } from './percentile';
+import { TemporalDepth } from './temporal-depth';
+
+const at = (...times: number[]) => times.map((time) => ({ time }));
+
+describe('depthInputSize', () => {
+  it('keeps the shape of the video in multiples of 14', () => {
+    expect(depthInputSize(1920, 1080, 280)).toEqual({ width: 280, height: 154 });
+    expect(depthInputSize(1080, 1920, 280)).toEqual({ width: 154, height: 280 });
+    expect(depthInputSize(4000, 20, 252)).toEqual({ width: 252, height: 14 });
+  });
+});
+
+describe('percentile', () => {
+  it('uses the nearest rank and leaves the input alone', () => {
+    const values = [5, 1, 3, 2, 4];
+    expect(percentile(values, 0.5)).toBe(3);
+    expect(percentile(values, 1)).toBe(5);
+    expect(percentile([], 0.95)).toBe(0);
+    expect(values).toEqual([5, 1, 3, 2, 4]);
+  });
+});
+
+describe('depthRange', () => {
+  it('ignores a few outliers', () => {
+    const depth = Float32Array.from({ length: 1000 }, (_, i) => i / 1000);
+    depth[0] = -50;
+    depth[1] = 50;
+    const { min, max } = depthRange(depth);
+    expect(min).toBeGreaterThan(-1);
+    expect(max).toBeLessThan(2);
+  });
+
+  it('accepts a flat map', () => {
+    expect(depthRange(new Float32Array(8).fill(3))).toEqual({ min: 3, max: 3 });
+  });
+});
+
+describe('TemporalDepth', () => {
+  const ramp = Float32Array.from({ length: 100 }, (_, i) => i);
+
+  it('maps near to 255 and far to 0', () => {
+    const map = new TemporalDepth().push(ramp);
+    expect(map[0]).toBeLessThan(5);
+    expect(map[99]).toBeGreaterThan(250);
+  });
+
+  it('smooths small changes', () => {
+    const temporal = new TemporalDepth();
+    const first = temporal.push(ramp);
+    const moved = ramp.map((value, i) => (i === 50 ? 80 : value));
+    const second = temporal.push(moved);
+    expect(second[50]).toBeGreaterThan(first[50]);
+    expect(second[50]).toBeLessThan(new TemporalDepth().push(moved)[50]);
+    expect(temporal.cuts).toBe(0);
+  });
+
+  it('forgets the previous shot on a cut', () => {
+    const temporal = new TemporalDepth();
+    temporal.push(ramp);
+    const next = Float32Array.from(ramp).reverse();
+    expect(temporal.push(next)).toEqual(new TemporalDepth().push(next));
+    expect(temporal.cuts).toBe(1);
+  });
+
+  it('returns a mid plane for a flat image and never NaN', () => {
+    expect([...new TemporalDepth().push(new Float32Array(4))]).toEqual([128, 128, 128, 128]);
+  });
+});
+
+describe('parallaxScale', () => {
+  it('follows the intensity up to 2 % of the image', () => {
+    expect(parallaxScale({ intensity: 0.4, screenPlane: 0.85, screenWidthMeters: null })).toBeCloseTo(0.008);
+    expect(parallaxScale({ intensity: 5, screenPlane: 0.85, screenWidthMeters: null })).toBeCloseTo(0.02);
+  });
+
+  it('never makes the eyes diverge on a real-size screen', () => {
+    const screenPlane = 0.85;
+    const scale = parallaxScale({ intensity: 1, screenPlane, screenWidthMeters: 10 });
+    expect(scale * screenPlane * 10).toBeCloseTo(0.058);
+  });
+});
+
+describe('frame matching', () => {
+  it('takes the newest frame that is due', () => {
+    expect(newestAt(at(3, 1, 2), 2.5)?.time).toBe(2);
+    expect(newestAt(at(3, 4), 1)?.time).toBe(3);
+    expect(newestAt([], 1)).toBeNull();
+  });
+
+  it('takes the closest map', () => {
+    expect(nearestTo(at(1, 2, 3), 2.4)?.time).toBe(2);
+    expect(nearestTo([], 1)).toBeNull();
+  });
+});
+
+describe('frameOffset', () => {
+  const frames = at(1, 1.04, 1.08);
+
+  it('is zero while a frame is due and grows outside of it', () => {
+    expect(frameOffset(frames, frames[1], 1.06)).toBe(0);
+    expect(frameOffset(frames, frames[1], 1.1)).toBeCloseTo(0.02);
+    expect(frameOffset(frames, frames[1], 1.03)).toBeCloseTo(0.01);
+  });
+});
+
+describe('evaluateBench', () => {
+  const window = (second: number, patch: Partial<BenchWindow> = {}): BenchWindow => ({
+    second, refreshHz: 72, missedRefreshRatio: 0, worstFrameMs: 14, videoFps: 24, droppedVideoRatio: 0, depthMapsPerSecond: 15,
+    inferenceMs: 40, inferenceP95Ms: 50, depthLatencyMs: 60, audioVideoOffsetMs: 20, batteryPercent: null, ...patch,
+  });
+  const session = (patch: (second: number) => Partial<BenchWindow> = () => ({})) =>
+    Array.from({ length: 120 }, (_, i) => window((i + 1) * 10, patch((i + 1) * 10)));
+
+  it('passes a session that meets every goal', () => {
+    const checks = evaluateBench(session(), 'own');
+    expect(checks).toHaveLength(6);
+    expect(checks.every((check) => check.passed)).toBe(true);
+  });
+
+  it('spots a slowdown at the end', () => {
+    const checks = evaluateBench(session((second) => (second > 900 ? { depthMapsPerSecond: 12 } : {})), 'own');
+    expect(checks.filter((check) => !check.passed).map((check) => check.name)).toEqual(['Slowdown from heat (start to end)']);
+  });
+
+  it('does not ask the browser engine for depth maps', () => {
+    const checks = evaluateBench(session(() => ({ depthMapsPerSecond: 0 })), 'browser', true);
+    expect(checks.every((check) => check.passed)).toBe(true);
+    expect(evaluateBench(session(), 'browser').every((check) => check.passed)).toBe(false);
+  });
+
+  it('does not judge heat in a short session', () => {
+    expect(evaluateBench([window(10)], 'own').some((check) => check.name.includes('heat'))).toBe(false);
+  });
+});

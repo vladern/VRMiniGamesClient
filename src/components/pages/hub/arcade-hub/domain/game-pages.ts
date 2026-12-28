@@ -126,4 +126,31 @@ export const GAME_PAGES: Readonly<Record<string, GamePageCopy>> = {
       },
     ],
   },
+  relieve: {
+    genre: '2D to 3D video cinema for VR',
+    metaDescription:
+      'Turn your own 2D videos into 3D while you watch them, in a VR cinema that runs in your browser. Free, and your videos are never uploaded.',
+    intro:
+      'Open a video from your headset or computer and take a seat. An AI works out how far everything in the picture is, and each eye gets its own view.',
+    howToPlay: [
+      'Pick a video from this device. MP4 and WebM files work best.',
+      'Press Get ready. The first time, the AI model has to download.',
+      'Press Enter the cinema to watch it in your headset, or play it on this screen to see both views.',
+      'Switch between 2D and 3D at any moment with the trigger or a pinch.',
+    ],
+    questions: [
+      {
+        question: 'Do you upload my videos?',
+        answer: 'No. The file is read and converted on your own device, and nothing of it is sent anywhere.',
+      },
+      {
+        question: 'What do I need?',
+        answer: 'A browser with WebGPU, such as the one in Meta Quest 3 or a recent Chrome or Edge on a computer.',
+      },
+      {
+        question: 'Can I watch Netflix or other streaming services?',
+        answer: 'No. Their protection keeps the browser from reading the picture, so it only works with your own files.',
+      },
+    ],
+  },
 };

@@ -77,6 +77,21 @@ export const DEFAULT_GAMES: GameInfo[] = [
     modeBadge: 'WEBXR 3D · PC · GAMEBOY',
     highlights: ['Real Bow Feel', 'Endless Waves', '2-Player Co-op'],
   },
+  {
+    id: 'relieve',
+    slug: 'relieve',
+    title: 'Relieve',
+    tagline: 'Watch your own 2D videos in 3D, sitting in a cinema.',
+    description: 'A cinema for your headset that turns your 2D videos into 3D while they play.',
+    category: 'WebXR Cinema',
+    players: 'Solo',
+    controls: 'Trigger or pinch: switch 2D and 3D · Grip: show the figures',
+    accentColor: '#9b5de5',
+    coverImage: '/games/relieve.jpg',
+    coverAlt: 'Relieve: rows of red seats in a dark cinema, in front of a large curved screen',
+    modeBadge: 'WEBXR 3D · PC',
+    highlights: ['Your Own Videos', '2D to 3D Live', 'Nothing Uploaded'],
+  },
 ];
 
 /** Adds local presentation data to the server catalog and keeps games it does not know yet. */

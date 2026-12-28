@@ -5,4 +5,5 @@ export const GAME_PAGE_PATHS = {
   'a-blast': '/games/a-blast',
   'pocket-ace': '/games/pocket-ace',
   'volt-bow': '/games/volt-bow',
+  relieve: '/games/relieve',
 } as const;

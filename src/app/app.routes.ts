@@ -53,6 +53,11 @@ export const routes: Routes = [
     loadComponent: () =>
       import('../components/pages/play/volt-bow/ui/volt-bow-page/volt-bow-page.component').then((m) => m.VoltBowPageComponent),
   },
+  {
+    path: 'play/relieve',
+    loadComponent: () =>
+      import('../components/pages/play/relieve/ui/relieve-page/relieve-page.component').then((m) => m.RelievePageComponent),
+  },
   // Old paths: shared links and room invites keep working (query params are preserved).
   { path: 'play/tetris', redirectTo: 'play/blocks' },
   { path: 'play/pong', redirectTo: 'play/volley' },

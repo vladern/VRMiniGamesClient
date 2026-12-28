@@ -43,6 +43,8 @@ Loaded at runtime from a CDN:
 | Library | Version | License | Source |
 | --- | --- | --- | --- |
 | A-Frame (bundles three.js, also MIT) | 1.8.0 | MIT, Copyright © 2015-2024 A-Frame authors | https://github.com/aframevr/aframe |
+| ONNX Runtime Web (its WebAssembly file, for Relieve) | 1.31.1 | MIT, Copyright © Microsoft Corporation | https://github.com/microsoft/onnxruntime |
+| Depth Anything V2 Small, ONNX version (AI model for Relieve, from Hugging Face) | `4472b73` | Apache-2.0 | https://huggingface.co/onnx-community/depth-anything-v2-small |
 
 Bundled in the build (the build writes their full license texts to `dist/vr-mini-games-client/3rdpartylicenses.txt`):
 
@@ -53,8 +55,9 @@ Bundled in the build (the build writes their full license texts to `dist/vr-mini
 | tslib | 2.9 | 0BSD | https://github.com/microsoft/tslib |
 | zone.js | 0.15 | MIT | https://github.com/angular/angular |
 | meshoptimizer (only its decoder) | 1.2 | MIT, Copyright © 2016-2026 Arseny Kapoulkine | https://github.com/zeux/meshoptimizer |
+| ONNX Runtime Web (only in Relieve) | 1.31.1 | MIT, Copyright © Microsoft Corporation | https://github.com/microsoft/onnxruntime |
 
-Development only, not shipped: glTF-Transform (MIT, https://github.com/donmccurdy/glTF-Transform, in `scripts/models`), Angular CLI and `@angular/build` (MIT), TypeScript (Apache-2.0), Vitest (MIT), `@types/node` (MIT).
+Development only, not shipped: glTF-Transform (MIT, https://github.com/donmccurdy/glTF-Transform, in `scripts/models`), Angular CLI and `@angular/build` (MIT), TypeScript (Apache-2.0), Vitest (MIT), `@types/node` (MIT), `@types/three` (MIT), `@webgpu/types` (BSD-3-Clause).
 
 ## Made for this project
 
@@ -107,6 +110,7 @@ commercial use of it. As with any image, the project stays responsible for respe
 | `public/games/cyber-volley.jpg` | Nano Banana 3 in Google AI Studio, 2026-12-19; prompts kept in `D:\AI\concepts\volley-cover\volley-cover-prompts.md` on the author's PC |
 | `public/games/pocket-ace.jpg` | Nano Banana 3 in Google AI Studio, 2026-12-23, from a capture of the game itself; prompts kept by the author in `pocket-ace-cover/portada-prompts.md` |
 | `public/games/volt-bow.jpg` | Nano Banana 3 in Google AI Studio, 2026-12-23; prompts kept by the author in `volt-bow/portada/portada-prompts.md` |
+| `public/games/relieve.jpg` | Capture of Relieve itself, 2026-12-29, with the Volt Bow backdrop (`ruins-view.webp`) on the screen. Provisional |
 | `public/ablast/sky-orbit.jpg` | Nano Banana in Google AI Studio |
 
 ## AI-generated models

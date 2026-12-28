@@ -1,0 +1,37 @@
+export type Engine = 'own' | 'browser' | 'flat';
+
+/** What one measuring window saw. */
+export interface BenchWindow {
+  second: number;
+  refreshHz: number;
+  missedRefreshRatio: number;
+  worstFrameMs: number;
+  videoFps: number;
+  droppedVideoRatio: number;
+  depthMapsPerSecond: number;
+  inferenceMs: number;
+  inferenceP95Ms: number;
+  depthLatencyMs: number;
+  audioVideoOffsetMs: number;
+  batteryPercent: number | null;
+}
+
+export interface BenchCheck {
+  name: string;
+  value: string;
+  target: string;
+  passed: boolean;
+}
+
+export interface BenchReport {
+  id: string;
+  startedAt: string;
+  finished: boolean;
+  seconds: number;
+  engine: Engine;
+  settings: Record<string, string | number | boolean>;
+  device: Record<string, string | number | boolean | null>;
+  windows: BenchWindow[];
+  checks: BenchCheck[];
+  passed: boolean;
+}
