@@ -1,5 +1,6 @@
+import type { ShotStart } from '../../../domain/film/shot.types';
 import type { DepthEstimator } from '../../../domain/ports/depth-estimator.port';
-import type { AheadJob, AheadParts, AheadSettings } from './depth-ahead.types';
+import type { AheadFrame, AheadJob, AheadParts, AheadSettings } from './depth-ahead.types';
 
 /** After running out in the middle of the film, it goes on with this much instead of making the viewer wait for all. */
 const REFILL_SECONDS = 15;
@@ -8,10 +9,12 @@ const EASY_LOAD = 0.7;
 const FASTEST = 3;
 /** Faster than the film, to recover, but not so much that the AI keeps the GPU busy all the time. */
 const CATCH_UP = 1.15;
-/** A hole this long means that nobody was looking at the frames, for example while the headset view opened. */
-const HOLE_SECONDS = 1;
+/** A hole this long means that nobody was looking at the frames, for example while the headset view opened or the AI got going. */
+const HOLE_SECONDS = 0.5;
+/** Frames being compared at once. The video player has few to lend. */
+const MOST_LOOKED_AT = 2;
 
-/** Reads the film ahead of the viewer and gives the AI evenly spaced frames, so their depth is ready in time. */
+/** Reads the film ahead of the viewer and gives the AI evenly spaced frames, and the first one of every shot, so their depth is ready in time. */
 export class DepthAhead {
   /** Times the film ran out of depth and had to stop. */
   waits = 0;
@@ -19,6 +22,14 @@ export class DepthAhead {
   private step: number;
   private jobs = 0;
   private next = 0;
+  /** Frames before this one belong to the way to it. */
+  private from = 0;
+  private lookedAt = 0;
+  /** Goes up with every jump, to tell what was asked before it. */
+  private trip = 0;
+  private lastSeen = 0;
+  private waiting: AheadFrame | null = null;
+  private shot: ShotStart | null = null;
   private soughtFor = -1;
   /** Seconds the AI takes with a frame, waits included. */
   private pace = 0.1;
@@ -35,7 +46,8 @@ export class DepthAhead {
 
   /** Seconds of film with their depth ready after `playhead`. Infinite once the end of the film is done. */
   margin(playhead: number): number {
-    return this.parts.lead.ended && this.sent.size === 0 ? Infinity : Math.max(0, this.done - playhead);
+    const isDone = this.parts.lead.ended && this.sent.size === 0 && this.lookedAt === 0 && !this.waiting;
+    return isDone ? Infinity : Math.max(0, this.done - playhead);
   }
 
   isReady(playhead: number): boolean {
@@ -52,20 +64,22 @@ export class DepthAhead {
 
   update(playhead: number, isPlaying: boolean, now: number): void {
     this.steer(playhead, isPlaying);
-    const { depth, take, grab, mark } = this.parts;
-    const time = take();
+    this.sendWaiting(now);
+    const time = this.parts.take();
     if (time === null) return;
-    if (time > this.next + HOLE_SECONDS && this.soughtFor !== this.next) {
+    if (time > this.next + HOLE_SECONDS && this.soughtFor !== this.next && !this.waiting && this.lookedAt === 0) {
       this.soughtFor = this.next;
       this.parts.lead.currentTime = this.next;
       return;
     }
     // The clock of the video and the time of its frames may differ by a hair.
-    if (time < this.next - 0.001 || !depth.idle) return;
-    this.next = time + this.step;
-    const frame = grab();
-    this.sent.set(++this.jobs, { time, at: now, mark: mark(frame) });
-    depth.send(this.jobs, frame);
+    if (time < this.from - 0.001 || this.lookedAt === MOST_LOOKED_AT) return;
+    void this.look({ frame: this.parts.grab(), time }, now);
+  }
+
+  /** Lets go of the frames it holds. */
+  dispose(): void {
+    this.forget();
   }
 
   /** The job a map belongs to, or undefined if the film jumped since. */
@@ -82,8 +96,10 @@ export class DepthAhead {
   jump(time: number): boolean {
     const { maps, lead } = this.parts;
     if (maps.length > 0 && time >= maps[0].time - this.step && this.margin(time) > 0) return false;
-    this.sent.clear();
+    this.forget();
     this.next = time;
+    this.from = time;
+    this.lastSeen = time;
     this.done = time;
     this.soughtFor = -1;
     this.goal = Math.min(this.settings.seconds, REFILL_SECONDS);
@@ -96,9 +112,54 @@ export class DepthAhead {
     this.parts.depth = depth;
     this.settings = { ...this.settings, mapsPerSecond };
     this.step = 1 / mapsPerSecond;
-    this.sent.clear();
+    this.forget();
     if (this.done > 0) this.next = this.done + this.step;
+    this.from = this.next;
     this.soughtFor = -1;
+  }
+
+  /** Picks the frames whose turn it is and those that start a shot. */
+  private async look(picked: AheadFrame, now: number): Promise<void> {
+    const { trip } = this;
+    this.lookedAt++;
+    // A film whose frames can't be compared still has its depth.
+    const isCut = await this.parts.isCut(picked.frame).catch(() => false);
+    if (trip !== this.trip) {
+      picked.frame.close();
+      return;
+    }
+    this.lookedAt--;
+    if (isCut) this.shot = { after: this.shot?.after ?? this.lastSeen, from: picked.time };
+    this.lastSeen = picked.time;
+    const isTurn = picked.time >= this.next - 0.001 && !this.waiting;
+    if (!isCut && !isTurn) {
+      picked.frame.close();
+      return;
+    }
+    this.waiting?.frame.close();
+    this.waiting = picked;
+    this.sendWaiting(now);
+  }
+
+  private sendWaiting(now: number): void {
+    const { waiting, shot } = this;
+    const { depth, mark } = this.parts;
+    if (!waiting || !depth.idle) return;
+    const { frame, time } = waiting;
+    this.waiting = null;
+    this.shot = null;
+    this.next = time + this.step;
+    this.sent.set(++this.jobs, { time, at: now, mark: mark(frame), shot });
+    depth.send(this.jobs, frame, shot !== null);
+  }
+
+  private forget(): void {
+    this.trip++;
+    this.lookedAt = 0;
+    this.sent.clear();
+    this.waiting?.frame.close();
+    this.waiting = null;
+    this.shot = null;
   }
 
   private steer(playhead: number, isPlaying: boolean): void {
@@ -111,8 +172,8 @@ export class DepthAhead {
     } else if (ahead > seconds + 1) {
       lead.pause();
     }
-    // As fast as the AI can take it without spacing out the frames.
-    let rate = Math.min(FASTEST, Math.max(0.5, 0.9 / (this.settings.mapsPerSecond * (this.pace + 0.02))));
+    // As fast as the AI can take it without spacing out the frames, once it has got going.
+    let rate = this.done === this.from ? 1 : Math.min(FASTEST, Math.max(0.5, 0.9 / (this.settings.mapsPerSecond * (this.pace + 0.02))));
     if (isPlaying) rate = ahead < seconds - 2 ? Math.min(CATCH_UP, Math.max(1, rate)) : 1;
     if (Math.abs(rate - lead.playbackRate) > 0.04) lead.playbackRate = rate;
   }

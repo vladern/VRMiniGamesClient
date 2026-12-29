@@ -8,7 +8,7 @@ const jerky = { missedRefreshRatio: 0.3, aheadSeconds: 30 };
 describe('quality', () => {
   it('starts lower in a headset or a phone', () => {
     expect(startingLevel('auto', true)).toBeGreaterThan(startingLevel('auto', false));
-    expect(QUALITY_LEVELS[startingLevel('auto', true)].depthSide).toBe(280);
+    expect(QUALITY_LEVELS[startingLevel('auto', true)].depthSide).toBe(336);
     expect(startingLevel('best', true)).toBeLessThan(startingLevel('auto', true));
     expect(startingLevel('best', false)).toBe(0);
   });
@@ -18,7 +18,7 @@ describe('quality', () => {
       const [before, after] = [QUALITY_LEVELS[i - 1], QUALITY_LEVELS[i]];
       expect(after.depthSide).toBeLessThanOrEqual(before.depthSide);
       expect(after.mapsPerSecond).toBeLessThanOrEqual(before.mapsPerSecond);
-      if (after.pictureSide < before.pictureSide) expect(after.mapsPerSecond).toBe(3);
+      if (after.pictureSide < before.pictureSide) expect(after.mapsPerSecond).toBe(2);
     }
   });
 

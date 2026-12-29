@@ -29,7 +29,7 @@ async function init({ variant, width, height, newWeight, batch }: DepthInit): Pr
   send({ type: 'ready', gpu: [vendor, architecture, description].filter(Boolean).join(' '), loadMs: performance.now() - started });
 }
 
-async function process({ id, frame }: DepthJob): Promise<void> {
+async function process({ id, frame, startsShot }: DepthJob): Promise<void> {
   if (!model) {
     frame.close();
     return;
@@ -43,7 +43,7 @@ async function process({ id, frame }: DepthJob): Promise<void> {
     frame.close();
   }
   const { width, height } = model.output;
-  const data = fillFrame(temporal.push(await runModel(model), glimpse.change), width, height, glimpse.area);
+  const data = fillFrame(temporal.push(await runModel(model), glimpse.change, startsShot), width, height, glimpse.area);
   send({ type: 'map', id, width, height, data, inferenceMs: performance.now() - started, cuts: temporal.cuts }, [data.buffer]);
 }
 

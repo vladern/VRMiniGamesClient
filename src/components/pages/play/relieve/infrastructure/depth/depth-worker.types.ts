@@ -11,6 +11,7 @@ export interface DepthJob {
   type: 'frame';
   id: number;
   frame: VideoFrame;
+  startsShot?: boolean;
 }
 
 export type DepthRequest = DepthInit | DepthJob;

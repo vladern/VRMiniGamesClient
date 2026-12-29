@@ -1,5 +1,6 @@
 import type { Texture } from 'three';
 import { around } from '../../../domain/around';
+import { CutWatcher } from '../../../domain/cut-watcher';
 import { depthInputSize } from '../../../domain/depth-input-size';
 import { viewAspect } from '../../../domain/film/view-aspect';
 import { frameOffset } from '../../../domain/frame-offset';
@@ -10,6 +11,7 @@ import type { DepthEstimator, DepthReady } from '../../../domain/ports/depth-est
 import type { QualityLevel } from '../../../domain/quality/quality.types';
 import { steadyDelay } from '../../../domain/steady-delay';
 import { DepthStore } from '../../scene/depth-store';
+import { FrameGlance } from '../../scene/frame-glance';
 import { frameSize } from '../../scene/frame-size';
 import { FrameStore } from '../../scene/frame-store';
 import type { BenchRecorder } from '../measure/bench-recorder';
@@ -29,8 +31,10 @@ const LATENCIES_KEPT = 60;
 const LIVE_MAPS_KEPT = 6;
 /** Beyond the ones ahead, so that going back a little doesn't throw them away. */
 const EXTRA_SECONDS = 6;
-/** Maps made ahead are farther apart, so averaging them as much as live ones would drag the depth behind the picture. */
-const NEW_WEIGHT = { live: 0.6, ahead: 0.85 };
+/** Every change of shot asks for one more map, and a trailer has many. */
+const ROOM_FOR_CUTS = 2;
+/** Maps made ahead are far apart, so averaging them would leave a ghost of what moves. */
+const NEW_WEIGHT = { live: 0.6, ahead: 1 };
 /** With less depth ready than this the film stops to wait for it. */
 const LEAST_MARGIN = 0.3;
 const DELAY_EVERY_MS = 1000;
@@ -44,6 +48,7 @@ export class FilmReel implements Reel {
   private readonly video: HTMLVideoElement;
   private readonly depths: DepthStore;
   private readonly watcher: FrameWatcher;
+  private readonly glance = new FrameGlance();
   private readonly latencies: number[] = [];
   private frames: FrameStore;
   private depth: DepthEstimator | null = null;
@@ -78,7 +83,7 @@ export class FilmReel implements Reel {
     this.level = settings.level;
     this.aspect = viewAspect(source.layout, videoWidth, videoHeight);
     this.frames = new FrameStore(...frameSize(videoWidth, videoHeight, this.level.pictureSide), FRAMES_KEPT);
-    this.depths = new DepthStore(videoWidth, videoHeight, Math.max(LIVE_MAPS_KEPT, Math.ceil((settings.aheadSeconds + EXTRA_SECONDS) * this.level.mapsPerSecond)));
+    this.depths = new DepthStore(videoWidth, videoHeight, Math.max(LIVE_MAPS_KEPT, Math.ceil((settings.aheadSeconds + EXTRA_SECONDS) * this.level.mapsPerSecond * ROOM_FOR_CUTS)));
     this.watcher = new FrameWatcher(video);
     this.audio = new DelayedAudio(video);
     film.onBroken = () => {
@@ -196,6 +201,7 @@ export class FilmReel implements Reel {
     this.film.close();
     this.frames.dispose();
     this.depths.dispose();
+    this.glance.dispose();
   }
 
   private async startDepth({ variant, depthSide, maxMapsPerSecond, batch }: DepthSettings): Promise<void> {
@@ -212,7 +218,7 @@ export class FilmReel implements Reel {
       const early = this.ahead?.finish(map.id, performance.now());
       const job = early ?? feeder.finish(map.id);
       if (!job) return;
-      this.depths.add(map, { time: job.time, startsShot, mark: early?.mark ?? 0 });
+      this.depths.add(map, { time: job.time, shot: early?.shot ?? (startsShot ? { after: this.depths.maps.at(-1)?.time ?? 0, from: job.time } : null), mark: early?.mark ?? null });
       this.recorder.depthMap(map.inferenceMs, performance.now() - job.at);
       if (early) return;
       // How far the video has gone since that frame, waits included: what the picture and the audio have to be held back.
@@ -249,9 +255,11 @@ export class FilmReel implements Reel {
   private async startAhead(): Promise<void> {
     const { aheadSeconds, startSeconds } = this.settings;
     const mark = (frame: VideoFrame): number => this.depths.mark(this.parts.renderer, frame);
+    const cuts = new CutWatcher();
+    const isCut = async (frame: VideoFrame): Promise<boolean> => cuts.look(await this.glance.take(this.parts.renderer, frame));
     const { ahead, close } = await openAhead(
       this.source,
-      { depth: this.depth!, mark, maps: this.depths.maps },
+      { depth: this.depth!, isCut, mark, maps: this.depths.maps },
       { seconds: aheadSeconds, startSeconds, mapsPerSecond: this.level.mapsPerSecond },
     );
     if (this.isDisposed) {
@@ -327,7 +335,7 @@ export class FilmReel implements Reel {
     const depth = this.ahead ? around(this.depths.maps, frame.time) : nearest && { before: nearest, after: nearest, mix: 0 };
     const map = depth?.after.time ?? -1;
     if (frame.time !== shown.frame || map !== shown.map || frame.texture !== shown.image) {
-      if (depth) this.depths.refine(this.parts.renderer, frame.texture, depth);
+      if (depth) this.depths.refine(this.parts.renderer, frame.texture, frame.time, depth);
       this.shown = { frame: frame.time, map, image: frame.texture };
       this.version++;
     }

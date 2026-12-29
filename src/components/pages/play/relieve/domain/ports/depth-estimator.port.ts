@@ -32,7 +32,7 @@ export interface DepthEstimator {
   onMap: (map: DepthMap) => void;
   onError: (message: string) => void;
   start(options: DepthOptions, onProgress: (loaded: number, total: number) => void): Promise<DepthReady>;
-  /** Takes ownership of the frame. */
-  send(id: number, frame: VideoFrame): void;
+  /** Takes ownership of the frame. Without `startsShot` it finds out by itself if the frame is of another shot than the last. */
+  send(id: number, frame: VideoFrame, startsShot?: boolean): void;
   dispose(): void;
 }

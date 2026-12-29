@@ -1,5 +1,6 @@
 import { correlation } from './correlation';
 import { depthRange } from './depth-range';
+import { scaleBetween } from './scale-between';
 
 /** Mean change of the relative depth map above which the shot is taken as a new one. */
 const CUT_THRESHOLD = 0.16;
@@ -11,37 +12,48 @@ const PICTURE_THRESHOLD = 0.25;
 const NEW_PICTURE = 0.5;
 /** Between both, when only the depth can tell. */
 const UNCLEAR = 0.4;
-const RANGE_WEIGHT = 0.25;
+const RANGE_WEIGHT = 0.15;
 
 /** Turns raw model output into steady 0-255 maps (255 is nearest), starting afresh on every cut. */
 export class TemporalDepth {
   cuts = 0;
   private previous: Float32Array | null = null;
+  /** What the AI answered last, already in the scale of its shot. */
+  private answer: Float32Array | null = null;
   private range = { min: 0, max: 0 };
 
   /** `newWeight` is that of the newest map: lower is steadier, higher follows movement better. */
   constructor(private readonly newWeight = 0.6) {}
 
-  /** `pictureChange` tells how different the frame is from the one before. Without it, only the depth decides. */
-  push(raw: Float32Array, pictureChange = UNCLEAR): Uint8Array<ArrayBuffer> {
+  /**
+   * `pictureChange` tells how different the frame is from the one before. Without it, only the depth decides.
+   * `startsShot` is for who knows already. A picture with nothing in common, in infinity, is a cut anyway.
+   */
+  push(raw: Float32Array, pictureChange = UNCLEAR, startsShot?: boolean): Uint8Array<ArrayBuffer> {
     const range = depthRange(raw);
     const previous = this.previous?.length === raw.length ? this.previous : null;
     const current = this.relative(raw, range);
-    const isCut = previous !== null && (pictureChange > NEW_PICTURE || (pictureChange > PICTURE_THRESHOLD && this.isOtherShape(previous, current)));
+    const looksCut = (): boolean => pictureChange > NEW_PICTURE || (pictureChange > PICTURE_THRESHOLD && previous !== null && this.isOtherShape(previous, current));
+    const isCut = previous !== null && (pictureChange === Infinity || (startsShot ?? looksCut()));
     if (isCut) this.cuts++;
 
     let result = current;
-    if (previous && !isCut) {
+    let answer = raw;
+    if (previous && this.answer && !isCut) {
+      // The AI answers each time in a scale of its own.
+      const scale = scaleBetween(this.answer, raw);
+      answer = raw.map((value) => value * scale);
       this.range = {
-        min: this.range.min + (range.min - this.range.min) * RANGE_WEIGHT,
-        max: this.range.max + (range.max - this.range.max) * RANGE_WEIGHT,
+        min: this.range.min + (range.min * scale - this.range.min) * RANGE_WEIGHT,
+        max: this.range.max + (range.max * scale - this.range.max) * RANGE_WEIGHT,
       };
-      result = this.relative(raw, this.range);
+      result = this.relative(answer, this.range);
       for (let i = 0; i < result.length; i++) result[i] = previous[i] + (result[i] - previous[i]) * this.newWeight;
     } else {
       this.range = range;
     }
     this.previous = result;
+    this.answer = answer;
 
     const map = new Uint8Array(result.length);
     for (let i = 0; i < map.length; i++) map[i] = Math.round(result[i] * 255);

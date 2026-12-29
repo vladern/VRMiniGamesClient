@@ -1,75 +1,69 @@
 import type { Texture, WebGLRenderTarget, WebGLRenderer } from 'three';
 import type { DepthMap } from '../../domain/ports/depth-estimator.port';
 import type { Around } from '../../domain/around.types';
-import type { StoredDepth } from './depth-store.types';
+import type { ShownDepth, StoredDepth } from './depth-store.types';
 import { FullscreenPass } from './fullscreen-pass';
-import { PictureMarks } from './picture-marks';
+import { KeyPictures } from './motion/key-pictures';
+import { MotionField } from './motion/motion-field';
+import { FAR, NEAR } from './motion/reach';
+import { ShotChoice } from './motion/shot-choice';
+import { SHRINK, smallPicture } from './motion/small-picture';
+import { SteadyMaps } from './motion/steady-maps';
+import { REFINE_FRAGMENT } from './refine-shader';
+import { shotOf } from './shot-of';
+import { sideOfCut } from './side-of-cut';
 import { THREE } from './three';
 
-const REFINED_LONG_SIDE = 640;
+const REFINED_LONG_SIDE = 480;
+/** Pictures farther apart than this are not one after another. */
+const IN_A_ROW_SECONDS = 0.15;
 
-/** Joint bilateral filter: depth is averaged only with neighbours of a similar colour, so edges follow the image. */
-const REFINE = /* glsl */ `
-precision highp float;
-uniform sampler2D image;
-uniform sampler2D depthMap;
-uniform sampler2D nextMap;
-uniform sampler2D choice;
-uniform float blend;
-uniform vec2 texel;
-in vec2 vUv;
-out vec4 color;
-float depthAt(vec2 spot, float part) {
-  vec2 place = vec2(spot.x, 1.0 - spot.y);
-  return mix(texture(depthMap, place).r, texture(nextMap, place).r, part);
-}
-void main() {
-  // Between two shots there is nothing to blend: the map is that of the shot the picture belongs to.
-  float part = blend < 0.0 ? texelFetch(choice, ivec2(0), 0).r : blend;
-  vec3 center = texture(image, vUv).rgb;
-  float sum = 0.0;
-  float total = 0.0;
-  for (int y = -1; y <= 1; y++) {
-    for (int x = -1; x <= 1; x++) {
-      vec2 spot = vUv + vec2(x, y) * texel;
-      vec3 difference = texture(image, spot).rgb - center;
-      float weight = exp(-dot(difference, difference) * 60.0 - float(x * x + y * y) * 0.35);
-      sum += depthAt(spot, part) * weight;
-      total += weight;
-    }
-  }
-  color = vec4(sum / total, 0.0, 0.0, 1.0);
-}`;
-
-/** Holds the latest depth maps and sharpens the one in use to the edges of its frame. */
+/** Holds the latest depth maps and makes out of them the depth of the picture on show. */
 export class DepthStore {
   readonly maps: StoredDepth[] = [];
-  private readonly refined: WebGLRenderTarget;
   private readonly uniforms = {
     image: { value: null as Texture | null },
     depthMap: { value: null as Texture | null },
     nextMap: { value: null as Texture | null },
+    motion: { value: null as Texture | null },
+    nextMotion: { value: null as Texture | null },
     choice: { value: null as Texture | null },
+    isFollowed: { value: false },
+    previous: { value: null as Texture | null },
+    previousMotion: { value: null as Texture | null },
+    hasPrevious: { value: false },
     blend: { value: 0 },
     texel: { value: [0, 0] },
   };
-  private readonly marks: PictureMarks;
-  private readonly pass = new FullscreenPass(REFINE, this.uniforms);
+  private readonly keys: KeyPictures;
+  private readonly steady: SteadyMaps;
+  /** The one on show and the one before it, which swap places with every picture. */
+  private shown: ShownDepth;
+  private spare: ShownDepth;
+  private readonly shrinkUniforms = { source: { value: null as Texture | null } };
+  private readonly shrink = new FullscreenPass(SHRINK, this.shrinkUniforms);
+  private readonly choice = new ShotChoice();
+  private readonly motions = [new MotionField(FAR), new MotionField(FAR), new MotionField(NEAR)] as const;
+  private readonly pass = new FullscreenPass(REFINE_FRAGMENT, this.uniforms);
 
   constructor(videoWidth: number, videoHeight: number, private readonly capacity: number) {
     // One more than the maps, for the frame the AI is busy with.
-    this.marks = new PictureMarks(capacity + 1);
+    this.keys = new KeyPictures(capacity + 1);
+    this.steady = new SteadyMaps(this.keys);
     const scale = REFINED_LONG_SIDE / Math.max(videoWidth, videoHeight);
-    this.refined = new THREE.WebGLRenderTarget(Math.round(videoWidth * scale), Math.round(videoHeight * scale), {
-      depthBuffer: false,
-      format: THREE.RedFormat,
-      minFilter: THREE.LinearFilter,
-      magFilter: THREE.LinearFilter,
-    });
+    const refined = (): WebGLRenderTarget =>
+      new THREE.WebGLRenderTarget(Math.round(videoWidth * scale), Math.round(videoHeight * scale), {
+        depthBuffer: false,
+        format: THREE.RedFormat,
+        minFilter: THREE.LinearFilter,
+        magFilter: THREE.LinearFilter,
+      });
+    this.shown = { refined: refined(), small: smallPicture(), time: 0, shot: null };
+    this.spare = { refined: refined(), small: smallPicture(), time: 0, shot: null };
   }
 
   get texture(): Texture {
-    return this.refined.texture;
+    return this.shown.refined.texture;
   }
 
   add({ data, width, height }: DepthMap, about: Omit<StoredDepth, 'texture'>): void {
@@ -82,29 +76,73 @@ export class DepthStore {
   }
 
   mark(renderer: WebGLRenderer, frame: VideoFrame): number {
-    return this.marks.take(renderer, frame);
+    return this.keys.add(renderer, frame);
   }
 
-  refine(renderer: WebGLRenderer, image: Texture, { before, after, mix }: Around<StoredDepth>): void {
-    const isCut = after !== before && after.startsShot;
-    this.uniforms.image.value = image;
-    this.uniforms.depthMap.value = before.texture;
-    this.uniforms.nextMap.value = after.texture;
+  /** `time` is that of the image. */
+  refine(renderer: WebGLRenderer, image: Texture, time: number, { before, after, mix }: Around<StoredDepth>): void {
+    const { uniforms } = this;
+    const side = after !== before && after.shot ? sideOfCut(after.shot, time) : mix;
+    [this.shown, this.spare] = [this.spare, this.shown];
+    this.shown.time = time;
+    // A picture that may be on either side of a cut has nothing to do with the one before.
+    this.shown.shot = side === null ? null : shotOf(this.maps, side === 1 ? after : before);
+    uniforms.image.value = image;
+    uniforms.depthMap.value = before.texture;
+    uniforms.nextMap.value = after.texture;
+    uniforms.blend.value = side ?? -1;
     const { width, height } = before.texture.image as { width: number; height: number };
-    this.uniforms.texel.value = [1 / width, 1 / height];
-    this.uniforms.blend.value = isCut ? -1 : mix;
-    if (isCut) this.uniforms.choice.value = this.marks.choose(renderer, image, before.mark, after.mark);
-    this.pass.render(renderer, this.refined);
+    uniforms.texel.value = [1 / width, 1 / height];
+    uniforms.isFollowed.value = false;
+    uniforms.hasPrevious.value = false;
+    // Even unused, it can't be the one being drawn.
+    uniforms.previous.value = this.spare.refined.texture;
+    if (before.mark !== null && after.mark !== null) {
+      uniforms.isFollowed.value = true;
+      uniforms.depthMap.value = this.steady.get(renderer, before, this.maps);
+      uniforms.nextMap.value = this.steady.get(renderer, after, this.maps);
+      this.follow(renderer, image, before.mark, after.mark, side === null);
+    }
+    this.pass.render(renderer, this.shown.refined);
   }
 
   clear(): void {
     for (const { texture } of this.maps) texture.dispose();
     this.maps.length = 0;
+    this.steady.clear();
+    this.shown.shot = null;
   }
 
   dispose(): void {
     this.clear();
-    this.refined.dispose();
-    this.marks.dispose();
+    for (const { refined, small } of [this.shown, this.spare]) {
+      refined.dispose();
+      small.dispose();
+    }
+    this.keys.dispose();
+    this.steady.dispose();
+    this.choice.dispose();
+    for (const motion of this.motions) motion.dispose();
+  }
+
+  /** Finds where each part of the picture is in those of both maps and in the one shown before. */
+  private follow(renderer: WebGLRenderer, image: Texture, before: number, after: number, isUnclear: boolean): void {
+    const { uniforms, shown, spare } = this;
+    const [toBefore, toAfter, toPrevious] = this.motions;
+    this.shrinkUniforms.source.value = image;
+    this.shrink.render(renderer, shown.small);
+    const picture = shown.small.texture;
+    const first = this.keys.get(renderer, before);
+    const second = this.keys.get(renderer, after);
+    toBefore.follow(renderer, picture, first);
+    toAfter.follow(renderer, picture, second);
+    uniforms.motion.value = toBefore.texture;
+    uniforms.nextMotion.value = toAfter.texture;
+    if (isUnclear) uniforms.choice.value = this.choice.choose(renderer, picture, first, second);
+
+    if (shown.shot === null || shown.shot !== spare.shot || Math.abs(shown.time - spare.time) > IN_A_ROW_SECONDS) return;
+    toPrevious.follow(renderer, picture, spare.small.texture);
+    uniforms.previousMotion.value = toPrevious.texture;
+    uniforms.hasPrevious.value = true;
   }
 }

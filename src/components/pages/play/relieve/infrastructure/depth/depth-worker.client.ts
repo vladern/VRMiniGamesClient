@@ -39,9 +39,9 @@ export class DepthWorkerClient implements DepthEstimator {
     return !this.busy;
   }
 
-  send(id: number, frame: VideoFrame): void {
+  send(id: number, frame: VideoFrame, startsShot?: boolean): void {
     this.busy = true;
-    this.post({ type: 'frame', id, frame }, [frame]);
+    this.post({ type: 'frame', id, frame, startsShot }, [frame]);
   }
 
   dispose(): void {

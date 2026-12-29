@@ -67,7 +67,7 @@ export class PhotoReel implements Reel {
     const [map] = this.depths.maps;
     if (!frame) return null;
     if (map && !this.isRefined) {
-      this.depths.refine(this.parts.renderer, frame.texture, { before: map, after: map, mix: 0 });
+      this.depths.refine(this.parts.renderer, frame.texture, 0, { before: map, after: map, mix: 0 });
       this.isRefined = true;
       this.version++;
     }
@@ -91,7 +91,7 @@ export class PhotoReel implements Reel {
       await new Promise<void>((resolve, reject) => {
         depth.onError = (message) => reject(new Error(message));
         depth.onMap = (map) => {
-          if (!this.isDisposed) this.depths.add(map, { time: 0, startsShot: false, mark: 0 });
+          if (!this.isDisposed) this.depths.add(map, { time: 0, shot: null, mark: null });
           resolve();
         };
         depth.send(1, frame);

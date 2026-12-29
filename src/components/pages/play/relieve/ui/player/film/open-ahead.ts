@@ -5,11 +5,12 @@ import { FrameWatcher } from './frame-watcher';
 import type { OpenAhead } from './open-ahead.types';
 
 /** Opens the film a second time, silent and unseen, to read it before the viewer gets there. */
-export async function openAhead(source: VideoSource, parts: Pick<AheadParts, 'depth' | 'mark' | 'maps'>, settings: AheadSettings): Promise<OpenAhead> {
+export async function openAhead(source: VideoSource, parts: Pick<AheadParts, 'depth' | 'isCut' | 'mark' | 'maps'>, settings: AheadSettings): Promise<OpenAhead> {
   const { video: lead, close: closeVideo } = await source.open({ muted: true, loop: false });
   const watcher = new FrameWatcher(lead);
   const ahead = new DepthAhead({ ...parts, lead, take: () => watcher.take(), grab: () => new VideoFrame(lead) }, settings);
   const close = (): void => {
+    ahead.dispose();
     watcher.dispose();
     closeVideo();
   };
