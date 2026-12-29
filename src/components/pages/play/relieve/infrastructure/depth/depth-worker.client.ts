@@ -7,6 +7,7 @@ export class DepthWorkerClient implements DepthEstimator {
   onError: (message: string) => void = () => undefined;
   private readonly worker = new Worker(new URL('./depth.worker', import.meta.url), { type: 'module' });
   private busy = true;
+  private rest: number | null = null;
 
   start(options: DepthOptions, onProgress: (loaded: number, total: number) => void): Promise<DepthReady> {
     return new Promise((resolve, reject) => {
@@ -47,6 +48,12 @@ export class DepthWorkerClient implements DepthEstimator {
   send(id: number, frame: VideoFrame, startsShot?: boolean): void {
     this.busy = true;
     this.post({ type: 'frame', id, frame, startsShot }, [frame]);
+  }
+
+  ease(rest: number | null): void {
+    if (rest === this.rest) return;
+    this.rest = rest;
+    this.post({ type: 'ease', rest });
   }
 
   dispose(): void {

@@ -29,6 +29,7 @@ import { LiveDelay } from './live-delay';
 import { loadingWords } from './loading-words';
 import { mapRoom } from './map-room';
 import { PicturePicker } from './picture-picker';
+import { playSpeed } from './play-speed';
 import { DepthSharer } from './depth-sharer';
 import { SentDepth } from './sent-depth';
 import { Together } from './together';
@@ -48,8 +49,8 @@ const MOST_FAILURES = 5;
 const RETRY_MS = 1000;
 /** With the depth made ahead, picture and sound still wait this long, so that a picture that arrives late is in time. */
 const SLACK_SECONDS = 0.04;
-/** Steps of the model the GPU gets at once. One at a time ruins the refresh rate of a Quest 3; between 4 and 16 it depends on the run. */
-const BATCH = 16;
+/** Steps of the model the GPU gets at once. To hand them over with pauses in between, the pieces have to be small. */
+const BATCH = { usual: 16, gentle: 4 };
 
 /** Plays a film and has the depth of each picture ready in time. */
 export class FilmReel implements Reel {
@@ -133,12 +134,12 @@ export class FilmReel implements Reel {
 
   /** How far the depth is from being ready to start, or null if the film can play. */
   get preparation(): Preparation | null {
-    return this.isStill && this.video.paused && this.isReady && !this.video.ended ? (this.ahead?.preparation(this.position, this.duration) ?? null) : null;
+    return this.waitsForDepth && this.video.paused && this.isReady && !this.video.ended ? (this.ahead?.preparation(this.position, this.duration) ?? null) : null;
   }
 
-  /** Whether the AI rests while the film plays. */
-  get isStill(): boolean {
-    return this.settings.isStill || this.companion?.role === 'guest';
+  /** Whether the film gets a good stretch of depth ready before it starts. */
+  get waitsForDepth(): boolean {
+    return this.settings.isGentle || this.companion?.role === 'guest';
   }
 
   /** Plays with the depth there is, without waiting for the rest. */
@@ -227,7 +228,7 @@ export class FilmReel implements Reel {
 
   update(now: number, intensity: number, refreshAt = now): FilmPicture | null {
     this.capture();
-    this.keepGoing(now);
+    this.keepGoing(now, refreshAt);
     this.feeder?.feed(now);
     if (this.delay.adjust(now, () => this.frames.span - this.audio.outputLatency)) this.audio.setDelay(this.delay.value);
     return this.pick(refreshAt);
@@ -317,7 +318,7 @@ export class FilmReel implements Reel {
 
   private async startAi(): Promise<void> {
     const { depthSide, mapsPerSecond } = this.level;
-    await this.startDepth({ variant: 'fp16', batch: BATCH, depthSide, maxMapsPerSecond: mapsPerSecond });
+    await this.startDepth({ variant: 'fp16', batch: BATCH[this.settings.isGentle ? 'gentle' : 'usual'], depthSide, maxMapsPerSecond: mapsPerSecond });
     if (this.depth) this.own?.change(this.depth, mapsPerSecond);
   }
 
@@ -349,14 +350,14 @@ export class FilmReel implements Reel {
   }
 
   private async startAhead(): Promise<void> {
-    const { aheadSeconds, enoughSeconds, startSeconds, isStill } = this.settings;
+    const { aheadSeconds, enoughSeconds, startSeconds, isGentle } = this.settings;
     const mark = (frame: VideoFrame): number => this.depths.mark(this.parts.renderer, frame);
     const cuts = new CutWatcher();
     const isCut = async (frame: VideoFrame): Promise<boolean> => cuts.look(await this.glance.take(this.parts.renderer, frame));
     const { ahead, close } = await openAhead(
       this.source,
       { depth: this.depth!, isCut, mark, maps: this.depths.maps, room: this.mapRoom },
-      { seconds: aheadSeconds, enoughSeconds, startSeconds, isStill, mapsPerSecond: this.level.mapsPerSecond },
+      { seconds: aheadSeconds, enoughSeconds, startSeconds, isGentle, playSpeed, mapsPerSecond: this.level.mapsPerSecond },
     );
     if (this.isDisposed) {
       close();
@@ -389,10 +390,9 @@ export class FilmReel implements Reel {
   }
 
   /** Moves the depth on, and plays or stops the film depending on what there is and on the others. */
-  private keepGoing(now: number): void {
-    const { ahead, video, together } = this;
-    const { hasAi } = this.tried;
-    if (hasAi) ahead?.update(video.currentTime, !video.paused, now);
+  private keepGoing(now: number, refreshAt: number): void {
+    const { ahead, video, together, tried: { hasAi } } = this;
+    if (hasAi) ahead?.update(video.currentTime, !video.paused, now, refreshAt);
     else ahead?.rest();
     const mayRun = together?.update(now) ?? true;
     if ((ahead || together) && !video.ended && this.isReady) {
@@ -400,7 +400,7 @@ export class FilmReel implements Reel {
         if (this.wantsPlay && mayRun && ahead?.isReady(video.currentTime) !== false) void video.play().catch(() => (this.wantsPlay = false));
       } else if (ahead && hasAi && ahead.margin(video.currentTime) < LEAST_MARGIN) {
         video.pause();
-        ahead.wait();
+        ahead.wait(video.currentTime);
       } else if (!mayRun) {
         video.pause();
       }

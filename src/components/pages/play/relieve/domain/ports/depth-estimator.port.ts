@@ -38,5 +38,7 @@ export interface DepthEstimator {
   start(options: DepthOptions, onProgress: (loaded: number, total: number) => void): Promise<DepthReady>;
   /** Takes ownership of the frame. Without `startsShot` it finds out by itself if the frame is of another shot than the last. */
   send(id: number, frame: VideoFrame, startsShot?: boolean): void;
+  /** Pauses between small pieces of work, `rest` times what each one takes, to leave room for others. Null goes as fast as it can. */
+  ease(rest: number | null): void;
   dispose(): void;
 }

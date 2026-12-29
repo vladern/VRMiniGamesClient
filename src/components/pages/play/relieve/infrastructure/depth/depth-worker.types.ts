@@ -14,7 +14,20 @@ export interface DepthJob {
   startsShot?: boolean;
 }
 
-export type DepthRequest = DepthInit | DepthJob;
+/** How much to rest while it works. */
+export interface DepthEase {
+  type: 'ease';
+  rest: number | null;
+}
+
+export type DepthRequest = DepthInit | DepthJob | DepthEase;
+
+/** Something for the graphics chip that may have to wait. */
+export interface QueueStep {
+  run(): void;
+  /** Whether it takes time there. */
+  isWork: boolean;
+}
 
 export type DepthResponse =
   | (DepthReady & { type: 'ready' })

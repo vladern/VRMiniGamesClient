@@ -4,15 +4,17 @@ import type { DepthEstimator } from '../../../domain/ports/depth-estimator.port'
 import { DepthAhead } from './depth-ahead';
 
 const FPS = 25;
+const still = { seconds: 600, enoughSeconds: 120, startSeconds: 20, mapsPerSecond: 1, isGentle: true, playSpeed: { read: () => 0.8, keep: vi.fn() } };
 
 /** A film of `length` seconds and an AI that takes `aiMs` with each frame, both on a clock of 10 ms steps. */
-function setUp(length: number, aiMs: number, settings = { seconds: 20, enoughSeconds: 20, startSeconds: 10, mapsPerSecond: 5, isStill: false }, room = 5000) {
+function setUp(length: number, aiMs: number, settings = { seconds: 20, enoughSeconds: 20, startSeconds: 10, mapsPerSecond: 5, isGentle: false, playSpeed: { read: () => 0.8, keep: vi.fn() } }, room = 5000) {
   const lead = { currentTime: 0, playbackRate: 1, paused: true, ended: false, play: () => ((lead.paused = false), Promise.resolve()), pause: () => (lead.paused = true) };
   const maps: { time: number; shot?: ShotStart | null }[] = [];
   let job: { id: number; until: number } | null = null;
   let now = 0;
   let shownFrame = -1;
   const depth = {
+    ease: vi.fn(),
     get idle() { return job === null; },
     send: vi.fn((id: number) => (job = { id, until: now + aiMs })),
   } as unknown as DepthEstimator;
@@ -124,7 +126,7 @@ it('goes back when frames went by unseen', async () => {
 });
 
 it('gives every shot a map of its own at once, even the shortest ones', async () => {
-  const { maps, run, cutsAt, depth } = setUp(300, 60, { seconds: 20, startSeconds: 10, mapsPerSecond: 2, isStill: false });
+  const { maps, run, cutsAt, depth } = setUp(300, 60, { ...still, seconds: 20, enoughSeconds: 20, startSeconds: 10, mapsPerSecond: 2, isGentle: false });
   cutsAt.push(1.04, 1.24, 1.48, 3);
   await run(5);
   const shots = maps.filter(({ shot }) => shot);
@@ -155,9 +157,8 @@ it('keeps the values of another AI apart from those of the one before', async ()
   expect(maps.slice(count + 1).every(({ shot }) => shot === null)).toBe(true);
 });
 
-const still = { seconds: 600, enoughSeconds: 120, startSeconds: 20, mapsPerSecond: 1, isStill: true };
 
-it('has a whole film ready before it starts, tells how long it takes, and rests while it plays', async () => {
+it('has a whole film ready before it starts, and tells how long it takes', async () => {
   const { ahead, maps, film, run, depth } = setUp(60, 200, still);
   await run(8);
   const { share, secondsLeft } = ahead.preparation(0, 60)!;
@@ -186,9 +187,9 @@ it('starts at once for who is in a hurry, and gets a good stretch ready when tha
   film.playing = true;
   const margin = ahead.margin(0);
   await run(3);
-  expect(ahead.margin(film.time)).toBeLessThan(margin - 1);
+  expect(ahead.margin(film.time)).toBeGreaterThan(margin);
   film.playing = false;
-  ahead.wait();
+  ahead.wait(film.time);
   await run(15);
   expect(ahead.isReady(film.time)).toBe(false);
   await run(40);
@@ -217,4 +218,22 @@ it('stops when another map would push out one that is still to be seen', async (
   film.time = 30;
   await run(5);
   expect(maps.length).toBeGreaterThan(length);
+});
+
+it('goes on while a headset plays the film, evenly spaced, at the speed the AI can give', async () => {
+  for (const [aiMs, least, most] of [[500, 1.3, 1.7], [1200, 0.5, 0.9]]) {
+    const keep = vi.fn();
+    const { ahead, maps, film, run } = setUp(3000, aiMs, { ...still, playSpeed: { read: () => 0.8, keep } });
+    await run(6);
+    ahead.hurry();
+    film.playing = true;
+    const from = maps.length;
+    const { time } = maps.at(-1)!;
+    await run(60);
+    const speed = (maps.at(-1)!.time - time) / 60;
+    expect(speed).toBeGreaterThan(least);
+    expect(speed).toBeLessThan(most);
+    expect(Math.max(...gaps(maps).slice(from + 2))).toBeLessThan(1.5);
+    expect(keep.mock.lastCall![0]).toBeCloseTo(speed, 0);
+  }
 });

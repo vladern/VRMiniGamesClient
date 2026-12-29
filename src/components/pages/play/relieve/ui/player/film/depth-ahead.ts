@@ -1,19 +1,23 @@
 import type { Preparation } from '../../../domain/watched/preparation.types';
 import type { ShotStart } from '../../../domain/film/shot.types';
 import type { DepthEstimator } from '../../../domain/ports/depth-estimator.port';
+import { WorkShare } from '../../../domain/quality/work-share';
+import { enoughToStart } from '../../../domain/watched/enough-to-start';
 import type { AheadFrame, AheadJob, AheadParts, AheadSettings, DepthReading } from './depth-ahead.types';
 
 /** After running out in the middle of the film, it goes on with this much instead of making the viewer wait for all. */
 const REFILL_SECONDS = 15;
-/** The same after a jump when the AI rests while the film plays: with little, it would stop again and again. */
-const STILL_REFILL_SECONDS = 300;
+/** The same after a jump on a headset, where the AI goes slower while the film plays. */
+const GENTLE_REFILL_SECONDS = 60;
 /** For somebody who doesn't want to wait. */
 const HURRY_SECONDS = 3;
 /** Share of the time the AI may be busy at the film's own pace and still count as well ahead of it. */
 const EASY_LOAD = 0.7;
 const FASTEST = 3;
-/** With nothing on show the video player has more to give. */
-const STILL_FASTEST = 4;
+/** With nothing on show the video player of a headset has more to give, and with the film on, less. */
+const GENTLE_FASTEST = { stopped: 4, playing: 1.6 };
+/** The speed while the film plays changes from one moment to the next. */
+const LEAST_TIMED_PLAYING_MS = 20_000;
 /** Before this the speed of the AI can't be told. */
 const LEAST_TIMED_MS = 2000;
 /** Faster than the film, to recover, but not so much that the AI keeps the GPU busy all the time. */
@@ -26,6 +30,8 @@ const HOLE_SECONDS = 0.5;
 const MOST_LOOKED_AT = 2;
 /** To find the cuts it isn't necessary to look at every frame, and each one takes its time to upload. */
 const LOOK_EVERY_SECONDS = 0.12;
+/** While a headset draws the film. Where exactly the cut is, the pictures tell afterwards. */
+const GENTLE_LOOK_EVERY_SECONDS = 0.2;
 
 /** Reads the film ahead of the viewer and gives the AI evenly spaced frames, and the first one of every shot, so their depth is ready in time. */
 export class DepthAhead implements DepthReading {
@@ -51,6 +57,8 @@ export class DepthAhead implements DepthReading {
   private done = 0;
   private goal: number;
   private hasPlayed = false;
+  private isPlaying = false;
+  private readonly share = new WorkShare();
   /** Where it was when it last began to work without a rest. */
   private since: { at: number; done: number } | null = null;
   /** Seconds of film made ready in each second. */
@@ -61,7 +69,7 @@ export class DepthAhead implements DepthReading {
     private settings: AheadSettings,
   ) {
     this.step = 1 / settings.mapsPerSecond;
-    this.goal = settings.enoughSeconds;
+    this.goal = this.enough(0);
   }
 
   /** Seconds of film with their depth ready after `playhead`. Infinite once the end of the film is done. */
@@ -71,15 +79,15 @@ export class DepthAhead implements DepthReading {
   }
 
   isReady(playhead: number): boolean {
-    const isEasy = !this.settings.isStill && this.pace * this.settings.mapsPerSecond < EASY_LOAD;
+    const isEasy = !this.settings.isGentle && this.pace * this.settings.mapsPerSecond < EASY_LOAD;
     const goal = isEasy ? Math.min(this.goal, this.settings.startSeconds) : this.goal;
     return this.margin(playhead) >= goal - this.step * 2 || this.isFull(playhead);
   }
 
   /** The film had to stop. */
-  wait(): void {
+  wait(playhead: number): void {
     this.waits++;
-    this.goal = this.settings.isStill ? this.settings.enoughSeconds : this.refill;
+    this.goal = this.settings.isGentle ? this.enough(playhead) : this.refill;
   }
 
   /** Starts with what there is. */
@@ -95,9 +103,16 @@ export class DepthAhead implements DepthReading {
     return { share: 1 - left / total, secondsLeft: this.speed > 0 ? left / this.speed : null };
   }
 
-  update(playhead: number, isPlaying: boolean, now: number): void {
+  update(playhead: number, isPlaying: boolean, now: number, refreshAt = now): void {
+    if (this.settings.isGentle) {
+      if (isPlaying) this.share.refresh(refreshAt);
+      this.parts.depth.ease(isPlaying ? this.share.rest : null);
+    }
     this.hasPlayed ||= isPlaying;
-    if ((isPlaying && this.settings.isStill) || this.isFull(playhead)) {
+    // It goes at another speed.
+    if (isPlaying !== this.isPlaying) this.since = null;
+    this.isPlaying = isPlaying;
+    if (this.isFull(playhead)) {
       this.rest();
       return;
     }
@@ -112,7 +127,7 @@ export class DepthAhead implements DepthReading {
     }
     // The clock of the video and the time of its frames may differ by a hair.
     if (time < this.from - 0.001 || this.lookedAt === MOST_LOOKED_AT) return;
-    if (time < this.next - 0.001 && Math.abs(time - this.lastSeen) < LOOK_EVERY_SECONDS) return;
+    if (time < this.next - 0.001 && Math.abs(time - this.lastSeen) < (isPlaying && this.settings.isGentle ? GENTLE_LOOK_EVERY_SECONDS : LOOK_EVERY_SECONDS)) return;
     void this.look({ frame: this.parts.grab(), time }, now);
   }
 
@@ -136,7 +151,9 @@ export class DepthAhead implements DepthReading {
     this.pace += ((now - job.at) / 1000 - this.pace) * 0.2;
     this.since ??= { at: now, done: this.done };
     const worked = now - this.since.at;
-    if (worked > LEAST_TIMED_MS) this.speed = ((this.done - this.since.done) * 1000) / worked;
+    const speed = ((this.done - this.since.done) * 1000) / worked;
+    if (worked > LEAST_TIMED_MS) this.speed = speed;
+    if (this.isPlaying && worked > LEAST_TIMED_PLAYING_MS) this.settings.playSpeed.keep(speed);
     return job;
   }
 
@@ -152,7 +169,7 @@ export class DepthAhead implements DepthReading {
     this.soughtFor = -1;
     this.since = null;
     // A film that goes on from another day is only beginning.
-    this.goal = this.hasPlayed ? this.refill : this.settings.enoughSeconds;
+    this.goal = this.hasPlayed ? this.refill : this.enough(time);
     lead.currentTime = time;
     return true;
   }
@@ -179,8 +196,13 @@ export class DepthAhead implements DepthReading {
     return maps.length >= room - this.sent.size && maps.length > 1 && maps[1].time > playhead;
   }
 
+  private enough(from: number): number {
+    const { isGentle, enoughSeconds, playSpeed } = this.settings;
+    return isGentle ? enoughToStart(this.parts.lead.duration - from, playSpeed.read(), enoughSeconds) : enoughSeconds;
+  }
+
   private get refill(): number {
-    return Math.min(this.settings.enoughSeconds, this.settings.isStill ? STILL_REFILL_SECONDS : REFILL_SECONDS);
+    return Math.min(this.settings.enoughSeconds, this.settings.isGentle ? GENTLE_REFILL_SECONDS : REFILL_SECONDS);
   }
 
   /** Picks the frames whose turn it is and those that start a shot. */
@@ -232,7 +254,7 @@ export class DepthAhead implements DepthReading {
   private steer(playhead: number, isPlaying: boolean): void {
     const { lead } = this.parts;
     const ahead = this.next - playhead;
-    const { seconds, isStill } = this.settings;
+    const { seconds, isGentle, mapsPerSecond } = this.settings;
     if (lead.ended) return;
     if (lead.paused) {
       if (ahead < seconds) void lead.play().catch(() => undefined);
@@ -240,8 +262,9 @@ export class DepthAhead implements DepthReading {
       lead.pause();
     }
     // As fast as the AI can take it without spacing out the frames, once it has got going.
-    let rate = this.done === this.from ? 1 : Math.min(isStill ? STILL_FASTEST : FASTEST, Math.max(0.5, 0.9 / (this.settings.mapsPerSecond * (this.pace + 0.02))));
-    if (isPlaying) rate = ahead < Math.min(AMPLE_SECONDS, seconds - 2) ? Math.min(CATCH_UP, Math.max(1, rate)) : 1;
+    const fastest = isGentle ? GENTLE_FASTEST[isPlaying ? 'playing' : 'stopped'] : FASTEST;
+    let rate = this.done === this.from ? 1 : Math.min(fastest, Math.max(isGentle ? 0.25 : 0.5, 0.9 / (mapsPerSecond * (this.pace + 0.02))));
+    if (isPlaying && !isGentle) rate = ahead < Math.min(AMPLE_SECONDS, seconds - 2) ? Math.min(CATCH_UP, Math.max(1, rate)) : 1;
     if (Math.abs(rate - lead.playbackRate) > 0.04) lead.playbackRate = rate;
   }
 }

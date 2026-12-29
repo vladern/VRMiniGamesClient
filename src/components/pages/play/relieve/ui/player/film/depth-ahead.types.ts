@@ -4,7 +4,7 @@ import type { Preparation } from '../../../domain/watched/preparation.types';
 import type { DepthJobInfo } from './depth-feeder.types';
 
 /** The part of a video element that reading ahead needs. */
-export type LeadVideo = Pick<HTMLVideoElement, 'currentTime' | 'playbackRate' | 'paused' | 'ended' | 'play' | 'pause'>;
+export type LeadVideo = Pick<HTMLVideoElement, 'currentTime' | 'duration' | 'playbackRate' | 'paused' | 'ended' | 'play' | 'pause'>;
 
 export interface AheadParts {
   depth: DepthEstimator;
@@ -31,8 +31,10 @@ export interface AheadSettings {
   /** Enough to start with when the AI is well ahead of the film's pace: the rest is made while it plays. */
   startSeconds: number;
   mapsPerSecond: number;
-  /** The AI only works while the film is stopped. On a headset it can't do so without the picture jerking. */
-  isStill: boolean;
+  /** On a headset: while the film plays the AI goes as slow as the picture needs, so more has to be ready before. */
+  isGentle: boolean;
+  /** How fast that is on this device. */
+  playSpeed: { read(): number; keep(speed: number): void };
 }
 
 export interface AheadJob extends DepthJobInfo {
@@ -48,10 +50,11 @@ export interface DepthReading {
   /** Seconds of film with their depth ready after `playhead`. Infinite if there is nothing else to wait for. */
   margin(playhead: number): number;
   isReady(playhead: number): boolean;
-  wait(): void;
+  wait(playhead: number): void;
   hurry(): void;
   preparation(playhead: number, duration: number): Preparation | null;
-  update(playhead: number, isPlaying: boolean, now: number): void;
+  /** `refreshAt` is the time of the refresh as the screen tells it. */
+  update(playhead: number, isPlaying: boolean, now: number, refreshAt?: number): void;
   rest(): void;
   /** False if the maps there are still of use. */
   jump(time: number): boolean;

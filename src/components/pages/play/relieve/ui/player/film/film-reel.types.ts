@@ -5,14 +5,14 @@ export interface FilmReelSettings {
   level: QualityLevel;
   /** Seconds of film whose depth is worked out before it is seen. 0 does it while it plays. */
   aheadSeconds: number;
-  /** What the film waits for before it starts, when the AI can't work while it plays. */
+  /** The most the film waits for before it starts, when the AI goes slowly while it plays. */
   enoughSeconds: number;
   /** Seconds that have to be ready to start, when the AI is well ahead of the film. */
   startSeconds: number;
   /** Works out the depth of a picture in one refresh and shows it in the next, so that neither has too much to do. */
   isSpread: boolean;
-  /** Works out the depth only while the film is stopped, and before it starts. */
-  isStill: boolean;
+  /** Works out most of the depth while the film is stopped, and the rest slowly while it plays. */
+  isGentle: boolean;
 }
 
 /** What the measurements need to know of the film. */

@@ -260,9 +260,9 @@ export class Cinema {
     if (!window || this.headset?.isComparing) return;
     if (session) this.publish(false);
     // What happens while it gets ready says nothing about how it plays.
-    if (reel.isStill && reel.phase !== 'playing') return;
+    if (reel.waitsForDepth && reel.phase !== 'playing') return;
     // On a page the refresh rate of the screen is unknown, so only the depth tells.
-    const strain = { missedRefreshRatio: session ? window.missedRefreshRatio : 0, aheadSeconds: reel.isStill ? null : (window.aheadSeconds ?? null) };
+    const strain = { missedRefreshRatio: session ? window.missedRefreshRatio : 0, aheadSeconds: reel.waitsForDepth ? null : (window.aheadSeconds ?? null) };
     if (this.options.quality === 'auto' && this.governor.judge(strain)) void this.applyLevel();
   }
 
