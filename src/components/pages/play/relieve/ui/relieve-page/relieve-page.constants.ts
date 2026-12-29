@@ -1,21 +1,14 @@
 import type { CinemaOptions } from '../player/cinema.types';
 
 export const DEFAULT_OPTIONS: CinemaOptions = {
-  engine: 'own',
   variant: 'fp16',
-  depthSide: 280,
+  depthSide: 252,
   maxMapsPerSecond: 15,
   intensity: 0.4,
   swapEyes: false,
-  sharp: true,
+  filmLayer: true,
   minutes: 20,
 };
-
-export const ENGINES = [
-  { id: 'own', title: 'Relieve 3D', description: 'Our own AI works out the depth of the picture.' },
-  { id: 'browser', title: 'Browser 3D', description: 'The automatic 3D of the Meta Quest browser, version 158 or later.' },
-  { id: 'flat', title: '2D only', description: 'The cinema without any conversion, to compare.' },
-] as const;
 
 export const VARIANTS = [
   { id: 'fp16', label: '16-bit (50 MB)' },

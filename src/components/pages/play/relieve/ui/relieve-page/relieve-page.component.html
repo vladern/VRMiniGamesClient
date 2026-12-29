@@ -16,16 +16,6 @@
         <p class="note">Best with 1080p at 24 or 30 frames per second. A short video starts again when it ends.</p>
       </fieldset>
 
-      <fieldset [disabled]="step() === 'loading'">
-        <legend>3D engine</legend>
-        @for (engine of engines; track engine.id) {
-          <label>
-            <input type="radio" name="engine" [value]="engine.id" [checked]="options().engine === engine.id" (change)="set({ engine: engine.id })" />
-            <span><strong>{{ engine.title }}</strong><span class="note">{{ engine.description }}</span></span>
-          </label>
-        }
-      </fieldset>
-
       <details>
         <summary>Test settings</summary>
         <label>AI model
@@ -56,7 +46,7 @@
           <input type="checkbox" [checked]="options().swapEyes" (change)="set({ swapEyes: !options().swapEyes })" /> Swap eyes
         </label>
         <label>
-          <input type="checkbox" [checked]="options().sharp" (change)="set({ sharp: !options().sharp })" /> Sharp picture (slower)
+          <input type="checkbox" [checked]="options().filmLayer" (change)="set({ filmLayer: !options().filmLayer })" /> Steady screen (turn it off if the screen is black)
         </label>
         <label>Length of the test
           <select (change)="set({ minutes: +valueOf($event) })">
@@ -83,7 +73,7 @@
       <button type="button" class="vm-btn vm-btn--secondary vm-btn--lg" (click)="toggleRelief()">Switch 2D / 3D</button>
       <button id="stop" type="button" class="vm-btn vm-btn--secondary vm-btn--lg" (click)="stop()">Finish</button>
     </div>
-    <p class="note">In the cinema, the trigger (or a pinch) switches between 2D and 3D, and the grip button shows the figures. With Browser 3D, the trigger goes through its five ways to show the video.</p>
+    <p class="note">In the cinema, the trigger (or a pinch) switches between 2D and 3D, and the grip button shows the figures.</p>
     <ul id="status">
       @for (line of status(); track $index) { <li>{{ line }}</li> }
     </ul>

@@ -1,5 +1,3 @@
-export type Engine = 'own' | 'browser' | 'flat';
-
 /** What one measuring window saw. */
 export interface BenchWindow {
   second: number;
@@ -28,7 +26,6 @@ export interface BenchReport {
   startedAt: string;
   finished: boolean;
   seconds: number;
-  engine: Engine;
   settings: Record<string, string | number | boolean>;
   device: Record<string, string | number | boolean | null>;
   windows: BenchWindow[];

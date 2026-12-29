@@ -8,6 +8,7 @@ import { nearestTo } from './nearest-to';
 import { newestAt } from './newest-at';
 import { parallaxScale } from './parallax-scale';
 import { percentile } from './percentile';
+import { steadyDelay } from './steady-delay';
 import { TemporalDepth } from './temporal-depth';
 
 const at = (...times: number[]) => times.map((time) => ({ time }));
@@ -130,23 +131,38 @@ describe('evaluateBench', () => {
     Array.from({ length: 120 }, (_, i) => window((i + 1) * 10, patch((i + 1) * 10)));
 
   it('passes a session that meets every goal', () => {
-    const checks = evaluateBench(session(), 'own');
+    const checks = evaluateBench(session());
     expect(checks).toHaveLength(6);
     expect(checks.every((check) => check.passed)).toBe(true);
   });
 
   it('spots a slowdown at the end', () => {
-    const checks = evaluateBench(session((second) => (second > 900 ? { depthMapsPerSecond: 12 } : {})), 'own');
+    const checks = evaluateBench(session((second) => (second > 900 ? { depthMapsPerSecond: 12 } : {})));
     expect(checks.filter((check) => !check.passed).map((check) => check.name)).toEqual(['Slowdown from heat (start to end)']);
   });
 
-  it('does not ask the browser engine for depth maps', () => {
-    const checks = evaluateBench(session(() => ({ depthMapsPerSecond: 0 })), 'browser', true);
-    expect(checks.every((check) => check.passed)).toBe(true);
-    expect(evaluateBench(session(), 'browser').every((check) => check.passed)).toBe(false);
+  it('does not judge heat in a short session', () => {
+    expect(evaluateBench([window(10)]).some((check) => check.name.includes('heat'))).toBe(false);
+  });
+});
+
+describe('steadyDelay', () => {
+  it('goes up when maps arrive late, with some headroom', () => {
+    expect(steadyDelay(0, 0.12, 0.4)).toBeCloseTo(0.15);
   });
 
-  it('does not judge heat in a short session', () => {
-    expect(evaluateBench([window(10)], 'own').some((check) => check.name.includes('heat'))).toBe(false);
+  it('stays put while maps take about the same', () => {
+    const wanted = [0.14, 0.17, 0.1, 0.16, 0.05];
+    expect(wanted.reduce((delay, value) => steadyDelay(delay, value, 0.4), 0.15)).toBe(0.15);
+  });
+
+  it('never goes over the stored frames, and stays there without jumping', () => {
+    expect(steadyDelay(0.15, 0.6, 0.3)).toBe(0.3);
+    expect(steadyDelay(0.3, 0.6, 0.3)).toBe(0.3);
+    expect(steadyDelay(0.3, 0.2, 0.2)).toBe(0.2);
+  });
+
+  it('comes down when most of it is left over', () => {
+    expect(steadyDelay(0.35, 0.05, 0.4)).toBeCloseTo(0.08);
   });
 });

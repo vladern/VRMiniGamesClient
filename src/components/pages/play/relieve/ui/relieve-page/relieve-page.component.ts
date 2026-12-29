@@ -6,7 +6,7 @@ import { Cinema } from '../player/cinema';
 import type { CinemaOptions } from '../player/cinema.types';
 import { openVideo } from '../player/open-video';
 import { reportText } from '../player/report-text';
-import { DEFAULT_OPTIONS, DEPTH_SIDES, DURATIONS, ENGINES, MAP_RATES, VARIANTS } from './relieve-page.constants';
+import { DEFAULT_OPTIONS, DEPTH_SIDES, DURATIONS, MAP_RATES, VARIANTS } from './relieve-page.constants';
 
 /** Relieve page: picks a video, opens the cinema with it and shows how the headset coped. */
 @Component({
@@ -23,7 +23,6 @@ export class RelievePageComponent implements OnDestroy {
   private readonly newDepthEstimator = inject(NEW_DEPTH_ESTIMATOR);
   private readonly stage = viewChild.required<ElementRef<HTMLElement>>('stage');
 
-  protected readonly engines = ENGINES;
   protected readonly variants = VARIANTS;
   protected readonly depthSides = DEPTH_SIDES;
   protected readonly mapRates = MAP_RATES;
@@ -87,7 +86,7 @@ export class RelievePageComponent implements OnDestroy {
               onStatus: (lines) => this.status.set(lines),
               onReport: (report) => this.keep(report),
             },
-            options.engine === 'own' ? this.newDepthEstimator() : null
+            this.newDepthEstimator()
           )
       );
       this.cinema = cinema;

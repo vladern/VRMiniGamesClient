@@ -1,8 +1,7 @@
 import type { ModelVariant } from '../../domain/ports/depth-estimator.port';
-import type { BenchReport, Engine } from '../../domain/bench.types';
+import type { BenchReport } from '../../domain/bench.types';
 
 export interface CinemaOptions {
-  engine: Engine;
   variant: ModelVariant;
   /** Long side of the image the AI looks at, in pixels. */
   depthSide: number;
@@ -11,8 +10,8 @@ export interface CinemaOptions {
   /** 0 to 1. */
   intensity: number;
   swapEyes: boolean;
-  /** Draws at about the resolution of the headset's panels, which costs GPU time. */
-  sharp: boolean;
+  /** Gives the film a headset layer of its own, instead of drawing it as part of the room. */
+  filmLayer: boolean;
   minutes: number;
 }
 

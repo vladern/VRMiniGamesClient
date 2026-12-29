@@ -1,4 +1,5 @@
 import type { Texture } from 'three';
+import { FILM_FRAGMENT } from './film-shader';
 import { screenGeometry } from './screen-shape';
 import { THREE } from './three';
 
@@ -9,52 +10,7 @@ void main() {
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`;
 
-/**
- * Looks for the pixel this eye should see, from the nearest depth to the farthest, so near things
- * cover what is behind them and the gaps they leave are filled with the background next to them.
- * Both views are at most a few pixels apart, so few steps are enough.
- * `shift` is the separation of this eye: positive for the left one, negative for the right one.
- */
-const FRAGMENT = /* glsl */ `
-precision highp float;
-uniform sampler2D image;
-uniform sampler2D depthMap;
-uniform float shift;
-uniform float screenPlane;
-in vec2 vUv;
-out vec4 color;
-const int STEPS = 5;
-
-float sourceX(float depth) { return vUv.x - shift * (depth - screenPlane); }
-
-void main() {
-  float x = vUv.x;
-  if (shift != 0.0) {
-    float layer = 1.0;
-    float gap = textureLod(depthMap, vec2(sourceX(1.0), vUv.y), 0.0).r - 1.0;
-    for (int i = 1; i <= STEPS && gap < 0.0; i++) {
-      float nextLayer = 1.0 - float(i) / float(STEPS);
-      float nextGap = textureLod(depthMap, vec2(sourceX(nextLayer), vUv.y), 0.0).r - nextLayer;
-      if (nextGap >= 0.0) {
-        layer = mix(layer, nextLayer, gap / (gap - nextGap));
-        gap = 0.0;
-      } else {
-        layer = nextLayer;
-        gap = nextGap;
-      }
-    }
-    x = sourceX(layer);
-  }
-  // The film has more pixels than the headset shows, so four samples per pixel keep its edges from looking jagged.
-  vec2 across = dFdx(vUv) * 0.35;
-  vec2 down = dFdy(vUv) * 0.35;
-  vec2 spot = vec2(x, vUv.y);
-  vec3 sum = texture(image, spot + across + down * 0.5).rgb + texture(image, spot - across - down * 0.5).rgb;
-  sum += texture(image, spot + across * 0.5 - down).rgb + texture(image, spot - across * 0.5 + down).rgb;
-  color = vec4(sum / 4.0, 1.0);
-}`;
-
-/** The cinema screen: one mesh per eye, on the layers three.js gives to each eye. */
+/** The cinema screen as part of the room: one mesh per eye, on the layers three.js gives to each eye. */
 export class StereoScreen {
   readonly group = new THREE.Group();
   private readonly shared = {
@@ -70,7 +26,7 @@ export class StereoScreen {
       const material = new THREE.ShaderMaterial({
         glslVersion: THREE.GLSL3,
         vertexShader: VERTEX,
-        fragmentShader: FRAGMENT,
+        fragmentShader: FILM_FRAGMENT,
         uniforms: { ...this.shared, shift },
         blending: THREE.NoBlending,
       });
