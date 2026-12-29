@@ -1,16 +1,12 @@
 import type { Texture, WebGLRenderer } from 'three';
-import type { ExternalFramebuffers } from './film-layer.types';
-import { FILM_FRAGMENT } from './film-shader';
+import type { ExternalFramebuffers, FilmLayout, TextureSize } from './film-layer.types';
+import { BOTH_EYES_FRAGMENT } from './film-shader';
 import { FullscreenPass } from './fullscreen-pass';
 import { SCREEN } from './screen-shape';
 import { THREE } from './three';
 
 /** About what the panels of a Quest 3 show of the screen from the seat, so the headset hardly has to resize it. */
 const EYE_WIDTH = 1600;
-const EYES = [
-  { eye: 'left', side: 1 },
-  { eye: 'right', side: -1 },
-] as const;
 
 /**
  * The film in a layer of its own. The headset itself keeps it in place at the full refresh rate, even
@@ -22,25 +18,30 @@ export class FilmLayer {
     depthMap: { value: null as Texture | null },
     screenPlane: { value: 0 },
     shift: { value: 0 },
+    views: { value: [1, 1] },
   };
-  private readonly pass = new FullscreenPass(FILM_FRAGMENT, this.uniforms);
+  private readonly pass = new FullscreenPass(BOTH_EYES_FRAGMENT, this.uniforms);
   private readonly target = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
   private readonly gl: WebGL2RenderingContext;
   private readonly framebuffer: WebGLFramebuffer;
+  /** What the headset gave to draw on, for the report. */
+  size = '';
 
   private constructor(
     private readonly renderer: WebGLRenderer,
     private readonly session: XRSession,
     private readonly binding: XRWebGLBinding,
     private readonly layer: XRCompositionLayer,
+    private readonly layout: FilmLayout,
   ) {
+    this.uniforms.views.value = layout === 'stereo-left-right' ? [2, 1] : [1, 2];
     this.gl = renderer.getContext() as WebGL2RenderingContext;
     this.framebuffer = this.gl.createFramebuffer();
     (renderer as WebGLRenderer & ExternalFramebuffers).setRenderTargetFramebuffer(this.target, this.framebuffer);
   }
 
   /** Null when the headset has no layers; then the film has to be drawn as part of the room. */
-  static open(renderer: WebGLRenderer, session: XRSession, aspect: number, videoWidth: number): FilmLayer | null {
+  static open(renderer: WebGLRenderer, session: XRSession, aspect: number, videoWidth: number, layout: FilmLayout): FilmLayer | null {
     const { xr } = renderer;
     const room = xr.getBaseLayer();
     const space = xr.getReferenceSpace();
@@ -51,7 +52,7 @@ export class FilmLayer {
       const binding = xr.getBinding();
       const layer = binding.createCylinderLayer({
         space,
-        layout: 'stereo-left-right',
+        layout,
         viewPixelWidth: eyeWidth,
         viewPixelHeight: Math.round(eyeWidth / aspect),
         transform: new XRRigidTransform({ x: 0, y: centerY, z: radius - distance }),
@@ -60,7 +61,7 @@ export class FilmLayer {
         aspectRatio: aspect,
       });
       void session.updateRenderState({ layers: [room, layer] });
-      return new FilmLayer(renderer, session, binding, layer);
+      return new FilmLayer(renderer, session, binding, layer, layout);
     } catch (error) {
       console.warn('The film goes without a layer of its own', error);
       return null;
@@ -77,19 +78,26 @@ export class FilmLayer {
     return this.layer.needsRedraw;
   }
 
+  /**
+   * Draws both views at once over the whole picture. Asking for each eye apart left the right one empty on a
+   * Quest 3, and this way it doesn't matter whether both answers are the same texture.
+   */
   draw(frame: XRFrame, image: Texture, depthMap: Texture | null, relief: number, screenPlane: number): void {
     const { gl, uniforms, target } = this;
     uniforms.image.value = image;
     uniforms.depthMap.value = depthMap;
     uniforms.screenPlane.value = screenPlane;
-    for (const { eye, side } of EYES) {
-      const { colorTexture, viewport } = this.binding.getSubImage(this.layer, frame, eye);
-      this.renderer.state.bindFramebuffer(gl.FRAMEBUFFER, this.framebuffer);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, colorTexture, 0);
-      target.viewport.set(viewport.x, viewport.y, viewport.width, viewport.height);
-      uniforms.shift.value = depthMap ? (side * relief) / 2 : 0;
-      this.pass.render(this.renderer, target);
-    }
+    uniforms.shift.value = depthMap ? relief / 2 : 0;
+
+    const { colorTexture, colorTextureWidth, colorTextureHeight, viewport }: XRWebGLSubImage & TextureSize = this.binding.getSubImage(this.layer, frame, 'left');
+    const [columns, rows] = uniforms.views.value;
+    const width = colorTextureWidth || viewport.width * columns;
+    const height = colorTextureHeight || viewport.height * rows;
+    this.size = `${this.layout} ${width}x${height}, left ${viewport.x} ${viewport.y} ${viewport.width} ${viewport.height}`;
+    this.renderer.state.bindFramebuffer(gl.FRAMEBUFFER, this.framebuffer);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, colorTexture, 0);
+    target.viewport.set(0, 0, width, height);
+    this.pass.render(this.renderer, target);
   }
 
   dispose(): void {

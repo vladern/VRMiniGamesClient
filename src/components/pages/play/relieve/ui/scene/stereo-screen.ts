@@ -1,5 +1,5 @@
 import type { Texture } from 'three';
-import { FILM_FRAGMENT } from './film-shader';
+import { EYE_FRAGMENT } from './film-shader';
 import { screenGeometry } from './screen-shape';
 import { THREE } from './three';
 
@@ -26,7 +26,7 @@ export class StereoScreen {
       const material = new THREE.ShaderMaterial({
         glslVersion: THREE.GLSL3,
         vertexShader: VERTEX,
-        fragmentShader: FILM_FRAGMENT,
+        fragmentShader: EYE_FRAGMENT,
         uniforms: { ...this.shared, shift },
         blending: THREE.NoBlending,
       });

@@ -67,7 +67,7 @@ export class Cinema {
   private report: BenchReport | null = null;
   private finished = false;
   private inHeadset = false;
-  private hasFilmLayer = false;
+  private filmSize = 'none';
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -148,8 +148,8 @@ export class Cinema {
       this.film = null;
       this.screen.group.visible = true;
     });
-    if (this.options.filmLayer) this.film = FilmLayer.open(this.renderer, session, this.aspect, this.video.videoWidth);
-    this.hasFilmLayer = this.film !== null;
+    const { filmLayer } = this.options;
+    if (filmLayer !== 'off') this.film = FilmLayer.open(this.renderer, session, this.aspect, this.video.videoWidth, filmLayer);
     await this.play();
   }
 
@@ -232,6 +232,7 @@ export class Cinema {
     if (this.film?.ready && xrFrame) {
       if (isNewPicture || relief !== this.shown.relief || this.film.needsRedraw || this.screen.group.visible) {
         this.film.draw(xrFrame, frame.texture, depthMap, relief, SCREEN_PLANE);
+        this.filmSize = this.film.size;
       }
       this.screen.group.visible = false;
     } else {
@@ -296,7 +297,7 @@ export class Cinema {
         modelLoadMs: this.ai ? Math.round(this.ai.loadMs) : null,
         inHeadset: this.inHeadset,
         frameSource: this.watcher.source,
-        filmLayerOpen: this.hasFilmLayer,
+        filmSize: this.filmSize,
         pictureDelayMs: Math.round(this.delay * 1000),
         delayChanges: this.delayChanges,
         video: `${this.video.videoWidth}x${this.video.videoHeight}`,

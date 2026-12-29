@@ -45,8 +45,12 @@
         <label>
           <input type="checkbox" [checked]="options().swapEyes" (change)="set({ swapEyes: !options().swapEyes })" /> Swap eyes
         </label>
-        <label>
-          <input type="checkbox" [checked]="options().filmLayer" (change)="set({ filmLayer: !options().filmLayer })" /> Steady screen (turn it off if the screen is black)
+        <label>Steady screen
+          <select id="film-layer" (change)="set({ filmLayer: $any(valueOf($event)) })">
+            @for (layer of filmLayers; track layer.id) {
+              <option [value]="layer.id" [selected]="options().filmLayer === layer.id">{{ layer.label }}</option>
+            }
+          </select>
         </label>
         <label>Length of the test
           <select (change)="set({ minutes: +valueOf($event) })">

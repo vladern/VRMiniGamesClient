@@ -1,4 +1,5 @@
 import type { ModelVariant } from '../../domain/ports/depth-estimator.port';
+import type { FilmLayout } from '../scene/film-layer.types';
 import type { BenchReport } from '../../domain/bench.types';
 
 export interface CinemaOptions {
@@ -11,7 +12,7 @@ export interface CinemaOptions {
   intensity: number;
   swapEyes: boolean;
   /** Gives the film a headset layer of its own, instead of drawing it as part of the room. */
-  filmLayer: boolean;
+  filmLayer: FilmLayout | 'off';
   minutes: number;
 }
 

@@ -6,9 +6,15 @@ export const DEFAULT_OPTIONS: CinemaOptions = {
   maxMapsPerSecond: 15,
   intensity: 0.4,
   swapEyes: false,
-  filmLayer: true,
+  filmLayer: 'stereo-left-right',
   minutes: 20,
 };
+
+export const FILM_LAYERS = [
+  { id: 'stereo-left-right', label: 'On' },
+  { id: 'stereo-top-bottom', label: 'On, second way' },
+  { id: 'off', label: 'Off' },
+] as const;
 
 export const VARIANTS = [
   { id: 'fp16', label: '16-bit (50 MB)' },
