@@ -13,6 +13,8 @@ const CATCH_UP = 1.15;
 const HOLE_SECONDS = 0.5;
 /** Frames being compared at once. The video player has few to lend. */
 const MOST_LOOKED_AT = 2;
+/** To find the cuts it isn't necessary to look at every frame, and each one takes its time to upload. */
+const LOOK_EVERY_SECONDS = 0.07;
 
 /** Reads the film ahead of the viewer and gives the AI evenly spaced frames, and the first one of every shot, so their depth is ready in time. */
 export class DepthAhead {
@@ -74,6 +76,7 @@ export class DepthAhead {
     }
     // The clock of the video and the time of its frames may differ by a hair.
     if (time < this.from - 0.001 || this.lookedAt === MOST_LOOKED_AT) return;
+    if (time < this.next - 0.001 && Math.abs(time - this.lastSeen) < LOOK_EVERY_SECONDS) return;
     void this.look({ frame: this.parts.grab(), time }, now);
   }
 

@@ -12,9 +12,11 @@ import { SteadyMaps } from './motion/steady-maps';
 import { REFINE_FRAGMENT } from './refine-shader';
 import { shotOf } from './shot-of';
 import { sideOfCut } from './side-of-cut';
+import { SoftDepth } from './soft-depth';
 import { THREE } from './three';
 
-const REFINED_LONG_SIDE = 480;
+/** Little, because it is softened afterwards: `SoftDepth` counts on this size. */
+const REFINED_LONG_SIDE = 240;
 /** Pictures farther apart than this are not one after another. */
 const IN_A_ROW_SECONDS = 0.15;
 
@@ -40,6 +42,7 @@ export class DepthStore {
   /** The one on show and the one before it, which swap places with every picture. */
   private shown: ShownDepth;
   private spare: ShownDepth;
+  private readonly soft: SoftDepth;
   private readonly shrinkUniforms = { source: { value: null as Texture | null } };
   private readonly shrink = new FullscreenPass(SHRINK, this.shrinkUniforms);
   private readonly choice = new ShotChoice();
@@ -51,10 +54,14 @@ export class DepthStore {
     this.keys = new KeyPictures(capacity + 1);
     this.steady = new SteadyMaps(this.keys);
     const scale = REFINED_LONG_SIDE / Math.max(videoWidth, videoHeight);
+    const width = Math.round(videoWidth * scale);
+    const height = Math.round(videoHeight * scale);
+    this.soft = new SoftDepth(width, height);
     const refined = (): WebGLRenderTarget =>
-      new THREE.WebGLRenderTarget(Math.round(videoWidth * scale), Math.round(videoHeight * scale), {
+      new THREE.WebGLRenderTarget(width, height, {
         depthBuffer: false,
         format: THREE.RedFormat,
+        type: THREE.HalfFloatType,
         minFilter: THREE.LinearFilter,
         magFilter: THREE.LinearFilter,
       });
@@ -63,7 +70,7 @@ export class DepthStore {
   }
 
   get texture(): Texture {
-    return this.shown.refined.texture;
+    return this.soft.texture;
   }
 
   add({ data, width, height }: DepthMap, about: Omit<StoredDepth, 'texture'>): void {
@@ -104,6 +111,7 @@ export class DepthStore {
       this.follow(renderer, image, before.mark, after.mark, side === null);
     }
     this.pass.render(renderer, this.shown.refined);
+    this.soft.soften(renderer, this.shown.refined.texture);
   }
 
   clear(): void {
@@ -119,6 +127,7 @@ export class DepthStore {
       refined.dispose();
       small.dispose();
     }
+    this.soft.dispose();
     this.keys.dispose();
     this.steady.dispose();
     this.choice.dispose();

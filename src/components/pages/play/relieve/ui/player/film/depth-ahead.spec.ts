@@ -24,7 +24,13 @@ function setUp(length: number, aiMs: number, settings = { seconds: 20, startSeco
   };
   const cutsAt: number[] = [];
   const grab = () => ({ time: shownFrame / FPS, close: () => undefined }) as unknown as VideoFrame;
-  const isCut = (frame: VideoFrame) => Promise.resolve(cutsAt.includes((frame as unknown as { time: number }).time));
+  let seen = 0;
+  const isCut = (frame: VideoFrame) => {
+    const { time } = frame as unknown as { time: number };
+    const before = seen;
+    seen = time;
+    return Promise.resolve(cutsAt.some((cut) => before < cut && cut <= time));
+  };
   const ahead = new DepthAhead({ depth, lead: lead as never, take, grab, isCut, mark: () => 7, maps }, settings);
   const film = { time: 0, playing: false };
   const run = async (seconds: number, onStep: () => void = () => undefined): Promise<void> => {
@@ -117,12 +123,13 @@ it('goes back when frames went by unseen', async () => {
   expect(Math.max(...gaps(maps))).toBeLessThan(0.3);
 });
 
-it('gives every shot a map of its first frame, even the shortest ones', async () => {
+it('gives every shot a map of its own at once, even the shortest ones', async () => {
   const { maps, run, cutsAt, depth } = setUp(300, 60, { seconds: 20, startSeconds: 10, mapsPerSecond: 2 });
   cutsAt.push(1.04, 1.24, 1.48, 3);
   await run(5);
   const shots = maps.filter(({ shot }) => shot);
-  expect(shots.map(({ time }) => time)).toEqual(cutsAt);
+  expect(shots).toHaveLength(4);
+  shots.forEach(({ time }, i) => expect(time - cutsAt[i]).toBeLessThan(0.1));
   expect(shots.every(({ time, shot }) => shot!.from === time && shot!.after < time)).toBe(true);
   expect(vi.mocked(depth.send).mock.calls.filter(([, , startsShot]) => startsShot)).toHaveLength(4);
 });
