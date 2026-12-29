@@ -131,7 +131,8 @@ export class HeadsetShow {
     const seconds = Math.min(0.1, (now - this.drawnAt) / 1000);
     this.drawnAt = now;
     this.picture = picture;
-    this.keepLight(seconds, state.phase === 'playing');
+    // A film that only waits for the network for a moment stays in the dark.
+    this.keepLight(seconds, state.phase === 'playing' || (state.phase === 'waiting' && state.wantsPlay && !state.preparation));
     this.pace();
     // Somebody else was in that seat.
     if (!this.nextSeat && this.people.seat !== this.seat) this.nextSeat = this.people.seat;

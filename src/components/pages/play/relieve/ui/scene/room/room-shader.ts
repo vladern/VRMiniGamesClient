@@ -71,8 +71,8 @@ flat in int vMaterial;
 out vec4 color;
 const vec3 WARM = vec3(1.0, 0.6, 0.3);
 const vec3 AMBER = vec3(1.0, 0.5, 0.18);
-/** A little more than in a real cinema, where the eyes would have got used to the dark. */
-const float FILM_GAIN = 1.8;
+/** Less than in a real cinema: in a headset nothing else is lit, and the walls would draw the eye. */
+const float FILM_GAIN = 0.7;
 const int LAMP = 8;
 const int STEP = 9;
 
@@ -127,7 +127,7 @@ void main() {
     float blur = 0.08 + far * roughness * roughness * 1.4;
     vec2 inside = smoothstep(-blur, blur, screenSize * 0.5 - abs(hit));
     float spread = screenSize.x * screenSize.y / (screenSize.x * screenSize.y + blur * blur * 6.0);
-    shine = textureLod(screenLight, clamp(hit / screenSize + 0.5, 0.05, 0.95), 0.0).rgb * inside.x * inside.y * spread * levels.b;
+    shine = textureLod(screenLight, clamp(hit / screenSize + 0.5, 0.05, 0.95), 0.0).rgb * inside.x * inside.y * spread * levels.b * 0.5;
     // What the film doesn't light can't mirror it either.
     shine *= smoothstep(0.0, 0.012, baked.b);
   }

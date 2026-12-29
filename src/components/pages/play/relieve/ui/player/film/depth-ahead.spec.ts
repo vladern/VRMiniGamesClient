@@ -6,7 +6,7 @@ import { DepthAhead } from './depth-ahead';
 const FPS = 25;
 
 /** A film of `length` seconds and an AI that takes `aiMs` with each frame, both on a clock of 10 ms steps. */
-function setUp(length: number, aiMs: number, settings = { seconds: 20, startSeconds: 10, mapsPerSecond: 5, isStill: false }) {
+function setUp(length: number, aiMs: number, settings = { seconds: 20, enoughSeconds: 20, startSeconds: 10, mapsPerSecond: 5, isStill: false }, room = 5000) {
   const lead = { currentTime: 0, playbackRate: 1, paused: true, ended: false, play: () => ((lead.paused = false), Promise.resolve()), pause: () => (lead.paused = true) };
   const maps: { time: number; shot?: ShotStart | null }[] = [];
   let job: { id: number; until: number } | null = null;
@@ -31,7 +31,7 @@ function setUp(length: number, aiMs: number, settings = { seconds: 20, startSeco
     seen = time;
     return Promise.resolve(cutsAt.some((cut) => before < cut && cut <= time));
   };
-  const ahead = new DepthAhead({ depth, lead: lead as never, take, grab, isCut, mark: () => 7, maps }, settings);
+  const ahead = new DepthAhead({ depth, lead: lead as never, take, grab, isCut, mark: () => 7, maps, room }, settings);
   const film = { time: 0, playing: false };
   const run = async (seconds: number, onStep: () => void = () => undefined): Promise<void> => {
     for (const end = now + seconds * 1000; now < end; now += 10) {
@@ -155,7 +155,7 @@ it('keeps the values of another AI apart from those of the one before', async ()
   expect(maps.slice(count + 1).every(({ shot }) => shot === null)).toBe(true);
 });
 
-const still = { seconds: 600, startSeconds: 20, mapsPerSecond: 1, isStill: true };
+const still = { seconds: 600, enoughSeconds: 120, startSeconds: 20, mapsPerSecond: 1, isStill: true };
 
 it('has a whole film ready before it starts, tells how long it takes, and rests while it plays', async () => {
   const { ahead, maps, film, run, depth } = setUp(60, 200, still);
@@ -194,4 +194,27 @@ it('starts at once for who is in a hurry, and gets a good stretch ready when tha
   await run(40);
   expect(ahead.isReady(film.time)).toBe(true);
   expect(ahead.margin(film.time)).toBeGreaterThan(110);
+});
+
+it('gets as much ready for a film that goes on from another day as for one from the beginning', async () => {
+  const { ahead, film, run } = setUp(3000, 200, still);
+  film.time = 1500;
+  ahead.jump(1500);
+  await run(20);
+  expect(ahead.isReady(1500)).toBe(false);
+  await run(20);
+  expect(ahead.isReady(1500)).toBe(true);
+  await run(60);
+  expect(ahead.margin(1500)).toBeGreaterThan(300);
+});
+
+it('stops when another map would push out one that is still to be seen', async () => {
+  const { ahead, maps, film, run } = setUp(900, 200, still, 60);
+  await run(40);
+  expect(maps.length).toBeLessThanOrEqual(60);
+  expect(ahead.isReady(0)).toBe(true);
+  const { length } = maps;
+  film.time = 30;
+  await run(5);
+  expect(maps.length).toBeGreaterThan(length);
 });

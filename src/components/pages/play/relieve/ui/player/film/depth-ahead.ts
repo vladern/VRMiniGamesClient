@@ -5,8 +5,8 @@ import type { AheadFrame, AheadJob, AheadParts, AheadSettings, DepthReading } fr
 
 /** After running out in the middle of the film, it goes on with this much instead of making the viewer wait for all. */
 const REFILL_SECONDS = 15;
-/** The same when the AI rests while the film plays: with little, it would stop again and again. */
-const STILL_REFILL_SECONDS = 120;
+/** The same after a jump when the AI rests while the film plays: with little, it would stop again and again. */
+const STILL_REFILL_SECONDS = 300;
 /** For somebody who doesn't want to wait. */
 const HURRY_SECONDS = 3;
 /** Share of the time the AI may be busy at the film's own pace and still count as well ahead of it. */
@@ -50,6 +50,7 @@ export class DepthAhead implements DepthReading {
   private pace = 0.1;
   private done = 0;
   private goal: number;
+  private hasPlayed = false;
   /** Where it was when it last began to work without a rest. */
   private since: { at: number; done: number } | null = null;
   /** Seconds of film made ready in each second. */
@@ -60,7 +61,7 @@ export class DepthAhead implements DepthReading {
     private settings: AheadSettings,
   ) {
     this.step = 1 / settings.mapsPerSecond;
-    this.goal = settings.seconds;
+    this.goal = settings.enoughSeconds;
   }
 
   /** Seconds of film with their depth ready after `playhead`. Infinite once the end of the film is done. */
@@ -72,13 +73,13 @@ export class DepthAhead implements DepthReading {
   isReady(playhead: number): boolean {
     const isEasy = !this.settings.isStill && this.pace * this.settings.mapsPerSecond < EASY_LOAD;
     const goal = isEasy ? Math.min(this.goal, this.settings.startSeconds) : this.goal;
-    return this.margin(playhead) >= goal - this.step * 2;
+    return this.margin(playhead) >= goal - this.step * 2 || this.isFull(playhead);
   }
 
   /** The film had to stop. */
   wait(): void {
     this.waits++;
-    this.goal = this.refill;
+    this.goal = this.settings.isStill ? this.settings.enoughSeconds : this.refill;
   }
 
   /** Starts with what there is. */
@@ -95,7 +96,8 @@ export class DepthAhead implements DepthReading {
   }
 
   update(playhead: number, isPlaying: boolean, now: number): void {
-    if (isPlaying && this.settings.isStill) {
+    this.hasPlayed ||= isPlaying;
+    if ((isPlaying && this.settings.isStill) || this.isFull(playhead)) {
       this.rest();
       return;
     }
@@ -149,7 +151,8 @@ export class DepthAhead implements DepthReading {
     this.done = time;
     this.soughtFor = -1;
     this.since = null;
-    this.goal = this.refill;
+    // A film that goes on from another day is only beginning.
+    this.goal = this.hasPlayed ? this.refill : this.settings.enoughSeconds;
     lead.currentTime = time;
     return true;
   }
@@ -170,8 +173,14 @@ export class DepthAhead implements DepthReading {
     this.soughtFor = -1;
   }
 
+  /** Another map would throw away one that hasn't been seen: a film with many cuts needs more of them. */
+  private isFull(playhead: number): boolean {
+    const { maps, room } = this.parts;
+    return maps.length >= room - this.sent.size && maps.length > 1 && maps[1].time > playhead;
+  }
+
   private get refill(): number {
-    return Math.min(this.settings.seconds, this.settings.isStill ? STILL_REFILL_SECONDS : REFILL_SECONDS);
+    return Math.min(this.settings.enoughSeconds, this.settings.isStill ? STILL_REFILL_SECONDS : REFILL_SECONDS);
   }
 
   /** Picks the frames whose turn it is and those that start a shot. */

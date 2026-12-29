@@ -1,5 +1,5 @@
-/** How bright the lamps of the room are in each moment, as the design sets it. */
-export const HOUSE_LIGHTS = { open: 1, paused: 0.3, film: 0.04 } as const;
+/** How bright the lamps of the room are in each moment. With the 0.04 of the design the walls could still be seen during the film. */
+export const HOUSE_LIGHTS = { open: 1, paused: 0.3, film: 0.004 } as const;
 
 /** Seconds from full light to the film. */
 const DIMMING = { down: 4, up: 1.8 };

@@ -19,10 +19,15 @@ export interface AheadParts {
   mark: (frame: VideoFrame) => number;
   /** The maps already made, in order. */
   maps: readonly { time: number }[];
+  /** How many of them can be kept. */
+  room: number;
 }
 
 export interface AheadSettings {
+  /** How far it goes on while the film is stopped. */
   seconds: number;
+  /** What a film waits for before it starts. */
+  enoughSeconds: number;
   /** Enough to start with when the AI is well ahead of the film's pace: the rest is made while it plays. */
   startSeconds: number;
   mapsPerSecond: number;

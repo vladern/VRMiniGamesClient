@@ -81,7 +81,7 @@ void main() {
   vec3 toFilm = normalize(vec3(0.0, 0.25, -1.0));
   vec3 toLamps = normalize(vec3(-sign(vPosition.x) * 0.4, 1.0, 0.25));
   vec3 light = vec3(1.0, 0.66, 0.4) * lamps * (0.05 + 0.2 * max(dot(normal, toLamps), 0.0));
-  light += film * (0.035 + 0.11 * max(dot(normal, toFilm), 0.0));
+  light += film * (0.018 + 0.055 * max(dot(normal, toFilm), 0.0));
   // Never quite in the dark, or nobody would find them.
   light += vec3(0.004, 0.0036, 0.0045);
   vec3 toEye = normalize(cameraPosition - vPosition);

@@ -92,7 +92,7 @@ export class CinemaHall {
   /** From 0 to 1, how bright the lamps are, and how much is left of everything while it fades. */
   setLight(lamps: number, fade: number): void {
     // The step lights stay on during the film, dimmer.
-    this.shared.levels.value.set(lamps, 0.25 + 0.75 * lamps, this.pictureArea);
+    this.shared.levels.value.set(lamps, 0.06 + 0.94 * lamps, this.pictureArea);
     this.shared.fade.value = fade;
   }
 

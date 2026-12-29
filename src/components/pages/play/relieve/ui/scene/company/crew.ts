@@ -14,7 +14,7 @@ const NAMED = { from: 0.88, whole: 0.95 };
 /** The mirror has a light of its own: during the film there is hardly any. With the lamps on it needs less. */
 const MIRROR_LIGHT = { film: 4, lamps: 1 };
 /** And the hands and body of the viewer, a little, to find the popcorn. */
-const OWN_LIGHT = 1;
+const OWN_LIGHT = 0.4;
 
 /** Everybody else in the cinema, the hands and body of the viewer, and the viewer in a mirror. */
 export class Crew {

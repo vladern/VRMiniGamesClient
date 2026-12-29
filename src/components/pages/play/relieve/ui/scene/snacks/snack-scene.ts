@@ -54,8 +54,8 @@ export class SnackScene {
   show({ popcorn, drink, handfuls, crumbs }: SnackTray, near: { popcorn: boolean; drink: boolean }): void {
     this.bucket.mesh.position.copy(popcorn.point as never);
     this.drink.mesh.position.copy(drink.point as never);
-    this.bucket.glow.value = near.popcorn ? 0.7 : 0;
-    this.drink.glow.value = near.drink ? 0.7 : 0;
+    this.bucket.glow.value = near.popcorn ? 0.35 : 0;
+    this.drink.glow.value = near.drink ? 0.35 : 0;
     if (popcorn.left !== this.shownLeft) this.fill(popcorn.left);
     let used = 0;
     for (const point of handfuls.values()) for (let i = 0; i < IN_HAND; i++) this.putLoose(used++, point, i, 0);

@@ -349,14 +349,14 @@ export class FilmReel implements Reel {
   }
 
   private async startAhead(): Promise<void> {
-    const { aheadSeconds, startSeconds, isStill } = this.settings;
+    const { aheadSeconds, enoughSeconds, startSeconds, isStill } = this.settings;
     const mark = (frame: VideoFrame): number => this.depths.mark(this.parts.renderer, frame);
     const cuts = new CutWatcher();
     const isCut = async (frame: VideoFrame): Promise<boolean> => cuts.look(await this.glance.take(this.parts.renderer, frame));
     const { ahead, close } = await openAhead(
       this.source,
-      { depth: this.depth!, isCut, mark, maps: this.depths.maps },
-      { seconds: aheadSeconds, startSeconds, isStill, mapsPerSecond: this.level.mapsPerSecond },
+      { depth: this.depth!, isCut, mark, maps: this.depths.maps, room: this.mapRoom },
+      { seconds: aheadSeconds, enoughSeconds, startSeconds, isStill, mapsPerSecond: this.level.mapsPerSecond },
     );
     if (this.isDisposed) {
       close();
