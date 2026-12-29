@@ -27,6 +27,7 @@ export interface CinemaEvents {
   onState(state: CinemaState): void;
   /** Changed from inside the headset. */
   onPicture(picture: PictureSettings): void;
+  onNextCaptions(): void;
   onProgress(message: string): void;
   onDepthLost(message: string): void;
   onReport(report: BenchReport): void;

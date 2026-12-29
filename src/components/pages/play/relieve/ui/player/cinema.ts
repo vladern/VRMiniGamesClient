@@ -27,6 +27,9 @@ const STATE_EVERY_MS = 250;
 /** Shows one film or photo, on the page or in the headset. */
 export class Cinema {
   captions: readonly Caption[] = [];
+  /** What the panel of the headset calls them, or empty if there are none to choose. */
+  captionsName = '';
+  private message = '';
   private readonly meter = new SessionMeter();
   private readonly flat = new FlatScreen();
   private readonly captionPicture = new CaptionPicture();
@@ -64,7 +67,10 @@ export class Cinema {
     const parts = {
       renderer,
       newDepth,
-      onProgress: (message: string) => events.onProgress(message),
+      onProgress: (message: string) => {
+        cinema.message = message;
+        events.onProgress(message);
+      },
       onDepthLost: (message: string) => events.onDepthLost(message),
     };
     try {
@@ -117,6 +123,7 @@ export class Cinema {
         this.picture = picture;
         this.events.onPicture(picture);
       },
+      onNextCaptions: () => this.events.onNextCaptions(),
       onEnd: () => {
         this.headset = null;
         this.meter.stop();
@@ -154,12 +161,19 @@ export class Cinema {
     this.captionPicture.write(captionAt(this.captions, reel.position), reel.aspect);
     const session = renderer.xr.getSession();
     if (session && this.headset) {
-      this.headset.draw({ now, frame, film: picture && this.view(picture, this.picture.isRelief, this.headset.screenWidth), version: picture ? picture.version + this.captionPicture.version : 0, picture: this.picture, state: this.state });
+      this.headset.draw({ now, frame, film: picture && this.view(picture, this.picture.isRelief, this.headset.screenWidth), version: picture ? picture.version + this.captionPicture.version : 0, picture: this.picture, captions: this.captionsName, message: this.words, state: this.state });
     } else if (picture && !session) {
       this.flat.draw(renderer, this.view(picture, this.picture.mode !== 'flat', null), reel.aspect, this.picture);
     }
     if (reel instanceof FilmReel) this.measure(now, time, reel, session);
     this.tell(now);
+  }
+
+  /** What to say to somebody who waits. */
+  private get words(): string {
+    const { phase, wantsPlay } = this.reel;
+    if (phase === 'preparing') return this.message || 'Getting the 3D ready…';
+    return phase === 'waiting' && wantsPlay ? 'One moment, more is on its way…' : '';
   }
 
   private view({ image, depthMap }: FilmPicture, isRelief: boolean, screenWidthMeters: number | null): FilmView {

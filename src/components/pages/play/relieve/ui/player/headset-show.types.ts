@@ -4,6 +4,8 @@ import type { CinemaState } from './cinema.types';
 
 export interface HeadsetEvents {
   onPicture(picture: PictureSettings): void;
+  /** Puts on the next subtitles, or none after the last. */
+  onNextCaptions(): void;
   onEnd(): void;
 }
 
@@ -14,5 +16,8 @@ export interface HeadsetFrame {
   /** Goes up when the film or its subtitles change. */
   version: number;
   picture: PictureSettings;
+  /** The subtitles that are on, or empty if the film has none. */
+  captions: string;
+  message: string;
   state: CinemaState;
 }

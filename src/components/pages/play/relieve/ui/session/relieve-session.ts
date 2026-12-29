@@ -36,6 +36,8 @@ export class RelieveSession {
   /** Something to know about the film that doesn't stop it. */
   readonly notice = signal('');
   readonly captions = computed(() => this.tracks()[this.track()]?.captions ?? []);
+  /** For the panel of the headset: empty if there is nothing to choose. */
+  readonly captionsName = computed(() => (this.tracks().length === 0 ? '' : this.track() < 0 ? 'Subtitles off' : 'Subtitles on'));
   private handle: FileSystemFileHandle | null = null;
   private closeFile: () => void = () => undefined;
 
@@ -84,6 +86,11 @@ export class RelieveSession {
     }
     this.tracks.update((tracks) => [...tracks, { name: file.name, captions }]);
     this.track.set(this.tracks().length - 1);
+  }
+
+  /** From one to the next, and none after the last. */
+  nextTrack(): void {
+    this.track.update((track) => (track + 1 < this.tracks().length ? track + 1 : -1));
   }
 
   setPicture(change: Partial<PictureSettings>): void {

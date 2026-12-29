@@ -23,13 +23,13 @@ export class FullscreenPass {
     this.scene.add(quad);
   }
 
-  render(renderer: WebGLRenderer, target: WebGLRenderTarget | null): void {
+  render(renderer: WebGLRenderer, target: WebGLRenderTarget | null, layer = 0): void {
     const { xr, autoClear } = renderer;
     const xrEnabled = xr.enabled;
     const previous = renderer.getRenderTarget();
     xr.enabled = false;
     renderer.autoClear = false;
-    renderer.setRenderTarget(target);
+    renderer.setRenderTarget(target, layer);
     renderer.render(this.scene, this.camera);
     renderer.setRenderTarget(previous);
     renderer.autoClear = autoClear;

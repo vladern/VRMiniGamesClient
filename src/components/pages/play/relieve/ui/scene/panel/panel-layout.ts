@@ -1,0 +1,105 @@
+import { ROOM_PLAN } from '../../../domain/room/room-plan';
+import { clock } from '../../../domain/watched/clock';
+import type { PanelControl, PanelLayout, PanelState, PanelText } from './panel.types';
+
+export const PANEL_WIDTH = 940;
+const EDGE = 32;
+/** Everything that can be pressed is at least this big: about four degrees, easy to hit with a hand. */
+export const TARGET = 64;
+const GAP = 12;
+
+const button = (x: number, y: number, width: number, label: string, id: 'relief' | 'swap' | 'captions' | 'leave' | 'recentre', isOn?: boolean): PanelControl => ({
+  kind: 'button', x, y, width, height: TARGET, label, isOn, act: () => ({ id }),
+});
+
+const round = (x: number, y: number, label: string, icon: NonNullable<PanelControl['icon']>, id: 'play' | 'back' | 'forward' | 'smaller' | 'larger' | 'farther' | 'nearer', isMain = false): PanelControl => ({
+  kind: 'button', x, y, width: TARGET, height: TARGET, label, icon, isMain, act: () => ({ id }),
+});
+
+const door = (x: number, y: number, width: number, label: string, view: PanelState['view']): PanelControl => ({
+  kind: 'button', x, y, width, height: TARGET, label, act: () => ({ id: 'view', view }),
+});
+
+/** Where everything is on the panel of the headset. */
+export function panelLayout(state: PanelState): PanelLayout {
+  const title: PanelText = { text: state.message || state.title, x: EDGE, y: 40, align: 'left', isTitle: true, width: PANEL_WIDTH - EDGE * 2 };
+  if (state.view === 'screen') return screenView(state);
+  if (state.view === 'seats') return seatView(state);
+
+  const isFilm = state.duration > 0;
+  const texts = [title];
+  const controls: PanelControl[] = [];
+  let y = 68;
+  if (isFilm) {
+    texts.push(
+      { text: clock(state.position), x: EDGE, y: y + 32, align: 'left' },
+      { text: clock(state.duration), x: PANEL_WIDTH - EDGE, y: y + 32, align: 'right', isMuted: true },
+    );
+    controls.push({ kind: 'slider', x: 124, y, width: PANEL_WIDTH - 248, height: TARGET, label: '', value: state.position / state.duration, act: (value) => ({ id: 'seek', value }) });
+    y += TARGET + 4;
+    controls.push(
+      round(EDGE, y, '10', 'back', 'back'),
+      round(EDGE + TARGET + GAP, y, '', state.wantsPlay ? 'pause' : 'play', 'play', true),
+      round(EDGE + (TARGET + GAP) * 2, y, '10', 'forward', 'forward'),
+    );
+  }
+  const left = isFilm ? EDGE + (TARGET + GAP) * 3 + 12 : EDGE;
+  const right = PANEL_WIDTH - EDGE;
+  controls.push(
+    { kind: 'slider', x: left + 78, y, width: right - left - 78 - 76 - 324, height: TARGET, label: '', value: state.intensity, act: (value) => ({ id: 'intensity', value }) },
+    button(right - 308, y, 84, '3D', 'relief', state.isRelief),
+    door(right - 212, y, 104, 'Screen', 'screen'),
+    button(right - 96, y, 96, 'Leave', 'leave'),
+  );
+  texts.push({ text: 'Depth', x: left, y: y + 32, align: 'left' }, { text: `${Math.round(state.intensity * 100)} %`, x: right - 324, y: y + 32, align: 'right', isMuted: true });
+  return { height: y + TARGET + 24, controls, texts };
+}
+
+function screenView(state: PanelState): PanelLayout {
+  const rows = [68, 68 + TARGET + GAP];
+  const half = PANEL_WIDTH / 2 + 8;
+  const right = PANEL_WIDTH - EDGE;
+  return {
+    height: rows[1] + TARGET + 24,
+    texts: [
+      { text: 'Screen', x: EDGE, y: 40, align: 'left', isTitle: true },
+      { text: 'Size', x: EDGE, y: rows[0] + 32, align: 'left' },
+      { text: 'Distance', x: EDGE, y: rows[1] + 32, align: 'left' },
+    ],
+    controls: [
+      round(half - 24 - TARGET * 2 - GAP, rows[0], '', 'minus', 'smaller'),
+      round(half - 24 - TARGET, rows[0], '', 'plus', 'larger'),
+      round(half - 24 - TARGET * 2 - GAP, rows[1], '', 'minus', 'nearer'),
+      round(half - 24 - TARGET, rows[1], '', 'plus', 'farther'),
+      button(half, rows[0], 140, 'Centre', 'recentre'),
+      door(half + 140 + GAP, rows[0], right - half - 140 - GAP, 'Change seat', 'seats'),
+      button(half, rows[1], 140, 'Swap eyes', 'swap', state.swapEyes),
+      ...(state.captions ? [button(half + 140 + GAP, rows[1], 156, state.captions, 'captions')] : []),
+      door(right - 110, rows[1], 110, 'Back', 'main'),
+    ],
+  };
+}
+
+function seatView({ seat }: PanelState): PanelLayout {
+  const { rows, seatsPerRow } = ROOM_PLAN;
+  const left = (PANEL_WIDTH - seatsPerRow * (TARGET + 4)) / 2;
+  const seats: PanelControl[] = [];
+  for (let row = 0; row < rows; row++) {
+    for (let column = 0; column < seatsPerRow; column++) {
+      const isOn = row === seat.row && column === seat.column;
+      seats.push({
+        kind: 'seat', x: left + column * (TARGET + 4), y: 112 + row * (TARGET + 4), width: TARGET, height: TARGET, isOn,
+        label: `${String.fromCharCode(65 + row)}${column + 1}`,
+        act: () => ({ id: 'seat', seat: { row, column } }),
+      });
+    }
+  }
+  return {
+    height: 112 + rows * (TARGET + 4) + 20,
+    texts: [
+      { text: 'Choose your seat', x: EDGE, y: 44, align: 'left', isTitle: true },
+      { text: 'The screen is on this side', x: PANEL_WIDTH / 2, y: 92, align: 'center', isMuted: true },
+    ],
+    controls: [door(PANEL_WIDTH - EDGE - 110, 12, 110, 'Back', 'screen'), ...seats],
+  };
+}

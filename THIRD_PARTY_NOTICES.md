@@ -38,6 +38,13 @@ with `scripts/convert_ablast_assets.py`):
 - `public/ablast/sounds/*.ogg`
 - `public/models/ablast/`: `enemy0.glb`, `enemy1.glb`, `enemy2.glb`, `enemy3.glb`, `border.glb`, `ring.glb`, `player-bullet.glb`, `enemy-bullet.glb`
 
+## Relieve
+
+- `public/relieve/room.bin` and `public/relieve/room-light.webp`: the cinema, its armchairs and its light. Modelled and baked for this project
+  with `scripts/blender/build_relieve_room.py`, without third-party models or textures. The materials are drawn by a shader when the room opens,
+  and the echo of the hall is made in the browser (`hall-echo.ts`).
+- The lighthouse of the start screen (`demo-scene.component.html`) was drawn for this project.
+
 ## Libraries
 
 Loaded at runtime from a CDN:

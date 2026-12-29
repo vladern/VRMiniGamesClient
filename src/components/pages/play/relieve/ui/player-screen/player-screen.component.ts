@@ -3,6 +3,7 @@ import { clock } from '../../domain/watched/clock';
 import { Cinema } from '../player/cinema';
 import type { CinemaState } from '../player/cinema.types';
 import type { FilmSource } from '../player/film/film.types';
+import { loadRoom } from '../scene/room/load-room';
 import { isLightDevice } from '../session/is-light-device';
 import { RelieveSession } from '../session/relieve-session';
 import { BENCH_REPORTS, NEW_DEPTH_ESTIMATOR } from '../tokens';
@@ -54,7 +55,11 @@ export class PlayerScreenComponent implements OnDestroy {
   private rememberedAt = 0;
 
   constructor() {
-    void navigator.xr?.isSessionSupported('immersive-vr').then((supported) => this.hasHeadset.set(supported), () => undefined);
+    void navigator.xr?.isSessionSupported('immersive-vr').then((supported) => {
+      this.hasHeadset.set(supported);
+      // So the room is there when the viewer goes in.
+      if (supported) return loadRoom();
+    }).catch(() => undefined);
     effect(() => {
       const source = this.session.source();
       if (source) untracked(() => void this.open(source, this.stage().nativeElement));
@@ -65,7 +70,8 @@ export class PlayerScreenComponent implements OnDestroy {
     });
     effect(() => {
       const captions = this.session.captions();
-      if (this.cinema) this.cinema.captions = captions;
+      const name = this.session.captionsName();
+      if (this.cinema) Object.assign(this.cinema, { captions, captionsName: name });
     });
     let quality = this.session.quality();
     effect(() => {
@@ -195,6 +201,7 @@ export class PlayerScreenComponent implements OnDestroy {
         Cinema.open(canvas, source, { picture: this.session.picture(), quality: this.session.quality(), isLightDevice: isLightDevice(), newDepth: hasGpu ? this.newDepth : null }, {
           onState: (state) => this.follow(state),
           onPicture: (picture) => this.session.setPicture(picture),
+          onNextCaptions: () => this.session.nextTrack(),
           onProgress: (message) => this.progress.set(message),
           onDepthLost: (message) => {
             console.warn('The 3D stopped', message);
@@ -209,6 +216,7 @@ export class PlayerScreenComponent implements OnDestroy {
       }
       this.cinema = cinema;
       cinema.captions = this.session.captions();
+      cinema.captionsName = this.session.captionsName();
       cinema.setPicture(this.session.picture());
       if (this.isAsked()) this.run(() => cinema.play());
       this.isAsked.set(false);

@@ -5,6 +5,7 @@ import { DepthStore } from '../../scene/depth-store';
 import { frameSize } from '../../scene/frame-size';
 import { FrameStore } from '../../scene/frame-store';
 import type { PhotoSource } from './film.types';
+import { loadingWords } from './loading-words';
 import type { FilmPicture, Reel, ReelParts, ReelPhase } from './reel.types';
 
 const PICTURE_SIDE = 2560;
@@ -85,7 +86,7 @@ export class PhotoReel implements Reel {
     try {
       const { width, height } = this.source.picture;
       await depth.start({ variant: 'fp16', batch: 16, newWeight: 1, ...depthInputSize(width, height, this.depthSide) }, (loaded, total) =>
-        this.parts.onProgress(total ? `Getting the 3D ready for the first time: ${Math.round((loaded / total) * 100)}%` : 'Getting the 3D ready for the first time…'),
+        this.parts.onProgress(loadingWords(loaded, total)),
       );
       await new Promise<void>((resolve, reject) => {
         depth.onError = (message) => reject(new Error(message));
