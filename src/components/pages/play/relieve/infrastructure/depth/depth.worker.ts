@@ -18,13 +18,11 @@ async function init({ variant, width, height, newWeight, batch }: DepthInit): Pr
   const started = performance.now();
   const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
   if (!adapter) throw new Error('This browser has no WebGPU.');
-  if (variant !== 'fp32' && !adapter.features.has('shader-f16')) {
-    throw new Error('This GPU has no 16-bit numbers (shader-f16). Pick the 32-bit model.');
-  }
   ort.env.wasm.numThreads = 1;
   ort.env.wasm.wasmPaths = { wasm: ORT_WASM_URL };
 
-  const weights = await loadModel(variant, (loaded, total) => send({ type: 'progress', loaded, total }));
+  // Older graphics chips have no 16-bit numbers, so they need the bigger file.
+  const weights = await loadModel(adapter.features.has('shader-f16') ? variant : 'fp32', (loaded, total) => send({ type: 'progress', loaded, total }));
   model = await openModel(weights, width, height, batch);
   const device = await ort.env.webgpu.device;
   void device.lost.then(({ message }) => send({ type: 'error', message: `The GPU restarted: ${message}`, fatal: true }));

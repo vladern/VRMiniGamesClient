@@ -1,0 +1,35 @@
+@use '../styles/controls' as *;
+
+.page { display: flex; flex-direction: column; gap: 40px; max-width: 1184px; margin: 0 auto; padding: 24px 24px 48px; }
+header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+nav { display: flex; flex-wrap: wrap; gap: 12px; }
+.name { display: flex; align-items: center; gap: 12px; font: 700 24px/30px var(--font-title); }
+.button { @include button; }
+.primary { @include primary; }
+.hero { display: flex; flex-wrap: wrap; align-items: stretch; gap: 24px; }
+.pitch { flex: 1 1 320px; display: flex; flex-direction: column; justify-content: center; gap: 24px; padding: 24px 0; }
+h1 { @include title(clamp(38px, 5vw, 56px), 1.08); letter-spacing: -0.5px; text-wrap: balance; }
+h2 { @include title(24px, 30px); font-weight: 600; }
+.pitch p { margin: 0; max-width: 460px; color: var(--text-muted); font-size: 18px; line-height: 28px; }
+.open { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+.note { color: var(--text-muted); font-size: 14px; line-height: 20px; }
+.pitch .problem { color: var(--text-primary); font-weight: 600; font-size: 16px; line-height: 24px; }
+.pitch .problem:empty { display: none; }
+.demo { position: relative; flex: 1 1 340px; min-width: 0; aspect-ratio: 16 / 10; border-radius: var(--radius-lg); overflow: hidden; isolation: isolate; background: #000; }
+.demo > svg { position: absolute; }
+.left, .right { position: absolute; inset: 0; }
+.left { filter: url(#relieve-left); }
+.right { filter: url(#relieve-right); mix-blend-mode: screen; }
+.watched { display: flex; flex-direction: column; gap: 20px; }
+ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 24px; margin: 0; padding: 0; list-style: none; }
+li { position: relative; }
+.card { display: flex; flex-direction: column; width: 100%; padding: 0; border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); overflow: hidden; background: var(--bg-surface); color: var(--text-primary); text-align: left; cursor: pointer; @include focus; }
+.card:hover { background: var(--bg-elevated); }
+.picture { display: block; height: 150px; background: linear-gradient(135deg, #1f2850, #14182b); }
+.picture img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.bar { display: block; height: 4px; background: var(--bg-elevated); }
+.bar span { display: block; height: 4px; background: var(--accent); }
+.words { display: flex; flex-direction: column; gap: 4px; padding: 16px 20px 20px; }
+.words strong { overflow: hidden; font: 600 18px/24px var(--font-sans); text-overflow: ellipsis; white-space: nowrap; }
+.words small { color: var(--text-muted); font: 400 14px/20px var(--font-sans); }
+.forget { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: var(--radius-md); background: rgba(9, 10, 16, 0.75); color: var(--text-primary); cursor: pointer; @include focus; }

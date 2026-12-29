@@ -1,24 +1,17 @@
-.page { max-width: 960px; margin: 0 auto; padding: var(--space-6) var(--space-4) var(--space-16); }
-header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); margin-bottom: var(--space-6); }
-h1 { margin: 0; font: 400 40px/1.1 var(--font-brand); }
-h2 { font: 400 26px/1.2 var(--font-brand); }
-header p { margin: var(--space-1) 0 0; }
-header p, .note { color: var(--text-muted); }
-form { display: grid; gap: var(--space-4); justify-items: start; }
-fieldset, details { box-sizing: border-box; width: 100%; margin: 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); background: var(--bg-surface); }
-legend { padding: 0 var(--space-2); font-weight: 600; }
-summary { min-height: 44px; line-height: 44px; cursor: pointer; }
-label { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); min-height: 44px; }
-label strong, label .note { display: block; }
-input, select { font: inherit; accent-color: var(--brand); }
-input[type='file'], select { min-height: 44px; max-width: 100%; }
-input::file-selector-button { min-height: 44px; margin-right: var(--space-3); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-sm); background: var(--brand); color: #141a38; font-weight: 600; cursor: pointer; }
-input[type='radio'], input[type='checkbox'] { flex: none; width: 24px; height: 24px; }
-select { padding: 0 var(--space-3); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--bg-elevated); color: inherit; }
-.message { min-height: 1.5em; font-weight: 600; }
-.stage { overflow: hidden; aspect-ratio: 32 / 11; border-radius: var(--radius-md); background: #000; }
-/* The canvas is made by hand, so it carries no component attribute. */
-.stage ::ng-deep canvas { display: block; width: 100%; height: 100%; }
-.actions { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-4); }
-table { width: 100%; margin-bottom: var(--space-4); border-collapse: collapse; }
-th, td { padding: var(--space-2); border-bottom: 1px solid var(--border-subtle); text-align: left; }
+@use '../styles/controls' as *;
+
+@font-face { font-family: 'Chakra Petch'; font-weight: 600; font-display: swap; src: url('/fonts/chakra-petch/chakra-petch-latin-ext-600-normal.woff2') format('woff2'); unicode-range: U+0100-02BA, U+1E00-1EFF, U+20A0-20C0; }
+@font-face { font-family: 'Chakra Petch'; font-weight: 600; font-display: swap; src: url('/fonts/chakra-petch/chakra-petch-latin-600-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+2000-206F, U+20AC; }
+@font-face { font-family: 'Chakra Petch'; font-weight: 700; font-display: swap; src: url('/fonts/chakra-petch/chakra-petch-latin-ext-700-normal.woff2') format('woff2'); unicode-range: U+0100-02BA, U+1E00-1EFF, U+20A0-20C0; }
+@font-face { font-family: 'Chakra Petch'; font-weight: 700; font-display: swap; src: url('/fonts/chakra-petch/chakra-petch-latin-700-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+2000-206F, U+20AC; }
+
+:host {
+  --accent: var(--neon-cyan);
+  --font-title: 'Chakra Petch', var(--font-sans);
+  --bg-canvas: #090a10; --bg-glow: #14182b; --bg-sunken: #0a0c14; --bg-surface: #121420; --bg-elevated: #1a1d2e;
+  --border-subtle: rgba(255, 255, 255, 0.08); --text-muted: #98a0b8;
+  color-scheme: dark;
+  display: block; min-height: 100vh; background: radial-gradient(900px 420px at 50% 0, var(--bg-glow), var(--bg-canvas)); color: var(--text-primary);
+  font: 400 16px/24px var(--font-sans);
+}
+.drop { position: fixed; z-index: 10; inset: 16px; display: grid; place-items: center; border: 3px dashed var(--accent); border-radius: var(--radius-lg); background: rgba(9, 10, 16, 0.9); font: 700 28px/34px var(--font-title); pointer-events: none; }

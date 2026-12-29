@@ -1,0 +1,113 @@
+import { expect, it, vi } from 'vitest';
+import type { DepthEstimator } from '../../../domain/ports/depth-estimator.port';
+import { DepthAhead } from './depth-ahead';
+
+const FPS = 25;
+
+/** A film of `length` seconds and an AI that takes `aiMs` with each frame, both on a clock of 10 ms steps. */
+function setUp(length: number, aiMs: number, settings = { seconds: 20, startSeconds: 10, mapsPerSecond: 5 }) {
+  const lead = { currentTime: 0, playbackRate: 1, paused: true, ended: false, play: () => ((lead.paused = false), Promise.resolve()), pause: () => (lead.paused = true) };
+  const maps: { time: number }[] = [];
+  let job: { id: number; until: number } | null = null;
+  let now = 0;
+  let shownFrame = -1;
+  const depth = {
+    get idle() { return job === null; },
+    send: vi.fn((id: number) => (job = { id, until: now + aiMs })),
+  } as unknown as DepthEstimator;
+  const take = (): number | null => {
+    const frame = Math.floor(lead.currentTime * FPS + 1e-6);
+    if (frame === shownFrame) return null;
+    shownFrame = frame;
+    return frame / FPS;
+  };
+  const ahead = new DepthAhead({ depth, lead: lead as never, take, grab: () => ({}) as VideoFrame, mark: () => 7, maps }, settings);
+  const film = { time: 0, playing: false };
+  const run = (seconds: number, onStep: () => void = () => undefined): void => {
+    for (const end = now + seconds * 1000; now < end; now += 10) {
+      if (!lead.paused && !lead.ended) lead.currentTime += lead.playbackRate / 100;
+      if (lead.currentTime >= length) lead.ended = true;
+      if (film.playing) film.time += 0.01;
+      if (job && now >= job.until) {
+        const done = ahead.finish(job.id, now);
+        if (done) maps.push(done);
+        job = null;
+      }
+      ahead.update(film.time, film.playing, now);
+      onStep();
+    }
+  };
+  return { ahead, lead, maps, film, run };
+}
+const gaps = (maps: { time: number }[]): number[] => maps.slice(1).map(({ time }, i) => time - maps[i].time);
+
+it('gets the wanted seconds ready faster than they last, evenly spaced, and then rests', () => {
+  const { ahead, lead, maps, run } = setUp(300, 97);
+  run(16);
+  expect(ahead.isReady(0)).toBe(true);
+  expect(Math.max(...gaps(maps))).toBeLessThan(0.3);
+  run(10);
+  expect(lead.paused).toBe(true);
+  expect(ahead.margin(0)).toBeLessThan(22);
+});
+
+it('starts early only when the AI is well ahead of the pace of the film, and still builds up the rest', () => {
+  const quick = setUp(300, 97);
+  quick.run(9);
+  expect(quick.ahead.margin(0)).toBeLessThan(18);
+  expect(quick.ahead.isReady(0)).toBe(true);
+  quick.film.playing = true;
+  quick.run(100);
+  expect(quick.ahead.margin(quick.film.time)).toBeGreaterThan(17);
+
+  const slow = setUp(300, 330);
+  slow.run(24);
+  expect(slow.ahead.margin(0)).toBeGreaterThan(10);
+  expect(slow.ahead.isReady(0)).toBe(false);
+});
+
+it('keeps its distance while the film plays', () => {
+  const { ahead, film, run } = setUp(300, 97);
+  run(16);
+  film.playing = true;
+  let lowest = Infinity;
+  run(60, () => (lowest = Math.min(lowest, ahead.margin(film.time))));
+  expect(lowest).toBeGreaterThan(17);
+});
+
+it('spaces the maps out instead of running dry when the AI is too slow', () => {
+  const { ahead, maps, film, run } = setUp(300, 330);
+  run(60);
+  film.playing = true;
+  let lowest = Infinity;
+  run(60, () => (lowest = Math.min(lowest, ahead.margin(film.time))));
+  expect(lowest).toBeGreaterThan(15);
+  expect(Math.max(...gaps(maps))).toBeLessThan(0.6);
+});
+
+it('is done at the end of a short film, and going back costs nothing', () => {
+  const { ahead, run } = setUp(8, 97);
+  run(12);
+  expect(ahead.margin(3)).toBe(Infinity);
+  expect(ahead.jump(0)).toBe(false);
+});
+
+it('starts again from a point with no depth and forgets the map on its way', () => {
+  const { ahead, lead, film, run } = setUp(300, 97);
+  run(3);
+  film.time = 100;
+  expect(ahead.jump(100)).toBe(true);
+  expect(lead.currentTime).toBe(100);
+  expect(ahead.margin(100)).toBe(0);
+  expect(ahead.finish(1, 0)).toBeUndefined();
+  run(14);
+  expect(ahead.isReady(100)).toBe(true);
+});
+
+it('goes back when frames went by unseen', () => {
+  const { lead, maps, run } = setUp(300, 97);
+  run(2);
+  lead.currentTime += 8;
+  run(4);
+  expect(Math.max(...gaps(maps))).toBeLessThan(0.3);
+});

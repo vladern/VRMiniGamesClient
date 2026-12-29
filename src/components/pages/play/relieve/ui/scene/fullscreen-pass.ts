@@ -10,7 +10,7 @@ void main() {
   gl_Position = vec4(position.xy, 0.0, 1.0);
 }`;
 
-/** Runs a fragment shader over a render target, also in the middle of an XR frame. */
+/** Runs a fragment shader over a render target, also in the middle of an XR frame, or over the page if there is none. */
 export class FullscreenPass {
   readonly material: RawShaderMaterial;
   private readonly scene = new THREE.Scene();
@@ -23,7 +23,7 @@ export class FullscreenPass {
     this.scene.add(quad);
   }
 
-  render(renderer: WebGLRenderer, target: WebGLRenderTarget): void {
+  render(renderer: WebGLRenderer, target: WebGLRenderTarget | null): void {
     const { xr, autoClear } = renderer;
     const xrEnabled = xr.enabled;
     const previous = renderer.getRenderTarget();

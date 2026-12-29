@@ -1,167 +1,55 @@
-import { ChangeDetectionStrategy, Component, ElementRef, NgZone, type OnDestroy, inject, signal, viewChild } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import type { BenchReport } from '../../domain/bench.types';
-import { BENCH_REPORTS, NEW_DEPTH_ESTIMATOR, provideRelieve } from '../composition-root';
-import { Cinema } from '../player/cinema';
-import type { CinemaOptions } from '../player/cinema.types';
-import { openVideo } from '../player/open-video';
-import { reportText } from '../player/report-text';
-import { AHEAD_RATES, AHEAD_TIMES, BATCHES, DEFAULT_OPTIONS, DEPTH_SIDES, DURATIONS, FILM_LAYERS, MAP_RATES, VARIANTS } from './relieve-page.constants';
+import { ChangeDetectionStrategy, Component, type OnDestroy, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
+import { map } from 'rxjs';
+import { provideRelieve } from '../composition-root';
+import { HomeScreenComponent } from '../home-screen/home-screen.component';
+import { PlayerScreenComponent } from '../player-screen/player-screen.component';
+import { filesDropped } from '../session/files-dropped';
+import { RelieveSession } from '../session/relieve-session';
+import type { Screen } from '../session/relieve-session.types';
 
-/** Relieve page: picks a video, opens the cinema with it and shows how the headset coped. */
+/** Relieve: one screen at a time. The address tells which, so the back button works as anywhere else. */
 @Component({
   selector: 'vrmg-relieve-page',
-  imports: [RouterLink],
+  imports: [HomeScreenComponent, PlayerScreenComponent],
   templateUrl: './relieve-page.component.html',
   styleUrl: './relieve-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [provideRelieve()],
+  host: { '(dragover)': 'onDragOver($event)', '(dragleave)': 'onDragLeave($event)', '(drop)': 'onDrop($event)' },
 })
 export class RelievePageComponent implements OnDestroy {
-  private readonly zone = inject(NgZone);
-  private readonly reports = inject(BENCH_REPORTS);
-  private readonly newDepthEstimator = inject(NEW_DEPTH_ESTIMATOR);
-  private readonly stage = viewChild.required<ElementRef<HTMLElement>>('stage');
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly session = inject(RelieveSession);
+  private readonly asked = toSignal(this.route.queryParamMap.pipe(map((params) => params.get('view') as Screen | null)));
 
-  protected readonly filmLayers = FILM_LAYERS;
-  protected readonly variants = VARIANTS;
-  protected readonly depthSides = DEPTH_SIDES;
-  protected readonly aheadTimes = AHEAD_TIMES;
-  protected readonly aheadRates = AHEAD_RATES;
-  protected readonly batches = BATCHES;
-  protected readonly mapRates = MAP_RATES;
-  protected readonly durations = DURATIONS;
-  protected readonly options = signal<CinemaOptions>(DEFAULT_OPTIONS);
-  protected readonly source = signal('');
-  protected readonly step = signal<'setup' | 'loading' | 'ready'>('setup');
-  protected readonly message = signal('');
-  protected readonly status = signal<string[]>([]);
-  protected readonly report = signal<BenchReport | null>(this.reports.last());
-  protected readonly hasHeadset = signal(false);
-  protected readonly copied = signal(false);
-  private cinema: Cinema | null = null;
-  private isGone = false;
-
-  constructor() {
-    void navigator.xr?.isSessionSupported('immersive-vr').then((supported) => this.hasHeadset.set(supported));
-  }
+  protected readonly isDragging = signal(false);
+  /** After reloading the page there is no film to go back to. */
+  protected readonly screen = computed<Screen>(() => (this.asked() === 'player' && !this.session.source() ? 'home' : (this.asked() ?? 'home')));
 
   ngOnDestroy(): void {
-    this.isGone = true;
-    this.close();
-    this.forgetFile();
+    this.session.close();
   }
 
-  protected set(change: Partial<CinemaOptions>): void {
-    this.options.update((options) => ({ ...options, ...change }));
+  protected go(screen: Screen): void {
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { view: screen === 'home' ? null : screen } });
   }
 
-  protected valueOf(event: Event): string {
-    return (event.target as HTMLInputElement | HTMLSelectElement).value;
+  protected onDragOver(event: DragEvent): void {
+    if (!event.dataTransfer?.types.includes('Files')) return;
+    event.preventDefault();
+    this.isDragging.set(true);
   }
 
-  protected onFile(event: Event): void {
-    const file = (event.target as HTMLInputElement).files?.[0];
-    this.forgetFile();
-    this.source.set(file ? URL.createObjectURL(file) : '');
-    // Without waiting for a button, so the 3D is well under way by the time the viewer goes in.
-    if (file) void this.prepare();
+  protected onDragLeave({ relatedTarget }: DragEvent): void {
+    if (!relatedTarget) this.isDragging.set(false);
   }
 
-  protected async prepare(): Promise<void> {
-    this.close();
-    this.step.set('loading');
-    this.message.set('Opening the video…');
-    try {
-      const video = await openVideo(this.source());
-      if (this.isGone) return;
-      // A canvas keeps its graphics context for good, so every playback gets a new one.
-      const canvas = document.createElement('canvas');
-      this.stage().nativeElement.replaceChildren(canvas);
-      const options = this.options();
-      // The cinema draws on every frame, and Angular has nothing to check in most of them.
-      const cinema = this.zone.runOutsideAngular(
-        () =>
-          new Cinema(
-            canvas,
-            video,
-            options,
-            {
-              onLoading: (text) => this.message.set(text),
-              onError: (text) => this.message.set(text),
-              onStatus: (lines) => this.status.set(lines),
-              onReport: (report) => this.keep(report),
-            },
-            this.newDepthEstimator
-          )
-      );
-      this.cinema = cinema;
-      await this.zone.runOutsideAngular(() => cinema.prepare());
-      if (this.cinema !== cinema) return;
-      this.step.set('ready');
-      this.message.set('You can go in now.');
-    } catch (error) {
-      if (this.isGone) return;
-      this.close();
-      this.explain(error);
-    }
-  }
-
-  protected enterVr(): void {
-    this.run((cinema) => cinema.enterVr());
-  }
-
-  /** Tries several settings one after another, to find the one this headset can keep up with. */
-  protected compare(): void {
-    this.run((cinema) => cinema.enterVr(true));
-  }
-
-  protected playHere(): void {
-    this.run((cinema) => cinema.play());
-  }
-
-  protected toggleRelief(): void {
-    this.cinema?.toggleRelief();
-  }
-
-  protected stop(): void {
-    this.cinema?.finish();
-    this.close();
-    this.message.set('');
-  }
-
-  protected async copy(report: BenchReport): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(reportText(report));
-      this.copied.set(true);
-    } catch (error) {
-      this.explain(error);
-    }
-  }
-
-  private run(action: (cinema: Cinema) => Promise<void>): void {
-    const { cinema } = this;
-    if (cinema) this.zone.runOutsideAngular(() => action(cinema)).catch((error: unknown) => this.explain(error));
-  }
-
-  private keep(report: BenchReport): void {
-    this.reports.save(report);
-    this.copied.set(false);
-    this.report.set(report);
-  }
-
-  private explain(error: unknown): void {
-    this.message.set(error instanceof Error ? error.message : String(error));
-  }
-
-  private close(): void {
-    this.cinema?.dispose();
-    this.cinema = null;
-    this.status.set([]);
-    this.step.set('setup');
-  }
-
-  private forgetFile(): void {
-    if (this.source()) URL.revokeObjectURL(this.source());
+  protected async onDrop(event: DragEvent): Promise<void> {
+    event.preventDefault();
+    this.isDragging.set(false);
+    if (event.dataTransfer && (await this.session.openFiles(await filesDropped(event.dataTransfer)))) this.go('player');
   }
 }

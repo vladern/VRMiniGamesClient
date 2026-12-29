@@ -1,0 +1,229 @@
+import { ChangeDetectionStrategy, Component, ElementRef, NgZone, type OnDestroy, computed, effect, inject, output, signal, untracked, viewChild } from '@angular/core';
+import { clock } from '../../domain/watched/clock';
+import { Cinema } from '../player/cinema';
+import type { CinemaState } from '../player/cinema.types';
+import type { FilmSource } from '../player/film/film.types';
+import { isLightDevice } from '../session/is-light-device';
+import { RelieveSession } from '../session/relieve-session';
+import { BENCH_REPORTS, NEW_DEPTH_ESTIMATOR } from '../tokens';
+import { ViewingPanelComponent } from './viewing-panel.component';
+
+const NOTHING: CinemaState = { phase: 'preparing', wantsPlay: false, position: 0, duration: 0, isInHeadset: false };
+const JUMP_SECONDS = 10;
+const IDLE_MS = 3000;
+const REMEMBER_MS = 10_000;
+
+/** Plays the film on the page, and opens the door of the cinema. */
+@Component({
+  selector: 'vrmg-relieve-player',
+  imports: [ViewingPanelComponent],
+  templateUrl: './player-screen.component.html',
+  styleUrl: './player-screen.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(document:keydown)': 'onKey($event)', '(document:fullscreenchange)': 'onFullscreen()', '(window:pagehide)': 'remember()' },
+})
+export class PlayerScreenComponent implements OnDestroy {
+  private readonly zone = inject(NgZone);
+  private readonly reports = inject(BENCH_REPORTS);
+  private readonly newDepth = inject(NEW_DEPTH_ESTIMATOR);
+  protected readonly session = inject(RelieveSession);
+  readonly closed = output<void>();
+  private readonly stage = viewChild.required<ElementRef<HTMLElement>>('stage');
+  private readonly theatre = viewChild.required<ElementRef<HTMLElement>>('theatre');
+
+  protected readonly clock = clock;
+  protected readonly state = signal<CinemaState>(NOTHING);
+  protected readonly hasHeadset = signal(false);
+  protected readonly isFilling = signal(false);
+  protected readonly isIdle = signal(false);
+  /** Where the viewer is dragging the slider to, or null. */
+  protected readonly dragged = signal<number | null>(null);
+  protected readonly problem = signal('');
+  private readonly progress = signal('');
+  /** Play was pressed before the film was open. */
+  private readonly isAsked = signal(false);
+  protected readonly position = computed(() => this.dragged() ?? this.state().position);
+  protected readonly wantsPlay = computed(() => this.isAsked() || (this.state().wantsPlay && this.state().phase !== 'ended'));
+  protected readonly message = computed(() => {
+    const { phase } = this.state();
+    if (phase === 'preparing') return this.progress() || 'Getting the 3D ready…';
+    return phase === 'waiting' ? 'One moment, more is on its way…' : '';
+  });
+  private cinema: Cinema | null = null;
+  private idleTimer = 0;
+  private rememberedAt = 0;
+
+  constructor() {
+    void navigator.xr?.isSessionSupported('immersive-vr').then((supported) => this.hasHeadset.set(supported), () => undefined);
+    effect(() => {
+      const source = this.session.source();
+      if (source) untracked(() => void this.open(source, this.stage().nativeElement));
+    });
+    effect(() => {
+      const picture = this.session.picture();
+      this.cinema?.setPicture(picture);
+    });
+    effect(() => {
+      const captions = this.session.captions();
+      if (this.cinema) this.cinema.captions = captions;
+    });
+    let quality = this.session.quality();
+    effect(() => {
+      const chosen = this.session.quality();
+      if (chosen !== quality) void this.cinema?.setQuality(chosen);
+      quality = chosen;
+    });
+  }
+
+  ngOnDestroy(): void {
+    clearTimeout(this.idleTimer);
+    this.remember();
+    this.cinema?.dispose();
+    this.cinema = null;
+  }
+
+  protected valueOf({ target }: Event): string {
+    return (target as HTMLInputElement).value;
+  }
+
+  protected togglePlay(): void {
+    const { cinema } = this;
+    if (this.session.source()?.kind !== 'video') return;
+    if (!cinema) {
+      // Still opening: it starts as soon as it can.
+      this.isAsked.update((isAsked) => !isAsked);
+      return;
+    }
+    if (this.wantsPlay()) {
+      cinema.pause();
+      this.remember();
+    } else {
+      this.run(() => cinema.play());
+    }
+    this.state.set(cinema.state);
+  }
+
+  protected onStage(): void {
+    // On a touch screen the first tap only brings the controls back.
+    if (!this.isFilling() || !this.isIdle()) this.togglePlay();
+  }
+
+  protected onSeek(time: number): void {
+    this.cinema?.seek(time);
+    this.dragged.set(null);
+    if (this.cinema) this.state.set(this.cinema.state);
+  }
+
+  protected enterVr(compares: boolean): void {
+    const { cinema } = this;
+    if (cinema) this.run(() => cinema.enterVr(compares));
+  }
+
+  protected async toggleFill(): Promise<void> {
+    if (this.isFilling()) {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      this.isFilling.set(false);
+      return;
+    }
+    this.isFilling.set(true);
+    this.wake();
+    // An iPhone has no full screen for pages, and there covering the window has to do.
+    await this.theatre().nativeElement.requestFullscreen?.().catch(() => undefined);
+  }
+
+  protected onFullscreen(): void {
+    if (!document.fullscreenElement) this.isFilling.set(false);
+  }
+
+  protected wake(): void {
+    if (this.isIdle()) setTimeout(() => this.isIdle.set(false));
+    clearTimeout(this.idleTimer);
+    this.idleTimer = window.setTimeout(() => this.isIdle.set(this.isFilling() && this.wantsPlay()), IDLE_MS);
+  }
+
+  protected onKey(event: KeyboardEvent): void {
+    const { tagName } = event.target as HTMLElement;
+    if (event.ctrlKey || event.metaKey || event.altKey || ['INPUT', 'SELECT'].includes(tagName)) return;
+    const actions: Record<string, () => void> = {
+      ArrowLeft: () => this.onSeek(this.state().position - JUMP_SECONDS),
+      ArrowRight: () => this.onSeek(this.state().position + JUMP_SECONDS),
+      d: () => this.toggleRelief(),
+      f: () => void this.toggleFill(),
+      Escape: () => this.isFilling.set(false),
+      ...(!['BUTTON', 'SUMMARY'].includes(tagName) && { ' ': () => this.togglePlay() }),
+    };
+    const action = actions[event.key];
+    if (!action) return;
+    if (event.key !== 'Escape') event.preventDefault();
+    action();
+    this.wake();
+  }
+
+  protected remember(): void {
+    const { cinema } = this;
+    if (!cinema) return;
+    this.rememberedAt = performance.now();
+    const { position, duration } = cinema.state;
+    const { session } = this;
+    // The film may be closed by the time its picture is ready, so it has to be asked for now.
+    const picture = cinema.snapshot();
+    void session.remember(position, duration, picture);
+  }
+
+  /** Between no 3D and the way of watching it had before. */
+  private toggleRelief(): void {
+    const { mode } = this.session.picture();
+    if (mode !== 'flat') this.lastMode = mode;
+    this.session.setPicture({ mode: mode === 'flat' ? this.lastMode : 'flat' });
+  }
+  private lastMode = this.session.picture().mode === 'flat' ? ('red-cyan' as const) : this.session.picture().mode;
+
+  private async open(source: FilmSource, stage: HTMLElement): Promise<void> {
+    this.cinema?.dispose();
+    this.cinema = null;
+    this.state.set(NOTHING);
+    this.problem.set('');
+    this.progress.set('');
+    // A canvas keeps its graphics context for good, so every film gets a new one.
+    const canvas = document.createElement('canvas');
+    stage.replaceChildren(canvas);
+    try {
+      const hasGpu = Boolean(await navigator.gpu?.requestAdapter().catch(() => null));
+      if (!hasGpu && source.layout === 'mono') this.problem.set("This browser can't make 3D, so you'll see the original picture. Files that are 3D already do work. A recent Chrome or Edge, or the browser of a Quest, can make it.");
+      // The cinema draws on every frame, and Angular has nothing to check in most of them.
+      const cinema = await this.zone.runOutsideAngular(() =>
+        Cinema.open(canvas, source, { picture: this.session.picture(), quality: this.session.quality(), isLightDevice: isLightDevice(), newDepth: hasGpu ? this.newDepth : null }, {
+          onState: (state) => this.follow(state),
+          onPicture: (picture) => this.session.setPicture(picture),
+          onProgress: (message) => this.progress.set(message),
+          onDepthLost: (message) => {
+            console.warn('The 3D stopped', message);
+            this.problem.set("The 3D couldn't go on, so you're seeing the original picture. Open the film again to try once more.");
+          },
+          onReport: (report) => this.reports.save(report),
+        }),
+      );
+      if (!canvas.isConnected || this.session.source() !== source) {
+        cinema.dispose();
+        return;
+      }
+      this.cinema = cinema;
+      cinema.captions = this.session.captions();
+      cinema.setPicture(this.session.picture());
+      if (this.isAsked()) this.run(() => cinema.play());
+      this.isAsked.set(false);
+      await this.zone.runOutsideAngular(() => cinema.prepare());
+    } catch (error) {
+      this.problem.set(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  private follow(state: CinemaState): void {
+    this.state.set(state);
+    if (state.phase === 'ended' || (state.phase === 'playing' && performance.now() - this.rememberedAt > REMEMBER_MS)) this.remember();
+  }
+
+  private run(action: () => Promise<void>): void {
+    this.zone.runOutsideAngular(action).catch((error: unknown) => this.problem.set(error instanceof Error ? error.message : String(error)));
+  }
+}

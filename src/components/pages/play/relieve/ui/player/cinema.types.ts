@@ -1,30 +1,33 @@
-import type { ModelVariant } from '../../domain/ports/depth-estimator.port';
-import type { FilmLayout } from '../scene/film-layer.types';
 import type { BenchReport } from '../../domain/bench.types';
+import type { PictureSettings } from '../../domain/film/picture-settings.types';
+import type { DepthEstimator } from '../../domain/ports/depth-estimator.port';
+import type { QualityChoice } from '../../domain/quality/quality.types';
+import type { ReelPhase } from './film/reel.types';
+
+export interface CinemaState {
+  phase: ReelPhase;
+  /** Whether it plays, or will as soon as it can. */
+  wantsPlay: boolean;
+  /** Seconds. */
+  position: number;
+  duration: number;
+  isInHeadset: boolean;
+}
 
 export interface CinemaOptions {
-  variant: ModelVariant;
-  /** Long side of the image the AI looks at, in pixels. */
-  depthSide: number;
-  /** Steps of the model handed to the GPU at once. */
-  batch: number;
-  /** Ceiling of depth maps per second, so the AI leaves GPU time for the room. */
-  maxMapsPerSecond: number;
-  /** Seconds of film whose depth is worked out before playing. 0 does it while it plays. */
-  aheadSeconds: number;
-  /** Depth maps per second of film when working ahead. */
-  aheadMapsPerSecond: number;
-  /** 0 to 1. */
-  intensity: number;
-  swapEyes: boolean;
-  /** Gives the film a headset layer of its own, instead of drawing it as part of the room. */
-  filmLayer: FilmLayout | 'off';
-  minutes: number;
+  picture: PictureSettings;
+  quality: QualityChoice;
+  /** A headset or a phone, which can take less. */
+  isLightDevice: boolean;
+  /** Null when this browser can't run the AI. */
+  newDepth: (() => DepthEstimator) | null;
 }
 
 export interface CinemaEvents {
-  onLoading(message: string): void;
-  onStatus(lines: string[]): void;
+  onState(state: CinemaState): void;
+  /** Changed from inside the headset. */
+  onPicture(picture: PictureSettings): void;
+  onProgress(message: string): void;
+  onDepthLost(message: string): void;
   onReport(report: BenchReport): void;
-  onError(message: string): void;
 }

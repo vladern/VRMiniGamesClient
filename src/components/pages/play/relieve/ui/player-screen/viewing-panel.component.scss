@@ -1,0 +1,35 @@
+@use '../styles/controls' as *;
+
+:host { @include card; flex: 1 1 300px; display: flex; flex-direction: column; gap: 20px; }
+h2 { margin: 0; font: 600 18px/24px var(--font-sans); }
+.primary { @include primary; }
+.modes { display: flex; flex-direction: column; gap: 8px; }
+.modes button { display: flex; align-items: center; gap: 14px; min-height: 60px; padding: 8px 14px; border: 2px solid var(--border-subtle); border-radius: var(--radius-md); background: transparent; color: var(--text-primary); text-align: left; cursor: pointer; @include focus; }
+.modes button[aria-pressed='true'] { border-color: var(--accent); background: var(--bg-elevated); }
+/* Through coloured glasses the border may vanish, so the tick says it too. */
+.tick { flex: none; margin-left: auto; visibility: hidden; }
+button[aria-pressed='true'] .tick { visibility: visible; }
+.swatch { flex: none; display: flex; gap: 2px; width: 40px; height: 22px; border-radius: 5px; overflow: hidden; }
+.swatch span { flex: 1; }
+.words { display: flex; flex-direction: column; }
+.words strong { font: 600 16px/22px var(--font-sans); }
+.words small { color: var(--text-muted); font: 400 14px/20px var(--font-sans); }
+.slider div { display: flex; justify-content: space-between; font-weight: 600; }
+.slider output { font-family: var(--font-mono); }
+.slider input { @include range; display: block; width: 100%; }
+.line { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; font-weight: 600; }
+.line input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--accent); @include focus; }
+.fill { @include button; min-height: 52px; width: 100%; }
+summary { min-height: 44px; font-weight: 600; line-height: 44px; cursor: pointer; @include focus; }
+details p { margin: 8px 0 16px; color: var(--text-muted); font-size: 14px; line-height: 20px; }
+.field { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; font-weight: 600; }
+.field select { @include field; min-height: 44px; width: 100%; }
+
+@media (max-width: 640px) {
+  :host { flex-basis: 100%; margin: 0 12px; padding: 20px; }
+  .modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .modes button { justify-content: center; min-height: 64px; gap: 8px; padding: 8px; text-align: center; }
+  .swatch, .words small { display: none; }
+  .tick { display: none; margin: 0; }
+  button[aria-pressed='true'] .tick { display: block; }
+}

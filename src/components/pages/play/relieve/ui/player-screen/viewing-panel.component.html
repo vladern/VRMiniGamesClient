@@ -1,0 +1,56 @@
+@if (canEnter()) {
+  <button id="enter" type="button" class="primary" (click)="entered.emit()">Enter the cinema</button>
+}
+<h2 id="how">How are you watching?</h2>
+<div class="modes" role="group" aria-labelledby="how">
+  @for (mode of modes; track mode.id) {
+    <button type="button" [id]="'mode-' + mode.id" [attr.aria-pressed]="picture().mode === mode.id" (click)="session.setPicture({ mode: mode.id })">
+      <span class="swatch" aria-hidden="true"><span [style.background]="mode.left"></span><span [style.background]="mode.right"></span></span>
+      <span class="words"><strong>{{ mode.name }}</strong><small>{{ mode.note }}</small></span>
+      <svg class="tick" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+    </button>
+  }
+</div>
+@if (picture().mode === 'red-cyan' || picture().mode === 'red-green') {
+  <label class="line">In greys, if strong reds flicker<input id="grey" type="checkbox" [checked]="picture().isGrey" (change)="session.setPicture({ isGrey: isChecked($event) })" /></label>
+}
+@if (picture().mode === 'side-by-side') {
+  <label class="line">Squeezed, for a 3D TV or projector<input id="squeezed" type="checkbox" [checked]="picture().isSqueezed" (change)="session.setPicture({ isSqueezed: isChecked($event) })" /></label>
+}
+<div class="slider">
+  <div><label for="strength">Depth</label><output for="strength">{{ percent(picture().intensity) }}</output></div>
+  <input id="strength" type="range" min="0" max="100" [value]="picture().intensity * 100" (input)="session.setPicture({ intensity: +valueOf($event) / 100 })" />
+</div>
+<label class="line">Swap eyes<input id="swap" type="checkbox" [checked]="picture().swapEyes" (change)="session.setPicture({ swapEyes: isChecked($event) })" /></label>
+<button type="button" class="fill" (click)="filled.emit()">Watch full screen</button>
+
+<details>
+  <summary>More options</summary>
+  <div class="slider">
+    <div><label for="plane">Behind the screen</label><output for="plane">{{ percent(picture().screenPlane) }}</output></div>
+    <input id="plane" type="range" min="30" max="100" [value]="picture().screenPlane * 100" (input)="session.setPicture({ screenPlane: +valueOf($event) / 100 })" />
+    <p>How much of the scene stays behind the screen. The rest comes out of it.</p>
+  </div>
+  <label class="field">Subtitles
+    <select id="track" (change)="onTrack($event)">
+      <option value="-1" [selected]="session.track() < 0">None</option>
+      @for (track of session.tracks(); track $index) { <option [value]="$index" [selected]="session.track() === $index">{{ track.name }}</option> }
+      <option value="open">Open a file (SRT or VTT)…</option>
+    </select>
+  </label>
+  <input #captions id="captions" type="file" accept=".srt,.vtt" hidden (change)="onCaptions($event)" />
+  <label class="field">This file is
+    <select id="layout" (change)="layoutChosen.emit($any(valueOf($event)))">
+      @for (layout of layouts; track layout.id) { <option [value]="layout.id" [selected]="session.source()?.layout === layout.id">{{ layout.name }}</option> }
+    </select>
+  </label>
+  <label class="field">Quality of the 3D
+    <select id="quality" (change)="session.setQuality($any(valueOf($event)))">
+      @for (quality of qualities; track quality.id) { <option [value]="quality.id" [selected]="session.quality() === quality.id">{{ quality.name }}</option> }
+    </select>
+  </label>
+  @if (canCompare()) {
+    <button id="compare" type="button" class="fill" (click)="compared.emit()">Test this headset (2 minutes)</button>
+  }
+  <p>If your eyes get tired, lower the depth or go back to “No 3D”, and rest a while every hour.</p>
+</details>

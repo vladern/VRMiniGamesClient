@@ -1,49 +1,51 @@
-import type { Texture } from 'three';
+import type { ScreenShape } from '../../domain/room/screen-shape.types';
 import { EYE_FRAGMENT } from './film-shader';
-import { screenGeometry } from './screen-shape';
+import { FilmUniforms } from './film-uniforms';
+import type { FilmView } from './film-view.types';
+import { screenGeometry } from './screen-geometry';
 import { THREE } from './three';
 
 const VERTEX = /* glsl */ `
+in vec3 position;
+in vec2 uv;
+uniform mat4 modelViewMatrix;
+uniform mat4 projectionMatrix;
 out vec2 vUv;
 void main() {
   vUv = uv;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`;
 
-/** The cinema screen as part of the room: one mesh per eye, on the layers three.js gives to each eye. */
+/** The cinema screen as part of the room, for headsets without layers: one mesh per eye, on the layers three.js gives to each eye. */
 export class StereoScreen {
   readonly group = new THREE.Group();
-  private readonly shared = {
-    image: { value: null as Texture | null },
-    depthMap: { value: null as Texture | null },
-    screenPlane: { value: 0.85 },
-  };
-  private readonly eyes = [1, -1].map((side) => ({ side, shift: { value: 0 } }));
-
-  constructor(aspect: number) {
-    const geometry = screenGeometry(aspect);
-    this.eyes.forEach(({ shift }, index) => {
-      const material = new THREE.ShaderMaterial({
-        glslVersion: THREE.GLSL3,
-        vertexShader: VERTEX,
-        fragmentShader: EYE_FRAGMENT,
-        uniforms: { ...this.shared, shift },
-        blending: THREE.NoBlending,
-      });
-      const mesh = new THREE.Mesh(geometry, material);
-      mesh.layers.set(index + 1);
-      this.group.add(mesh);
+  private readonly film = new FilmUniforms();
+  private readonly meshes = [1, -1].map((side, index) => {
+    const material = new THREE.RawShaderMaterial({
+      glslVersion: THREE.GLSL3,
+      vertexShader: VERTEX,
+      fragmentShader: EYE_FRAGMENT,
+      uniforms: { ...this.film, side: { value: side } },
+      blending: THREE.NoBlending,
     });
+    const mesh = new THREE.Mesh(undefined, material);
+    mesh.layers.set(index + 1);
+    this.group.add(mesh);
+    return mesh;
+  });
+
+  setShape(shape: ScreenShape): void {
+    const geometry = screenGeometry(shape);
+    this.meshes[0].geometry.dispose();
+    for (const mesh of this.meshes) mesh.geometry = geometry;
   }
 
-  show(image: Texture, depthMap: Texture | null): void {
-    this.shared.image.value = image;
-    this.shared.depthMap.value = depthMap;
+  show(view: FilmView): void {
+    this.film.set(view);
   }
 
-  /** `scale` is the separation between both views as a fraction of the image width; 0 shows plain 2D. */
-  setRelief(scale: number, screenPlane: number): void {
-    this.shared.screenPlane.value = screenPlane;
-    for (const { side, shift } of this.eyes) shift.value = this.shared.depthMap.value ? (side * scale) / 2 : 0;
+  dispose(): void {
+    this.meshes[0].geometry.dispose();
+    for (const { material } of this.meshes) material.dispose();
   }
 }

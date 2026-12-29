@@ -1,0 +1,20 @@
+@if (report(); as report) {
+  <details>
+    <summary>How the last session in the headset went</summary>
+    <p>{{ report.passed ? 'It met every goal.' : 'It missed some goals.' }}</p>
+    @if (report.tuning.length) {
+      <ol id="tuning">
+        @for (line of report.tuning; track $index) { <li>{{ line }}</li> }
+      </ol>
+    }
+    <table id="result">
+      <thead><tr><th scope="col">Measure</th><th scope="col">Result</th><th scope="col">Goal</th><th scope="col">Met</th></tr></thead>
+      <tbody>
+        @for (check of report.checks; track check.name) {
+          <tr><td>{{ check.name }}</td><td>{{ check.value }}</td><td>{{ check.target }}</td><td>{{ check.passed ? '✓ Yes' : '✗ No' }}</td></tr>
+        }
+      </tbody>
+    </table>
+    <button type="button" (click)="copy(report)">{{ copied() ? 'Copied' : 'Copy the results' }}</button>
+  </details>
+}

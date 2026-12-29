@@ -1,0 +1,48 @@
+<div class="page">
+  <header>
+    <span class="name">
+      <svg width="44" height="32" viewBox="0 0 44 32" aria-hidden="true"><rect x="1" y="4" width="28" height="22" rx="5" fill="#ff2e97" /><rect x="15" y="8" width="28" height="22" rx="5" fill="#00f5d4" /><rect x="15" y="8" width="14" height="18" fill="#f4f5f9" /></svg>
+      Relieve
+    </span>
+  </header>
+
+  <section class="hero">
+    <div class="pitch">
+      <h1>Your videos, now with depth</h1>
+      <p>Open a video or a photo and watch it in 3D, in your headset or on any screen with coloured glasses.</p>
+      <div class="open">
+        <button id="open" type="button" class="primary" [disabled]="session.isOpening()" (click)="pick()">{{ session.isOpening() ? 'Opening…' : 'Open a file' }}</button>
+        <span class="note">The file never leaves your device.</span>
+      </div>
+      <!-- No "accept": a headset's file picker may grey out the videos whose type it doesn't know. -->
+      <input #picker type="file" multiple hidden (change)="onFiles($event)" />
+      <p id="message" class="problem" role="alert">{{ session.problem() }}</p>
+    </div>
+    <div class="demo" role="img" aria-label="A lighthouse by the sea at night, drawn for red and cyan glasses">
+      <svg width="0" height="0" aria-hidden="true"><filter id="relieve-left" color-interpolation-filters="sRGB"><feColorMatrix values="1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0" /></filter><filter id="relieve-right" color-interpolation-filters="sRGB"><feColorMatrix values="0 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0" /></filter></svg>
+      <vrmg-relieve-demo-scene class="left" [shift]="-9" />
+      <vrmg-relieve-demo-scene class="right" [shift]="9" />
+    </div>
+  </section>
+
+  @if (cards().length) {
+    <section class="watched">
+      <h2>Keep watching</h2>
+      <ul>
+        @for (card of cards(); track card.id) {
+          <li>
+            <button type="button" class="card" (click)="resume(card)">
+              <span class="picture">@if (card.picture) { <img [src]="card.picture" alt="" /> }</span>
+              <span class="bar"><span [style.width.%]="card.share * 100"></span></span>
+              <span class="words"><strong>{{ card.title }}</strong><small>{{ card.detail }}</small></span>
+            </button>
+            <button type="button" class="forget" [attr.aria-label]="'Remove ' + card.title + ' from the list'" (click)="session.forget(card.id)">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+            </button>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+  <vrmg-relieve-performance />
+</div>

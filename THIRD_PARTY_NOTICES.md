@@ -12,13 +12,15 @@ Last review: 2026-12-23.
 
 The woff2 files are unmodified copies from the Fontsource npm packages (subsets `latin` and `latin-ext`),
 except Dela Gothic One: it is cut down to the katakana (U+30A0-30FF) with fontTools `pyftsubset`.
-Each folder includes the license text, `OFL.txt`, taken from [google/fonts](https://github.com/google/fonts/tree/main/ofl).
+Each folder includes the license text, `OFL.txt`, taken from [google/fonts](https://github.com/google/fonts/tree/main/ofl),
+or from its package for Chakra Petch.
 
 | Font | Weights | License | Package | Upstream |
 | --- | --- | --- | --- | --- |
 | Inter | 400, 600, 700 | SIL OFL 1.1 | `@fontsource/inter` 5.3.2 | https://github.com/rsms/inter |
 | Lilita One | 400 | SIL OFL 1.1 | `@fontsource/lilita-one` 5.3.1 | https://github.com/google/fonts/tree/main/ofl/lilitaone |
 | Dela Gothic One | 400 | SIL OFL 1.1 | `@fontsource/dela-gothic-one` 5.3.1 | https://github.com/syakuzen/DelaGothic |
+| Chakra Petch (only in Relieve) | 600, 700 | SIL OFL 1.1 | `@fontsource/chakra-petch` 6.0.1 | https://github.com/m4rc1e/Chakra-Petch |
 | JetBrains Mono | 600, 700 | SIL OFL 1.1 | `@fontsource/jetbrains-mono` 5.3.1 | https://github.com/JetBrains/JetBrainsMono |
 
 `<a-text>` labels inside the 3D scenes use Roboto (Apache-2.0, https://github.com/googlefonts/roboto-2), which A-Frame downloads from its own CDN.

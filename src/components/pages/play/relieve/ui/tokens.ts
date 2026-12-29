@@ -1,0 +1,11 @@
+import { InjectionToken } from '@angular/core';
+import type { BenchReports } from '../domain/ports/bench-reports.port';
+import type { DepthEstimator } from '../domain/ports/depth-estimator.port';
+import type { PreferencesStore } from '../domain/ports/preferences.port';
+import type { WatchedFilms } from '../domain/ports/watched-films.port';
+
+/** Each film starts with a new estimator, disposed with it. */
+export const NEW_DEPTH_ESTIMATOR = new InjectionToken<() => DepthEstimator>('NEW_DEPTH_ESTIMATOR');
+export const BENCH_REPORTS = new InjectionToken<BenchReports>('BENCH_REPORTS');
+export const PREFERENCES = new InjectionToken<PreferencesStore>('PREFERENCES');
+export const WATCHED_FILMS = new InjectionToken<WatchedFilms>('WATCHED_FILMS');

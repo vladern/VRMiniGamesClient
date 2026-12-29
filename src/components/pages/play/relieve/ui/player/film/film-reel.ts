@@ -1,0 +1,344 @@
+import type { Texture } from 'three';
+import { around } from '../../../domain/around';
+import { depthInputSize } from '../../../domain/depth-input-size';
+import { viewAspect } from '../../../domain/film/view-aspect';
+import { frameOffset } from '../../../domain/frame-offset';
+import { nearestTo } from '../../../domain/nearest-to';
+import { newestAt } from '../../../domain/newest-at';
+import { percentile } from '../../../domain/percentile';
+import type { DepthEstimator, DepthReady } from '../../../domain/ports/depth-estimator.port';
+import type { QualityLevel } from '../../../domain/quality/quality.types';
+import { steadyDelay } from '../../../domain/steady-delay';
+import { DepthStore } from '../../scene/depth-store';
+import { frameSize } from '../../scene/frame-size';
+import { FrameStore } from '../../scene/frame-store';
+import type { BenchRecorder } from '../measure/bench-recorder';
+import type { DepthSettings } from '../measure/tuning.types';
+import { DelayedAudio } from './delayed-audio';
+import type { DepthAhead } from './depth-ahead';
+import { DepthFeeder } from './depth-feeder';
+import type { FilmReelSettings, ReelFigures } from './film-reel.types';
+import type { OpenVideo, VideoSource } from './film.types';
+import { FrameWatcher } from './frame-watcher';
+import { openAhead } from './open-ahead';
+import type { FilmPicture, Reel, ReelParts, ReelPhase } from './reel.types';
+
+const FRAMES_KEPT = 10;
+const LATENCIES_KEPT = 60;
+const LIVE_MAPS_KEPT = 6;
+/** Beyond the ones ahead, so that going back a little doesn't throw them away. */
+const EXTRA_SECONDS = 6;
+/** Maps made ahead are farther apart, so averaging them as much as live ones would drag the depth behind the picture. */
+const NEW_WEIGHT = { live: 0.6, ahead: 0.85 };
+/** With less depth ready than this the film stops to wait for it. */
+const LEAST_MARGIN = 0.3;
+const DELAY_EVERY_MS = 1000;
+/** Steps of the model the GPU gets at once: more is faster, and on every device tried it also misses fewer refreshes. */
+const BATCH = 16;
+
+/** Plays a film and has the depth of each picture ready in time. */
+export class FilmReel implements Reel {
+  readonly aspect: number;
+  readonly audio: DelayedAudio;
+  private readonly video: HTMLVideoElement;
+  private readonly depths: DepthStore;
+  private readonly watcher: FrameWatcher;
+  private readonly latencies: number[] = [];
+  private frames: FrameStore;
+  private depth: DepthEstimator | null = null;
+  private feeder: DepthFeeder | null = null;
+  private ahead: DepthAhead | null = null;
+  private closeAhead: () => void = () => undefined;
+  private ai: DepthReady | null = null;
+  private level: QualityLevel;
+  wantsPlay = false;
+  private isReady = false;
+  private isDisposed = false;
+  private hasNoPicture = true;
+  private lastCapture = -1;
+  private delay = 0;
+  private delayChanges = 0;
+  private delayAt = 0;
+  private cuts = 0;
+  private shown = { frame: -1, map: -1, image: null as Texture | null };
+  private last: FilmPicture | null = null;
+  private version = 0;
+
+  constructor(
+    private readonly film: OpenVideo,
+    private readonly source: VideoSource,
+    private readonly settings: FilmReelSettings,
+    private readonly parts: ReelParts,
+    private readonly recorder: BenchRecorder,
+  ) {
+    const { video } = film;
+    const { videoWidth, videoHeight } = video;
+    this.video = video;
+    this.level = settings.level;
+    this.aspect = viewAspect(source.layout, videoWidth, videoHeight);
+    this.frames = new FrameStore(...frameSize(videoWidth, videoHeight, this.level.pictureSide), FRAMES_KEPT);
+    this.depths = new DepthStore(videoWidth, videoHeight, Math.max(LIVE_MAPS_KEPT, Math.ceil((settings.aheadSeconds + EXTRA_SECONDS) * this.level.mapsPerSecond)));
+    this.watcher = new FrameWatcher(video);
+    this.audio = new DelayedAudio(video);
+  }
+
+  get position(): number {
+    return this.video.currentTime;
+  }
+
+  get duration(): number {
+    return Number.isFinite(this.video.duration) ? this.video.duration : 0;
+  }
+
+  get phase(): ReelPhase {
+    const { video, wantsPlay } = this;
+    if (video.ended) return 'ended';
+    if (!this.isReady) return 'preparing';
+    if (wantsPlay) return video.paused || video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA ? 'waiting' : 'playing';
+    return 'paused';
+  }
+
+  get figures(): ReelFigures {
+    const { ai, watcher, ahead, delay, delayChanges, cuts } = this;
+    return {
+      ai, delay, delayChanges, cuts,
+      shown: watcher.presented,
+      dropped: watcher.skipped,
+      frameSource: watcher.source,
+      margin: ahead?.margin(this.position) ?? null,
+      waits: ahead?.waits ?? 0,
+    };
+  }
+
+  async prepare(): Promise<void> {
+    if (this.source.layout === 'mono' && this.parts.newDepth) {
+      try {
+        const { depthSide, mapsPerSecond } = this.level;
+        await this.startDepth({ variant: 'fp16', batch: BATCH, depthSide, maxMapsPerSecond: mapsPerSecond });
+        if (this.settings.aheadSeconds > 0) await this.startAhead();
+      } catch (error) {
+        if (!this.isDisposed) this.loseDepth(error);
+      }
+    }
+    this.isReady = true;
+    if (this.wantsPlay && !this.ahead && !this.isDisposed) await this.video.play();
+  }
+
+  async play(): Promise<void> {
+    if (this.video.ended) this.seek(0);
+    this.wantsPlay = true;
+    await this.audio.resume();
+    // Until there is depth it doesn't start, and with the depth made ahead `keepAhead` starts it when there is enough.
+    if (this.isReady && !this.ahead && this.wantsPlay) await this.video.play();
+  }
+
+  pause(): void {
+    this.wantsPlay = false;
+    this.video.pause();
+  }
+
+  seek(time: number): void {
+    this.video.currentTime = Math.min(Math.max(0, time), Math.max(0, this.duration - 0.1));
+    this.jumpTo(this.video.currentTime);
+    this.watcher.forget();
+  }
+
+  update(now: number): FilmPicture | null {
+    this.capture();
+    this.keepAhead(now);
+    this.feeder?.feed(now);
+    if (now - this.delayAt > DELAY_EVERY_MS) {
+      this.delayAt = now;
+      this.adjustDelay();
+    }
+    return this.pick();
+  }
+
+  /** Changes how much work the AI and the picture give, without stopping the film. */
+  async setLevel(level: QualityLevel): Promise<void> {
+    const { videoWidth, videoHeight } = this.video;
+    if (level.pictureSide !== this.level.pictureSide) {
+      const { frames } = this;
+      this.frames = new FrameStore(...frameSize(videoWidth, videoHeight, level.pictureSide), FRAMES_KEPT);
+      this.hasNoPicture = true;
+      this.last = null;
+      frames.dispose();
+    }
+    const changesDepth = level.depthSide !== this.level.depthSide || level.mapsPerSecond !== this.level.mapsPerSecond;
+    this.level = level;
+    if (!changesDepth || !this.ai) return;
+    try {
+      await this.startDepth({ variant: 'fp16', batch: BATCH, depthSide: level.depthSide, maxMapsPerSecond: level.mapsPerSecond });
+      if (this.depth) this.ahead?.change(this.depth, level.mapsPerSecond);
+    } catch (error) {
+      if (!this.isDisposed) this.loseDepth(error);
+    }
+  }
+
+  /** Works the depth out while the film plays, with these settings, to measure them. */
+  async measure(settings: DepthSettings): Promise<void> {
+    this.stopAhead();
+    await this.startDepth(settings);
+  }
+
+  dispose(): void {
+    this.isDisposed = true;
+    this.wantsPlay = false;
+    this.stopAhead();
+    this.watcher.dispose();
+    this.stopDepth();
+    this.audio.dispose();
+    this.film.close();
+    this.frames.dispose();
+    this.depths.dispose();
+  }
+
+  private async startDepth({ variant, depthSide, maxMapsPerSecond, batch }: DepthSettings): Promise<void> {
+    const { videoWidth, videoHeight } = this.video;
+    this.stopDepth();
+    const depth = this.parts.newDepth!();
+    const feeder = new DepthFeeder(depth, maxMapsPerSecond);
+    this.depth = depth;
+    this.latencies.length = 0;
+    this.cuts = 0;
+    depth.onMap = (map) => {
+      const startsShot = map.cuts > this.cuts;
+      this.cuts = map.cuts;
+      const early = this.ahead?.finish(map.id, performance.now());
+      const job = early ?? feeder.finish(map.id);
+      if (!job) return;
+      this.depths.add(map, { time: job.time, startsShot, mark: early?.mark ?? 0 });
+      this.recorder.depthMap(map.inferenceMs, performance.now() - job.at);
+      if (early) return;
+      // How far the video has gone since that frame, waits included: what the picture and the audio have to be held back.
+      this.latencies.push(Math.max(0, (this.video.currentTime - job.time) * 1000));
+      if (this.latencies.length > LATENCIES_KEPT) this.latencies.shift();
+    };
+    const isAhead = this.ahead !== null || (this.settings.aheadSeconds > 0 && !this.isReady);
+    this.ai = await depth.start(
+      { variant, batch, newWeight: isAhead ? NEW_WEIGHT.ahead : NEW_WEIGHT.live, ...depthInputSize(videoWidth, videoHeight, depthSide) },
+      (loaded, total) => this.parts.onProgress(total ? `Getting the 3D ready for the first time: ${Math.round((loaded / total) * 100)}%` : 'Getting the 3D ready for the first time…'),
+    );
+    // From here on, an error is the graphics chip giving up in the middle of the film.
+    depth.onError = (message) => depth === this.depth && this.loseDepth(new Error(message));
+    this.feeder = isAhead ? null : feeder;
+  }
+
+  private stopDepth(): void {
+    this.feeder?.clear();
+    this.feeder = null;
+    this.depth?.dispose();
+    this.depth = null;
+    this.ai = null;
+  }
+
+  private loseDepth(error: unknown): void {
+    this.stopAhead();
+    this.stopDepth();
+    this.depths.clear();
+    this.version++;
+    if (this.wantsPlay && this.isReady) void this.video.play().catch(() => undefined);
+    this.parts.onDepthLost(error instanceof Error ? error.message : String(error));
+  }
+
+  private async startAhead(): Promise<void> {
+    const { aheadSeconds, startSeconds } = this.settings;
+    const mark = (frame: VideoFrame): number => this.depths.mark(this.parts.renderer, frame);
+    const { ahead, close } = await openAhead(
+      this.source,
+      { depth: this.depth!, mark, maps: this.depths.maps },
+      { seconds: aheadSeconds, startSeconds, mapsPerSecond: this.level.mapsPerSecond },
+    );
+    if (this.isDisposed) {
+      close();
+      return;
+    }
+    if (this.position > 0) ahead.jump(this.position);
+    this.ahead = ahead;
+    this.closeAhead = close;
+  }
+
+  private stopAhead(): void {
+    if (!this.ahead) return;
+    this.closeAhead();
+    this.ahead = null;
+    this.depths.clear();
+  }
+
+  /** Moves the reading ahead on, and plays or stops the film depending on the depth there is. */
+  private keepAhead(now: number): void {
+    const { ahead, video } = this;
+    if (!ahead) return;
+    ahead.update(video.currentTime, !video.paused, now);
+    if (!this.wantsPlay || video.ended) return;
+    if (video.paused && ahead.isReady(video.currentTime)) {
+      void video.play().catch(() => (this.wantsPlay = false));
+    } else if (!video.paused && ahead.margin(video.currentTime) < LEAST_MARGIN) {
+      video.pause();
+      ahead.wait();
+    }
+  }
+
+  /** Stores the new frame and offers it to the AI. */
+  private capture(): void {
+    const { video } = this;
+    if (video.seeking || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
+    // A film that hasn't played yet, or has jumped while paused, may not announce the frame it is on.
+    const time = this.watcher.take() ?? (this.hasNoPicture ? video.currentTime : null);
+    if (time === null) return;
+    // The film started again from the beginning.
+    if (time < this.lastCapture) this.jumpTo(time);
+    this.lastCapture = time;
+    this.hasNoPicture = false;
+
+    const frame = new VideoFrame(video, { timestamp: Math.round(time * 1e6) });
+    try {
+      this.frames.add(this.parts.renderer, frame, time);
+      this.feeder?.offer(frame, time);
+    } finally {
+      frame.close();
+    }
+  }
+
+  /** Nothing stored belongs to what comes next, except the depth already made ahead. */
+  private jumpTo(time: number): void {
+    this.frames.clear();
+    if (!this.ahead || this.ahead.jump(time)) this.depths.clear();
+    this.feeder?.clear();
+    this.lastCapture = -1;
+    this.hasNoPicture = true;
+  }
+
+  /** The frame that matches what is being heard, with the map closest to it. */
+  private pick(): FilmPicture | null {
+    const { video, shown } = this;
+    const heard = video.currentTime - (video.paused ? 0 : this.delay + this.audio.outputLatency);
+    const frame = newestAt(this.frames.frames, heard);
+    // While it jumps, the last picture stays.
+    if (!frame) return this.last;
+    if (!video.paused) this.recorder.audioOffset(frameOffset(this.frames.frames, frame, heard) * 1000);
+
+    const nearest = nearestTo(this.depths.maps, frame.time);
+    const depth = this.ahead ? around(this.depths.maps, frame.time) : nearest && { before: nearest, after: nearest, mix: 0 };
+    const map = depth?.after.time ?? -1;
+    if (frame.time !== shown.frame || map !== shown.map || frame.texture !== shown.image) {
+      if (depth) this.depths.refine(this.parts.renderer, frame.texture, depth);
+      this.shown = { frame: frame.time, map, image: frame.texture };
+      this.version++;
+    }
+    this.last = { image: frame.texture, depthMap: depth ? this.depths.texture : null, version: this.version };
+    return this.last;
+  }
+
+  /** Waits as long as the slowest usual map takes, but never longer than the stored frames last. */
+  private adjustDelay(): void {
+    if (this.latencies.length < 10) return;
+    const { frames } = this.frames;
+    const span = frames.length > 2 ? frames[frames.length - 1].time - frames[1].time : 0;
+    const delay = steadyDelay(this.delay, percentile(this.latencies, 0.95) / 1000, span - this.audio.outputLatency);
+    if (delay === this.delay) return;
+    this.delay = delay;
+    this.delayChanges++;
+    this.audio.setDelay(delay);
+  }
+}

@@ -1,0 +1,35 @@
+<div class="page">
+  <header>
+    <button type="button" class="back" aria-label="Back to the start" (click)="closed.emit()">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+    </button>
+    <h1>{{ session.source()?.title }}</h1>
+  </header>
+  @if (session.notice() || problem()) {
+    <p id="notice" class="notice" role="status">{{ problem() || session.notice() }}</p>
+  }
+
+  <div class="columns">
+    <div #theatre class="theatre" [class.fills]="isFilling()" [class.idle]="isIdle()" (pointermove)="wake()" (pointerdown)="wake()">
+      <div #stage class="stage" (click)="onStage()"></div>
+      <p id="message" class="message" role="status">{{ message() }}</p>
+      @if (session.source()?.kind === 'video') {
+        <div class="transport">
+          <button id="play" type="button" class="play" [attr.aria-label]="wantsPlay() ? 'Pause' : 'Play'" (click)="togglePlay()">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              @if (wantsPlay()) { <path d="M6 5h4v14H6zM14 5h4v14h-4z" /> } @else { <path d="M7 4.5v15l12-7.5z" /> }
+            </svg>
+          </button>
+          <span class="time">{{ clock(position()) }}</span>
+          <input id="seek" type="range" min="0" step="any" aria-label="Position in the video" [attr.aria-valuetext]="clock(position())" [max]="state().duration" [value]="position()" (input)="dragged.set(+valueOf($event))" (change)="onSeek(+valueOf($event))" />
+          <span class="time total">{{ clock(state().duration) }}</span>
+          <button type="button" class="screen" [attr.aria-label]="isFilling() ? 'Leave full screen' : 'Full screen'" (click)="toggleFill()">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>
+          </button>
+        </div>
+      }
+    </div>
+
+    <vrmg-relieve-viewing-panel [canEnter]="hasHeadset()" [canCompare]="hasHeadset() && session.source()?.kind === 'video'" (entered)="enterVr(false)" (compared)="enterVr(true)" (filled)="toggleFill()" (layoutChosen)="session.setLayout($event, state().position)" />
+  </div>
+</div>

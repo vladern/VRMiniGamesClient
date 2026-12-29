@@ -77,7 +77,6 @@ export class DepthStore {
     texture.minFilter = texture.magFilter = THREE.LinearFilter;
     texture.unpackAlignment = 1;
     texture.needsUpdate = true;
-    this.uniforms.texel.value = [1 / width, 1 / height];
     if (this.maps.length === this.capacity) this.maps.shift()?.texture.dispose();
     this.maps.push({ ...about, texture });
   }
@@ -91,6 +90,8 @@ export class DepthStore {
     this.uniforms.image.value = image;
     this.uniforms.depthMap.value = before.texture;
     this.uniforms.nextMap.value = after.texture;
+    const { width, height } = before.texture.image as { width: number; height: number };
+    this.uniforms.texel.value = [1 / width, 1 / height];
     this.uniforms.blend.value = isCut ? -1 : mix;
     if (isCut) this.uniforms.choice.value = this.marks.choose(renderer, image, before.mark, after.mark);
     this.pass.render(renderer, this.refined);
