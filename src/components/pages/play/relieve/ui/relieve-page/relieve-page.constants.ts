@@ -7,6 +7,7 @@ export const DEFAULT_OPTIONS: CinemaOptions = {
   maxMapsPerSecond: 15,
   intensity: 0.4,
   swapEyes: false,
+  sharp: true,
   minutes: 20,
 };
 

@@ -12,6 +12,7 @@ void main() {
 /**
  * Looks for the pixel this eye should see, from the nearest depth to the farthest, so near things
  * cover what is behind them and the gaps they leave are filled with the background next to them.
+ * Both views are at most a few pixels apart, so few steps are enough.
  * `shift` is the separation of this eye: positive for the left one, negative for the right one.
  */
 const FRAGMENT = /* glsl */ `
@@ -20,15 +21,13 @@ uniform sampler2D image;
 uniform sampler2D depthMap;
 uniform float shift;
 uniform float screenPlane;
-uniform float hole;
 in vec2 vUv;
 out vec4 color;
-const int STEPS = 10;
+const int STEPS = 5;
 
 float sourceX(float depth) { return vUv.x - shift * (depth - screenPlane); }
 
 void main() {
-  if (hole > 0.5) { color = vec4(0.0); return; }
   float x = vUv.x;
   if (shift != 0.0) {
     float layer = 1.0;
@@ -46,7 +45,13 @@ void main() {
     }
     x = sourceX(layer);
   }
-  color = vec4(texture(image, vec2(x, vUv.y)).rgb, 1.0);
+  // The film has more pixels than the headset shows, so four samples per pixel keep its edges from looking jagged.
+  vec2 across = dFdx(vUv) * 0.35;
+  vec2 down = dFdy(vUv) * 0.35;
+  vec2 spot = vec2(x, vUv.y);
+  vec3 sum = texture(image, spot + across + down * 0.5).rgb + texture(image, spot - across - down * 0.5).rgb;
+  sum += texture(image, spot + across * 0.5 - down).rgb + texture(image, spot - across * 0.5 + down).rgb;
+  color = vec4(sum / 4.0, 1.0);
 }`;
 
 /** The cinema screen: one mesh per eye, on the layers three.js gives to each eye. */
@@ -56,7 +61,6 @@ export class StereoScreen {
     image: { value: null as Texture | null },
     depthMap: { value: null as Texture | null },
     screenPlane: { value: 0.85 },
-    hole: { value: 0 },
   };
   private readonly eyes = [1, -1].map((side) => ({ side, shift: { value: 0 } }));
 
@@ -85,10 +89,5 @@ export class StereoScreen {
   setRelief(scale: number, screenPlane: number): void {
     this.shared.screenPlane.value = screenPlane;
     for (const { side, shift } of this.eyes) shift.value = this.shared.depthMap.value ? (side * scale) / 2 : 0;
-  }
-
-  /** Cuts a hole in the room, for a video layer that the headset draws behind it. */
-  setHole(open: boolean): void {
-    this.shared.hole.value = open ? 1 : 0;
   }
 }

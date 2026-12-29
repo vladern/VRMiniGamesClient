@@ -11,6 +11,8 @@ export interface CinemaOptions {
   /** 0 to 1. */
   intensity: number;
   swapEyes: boolean;
+  /** Draws at about the resolution of the headset's panels, which costs GPU time. */
+  sharp: boolean;
   minutes: number;
 }
 

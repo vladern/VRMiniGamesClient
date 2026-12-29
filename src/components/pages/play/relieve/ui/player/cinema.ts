@@ -22,6 +22,7 @@ import { DelayedAudio } from './delayed-audio';
 import { DepthFeeder } from './depth-feeder';
 import { FrameWatcher } from './frame-watcher';
 import { SyntheticStereoLayer } from './synthetic-stereo-layer';
+import { VIDEO_LAYER_MODES } from './video-layer-modes';
 import type { CinemaEvents, CinemaOptions } from './cinema.types';
 
 const EYE_HEIGHT = 1.2;
@@ -33,6 +34,8 @@ const FRAMES_KEPT = 10;
 const LATENCIES_KEPT = 60;
 /** Without its own engine the film only lights the room, and a few looks per second are enough. */
 const LIGHT_EVERY_FRAMES = 4;
+/** The headset suggests a size below that of its panels, and it shows as jagged edges. */
+const SHARP_SCALE = 1.2;
 
 /** Plays one video in the cinema with one of the engines and measures how it goes. */
 export class Cinema {
@@ -46,7 +49,8 @@ export class Cinema {
   private readonly frames: FrameStore;
   private readonly depths: DepthStore;
   private readonly watcher: FrameWatcher;
-  private readonly audio: DelayedAudio;
+  /** Only the own engine delays the sound. The others leave the video alone, as a headset layer may need. */
+  private readonly audio: DelayedAudio | null;
   private readonly recorder = new BenchRecorder();
   private readonly feeder: DepthFeeder | null;
   private readonly latencies: number[] = [];
@@ -55,6 +59,8 @@ export class Cinema {
   private ai: DepthReady | null = null;
   private synthetic: SyntheticStereoLayer | null = null;
   private relief = true;
+  private layerMode = 0;
+  private layerError = '';
   private delay = 0;
   private lastCapture = -1;
   private captures = 0;
@@ -82,6 +88,7 @@ export class Cinema {
     this.renderer.setClearColor(0x000000, 0);
     this.renderer.xr.enabled = true;
     this.renderer.xr.setReferenceSpaceType('local-floor');
+    if (options.sharp) this.renderer.xr.setFramebufferScaleFactor(SHARP_SCALE);
     this.camera.position.set(0, EYE_HEIGHT, 0);
 
     const shrink = Math.min(1, 1920 / Math.max(videoWidth, videoHeight));
@@ -93,7 +100,7 @@ export class Cinema {
 
     this.feeder = depth && new DepthFeeder(depth, options.maxMapsPerSecond);
     this.watcher = new FrameWatcher(video);
-    this.audio = new DelayedAudio(video);
+    this.audio = depth && new DelayedAudio(video);
   }
 
   /** Loads the AI, if this engine uses it, and starts drawing on the page. */
@@ -122,7 +129,7 @@ export class Cinema {
   }
 
   async play(): Promise<void> {
-    await this.audio.resume();
+    await this.audio?.resume();
     await this.video.play();
     this.startedAt = performance.now() + WARM_UP_MS;
     this.windowAt = this.startedAt;
@@ -139,7 +146,7 @@ export class Cinema {
     });
     await this.renderer.xr.setSession(session);
     this.inHeadset = true;
-    this.renderer.xr.setFoveation(0.6);
+    this.renderer.xr.setFoveation(this.options.sharp ? 0 : 0.6);
     if (session.supportedFrameRates?.includes(TARGETS.refreshHz)) await session.updateTargetFrameRate(TARGETS.refreshHz);
     session.addEventListener('select', () => this.toggleRelief());
     session.addEventListener('squeeze', () => (this.panel.mesh.visible = !this.panel.mesh.visible));
@@ -147,15 +154,15 @@ export class Cinema {
       this.video.pause();
       this.finish();
       this.synthetic = null;
-      this.screen.setHole(false);
+      this.screen.group.visible = true;
     });
     if (this.options.engine === 'browser') this.useBrowserEngine(session);
     await this.play();
   }
 
   toggleRelief(): void {
-    this.relief = !this.relief;
-    this.synthetic?.setRelief(this.relief);
+    if (this.synthetic) this.showLayer((this.layerMode + 1) % VIDEO_LAYER_MODES.length);
+    else this.relief = !this.relief;
   }
 
   finish(): void {
@@ -171,7 +178,7 @@ export class Cinema {
     this.watcher.dispose();
     this.feeder?.clear();
     this.depth?.dispose();
-    this.audio.dispose();
+    this.audio?.dispose();
     this.frames.dispose();
     this.depths.dispose();
     this.light.dispose();
@@ -185,10 +192,23 @@ export class Cinema {
       this.events.onError('This browser has no video layers in VR, so you will see the video in 2D.');
       return;
     }
-    this.synthetic = new SyntheticStereoLayer(session, space, this.video, this.aspect);
-    this.synthetic.attach(session, room);
-    this.screen.setHole(true);
+    this.synthetic = new SyntheticStereoLayer(session, space, room, this.video, this.aspect);
+    this.screen.group.visible = false;
+    this.panel.mesh.visible = true;
+    this.showLayer(0);
     if (!this.synthetic.understood) this.events.onError('This browser has no automatic 3D: it needs Meta Quest Browser 158 or later.');
+  }
+
+  /** The browser may refuse one kind of layer and accept the next, so a failure is shown and doesn't stop the rest. */
+  private showLayer(mode: number): void {
+    this.layerMode = mode;
+    this.layerError = '';
+    try {
+      this.synthetic?.show(VIDEO_LAYER_MODES[mode]);
+    } catch (error) {
+      this.layerError = error instanceof Error ? error.message : String(error);
+    }
+    this.statusAt = 0;
   }
 
   private draw(time: number): void {
@@ -215,7 +235,8 @@ export class Cinema {
     }
     this.lastCapture = time;
     this.captures++;
-    if (!this.depth && this.options.engine === 'browser' && this.captures % LIGHT_EVERY_FRAMES !== 0) return;
+    if (this.options.engine === 'browser' && this.captures % LIGHT_EVERY_FRAMES !== 0) return;
+    if (this.synthetic && !VIDEO_LAYER_MODES[this.layerMode].lightsRoom) return;
 
     const frame = new VideoFrame(this.video);
     try {
@@ -229,7 +250,7 @@ export class Cinema {
 
   /** Shows the frame that matches what is being heard, with the map closest to it. */
   private present(): void {
-    const heard = this.video.currentTime - this.delay - (this.depth ? this.audio.outputLatency : 0);
+    const heard = this.video.currentTime - this.delay - (this.audio?.outputLatency ?? 0);
     const frame = this.depth ? newestAt(this.frames.frames, heard) : (this.frames.frames.at(-1) ?? null);
     if (!frame) return;
     const map = nearestTo(this.depths.maps, frame.time);
@@ -275,7 +296,7 @@ export class Cinema {
 
   /** Waits as long as the slowest usual map takes, but never longer than the stored frames last. */
   private adjustDelay(): void {
-    if (!this.depth || this.latencies.length < 10) return;
+    if (!this.audio || this.latencies.length < 10) return;
     const { frames } = this.frames;
     const span = frames.length > 2 ? frames[frames.length - 1].time - frames[1].time : 0;
     const wanted = Math.min(percentile(this.latencies, 0.95) / 1000, Math.max(0, span - this.audio.outputLatency));
@@ -303,6 +324,7 @@ export class Cinema {
         inHeadset: this.inHeadset,
         frameSource: this.watcher.source,
         syntheticStereoUnderstood: this.synthetic?.understood ?? null,
+        videoLayer: this.synthetic && `${VIDEO_LAYER_MODES[this.layerMode].name} ${this.layerError}`.trim(),
         video: `${this.video.videoWidth}x${this.video.videoHeight}`,
         shotCuts: this.cuts,
       },
@@ -319,9 +341,10 @@ export class Cinema {
     const elapsed = this.startedAt ? Math.max(0, now - this.startedAt) / 60_000 : 0;
     const names = { own: 'Relieve 3D', browser: 'Browser 3D', flat: '2D only' };
     const lines = [
-      `${names[this.options.engine]}${this.relief && (this.ai || this.synthetic?.understood) ? ' · 3D' : ' · 2D'}`,
+      `${names[this.options.engine]}${this.relief && (this.ai || (this.synthetic?.understood && VIDEO_LAYER_MODES[this.layerMode].stereo)) ? ' · 3D' : ' · 2D'}`,
       this.finished ? 'Test finished: you can leave now' : `${elapsed.toFixed(1)} of ${this.options.minutes} minutes`,
     ];
+    if (this.synthetic) lines.push(VIDEO_LAYER_MODES[this.layerMode].name, this.layerError || 'Trigger: next way to show it');
     if (!last) return [...lines, 'The first figures take about 15 seconds'];
     lines.push(`Refresh: ${last.refreshHz.toFixed(1)} Hz (${(last.missedRefreshRatio * 100).toFixed(1)}% missed)`);
     lines.push(`Video: ${last.videoFps.toFixed(1)} fps (${(last.droppedVideoRatio * 100).toFixed(1)}% missed)`);
