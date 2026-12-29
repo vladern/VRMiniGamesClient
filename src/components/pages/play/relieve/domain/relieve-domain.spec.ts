@@ -74,12 +74,6 @@ describe('TemporalDepth', () => {
     expect(temporal.cuts).toBe(1);
   });
 
-  it('gives all the relief to the picture and none to the black bars', () => {
-    const inside = ramp.map((value) => value / 2);
-    const map = new TemporalDepth().push(Float32Array.from([...inside, ...inside.map(() => 200)]), undefined, inside);
-    expect(map[99]).toBeGreaterThan(250);
-  });
-
   it('stays in the shot when the depth jumps but the picture is almost the same', () => {
     const temporal = new TemporalDepth();
     temporal.push(ramp);
@@ -113,17 +107,17 @@ describe('parallax', () => {
   const behind = ({ separation, screenPlane }: Parallax, width: number): number => separation * screenPlane * width;
   const inFront = ({ separation, screenPlane }: Parallax, width: number): number => separation * (1 - screenPlane) * width;
 
-  it('follows the intensity, up to 2 % of the image on a page and 5 % in the cinema', () => {
+  it('follows the intensity, up to 2 % of the image on a page and 4 % in the cinema', () => {
     expect(parallax({ ...wanted, intensity: 0.4, viewing: null })).toEqual({ separation: 0.008, screenPlane: 0.85 });
     expect(parallax({ ...wanted, intensity: 5, viewing: null }).separation).toBeCloseTo(0.02);
-    expect(parallax({ ...wanted, intensity: 5, viewing: cinema }).separation).toBeCloseTo(0.05);
+    expect(parallax({ ...wanted, intensity: 5, viewing: cinema }).separation).toBeCloseTo(0.04);
     expect(parallax({ ...wanted, intensity: 0, viewing: cinema })).toEqual({ separation: 0, screenPlane: 0.85 });
   });
 
   it('looks about as deep as a film shot in 3D from the start', () => {
     const { separation } = parallax({ ...wanted, intensity: 0.4, viewing: cinema });
-    expect(separation).toBeGreaterThan(0.025);
-    expect(separation).toBeLessThan(0.035);
+    expect(separation).toBeGreaterThan(0.018);
+    expect(separation).toBeLessThan(0.025);
   });
 
   it('hardly makes the eyes diverge on a real-size screen', () => {

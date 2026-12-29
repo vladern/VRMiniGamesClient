@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { crop } from './crop';
-import { pictureArea } from './picture-area';
+import { BarWatcher } from './bar-watcher';
+import { fillFrame } from './fill-frame';
+import { WHOLE_FRAME, pictureArea } from './picture-area';
 
 const WIDTH = 20;
 const HEIGHT = 10;
@@ -12,24 +13,44 @@ const picture = (isLit: (x: number, y: number) => boolean): Float32Array =>
     const spot = i % (WIDTH * HEIGHT);
     return isLit(spot % WIDTH, Math.floor(spot / WIDTH)) ? 0.5 : BLACK[Math.floor(i / (WIDTH * HEIGHT))];
   });
+const wide = picture((_, y) => y >= 1 && y < 9);
+const full = picture(() => true);
 
 describe('pictureArea', () => {
   it('leaves out the bars above and below, or at the sides', () => {
-    expect(pictureArea(picture((_, y) => y >= 1 && y < 9), WIDTH, HEIGHT)).toEqual({ left: 0, top: 1, width: 20, height: 8 });
-    expect(pictureArea(picture((x) => x >= 3 && x < 17), WIDTH, HEIGHT)).toEqual({ left: 3, top: 0, width: 14, height: 10 });
+    const { top, height, width } = pictureArea(wide, WIDTH, HEIGHT);
+    expect([top, height, width].map((value) => +value.toFixed(3))).toEqual([0.2, 0.6, 1]);
+    expect(pictureArea(picture((x) => x >= 3 && x < 17), WIDTH, HEIGHT)).toMatchObject({ left: 0.2, top: 0, height: 1 });
   });
 
-  it('takes it all when there are no bars or everything is dark', () => {
-    const all = { left: 0, top: 0, width: 20, height: 10 };
-    expect(pictureArea(picture(() => true), WIDTH, HEIGHT)).toEqual(all);
-    expect(pictureArea(picture(() => false), WIDTH, HEIGHT)).toEqual(all);
-    expect(pictureArea(picture((x, y) => x === 10 && y === 5), WIDTH, HEIGHT)).toEqual(all);
+  it('takes it all when there are no bars or it is a dark scene', () => {
+    for (const isLit of [() => true, () => false, (x: number, y: number) => x === 10 && y === 5, (_: number, y: number) => y > 3]) {
+      expect(pictureArea(picture(isLit), WIDTH, HEIGHT)).toEqual(WHOLE_FRAME);
+    }
   });
 });
 
-describe('crop', () => {
-  it('takes the values inside the area', () => {
-    const map = Float32Array.from({ length: 12 }, (_, i) => i);
-    expect([...crop(map, 4, { left: 1, top: 1, width: 2, height: 2 })]).toEqual([5, 6, 9, 10]);
+describe('BarWatcher', () => {
+  it('believes the first picture, and after that only what lasts', () => {
+    const bars = new BarWatcher();
+    expect(bars.look(full, WIDTH, HEIGHT)).toEqual(WHOLE_FRAME);
+    expect([1, 2, 3].map(() => bars.look(wide, WIDTH, HEIGHT).top > 0)).toEqual([false, false, true]);
+    expect(new BarWatcher().look(wide, WIDTH, HEIGHT).top).toBeGreaterThan(0);
+  });
+
+  it('looks at the whole frame as soon as there is something in it', () => {
+    const bars = new BarWatcher();
+    bars.look(wide, WIDTH, HEIGHT);
+    expect(bars.look(full, WIDTH, HEIGHT)).toEqual(WHOLE_FRAME);
+  });
+});
+
+describe('fillFrame', () => {
+  it('puts the map between the bars, and stretches its edge over them', () => {
+    const map = Uint8Array.from({ length: 16 }, (_, i) => Math.floor(i / 2) * 10);
+    const out = fillFrame(map, 2, 8, { left: 0, top: 0.25, width: 1, height: 0.5 });
+    const rows = Array.from({ length: 8 }, (_, y) => out[y * 2]);
+    expect(rows).toEqual([0, 0, 5, 25, 45, 65, 70, 70]);
+    expect(fillFrame(map, 2, 8, WHOLE_FRAME)).toBe(map);
   });
 });

@@ -69,7 +69,6 @@ export class SessionMeter {
     const device = {
       browser: navigator.userAgent,
       gpu: ai?.gpu ?? null,
-      graphCapture: ai?.graphCapture ?? null,
       modelLoadMs: ai ? Math.round(ai.loadMs) : null,
       frameSource,
       pictureDelayMs: Math.round(delay * 1000),

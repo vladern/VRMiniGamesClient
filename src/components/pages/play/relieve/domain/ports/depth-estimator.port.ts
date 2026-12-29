@@ -12,7 +12,6 @@ export interface DepthOptions {
 
 export interface DepthReady {
   gpu: string;
-  graphCapture: boolean;
   loadMs: number;
 }
 

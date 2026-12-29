@@ -1,15 +1,12 @@
 import * as ort from 'onnxruntime-web/webgpu';
-import { crop } from '../../domain/crop';
-import { pictureArea } from '../../domain/picture-area';
-import { PictureChange } from '../../domain/picture-change';
+import { fillFrame } from '../../domain/fill-frame';
 import { TemporalDepth } from '../../domain/temporal-depth';
-import type { DepthInit, DepthJob, DepthModel, DepthRequest, DepthResponse } from './depth-worker.types';
+import type { DepthInit, DepthJob, DepthModel, DepthRequest, DepthResponse, Glimpse } from './depth-worker.types';
 import { loadModel } from './model-store';
 import { openModel } from './open-model';
 import { runModel } from './run-model';
 import { ORT_WASM_URL } from './runtime.constants';
 
-const pictures = new PictureChange();
 let temporal = new TemporalDepth();
 let model: DepthModel | null = null;
 
@@ -29,7 +26,7 @@ async function init({ variant, width, height, newWeight, batch }: DepthInit): Pr
   const device = await ort.env.webgpu.device;
   void device.lost.then(({ message }) => send({ type: 'error', message: `The GPU restarted: ${message}`, fatal: true }));
   const { vendor, architecture, description } = adapter.info;
-  send({ type: 'ready', gpu: [vendor, architecture, description].filter(Boolean).join(' '), graphCapture: model.graphCapture, loadMs: performance.now() - started });
+  send({ type: 'ready', gpu: [vendor, architecture, description].filter(Boolean).join(' '), loadMs: performance.now() - started });
 }
 
 async function process({ id, frame }: DepthJob): Promise<void> {
@@ -38,17 +35,15 @@ async function process({ id, frame }: DepthJob): Promise<void> {
     return;
   }
   const started = performance.now();
+  let glimpse: Glimpse;
   try {
-    model.preprocessor.run(frame);
+    glimpse = await model.glance.take(frame);
+    model.preprocessor.run(frame, glimpse.area);
   } finally {
     frame.close();
   }
   const { width, height } = model.output;
-  const [picture, depth] = await Promise.all([model.picture.read(), runModel(model)]);
-  const area = pictureArea(picture, width, height);
-  // The bars never change, so they would hide part of a new shot.
-  const change = pictures.measure(picture, width, height) * ((width * height) / (area.width * area.height));
-  const data = temporal.push(depth, change, crop(depth, width, area));
+  const data = fillFrame(temporal.push(await runModel(model), glimpse.change), width, height, glimpse.area);
   send({ type: 'map', id, width, height, data, inferenceMs: performance.now() - started, cuts: temporal.cuts }, [data.buffer]);
 }
 

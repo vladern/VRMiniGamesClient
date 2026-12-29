@@ -2,8 +2,7 @@ import * as ort from 'onnxruntime-web/webgpu';
 import { BufferReader } from './buffer-reader';
 
 /**
- * Where the model always leaves its result. With graph capture the runtime repeats the recorded commands,
- * so an output of its own, freed after the first run, may be gone in the next one.
+ * Where the model always leaves its result, so that the runtime doesn't have to make and free a buffer for each picture.
  */
 export class DepthOutput {
   readonly tensor: ort.Tensor;

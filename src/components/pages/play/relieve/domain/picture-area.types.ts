@@ -1,4 +1,4 @@
-/** The part of a map or picture with something in it, in pixels. */
+/** The part of a frame with something in it, without its black bars: fractions of the frame, from the top left. */
 export interface PictureArea {
   left: number;
   top: number;

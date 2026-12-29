@@ -8,8 +8,9 @@ const jerky = { missedRefreshRatio: 0.3, aheadSeconds: 30 };
 describe('quality', () => {
   it('starts lower in a headset or a phone', () => {
     expect(startingLevel('auto', true)).toBeGreaterThan(startingLevel('auto', false));
-    expect(QUALITY_LEVELS[startingLevel('auto', true)].depthSide).toBe(196);
-    expect(startingLevel('best', true)).toBe(0);
+    expect(QUALITY_LEVELS[startingLevel('auto', true)].depthSide).toBe(280);
+    expect(startingLevel('best', true)).toBeLessThan(startingLevel('auto', true));
+    expect(startingLevel('best', false)).toBe(0);
   });
 
   it('gives up depth, then its rate, and the film last', () => {

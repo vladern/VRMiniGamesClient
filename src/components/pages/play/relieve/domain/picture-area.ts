@@ -7,7 +7,12 @@ const BAR_SHARE = 0.99;
 /** With less than this left, it is a dark scene and not a film with bars. */
 const LEAST_SHARE = 0.4;
 
-/** Leaves out the black bars of a film. `picture` holds three channels, one after another. */
+export const WHOLE_FRAME: PictureArea = { left: 0, top: 0, width: 1, height: 1 };
+
+/**
+ * Leaves out the black bars of a film, which always come in equal pairs. `picture` holds three channels, one after
+ * another. One line more goes on each side with a bar, as the edge of the bar may fall in the middle of it.
+ */
 export function pictureArea(picture: Float32Array, width: number, height: number): PictureArea {
   const size = width * height;
   const isDark = (i: number): boolean => DARK.every((limit, channel) => picture[channel * size + i] < limit);
@@ -16,14 +21,14 @@ export function pictureArea(picture: Float32Array, width: number, height: number
     for (let i = 0; i < count; i++) if (isDark(start + i * step)) dark++;
     return dark >= count * BAR_SHARE;
   };
-  const isRowBar = (y: number): boolean => isBar(y * width, 1, width);
-  const isColumnBar = (x: number): boolean => isBar(x, width, height);
-
-  let [top, bottom, left, right] = [0, height, 0, width];
-  while (top < bottom && isRowBar(top)) top++;
-  while (bottom > top && isRowBar(bottom - 1)) bottom--;
-  while (left < right && isColumnBar(left)) left++;
-  while (right > left && isColumnBar(right - 1)) right--;
-  const area = { left, top, width: right - left, height: bottom - top };
-  return area.width >= width * LEAST_SHARE && area.height >= height * LEAST_SHARE ? area : { left: 0, top: 0, width, height };
+  /** How many lines are black at both ends. */
+  const pairs = (lines: number, isLineBar: (line: number) => boolean): number => {
+    let bars = 0;
+    while (bars < lines / 2 && isLineBar(bars) && isLineBar(lines - 1 - bars)) bars++;
+    return bars === 0 ? 0 : bars + 1;
+  };
+  const top = pairs(height, (y) => isBar(y * width, 1, width)) / height;
+  const left = pairs(width, (x) => isBar(x, width, height)) / width;
+  const area = { left, top, width: 1 - 2 * left, height: 1 - 2 * top };
+  return area.width >= LEAST_SHARE && area.height >= LEAST_SHARE ? area : WHOLE_FRAME;
 }
