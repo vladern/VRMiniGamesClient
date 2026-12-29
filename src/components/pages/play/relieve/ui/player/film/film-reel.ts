@@ -42,6 +42,8 @@ const DELAY_EVERY_MS = 1000;
 /** With less relief than this a scene looks like 2D. */
 const FLAT = 0.2;
 const MOST_FLAT = 40;
+/** Times the AI may start again in one film before it goes on in 2D. */
+const MOST_FAILURES = 5;
 /** Steps of the model the GPU gets at once: more is faster, and on every device tried it also misses fewer refreshes. */
 const BATCH = 16;
 
@@ -72,6 +74,7 @@ export class FilmReel implements Reel {
   private delayAt = 0;
   private cuts = 0;
   private readonly flatAt: number[] = [];
+  private readonly failures: string[] = [];
   private shown = { frame: -1, map: -1, image: null as Texture | null };
   private last: FilmPicture | null = null;
   private version = 0;
@@ -115,9 +118,9 @@ export class FilmReel implements Reel {
   }
 
   get figures(): ReelFigures {
-    const { ai, watcher, ahead, delay, delayChanges, cuts, flatAt } = this;
+    const { ai, watcher, ahead, delay, delayChanges, cuts, flatAt, failures } = this;
     return {
-      ai, delay, delayChanges, cuts, flatAt,
+      ai, delay, delayChanges, cuts, flatAt, failures,
       shown: watcher.presented,
       dropped: watcher.skipped,
       frameSource: watcher.source,
@@ -183,13 +186,7 @@ export class FilmReel implements Reel {
     }
     const changesDepth = level.depthSide !== this.level.depthSide || level.mapsPerSecond !== this.level.mapsPerSecond;
     this.level = level;
-    if (!changesDepth || !this.ai) return;
-    try {
-      await this.startDepth({ variant: 'fp16', batch: BATCH, depthSide: level.depthSide, maxMapsPerSecond: level.mapsPerSecond });
-      if (this.depth) this.ahead?.change(this.depth, level.mapsPerSecond);
-    } catch (error) {
-      if (!this.isDisposed) this.loseDepth(error);
-    }
+    if (changesDepth && this.ai) await this.restartDepth();
   }
 
   /** Leaves a part of the work out for a while, to measure what it costs. */
@@ -239,7 +236,7 @@ export class FilmReel implements Reel {
       (loaded, total) => this.parts.onProgress(loadingWords(loaded, total)),
     );
     // From here on, an error is the graphics chip giving up in the middle of the film.
-    depth.onError = (message) => depth === this.depth && this.loseDepth(new Error(message));
+    depth.onError = (message) => depth === this.depth && void this.recover(message);
     this.feeder = isAhead ? null : feeder;
   }
 
@@ -249,6 +246,23 @@ export class FilmReel implements Reel {
     this.depth?.dispose();
     this.depth = null;
     this.ai = null;
+  }
+
+  private async restartDepth(): Promise<void> {
+    const { depthSide, mapsPerSecond } = this.level;
+    try {
+      await this.startDepth({ variant: 'fp16', batch: BATCH, depthSide, maxMapsPerSecond: mapsPerSecond });
+      if (this.depth) this.ahead?.change(this.depth, mapsPerSecond);
+    } catch (error) {
+      if (!this.isDisposed) this.loseDepth(error);
+    }
+  }
+
+  /** One failure isn't the end of the 3D: the AI starts again while the film goes on with the depth that is ready. */
+  private async recover(message: string): Promise<void> {
+    this.failures.push(`${this.position.toFixed(0)} s: ${message}`.slice(0, 200));
+    if (this.failures.length > MOST_FAILURES) this.loseDepth(new Error(message));
+    else await this.restartDepth();
   }
 
   private loseDepth(error: unknown): void {

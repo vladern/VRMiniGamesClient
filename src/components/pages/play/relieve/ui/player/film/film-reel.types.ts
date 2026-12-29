@@ -22,6 +22,8 @@ export interface ReelFigures {
   delay: number;
   delayChanges: number;
   cuts: number;
+  /** What stopped the AI each time it had to start again, for the report. */
+  failures: readonly string[];
   /** Seconds of the film at which the AI saw almost no depth, for the report. */
   flatAt: readonly number[];
 }

@@ -10,7 +10,12 @@ export class DepthWorkerClient implements DepthEstimator {
 
   start(options: DepthOptions, onProgress: (loaded: number, total: number) => void): Promise<DepthReady> {
     return new Promise((resolve, reject) => {
-      this.worker.onerror = (event) => reject(new Error(event.message || 'The AI could not start.'));
+      this.worker.onerror = (event) => {
+        const message = event.message || 'The AI stopped.';
+        this.busy = true;
+        reject(new Error(message));
+        this.onError(message);
+      };
       this.worker.onmessage = ({ data }: MessageEvent<DepthResponse>) => {
         switch (data.type) {
           case 'progress':
@@ -45,6 +50,7 @@ export class DepthWorkerClient implements DepthEstimator {
   }
 
   dispose(): void {
+    this.busy = true;
     this.worker.terminate();
   }
 

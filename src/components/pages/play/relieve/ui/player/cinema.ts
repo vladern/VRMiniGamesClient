@@ -34,6 +34,7 @@ export class Cinema {
   captionsName = '';
   private message = '';
   private isBroken = false;
+  private hasLostDepth = false;
   /** Seconds of film seen in the headset without leaving it. */
   private seen = 0;
   private drawnAt = 0;
@@ -84,7 +85,10 @@ export class Cinema {
         cinema.isBroken = true;
         events.onBroken(message);
       },
-      onDepthLost: (message: string) => events.onDepthLost(message),
+      onDepthLost: (message: string) => {
+        cinema.hasLostDepth = true;
+        events.onDepthLost(message);
+      },
     };
     try {
       cinema.reel = await openReel(source, cinema.governor.level, isLightDevice, parts, cinema.meter.recorder);
@@ -191,6 +195,7 @@ export class Cinema {
   private get words(): string {
     const { phase, wantsPlay } = this.reel;
     if (this.isBroken) return this.message;
+    if (this.hasLostDepth) return "The 3D stopped. Open the film again to get it back.";
     if (!wantsPlay && phase !== 'preparing') return restReminder(this.seen);
     if (phase === 'preparing') return this.message || 'Getting the 3D ready…';
     return phase === 'waiting' && wantsPlay ? waitingWords(this.waited) : '';
