@@ -34,6 +34,8 @@ export class DepthAhead {
   private lastSeen = 0;
   private waiting: AheadFrame | null = null;
   private shot: ShotStart | null = null;
+  /** The next map is the first of another AI, whose values can't be compared with those of the one before. */
+  private isAnother = false;
   private soughtFor = -1;
   /** Seconds the AI takes with a frame, waits included. */
   private pace = 0.1;
@@ -117,12 +119,17 @@ export class DepthAhead {
     return true;
   }
 
+  setRate(mapsPerSecond: number): void {
+    this.settings = { ...this.settings, mapsPerSecond };
+    this.step = 1 / mapsPerSecond;
+  }
+
   /** Goes on with another AI, for example one that looks at a smaller picture. */
   change(depth: DepthEstimator, mapsPerSecond: number): void {
     this.parts.depth = depth;
-    this.settings = { ...this.settings, mapsPerSecond };
-    this.step = 1 / mapsPerSecond;
+    this.setRate(mapsPerSecond);
     this.forget();
+    this.isAnother = true;
     if (this.done > 0) this.next = this.done + this.step;
     this.from = this.next;
     this.soughtFor = -1;
@@ -152,10 +159,12 @@ export class DepthAhead {
   }
 
   private sendWaiting(now: number): void {
-    const { waiting, shot } = this;
+    const { waiting } = this;
     const { depth, mark } = this.parts;
     if (!waiting || !depth.idle) return;
     const { frame, time } = waiting;
+    const shot = this.shot ?? (this.isAnother ? { after: this.done, from: time } : null);
+    this.isAnother = false;
     this.waiting = null;
     this.shot = null;
     this.next = time + this.step;

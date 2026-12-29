@@ -7,6 +7,8 @@ export interface FilmReelSettings {
   aheadSeconds: number;
   /** Seconds that have to be ready to start, when the AI is well ahead of the film. */
   startSeconds: number;
+  /** Works out the depth of a picture in one refresh and shows it in the next, so that neither has too much to do. */
+  isSpread: boolean;
 }
 
 /** What the measurements need to know of the film. */

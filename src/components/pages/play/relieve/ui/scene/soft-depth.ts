@@ -34,7 +34,9 @@ export class SoftDepth {
   /** How many times softer than usual. */
   amount = 1;
   private readonly across: WebGLRenderTarget;
-  private readonly done: WebGLRenderTarget;
+  /** The one done last and the one before it, which may still be on show. */
+  private done: WebGLRenderTarget;
+  private spare: WebGLRenderTarget;
   private readonly uniforms = { source: { value: null as Texture | null }, way: { value: [0, 0] } };
   private readonly pass = new FullscreenPass(SOFTEN, this.uniforms);
 
@@ -43,6 +45,7 @@ export class SoftDepth {
       new THREE.WebGLRenderTarget(width, height, { depthBuffer: false, format: THREE.RedFormat, type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
     this.across = target();
     this.done = target();
+    this.spare = target();
   }
 
   get texture(): Texture {
@@ -50,6 +53,7 @@ export class SoftDepth {
   }
 
   soften(renderer: WebGLRenderer, depth: Texture): void {
+    [this.done, this.spare] = [this.spare, this.done];
     this.uniforms.source.value = depth;
     this.uniforms.way.value = [this.amount / this.width, 0];
     this.pass.render(renderer, this.across);
@@ -61,5 +65,6 @@ export class SoftDepth {
   dispose(): void {
     this.across.dispose();
     this.done.dispose();
+    this.spare.dispose();
   }
 }

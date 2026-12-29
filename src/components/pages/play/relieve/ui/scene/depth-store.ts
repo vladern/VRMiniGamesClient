@@ -1,5 +1,6 @@
 import type { Texture, WebGLRenderTarget, WebGLRenderer } from 'three';
 import { betweenSpans } from '../../domain/film/between-spans';
+import { fullerMap } from '../../domain/film/fuller-map';
 import { shotSpan } from '../../domain/film/shot-span';
 import type { DepthMap } from '../../domain/ports/depth-estimator.port';
 import type { Around } from '../../domain/around.types';
@@ -99,7 +100,7 @@ export class DepthStore {
   /** `time` is that of the image. */
   refine(renderer: WebGLRenderer, image: Texture, time: number, { before, after, mix }: Around<StoredDepth>): void {
     const { uniforms } = this;
-    const side = after !== before && after.shot ? sideOfCut(after.shot, time) : mix;
+    const side = after !== before && after.shot ? sideOfCut(after.shot, time) : fullerMap(before.span, after.span, mix);
     [this.shown, this.spare] = [this.spare, this.shown];
     this.shown.time = time;
     // A picture that may be on either side of a cut has nothing to do with the one before.

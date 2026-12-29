@@ -133,3 +133,24 @@ it('gives every shot a map of its own at once, even the shortest ones', async ()
   expect(shots.every(({ time, shot }) => shot!.from === time && shot!.after < time)).toBe(true);
   expect(vi.mocked(depth.send).mock.calls.filter(([, , startsShot]) => startsShot)).toHaveLength(4);
 });
+
+it('works out fewer maps without losing the ones there are', async () => {
+  const { ahead, maps, run } = setUp(300, 97);
+  await run(4);
+  const before = maps.length;
+  ahead.setRate(1);
+  await run(8);
+  expect(gaps(maps.slice(before + 1)).every((gap) => gap > 0.9 && gap < 1.2)).toBe(true);
+  expect(Math.max(...gaps(maps))).toBeLessThan(1.2);
+});
+
+it('keeps the values of another AI apart from those of the one before', async () => {
+  const { ahead, maps, depth, run } = setUp(300, 97);
+  await run(4);
+  const last = maps.at(-1)!.time;
+  const count = maps.length;
+  ahead.change(depth, 5);
+  await run(2);
+  expect(maps[count].shot).toEqual({ after: last, from: maps[count].time });
+  expect(maps.slice(count + 1).every(({ shot }) => shot === null)).toBe(true);
+});

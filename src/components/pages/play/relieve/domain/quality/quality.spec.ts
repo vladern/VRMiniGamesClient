@@ -8,7 +8,7 @@ const jerky = { missedRefreshRatio: 0.3, aheadSeconds: 30 };
 describe('quality', () => {
   it('starts lower in a headset or a phone', () => {
     expect(startingLevel('auto', true)).toBeGreaterThan(startingLevel('auto', false));
-    expect(QUALITY_LEVELS[startingLevel('auto', true)].depthSide).toBe(196);
+    expect(QUALITY_LEVELS[startingLevel('auto', true)].depthSide).toBe(336);
     expect(startingLevel('best', true)).toBeLessThan(startingLevel('auto', true));
     expect(startingLevel('best', false)).toBe(0);
   });
@@ -18,7 +18,7 @@ describe('quality', () => {
       const [before, after] = [QUALITY_LEVELS[i - 1], QUALITY_LEVELS[i]];
       expect(after.depthSide).toBeLessThanOrEqual(before.depthSide);
       expect(after.mapsPerSecond).toBeLessThanOrEqual(before.mapsPerSecond);
-      if (after.pictureSide < before.pictureSide) expect(after.mapsPerSecond).toBe(2);
+      if (after.pictureSide < before.pictureSide) expect(after.mapsPerSecond).toBe(1);
     }
   });
 
@@ -31,10 +31,8 @@ describe('quality', () => {
     expect(governor.level).toBe(2);
   });
 
-  it('can go down several levels at once, never past the last', () => {
-    const governor = new QualityGovernor(3, 2);
-    const after = [1, 2, 3, 4].map(() => (governor.judge(jerky), governor.level));
-    expect(after).toEqual([3, 5, 5, QUALITY_LEVELS.length - 1]);
+  it('never uses a depth so small that it comes and goes', () => {
+    expect(Math.min(...QUALITY_LEVELS.map(({ depthSide }) => depthSide))).toBe(336);
   });
 
   it('stops at the lightest', () => {

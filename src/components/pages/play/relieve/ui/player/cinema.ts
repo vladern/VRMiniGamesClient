@@ -61,7 +61,7 @@ export class Cinema {
     private readonly events: CinemaEvents,
   ) {
     this.picture = options.picture;
-    this.governor = new QualityGovernor(startingLevel(options.quality, options.isLightDevice), options.isLightDevice ? 2 : 1);
+    this.governor = new QualityGovernor(startingLevel(options.quality, options.isLightDevice));
     document.addEventListener('visibilitychange', this.onHidden);
   }
 

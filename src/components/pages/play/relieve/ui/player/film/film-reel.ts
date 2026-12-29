@@ -44,7 +44,8 @@ const FLAT = 0.2;
 const MOST_FLAT = 40;
 /** Times the AI may start again in one film before it goes on in 2D. */
 const MOST_FAILURES = 5;
-/** Steps of the model the GPU gets at once: more is faster, and on every device tried it also misses fewer refreshes. */
+const RETRY_MS = 1000;
+/** Steps of the model the GPU gets at once. One at a time ruins the refresh rate of a Quest 3; between 4 and 16 it depends on the run. */
 const BATCH = 16;
 
 /** Plays a film and has the depth of each picture ready in time. */
@@ -77,6 +78,8 @@ export class FilmReel implements Reel {
   private readonly failures: string[] = [];
   private shown = { frame: -1, map: -1, image: null as Texture | null };
   private last: FilmPicture | null = null;
+  /** Ready for the next refresh. */
+  private next: FilmPicture | null = null;
   private version = 0;
 
   constructor(
@@ -182,11 +185,13 @@ export class FilmReel implements Reel {
       this.frames = new FrameStore(...frameSize(videoWidth, videoHeight, level.pictureSide), FRAMES_KEPT);
       this.hasNoPicture = true;
       this.last = null;
+      this.next = null;
       frames.dispose();
     }
-    const changesDepth = level.depthSide !== this.level.depthSide || level.mapsPerSecond !== this.level.mapsPerSecond;
+    const changesSize = level.depthSide !== this.level.depthSide;
     this.level = level;
-    if (changesDepth && this.ai) await this.restartDepth();
+    if (changesSize && this.ai) await this.restartDepth();
+    else this.ahead?.setRate(level.mapsPerSecond);
   }
 
   /** Leaves a part of the work out for a while, to measure what it costs. */
@@ -249,20 +254,35 @@ export class FilmReel implements Reel {
   }
 
   private async restartDepth(): Promise<void> {
-    const { depthSide, mapsPerSecond } = this.level;
     try {
-      await this.startDepth({ variant: 'fp16', batch: BATCH, depthSide, maxMapsPerSecond: mapsPerSecond });
-      if (this.depth) this.ahead?.change(this.depth, mapsPerSecond);
+      await this.startAgain();
     } catch (error) {
       if (!this.isDisposed) this.loseDepth(error);
     }
   }
 
+  private async startAgain(): Promise<void> {
+    const { depthSide, mapsPerSecond } = this.level;
+    await this.startDepth({ variant: 'fp16', batch: BATCH, depthSide, maxMapsPerSecond: mapsPerSecond });
+    if (this.depth) this.ahead?.change(this.depth, mapsPerSecond);
+  }
+
   /** One failure isn't the end of the 3D: the AI starts again while the film goes on with the depth that is ready. */
   private async recover(message: string): Promise<void> {
     this.failures.push(`${this.position.toFixed(0)} s: ${message}`.slice(0, 200));
-    if (this.failures.length > MOST_FAILURES) this.loseDepth(new Error(message));
-    else await this.restartDepth();
+    if (this.failures.length > MOST_FAILURES) {
+      this.loseDepth(new Error(message));
+      return;
+    }
+    // The graphics chip may need a moment before it takes the AI again.
+    this.stopDepth();
+    await new Promise((resolve) => setTimeout(resolve, RETRY_MS));
+    if (this.isDisposed) return;
+    try {
+      await this.startAgain();
+    } catch (error) {
+      if (!this.isDisposed) await this.recover(error instanceof Error ? error.message : String(error));
+    }
   }
 
   private loseDepth(error: unknown): void {
@@ -352,6 +372,8 @@ export class FilmReel implements Reel {
     const frame = newestAt(this.frames.frames, heard);
     // While it jumps, the last picture stays.
     if (!frame) return this.last;
+    if (this.next) this.last = this.next;
+    this.next = null;
     if (!video.paused) this.recorder.audioOffset(frameOffset(this.frames.frames, frame, heard) * 1000);
 
     const nearest = nearestTo(this.depths.maps, frame.time);
@@ -361,8 +383,10 @@ export class FilmReel implements Reel {
       if (depth) this.depths.refine(this.parts.renderer, frame.texture, frame.time, depth);
       this.shown = { frame: frame.time, map, image: frame.texture };
       this.version++;
+      const picture = { image: frame.texture, depthMap: depth ? this.depths.texture : null, version: this.version };
+      if (this.settings.isSpread && this.last) this.next = picture;
+      else this.last = picture;
     }
-    this.last = { image: frame.texture, depthMap: depth ? this.depths.texture : null, version: this.version };
     return this.last;
   }
 

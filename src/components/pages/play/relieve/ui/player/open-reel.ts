@@ -16,5 +16,5 @@ export async function openReel(source: FilmSource, level: number, isLightDevice:
   if (source.kind === 'photo') return new PhotoReel(source, PHOTO_DEPTH_SIDE[device], parts);
   const film = await source.open();
   if (source.start > 0) film.video.currentTime = source.start;
-  return new FilmReel(film, source, { level: QUALITY_LEVELS[level], aheadSeconds: AHEAD_SECONDS, startSeconds: START_SECONDS[device] }, parts, recorder);
+  return new FilmReel(film, source, { level: QUALITY_LEVELS[level], aheadSeconds: AHEAD_SECONDS, startSeconds: START_SECONDS[device], isSpread: isLightDevice }, parts, recorder);
 }

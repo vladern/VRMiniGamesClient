@@ -11,8 +11,7 @@ const BAD_STRETCHES = 2;
 export class QualityGovernor {
   private bad = 0;
 
-  /** `step` is how many levels to go down at once: every change makes the AI start again, and that is a jerk in itself. */
-  constructor(public level: number, private readonly step = 1) {}
+  constructor(public level: number) {}
 
   /** True if the level has just gone down. */
   judge({ missedRefreshRatio, aheadSeconds }: Strain): boolean {
@@ -20,7 +19,7 @@ export class QualityGovernor {
     this.bad = isStrained ? this.bad + 1 : 0;
     if (this.bad < BAD_STRETCHES || this.level >= QUALITY_LEVELS.length - 1) return false;
     this.bad = 0;
-    this.level = Math.min(QUALITY_LEVELS.length - 1, this.level + this.step);
+    this.level++;
     return true;
   }
 }
