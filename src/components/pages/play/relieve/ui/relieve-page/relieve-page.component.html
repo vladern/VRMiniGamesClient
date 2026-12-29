@@ -72,6 +72,7 @@
     <div class="actions">
       @if (hasHeadset()) {
         <button id="enter" type="button" class="vm-btn vm-btn--primary vm-btn--lg" (click)="enterVr()">Enter the cinema</button>
+        <button id="compare" type="button" class="vm-btn vm-btn--secondary vm-btn--lg" (click)="compare()">Compare settings (2 minutes)</button>
       }
       <button id="play-here" type="button" class="vm-btn vm-btn--secondary vm-btn--lg" (click)="playHere()">Play on this screen</button>
       <button type="button" class="vm-btn vm-btn--secondary vm-btn--lg" (click)="toggleRelief()">Switch 2D / 3D</button>
@@ -86,6 +87,11 @@
   @if (report(); as report) {
     <section id="result">
       <h2>{{ report.passed ? 'It meets the goals' : 'It misses some goals' }}{{ report.finished ? '' : ' (test not finished)' }}</h2>
+      @if (report.tuning?.length) {
+        <ol id="tuning">
+          @for (line of report.tuning; track $index) { <li>{{ line }}</li> }
+        </ol>
+      }
       <table>
         <thead><tr><th scope="col">Measure</th><th scope="col">Result</th><th scope="col">Goal</th><th scope="col">Met</th></tr></thead>
         <tbody>

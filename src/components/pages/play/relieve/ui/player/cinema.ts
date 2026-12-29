@@ -23,7 +23,10 @@ import { BenchRecorder } from './bench-recorder';
 import { DelayedAudio } from './delayed-audio';
 import { DepthFeeder } from './depth-feeder';
 import { FrameWatcher } from './frame-watcher';
+import { figureLines } from './figure-lines';
+import { TUNING_STEPS, tuningLine, tuningName } from './tuning';
 import type { CinemaEvents, CinemaOptions } from './cinema.types';
+import type { DepthSettings } from './tuning.types';
 
 const EYE_HEIGHT = 1.2;
 const SCREEN_PLANE = 0.85;
@@ -47,10 +50,11 @@ export class Cinema {
   private readonly watcher: FrameWatcher;
   private readonly audio: DelayedAudio;
   private readonly recorder = new BenchRecorder();
-  private readonly feeder: DepthFeeder;
   private readonly latencies: number[] = [];
   private readonly windows: BenchWindow[] = [];
 
+  private depth: DepthEstimator;
+  private feeder: DepthFeeder;
   private ai: DepthReady | null = null;
   /** In a headset with layers, where the film goes instead of the screen of the room. */
   private film: FilmLayer | null = null;
@@ -68,13 +72,18 @@ export class Cinema {
   private finished = false;
   private inHeadset = false;
   private filmSize = 'none';
+  /** What is being compared, or empty in a normal session. */
+  private stage = '';
+  private readonly tuning: string[] = [];
+  private isDisposed = false;
+  private onWindow: ((window: BenchWindow | null) => void) | null = null;
 
   constructor(
     canvas: HTMLCanvasElement,
     private readonly video: HTMLVideoElement,
     private readonly options: CinemaOptions,
     private readonly events: CinemaEvents,
-    private readonly depth: DepthEstimator,
+    private readonly newDepth: () => DepthEstimator,
   ) {
     const { videoWidth, videoHeight } = video;
     this.aspect = videoWidth / videoHeight;
@@ -91,29 +100,16 @@ export class Cinema {
     this.panel.mesh.visible = false;
     this.scene.add(createCinemaRoom(this.light.texture, this.aspect), this.screen.group, this.panel.mesh);
 
-    this.feeder = new DepthFeeder(depth, options.maxMapsPerSecond);
+    this.depth = newDepth();
+    this.feeder = new DepthFeeder(this.depth, options.maxMapsPerSecond);
     this.watcher = new FrameWatcher(video);
     this.audio = new DelayedAudio(video);
   }
 
   /** Loads the AI and starts drawing on the page. */
   async prepare(): Promise<void> {
-    const { videoWidth, videoHeight } = this.video;
     this.events.onLoading('Getting the AI ready…');
-    this.ai = await this.depth.start({ variant: this.options.variant, ...depthInputSize(videoWidth, videoHeight, this.options.depthSide) }, (loaded, total) =>
-      this.events.onLoading(total ? `Downloading the model: ${Math.round((loaded / total) * 100)}%` : 'Downloading the model…'),
-    );
-    this.depth.onMap = (map) => {
-      const job = this.feeder.finish(map.id);
-      if (!job) return;
-      this.cuts = map.cuts;
-      this.depths.add(map, job.time);
-      // How far the video has gone since that frame, waits included: what the picture and the audio have to be held back.
-      this.latencies.push(Math.max(0, (this.video.currentTime - job.time) * 1000));
-      if (this.latencies.length > LATENCIES_KEPT) this.latencies.shift();
-      this.recorder.depthMap(map.inferenceMs, performance.now() - job.at);
-    };
-    this.depth.onError = (message) => this.events.onError(message);
+    await this.startDepth(this.options);
     const { getBattery } = navigator as Navigator & { getBattery?: () => Promise<{ level: number }> };
     this.battery = (await getBattery?.call(navigator).catch(() => null)) ?? null;
     this.renderer.setAnimationLoop((time) => this.draw(time));
@@ -122,6 +118,10 @@ export class Cinema {
   async play(): Promise<void> {
     await this.audio.resume();
     await this.video.play();
+    this.restart();
+  }
+
+  private restart(): void {
     this.startedAt = performance.now() + WARM_UP_MS;
     this.windowAt = this.startedAt;
     this.windows.length = 0;
@@ -130,7 +130,7 @@ export class Cinema {
   }
 
   /** Must be called straight from a click: the browser asks for it before showing the headset view. */
-  async enterVr(): Promise<void> {
+  async enterVr(compares = false): Promise<void> {
     const session = await navigator.xr!.requestSession('immersive-vr', {
       requiredFeatures: ['local-floor'],
       optionalFeatures: ['layers', 'hand-tracking'],
@@ -151,6 +151,7 @@ export class Cinema {
     const { filmLayer } = this.options;
     if (filmLayer !== 'off') this.film = FilmLayer.open(this.renderer, session, this.aspect, this.video.videoWidth, filmLayer);
     await this.play();
+    if (compares) await this.compare();
   }
 
   toggleRelief(): void {
@@ -158,12 +159,15 @@ export class Cinema {
   }
 
   finish(): void {
+    this.onWindow?.(null);
     if (this.finished || this.windows.length === 0) return;
     this.finished = true;
     this.publish(true);
   }
 
   dispose(): void {
+    this.onWindow?.(null);
+    this.isDisposed = true;
     this.video.pause();
     void this.renderer.xr.getSession()?.end();
     this.renderer.setAnimationLoop(null);
@@ -175,6 +179,51 @@ export class Cinema {
     this.depths.dispose();
     this.light.dispose();
     this.renderer.dispose();
+  }
+
+  /** Puts a new AI to work with these settings, in place of the one there was. */
+  private async startDepth({ variant, depthSide, maxMapsPerSecond }: DepthSettings): Promise<void> {
+    const { videoWidth, videoHeight } = this.video;
+    if (this.ai) {
+      this.feeder.clear();
+      this.depth.dispose();
+      this.depth = this.newDepth();
+      this.latencies.length = 0;
+    }
+    this.feeder = new DepthFeeder(this.depth, maxMapsPerSecond);
+    this.depth.onMap = (map) => {
+      const job = this.feeder.finish(map.id);
+      if (!job) return;
+      this.cuts = map.cuts;
+      this.depths.add(map, job.time);
+      // How far the video has gone since that frame, waits included: what the picture and the audio have to be held back.
+      this.latencies.push(Math.max(0, (this.video.currentTime - job.time) * 1000));
+      if (this.latencies.length > LATENCIES_KEPT) this.latencies.shift();
+      this.recorder.depthMap(map.inferenceMs, performance.now() - job.at);
+    };
+    this.depth.onError = (message) => this.events.onError(message);
+    this.ai = await this.depth.start({ variant, ...depthInputSize(videoWidth, videoHeight, depthSide) }, (loaded, total) =>
+      this.events.onLoading(total ? `Downloading the model: ${Math.round((loaded / total) * 100)}%` : 'Downloading the model…'),
+    );
+  }
+
+  /** Measures one window with each of the settings. Leaving the headset ends it and keeps what was measured. */
+  private async compare(): Promise<void> {
+    this.panel.mesh.visible = true;
+    this.tuning.length = 0;
+    for (const [index, settings] of TUNING_STEPS.entries()) {
+      this.stage = `Test ${index + 1} of ${TUNING_STEPS.length}: ${tuningName(settings)}`;
+      await this.startDepth(settings);
+      if (this.isDisposed || !this.renderer.xr.isPresenting) break;
+      this.restart();
+      const window = await new Promise<BenchWindow | null>((resolve) => (this.onWindow = resolve));
+      this.onWindow = null;
+      if (!window) break;
+      this.tuning.push(tuningLine({ settings, window }));
+      this.publish(false);
+    }
+    this.stage = '';
+    this.finished = true;
   }
 
   private draw(time: number): void {
@@ -260,7 +309,12 @@ export class Cinema {
     if (now - this.windowAt < WINDOW_MS) return;
     this.windowAt = now;
     const second = (now - this.startedAt) / 1000;
-    this.windows.push(this.recorder.close(now, second, video, this.battery ? Math.round(this.battery.level * 100) : null));
+    const window = this.recorder.close(now, second, video, this.battery ? Math.round(this.battery.level * 100) : null);
+    this.windows.push(window);
+    if (this.onWindow) {
+      this.onWindow(window);
+      return;
+    }
     if (second >= this.options.minutes * 60) {
       this.panel.mesh.visible = true;
       this.finish();
@@ -303,6 +357,7 @@ export class Cinema {
         video: `${this.video.videoWidth}x${this.video.videoHeight}`,
         shotCuts: this.cuts,
       },
+      tuning: [...this.tuning],
       windows: [...this.windows],
       checks,
       passed: checks.every((check) => check.passed),
@@ -312,19 +367,12 @@ export class Cinema {
   }
 
   private statusLines(now: number): string[] {
-    const last = this.windows.at(-1);
-    const elapsed = this.startedAt ? Math.max(0, now - this.startedAt) / 60_000 : 0;
-    const lines = [
-      `Relieve · ${this.relief ? '3D' : '2D'}`,
-      this.finished ? 'Test finished: you can leave now' : `${elapsed.toFixed(1)} of ${this.options.minutes} minutes`,
-    ];
-    if (!last) return [...lines, 'The first figures take about 15 seconds'];
-    lines.push(`Refresh: ${last.refreshHz.toFixed(1)} Hz (${(last.missedRefreshRatio * 100).toFixed(1)}% missed)`);
-    lines.push(`Video: ${last.videoFps.toFixed(1)} fps (${(last.droppedVideoRatio * 100).toFixed(1)}% missed)`);
-    lines.push(`Depth: ${last.depthMapsPerSecond.toFixed(1)} maps/s, ${last.inferenceMs.toFixed(0)} ms each`);
-    lines.push(`Delay made up for: ${(this.delay * 1000).toFixed(0)} ms`);
-    if (last.batteryPercent !== null) lines.push(`Battery: ${last.batteryPercent}%`);
-    return lines;
+    const minutes = this.startedAt ? Math.max(0, now - this.startedAt) / 60_000 : 0;
+    const title = this.stage || `Relieve · ${this.relief ? '3D' : '2D'}`;
+    let progress = `${minutes.toFixed(1)} of ${this.options.minutes} minutes`;
+    if (this.stage) progress = 'Keep watching: it moves on by itself';
+    else if (this.finished) progress = 'Test finished: you can leave now';
+    return [title, progress, ...figureLines(this.windows.at(-1), this.delay)];
   }
 
   /** On the page, both eyes side by side, to check the relief without a headset. */

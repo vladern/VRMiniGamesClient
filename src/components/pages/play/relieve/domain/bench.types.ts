@@ -28,6 +28,8 @@ export interface BenchReport {
   seconds: number;
   settings: Record<string, string | number | boolean>;
   device: Record<string, string | number | boolean | null>;
+  /** One line per test when several settings were compared. */
+  tuning: string[];
   windows: BenchWindow[];
   checks: BenchCheck[];
   passed: boolean;

@@ -87,7 +87,7 @@ export class RelievePageComponent implements OnDestroy {
               onStatus: (lines) => this.status.set(lines),
               onReport: (report) => this.keep(report),
             },
-            this.newDepthEstimator()
+            this.newDepthEstimator
           )
       );
       this.cinema = cinema;
@@ -104,6 +104,11 @@ export class RelievePageComponent implements OnDestroy {
 
   protected enterVr(): void {
     this.run((cinema) => cinema.enterVr());
+  }
+
+  /** Tries several settings one after another, to find the one this headset can keep up with. */
+  protected compare(): void {
+    this.run((cinema) => cinema.enterVr(true));
   }
 
   protected playHere(): void {
