@@ -1,7 +1,7 @@
 import type { Preparation } from '../../../domain/watched/preparation.types';
 import type { ShotStart } from '../../../domain/film/shot.types';
 import type { DepthEstimator } from '../../../domain/ports/depth-estimator.port';
-import type { AheadFrame, AheadJob, AheadParts, AheadSettings } from './depth-ahead.types';
+import type { AheadFrame, AheadJob, AheadParts, AheadSettings, DepthReading } from './depth-ahead.types';
 
 /** After running out in the middle of the film, it goes on with this much instead of making the viewer wait for all. */
 const REFILL_SECONDS = 15;
@@ -28,7 +28,7 @@ const MOST_LOOKED_AT = 2;
 const LOOK_EVERY_SECONDS = 0.12;
 
 /** Reads the film ahead of the viewer and gives the AI evenly spaced frames, and the first one of every shot, so their depth is ready in time. */
-export class DepthAhead {
+export class DepthAhead implements DepthReading {
   /** Times the film ran out of depth and had to stop. */
   waits = 0;
   private readonly sent = new Map<number, AheadJob>();

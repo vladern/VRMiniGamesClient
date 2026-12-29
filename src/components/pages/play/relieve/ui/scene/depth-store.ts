@@ -3,6 +3,7 @@ import { betweenSpans } from '../../domain/film/between-spans';
 import { fullerMap } from '../../domain/film/fuller-map';
 import { shotSpan } from '../../domain/film/shot-span';
 import type { DepthMap } from '../../domain/ports/depth-estimator.port';
+import type { ArrivedDepth } from '../../domain/together/together.types';
 import type { Around } from '../../domain/around.types';
 import type { ShownDepth, StoredDepth } from './depth-store.types';
 import { FullscreenPass } from './fullscreen-pass';
@@ -26,6 +27,8 @@ const IN_A_ROW_SECONDS = 0.15;
 /** Holds the latest depth maps and makes out of them the depth of the picture on show. */
 export class DepthStore {
   readonly maps: StoredDepth[] = [];
+  /** Goes up when the maps are thrown away. */
+  clears = 0;
   private readonly uniforms = {
     depthMap: { value: null as Texture | null },
     nextMap: { value: null as Texture | null },
@@ -52,7 +55,7 @@ export class DepthStore {
   private readonly motions = [new MotionField(FAR), new MotionField(FAR), new MotionField(NEAR)] as const;
   private readonly pass = new FullscreenPass(REFINE_FRAGMENT, this.uniforms);
 
-  constructor(videoWidth: number, videoHeight: number, private readonly capacity: number) {
+  constructor(videoWidth: number, videoHeight: number, readonly capacity: number) {
     // One more than the maps, for the frame the AI is busy with.
     this.keys = new KeyPictures(capacity + 1);
     this.steady = new SteadyMaps(this.keys);
@@ -79,7 +82,7 @@ export class DepthStore {
     return this.soft.texture;
   }
 
-  add({ data, width, height, span }: DepthMap, about: Omit<StoredDepth, 'texture' | 'span'>): void {
+  add({ data, width, height, span }: Pick<DepthMap, 'data' | 'width' | 'height' | 'span'>, about: Omit<StoredDepth, 'texture' | 'span'>): void {
     const texture = new THREE.DataTexture(data, width, height, THREE.RedFormat, THREE.UnsignedByteType);
     texture.minFilter = texture.magFilter = THREE.LinearFilter;
     texture.unpackAlignment = 1;
@@ -90,6 +93,16 @@ export class DepthStore {
 
   mark(renderer: WebGLRenderer, frame: VideoFrame): number {
     return this.keys.add(renderer, frame);
+  }
+
+  /** Adds a map that somebody else made. */
+  addArrived(renderer: WebGLRenderer, { data, picture, width, height, span, time, shot }: ArrivedDepth): void {
+    this.add({ data, width, height, span }, { time, shot, mark: this.keys.put(renderer, picture) });
+  }
+
+  /** The small copy of the frame of a map, for somebody else. */
+  readPicture(renderer: WebGLRenderer, mark: number): Promise<Uint8Array<ArrayBuffer>> {
+    return this.keys.read(renderer, mark);
   }
 
   /** `time` is that of the image. */
@@ -129,6 +142,7 @@ export class DepthStore {
   clear(): void {
     for (const { texture } of this.maps) texture.dispose();
     this.maps.length = 0;
+    this.clears++;
     this.steady.clear();
     this.shown.shot = null;
   }

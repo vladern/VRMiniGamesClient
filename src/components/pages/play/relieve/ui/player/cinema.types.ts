@@ -17,6 +17,8 @@ export interface CinemaState {
   waited: number;
   /** How far the depth is from being ready, or null if there is nothing to wait for. */
   preparation: Preparation | null;
+  /** What the film waits for, if it is the others in the room. */
+  others: string;
 }
 
 export interface CinemaOptions {

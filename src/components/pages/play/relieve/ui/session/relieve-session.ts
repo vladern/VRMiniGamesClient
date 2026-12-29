@@ -1,4 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
+import type { GuestFilm } from '../../application/together/party.types';
 import type { PictureSettings } from '../../domain/film/picture-settings.types';
 import type { FrameLayout } from '../../domain/film/frame-layout.types';
 import type { LibraryItem } from '../../domain/library/library.types';
@@ -15,6 +16,7 @@ import { DEFAULT_PREFERENCES } from './default-preferences';
 import type { FilmFile } from './film-file.types';
 import { libraryFilm } from './library-film';
 import { openFilmFile } from './open-film-file';
+import { roomFilm } from './room-film';
 import type { CaptionTrack } from './relieve-session.types';
 
 const CAPTIONS = /\.(srt|vtt)$/i;
@@ -86,6 +88,14 @@ export class RelieveSession {
     this.tracks.set(tracks);
     const chosen = names[film.chosen];
     this.track.set(chosen ? tracks.indexOf(chosen) : -1);
+  }
+
+  /** Puts on the film of a room, with its subtitles. */
+  openRoomFilm(film: GuestFilm): void {
+    const { source, close } = roomFilm(film);
+    this.show(source, close);
+    this.tracks.set(film.captions);
+    this.track.set(film.captions.length > 0 ? 0 : -1);
   }
 
   /** Puts a film on, in place of the one there was. */

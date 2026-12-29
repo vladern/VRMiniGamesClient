@@ -1,0 +1,12 @@
+@use '../styles/controls' as *;
+
+:host { @include card; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; width: calc(100% - 48px); max-width: 1136px; margin: 16px auto 0; padding: 12px 20px; }
+p { margin: 0; font: 400 16px/22px var(--font-sans); }
+.code strong { font: 700 20px/26px var(--font-mono); letter-spacing: 2px; }
+.who { flex: 1 1 220px; min-width: 0; }
+.who p { color: var(--text-muted); }
+.who .news { color: var(--text-primary); font-weight: 600; }
+.news:empty { display: none; }
+.button { @include button; }
+
+@media (max-width: 640px) { :host { width: calc(100% - 24px); margin-top: 12px; padding: 12px; } }

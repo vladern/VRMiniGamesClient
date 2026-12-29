@@ -13,6 +13,8 @@ export interface VideoSource {
   id: string;
   title: string;
   layout: FrameLayout;
+  /** What others need to watch it too: the file, or nothing else if it comes with Relieve. Without it, it can't be shared. */
+  shared?: Blob | 'demo';
   /** Seconds. */
   start: number;
   /** Tells whoever lent the film how far it is. */

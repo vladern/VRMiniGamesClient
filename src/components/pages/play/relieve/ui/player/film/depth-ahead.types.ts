@@ -1,5 +1,6 @@
 import type { ShotStart } from '../../../domain/film/shot.types';
 import type { DepthEstimator } from '../../../domain/ports/depth-estimator.port';
+import type { Preparation } from '../../../domain/watched/preparation.types';
 import type { DepthJobInfo } from './depth-feeder.types';
 
 /** The part of a video element that reading ahead needs. */
@@ -33,6 +34,23 @@ export interface AheadJob extends DepthJobInfo {
   mark: number;
   /** Where the shot of this frame starts, if it is the first map of it. */
   shot: ShotStart | null;
+}
+
+/** Where the depth of what comes next is taken from. */
+export interface DepthReading {
+  /** Times the film ran out of depth and had to stop. */
+  readonly waits: number;
+  /** Seconds of film with their depth ready after `playhead`. Infinite if there is nothing else to wait for. */
+  margin(playhead: number): number;
+  isReady(playhead: number): boolean;
+  wait(): void;
+  hurry(): void;
+  preparation(playhead: number, duration: number): Preparation | null;
+  update(playhead: number, isPlaying: boolean, now: number): void;
+  rest(): void;
+  /** False if the maps there are still of use. */
+  jump(time: number): boolean;
+  setRate(mapsPerSecond: number): void;
 }
 
 /** A frame picked for the AI. */

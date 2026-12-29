@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DOCUMENT, type OnDestroy, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DOCUMENT, type OnDestroy, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { map } from 'rxjs';
@@ -6,15 +6,17 @@ import { provideRelieve } from '../composition-root';
 import { HomeScreenComponent } from '../home-screen/home-screen.component';
 import { JellyfinScreenComponent } from '../jellyfin-screen/jellyfin-screen.component';
 import { PlayerScreenComponent } from '../player-screen/player-screen.component';
+import { RoomBarComponent } from '../room-bar/room-bar.component';
 import { filesDropped } from '../session/files-dropped';
 import { makeInstallable } from '../session/installable';
 import { RelieveSession } from '../session/relieve-session';
+import { WatchParty } from '../session/watch-party';
 import type { Screen } from '../session/relieve-session.types';
 
 /** Relieve: one screen at a time. The address tells which, so the back button works as anywhere else. */
 @Component({
   selector: 'vrmg-relieve-page',
-  imports: [HomeScreenComponent, JellyfinScreenComponent, PlayerScreenComponent],
+  imports: [HomeScreenComponent, JellyfinScreenComponent, PlayerScreenComponent, RoomBarComponent],
   templateUrl: './relieve-page.component.html',
   styleUrl: './relieve-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -25,6 +27,7 @@ export class RelievePageComponent implements OnDestroy {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly session = inject(RelieveSession);
+  protected readonly party = inject(WatchParty);
   private readonly asked = toSignal(this.route.queryParamMap.pipe(map((params) => params.get('view') as Screen | null)));
 
   protected readonly isDragging = signal(false);
@@ -32,6 +35,29 @@ export class RelievePageComponent implements OnDestroy {
   protected readonly screen = computed<Screen>(() => (this.asked() === 'player' && !this.session.source() ? 'home' : (this.asked() ?? 'home')));
 
   private readonly removeManifest = makeInstallable(inject(DOCUMENT));
+  /** The film of the room is on, for a guest. */
+  private hasRoomFilm = false;
+
+  constructor() {
+    // A guest watches what the host puts on, and leaves with it.
+    effect(() => {
+      const film = this.party.film();
+      untracked(() => {
+        if (!film && !this.hasRoomFilm) return;
+        this.hasRoomFilm = film !== null;
+        if (film) this.session.openRoomFilm(film);
+        else this.session.close();
+        this.go(film ? 'player' : 'home');
+      });
+    });
+    // Going back is leaving, or the others would wait for nobody.
+    let last: Screen = 'home';
+    effect(() => {
+      const screen = this.screen();
+      if (last === 'player' && screen !== 'player' && untracked(this.party.film)) untracked(() => this.party.leave());
+      last = screen;
+    });
+  }
 
   ngOnDestroy(): void {
     this.removeManifest();

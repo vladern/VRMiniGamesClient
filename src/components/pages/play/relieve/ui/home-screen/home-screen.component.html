@@ -14,7 +14,7 @@
       <div class="open">
         <button id="open" type="button" class="primary" [disabled]="session.isOpening()" (click)="pick()">{{ session.isOpening() ? 'Opening…' : 'Open a file' }}</button>
         <button id="demo" type="button" class="button" [disabled]="session.isOpening()" (click)="playDemo()">Watch the 3D demo</button>
-        <span class="note">The file never leaves your device.</span>
+        <span class="note">The file never leaves your device, unless you invite somebody.</span>
       </div>
       <!-- No "accept": a headset's file picker may grey out the videos whose type it doesn't know. -->
       <input #picker type="file" multiple hidden (change)="onFiles($event)" />
@@ -26,6 +26,8 @@
       <vrmg-relieve-demo-scene class="right" [shift]="9" />
     </div>
   </section>
+
+  @if (!party.companion()) { <vrmg-relieve-join-room /> }
 
   @if (cards().length) {
     <section class="watched">

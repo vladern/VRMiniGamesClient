@@ -8,11 +8,12 @@ import type { FilmSource } from '../player/film/film.types';
 import { loadRoom } from '../scene/room/load-room';
 import { isLightDevice } from '../session/is-light-device';
 import { RelieveSession } from '../session/relieve-session';
+import { WatchParty } from '../session/watch-party';
 import { BENCH_REPORTS, NEW_DEPTH_ESTIMATOR } from '../tokens';
 import { WaitingGameComponent } from '../waiting-game/waiting-game.component';
 import { ViewingPanelComponent } from './viewing-panel.component';
 
-const NOTHING: CinemaState = { phase: 'preparing', wantsPlay: false, position: 0, duration: 0, isInHeadset: false, waited: 0, preparation: null };
+const NOTHING: CinemaState = { phase: 'preparing', wantsPlay: false, position: 0, duration: 0, isInHeadset: false, waited: 0, preparation: null, others: '' };
 const JUMP_SECONDS = 10;
 const IDLE_MS = 3000;
 const REMEMBER_MS = 10_000;
@@ -31,6 +32,7 @@ export class PlayerScreenComponent implements OnDestroy {
   private readonly reports = inject(BENCH_REPORTS);
   private readonly newDepth = inject(NEW_DEPTH_ESTIMATOR);
   protected readonly session = inject(RelieveSession);
+  protected readonly party = inject(WatchParty);
   readonly closed = output<void>();
   private readonly stage = viewChild.required<ElementRef<HTMLElement>>('stage');
   private readonly theatre = viewChild.required<ElementRef<HTMLElement>>('theatre');
@@ -49,10 +51,10 @@ export class PlayerScreenComponent implements OnDestroy {
   protected readonly position = computed(() => this.dragged() ?? this.state().position);
   protected readonly wantsPlay = computed(() => this.isAsked() || (this.state().wantsPlay && this.state().phase !== 'ended'));
   protected readonly message = computed(() => {
-    const { phase, waited, preparation } = this.state();
+    const { phase, waited, preparation, others } = this.state();
     if (phase === 'preparing') return this.progress() || 'Getting the 3D ready…';
     if (preparation) return preparingWords(preparation);
-    return phase === 'waiting' ? waitingWords(waited) : '';
+    return others || (phase === 'waiting' ? waitingWords(waited) : '');
   });
   /** Only on the page: in the headset the AI makes the view jerk, and following something with the eyes would be unpleasant. */
   protected readonly showsGame = computed(() => this.state().preparation !== null && !this.state().isInHeadset);
@@ -81,6 +83,10 @@ export class PlayerScreenComponent implements OnDestroy {
       const name = this.session.captionsName();
       if (this.cinema) Object.assign(this.cinema, { captions, captionsName: name });
     });
+    effect(() => {
+      this.party.companion();
+      untracked(() => this.accompany());
+    });
     let quality = this.session.quality();
     effect(() => {
       const chosen = this.session.quality();
@@ -93,6 +99,7 @@ export class PlayerScreenComponent implements OnDestroy {
     clearTimeout(this.idleTimer);
     this.remember();
     this.stop();
+    this.party.show(null);
   }
 
   protected valueOf({ target }: Event): string {
@@ -221,7 +228,7 @@ export class PlayerScreenComponent implements OnDestroy {
     stage.replaceChildren(canvas);
     try {
       const hasGpu = Boolean(await navigator.gpu?.requestAdapter().catch(() => null));
-      if (!hasGpu && source.layout === 'mono') this.problem.set("This browser can't make 3D, so you'll see the original picture. Files that are 3D already do work. A recent Chrome or Edge, or the browser of a Quest, can make it.");
+      if (!hasGpu && source.layout === 'mono' && this.party.role() !== 'guest') this.problem.set("This browser can't make 3D, so you'll see the original picture. Files that are 3D already do work. A recent Chrome or Edge, or the browser of a Quest, can make it.");
       // The cinema draws on every frame, and Angular has nothing to check in most of them.
       const cinema = await this.zone.runOutsideAngular(() =>
         Cinema.open(canvas, source, { picture: this.session.picture(), quality: this.session.quality(), isLightDevice: isLightDevice(), newDepth: hasGpu ? this.newDepth : null }, {
@@ -247,12 +254,22 @@ export class PlayerScreenComponent implements OnDestroy {
       cinema.captions = this.session.captions();
       cinema.captionsName = this.session.captionsName();
       cinema.setPicture(this.session.picture());
+      this.accompany();
       if (this.isAsked()) this.run(() => cinema.play());
       this.isAsked.set(false);
       await this.zone.runOutsideAngular(() => cinema.prepare());
     } catch (error) {
       this.problem.set(error instanceof Error ? error.message : String(error));
     }
+  }
+
+  /** Watches what is on with the room, if there is one. */
+  private accompany(): void {
+    const { cinema, party } = this;
+    if (!cinema || !this.playing) return;
+    const companion = party.companion();
+    if (companion) party.show(this.playing, this.session.tracks(), cinema.mapRoom);
+    cinema.accompany(companion);
   }
 
   private follow(state: CinemaState): void {

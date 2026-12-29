@@ -4,9 +4,12 @@
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
     </button>
     <h1>{{ session.source()?.title }}</h1>
+    @if (!party.companion() && session.source()?.kind === 'video') {
+      <button id="together" type="button" class="together" [disabled]="party.isBusy()" (click)="party.open()">{{ party.isBusy() ? 'Opening…' : 'Watch together' }}</button>
+    }
   </header>
-  @if (session.notice() || problem()) {
-    <p id="notice" class="notice" role="status">{{ problem() || session.notice() }}</p>
+  @if (session.notice() || problem() || party.problem()) {
+    <p id="notice" class="notice" role="status">{{ problem() || party.problem() || session.notice() }}</p>
   }
 
   <div class="columns">
@@ -14,7 +17,7 @@
       <div #stage class="stage" (click)="onStage()"></div>
       @if (showsGame()) { <vrmg-relieve-waiting-game class="game" [record]="session.bestScore()" (beaten)="session.keepScore($event)" /> }
       <p id="message" class="message" role="status">{{ message() }}</p>
-      @if (state().preparation) { <button id="start-now" type="button" class="start-now" (click)="startNow()">Start now</button> }
+      @if (state().preparation || state().others) { <button id="start-now" type="button" class="start-now" (click)="startNow()">Start now</button> }
       @if (session.source()?.kind === 'video') {
         <div class="transport">
           <button id="play" type="button" class="play" [attr.aria-label]="wantsPlay() ? 'Pause' : 'Play'" (click)="togglePlay()">
@@ -32,6 +35,6 @@
       }
     </div>
 
-    <vrmg-relieve-viewing-panel [canEnter]="hasHeadset()" [canCompare]="hasHeadset() && session.source()?.kind === 'video'" (entered)="enterVr(false)" (compared)="enterVr(true)" (filled)="toggleFill()" (layoutChosen)="session.setLayout($event, state().position)" />
+    <vrmg-relieve-viewing-panel [canEnter]="hasHeadset()" [canCompare]="!party.companion() && hasHeadset() && session.source()?.kind === 'video'" (entered)="enterVr(false)" (compared)="enterVr(true)" (filled)="toggleFill()" (layoutChosen)="session.setLayout($event, state().position)" />
   </div>
 </div>

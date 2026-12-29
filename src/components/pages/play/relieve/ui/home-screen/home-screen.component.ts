@@ -8,13 +8,15 @@ import { DEMO_FILM } from '../session/demo-film';
 import { isLightDevice } from '../session/is-light-device';
 import { LibrarySession } from '../session/library-session';
 import { RelieveSession } from '../session/relieve-session';
+import { WatchParty } from '../session/watch-party';
 import { DemoSceneComponent } from './demo-scene.component';
+import { JoinRoomComponent } from './join-room.component';
 import type { WatchedCard } from './watched-card.types';
 
 /** First screen: open a file with one tap, or go on with a film left halfway. */
 @Component({
   selector: 'vrmg-relieve-home',
-  imports: [DemoSceneComponent, PerformancePanelComponent],
+  imports: [DemoSceneComponent, JoinRoomComponent, PerformancePanelComponent],
   templateUrl: './home-screen.component.html',
   styleUrl: './home-screen.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -22,6 +24,7 @@ import type { WatchedCard } from './watched-card.types';
 export class HomeScreenComponent implements OnInit, OnDestroy {
   protected readonly session = inject(RelieveSession);
   protected readonly library = inject(LibrarySession);
+  protected readonly party = inject(WatchParty);
   readonly opened = output<void>();
   readonly connected = output<void>();
   private readonly picker = viewChild.required<ElementRef<HTMLInputElement>>('picker');

@@ -35,6 +35,12 @@ export class FrameStore {
     return target.texture;
   }
 
+  /** Seconds between the oldest frame that will still be here and the last one. */
+  get span(): number {
+    const { frames } = this;
+    return frames.length > 2 ? frames[frames.length - 1].time - frames[1].time : 0;
+  }
+
   clear(): void {
     this.frames.length = 0;
   }

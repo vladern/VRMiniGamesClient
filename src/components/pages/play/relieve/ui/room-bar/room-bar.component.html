@@ -1,0 +1,9 @@
+<p class="code">Room <strong id="room-code">{{ party.code() }}</strong></p>
+<div class="who">
+  <p id="room-people">{{ people() }}</p>
+  <p id="room-news" class="news" role="status">{{ news() }}</p>
+</div>
+@if (party.role() === 'host') {
+  <button type="button" class="button" (click)="invite.copy()">{{ invite.copied() ? 'Copied!' : 'Copy the link' }}</button>
+}
+<button id="leave-room" type="button" class="button" (click)="party.leave()">{{ party.role() === 'host' ? 'Close the room' : 'Leave' }}</button>

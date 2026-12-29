@@ -1,0 +1,7 @@
+<h2>{{ invited ? 'You are invited to watch a video together' : 'Watch it with friends' }}</h2>
+<p>{{ invited ? 'The video and its 3D come straight from who invited you.' : 'Open a video and press “Watch together” to invite up to three people, or type the code somebody gave you.' }}</p>
+<form (submit)="onJoin($event, code.value)">
+  <input #code id="room" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="Code" aria-label="Code of the room" [value]="invited" />
+  <button id="join" type="submit" class="button" [class.primary]="invited" [disabled]="party.isBusy()">{{ party.isBusy() ? 'Connecting…' : 'Join the room' }}</button>
+</form>
+<p id="room-problem" class="problem" role="alert">{{ party.problem() }}</p>

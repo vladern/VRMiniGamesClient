@@ -21,6 +21,7 @@ import { FilmReel } from './film/film-reel';
 import type { FilmSource } from './film/film.types';
 import type { PhotoReel } from './film/photo-reel';
 import type { FilmPicture } from './film/reel.types';
+import type { Companion } from './film/together.types';
 import { HeadsetShow } from './headset-show';
 import { SessionMeter } from './measure/session-meter';
 import { openReel } from './open-reel';
@@ -36,6 +37,7 @@ export class Cinema {
   private message = '';
   private isBroken = false;
   private hasLostDepth = false;
+  private hasCompany = false;
   /** Seconds of film seen in the headset without leaving it. */
   private seen = 0;
   private drawnAt = 0;
@@ -104,7 +106,19 @@ export class Cinema {
 
   get state(): CinemaState {
     const { phase, wantsPlay, position, duration } = this.reel;
-    return { phase, wantsPlay, position, duration, isInHeadset: this.headset !== null, waited: this.waited, preparation: this.reel instanceof FilmReel ? this.reel.preparation : null };
+    const film = this.reel instanceof FilmReel ? this.reel : null;
+    return { phase, wantsPlay, position, duration, isInHeadset: this.headset !== null, waited: this.waited, preparation: film?.preparation ?? null, others: film?.othersWords ?? '' };
+  }
+
+  /** Depth maps it keeps at most. */
+  get mapRoom(): number {
+    return this.reel instanceof FilmReel ? this.reel.mapRoom : 0;
+  }
+
+  /** Watches the film with a room, or alone again. */
+  accompany(companion: Companion | null): void {
+    this.hasCompany = companion !== null;
+    if (this.reel instanceof FilmReel) this.reel.accompany(companion);
   }
 
   async prepare(): Promise<void> {
@@ -158,6 +172,8 @@ export class Cinema {
     this.seen = 0;
     this.meter.restart();
     if (compares && reel instanceof FilmReel) await this.headset.compare(reel, this.meter, () => this.publish(false));
+    // Among several, each one comes in when they like and then somebody presses play.
+    else if (this.hasCompany && reel instanceof FilmReel) await reel.audio.resume();
     else await reel.play();
   }
 
@@ -202,8 +218,9 @@ export class Cinema {
     const { phase, wantsPlay } = this.reel;
     if (this.isBroken) return this.message;
     if (this.hasLostDepth) return "The 3D stopped. Open the film again to get it back.";
-    const { preparation } = this.state;
+    const { preparation, others } = this.state;
     if (preparation && wantsPlay) return preparingWords(preparation);
+    if (others) return others;
     if (!wantsPlay && phase !== 'preparing') return restReminder(this.seen);
     if (phase === 'preparing') return this.message || 'Getting the 3D ready…';
     return phase === 'waiting' && wantsPlay ? waitingWords(this.waited) : '';

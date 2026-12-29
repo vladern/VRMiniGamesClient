@@ -1,3 +1,4 @@
+@if (party.companion()) { <vrmg-relieve-room-bar /> }
 @switch (screen()) {
   @case ('player') { <vrmg-relieve-player (closed)="leaveFilm()" /> }
   @case ('jellyfin') { <vrmg-relieve-jellyfin (closed)="go('home')" (opened)="go('player')" /> }

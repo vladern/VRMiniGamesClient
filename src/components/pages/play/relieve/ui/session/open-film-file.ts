@@ -7,7 +7,7 @@ import type { OpenedFile } from './open-film-file.types';
 
 const PHOTO = /\.(jpe?g|png|webp|avif|gif|bmp|heic)$/i;
 
-/** Turns a file of the device into something the cinema can show. The file is read where it is, and never leaves. */
+/** Turns a file of the device into something the cinema can show. The file is read where it is, and only goes to those the viewer invites. */
 export async function openFilmFile(file: File, start: number): Promise<OpenedFile> {
   const id = deviceFilmId(file);
   const title = filmTitle(file.name);
@@ -20,7 +20,7 @@ export async function openFilmFile(file: File, start: number): Promise<OpenedFil
   const url = URL.createObjectURL(file);
   try {
     const { layout, silentAudio } = await inspectVideo(file, url);
-    const source: FilmSource = { kind: 'video', id, title, layout, start, open: (settings) => openVideo(url, settings) };
+    const source: FilmSource = { kind: 'video', id, title, layout, start, shared: file, open: (settings) => openVideo(url, settings) };
     return { source, silentAudio, close: () => URL.revokeObjectURL(url) };
   } catch (error) {
     URL.revokeObjectURL(url);

@@ -9,6 +9,7 @@ export const DEMO_FILM: VideoSource = {
   id: 'demo:robots',
   title: 'Relieve demo',
   layout: 'side-by-side',
+  shared: 'demo',
   start: 0,
   open: (settings) => openVideo(ADDRESS, { loop: true, ...settings }),
 };
