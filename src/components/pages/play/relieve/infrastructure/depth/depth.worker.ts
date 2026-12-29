@@ -1,4 +1,6 @@
 import * as ort from 'onnxruntime-web/webgpu';
+import { crop } from '../../domain/crop';
+import { pictureArea } from '../../domain/picture-area';
 import { PictureChange } from '../../domain/picture-change';
 import { TemporalDepth } from '../../domain/temporal-depth';
 import type { DepthInit, DepthJob, DepthModel, DepthRequest, DepthResponse } from './depth-worker.types';
@@ -43,8 +45,10 @@ async function process({ id, frame }: DepthJob): Promise<void> {
   }
   const { width, height } = model.output;
   const [picture, depth] = await Promise.all([model.picture.read(), runModel(model)]);
-  const change = pictures.measure(picture, width, height);
-  const data = temporal.push(depth, change);
+  const area = pictureArea(picture, width, height);
+  // The bars never change, so they would hide part of a new shot.
+  const change = pictures.measure(picture, width, height) * ((width * height) / (area.width * area.height));
+  const data = temporal.push(depth, change, crop(depth, width, area));
   send({ type: 'map', id, width, height, data, inferenceMs: performance.now() - started, cuts: temporal.cuts }, [data.buffer]);
 }
 

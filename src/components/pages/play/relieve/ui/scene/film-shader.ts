@@ -1,7 +1,8 @@
 /**
  * `film` looks for the pixel an eye should see, from the nearest depth to the farthest, so near things
  * cover what is behind them and the gaps they leave are filled with the background next to them.
- * Both views are at most a few pixels apart, so few steps are enough.
+ * Each eye sees things up to 40 pixels away from their place, and a dozen steps are enough to find them.
+ * What comes out of the screen is cut by its edge as if the edge came out too, or it would look torn there.
  * `side` is 1 for the left eye and -1 for the right one.
  * `across` and `down` are the size of a pixel on the picture.
  * The subtitles go on top, after the conversion, so it can't bend them, a hair in front of the nearest thing.
@@ -19,7 +20,7 @@ uniform vec4 captionBox;
 uniform float light;
 in vec2 vUv;
 out vec4 color;
-const int STEPS = 5;
+const int STEPS = 12;
 const float CAPTION_SHIFT = 0.0008;
 
 float depthAt(vec2 uv, float shift, float depth) {
@@ -28,6 +29,7 @@ float depthAt(vec2 uv, float shift, float depth) {
 
 vec3 film(vec2 uv, float side, vec2 across, vec2 down) {
   vec2 spot = uv;
+  float shown = 1.0;
   float ownShift = shift * side;
   if (ownShift != 0.0) {
     float layer = 1.0;
@@ -44,6 +46,7 @@ vec3 film(vec2 uv, float side, vec2 across, vec2 down) {
       }
     }
     spot.x -= ownShift * (layer - screenPlane);
+    if (layer > screenPlane && spot.x != clamp(spot.x, 0.0, 1.0)) shown = 0.0;
   }
   // In a file with both views, a pixel of the other one must not show at the edge.
   vec4 part = side > 0.0 ? leftPart : rightPart;
@@ -53,7 +56,7 @@ vec3 film(vec2 uv, float side, vec2 across, vec2 down) {
   // The film has more pixels than the headset shows, so four samples per pixel keep its edges from looking jagged.
   vec3 sum = texture(image, spot + across + down * 0.5).rgb + texture(image, spot - across - down * 0.5).rgb;
   sum += texture(image, spot + across * 0.5 - down).rgb + texture(image, spot - across * 0.5 + down).rgb;
-  sum /= 4.0;
+  sum *= shown / 4.0;
   if (captionBox.z > captionBox.x) {
     vec2 place = (vec2(uv.x - ownShift * (1.0 - screenPlane) - side * CAPTION_SHIFT, uv.y) - captionBox.xy) / (captionBox.zw - captionBox.xy);
     if (place == clamp(place, 0.0, 1.0)) {

@@ -22,9 +22,12 @@ export class TemporalDepth {
   /** `newWeight` is that of the newest map: lower is steadier, higher follows movement better. */
   constructor(private readonly newWeight = 0.6) {}
 
-  /** `pictureChange` tells how different the frame is from the one before. Without it, only the depth decides. */
-  push(raw: Float32Array, pictureChange = UNCLEAR): Uint8Array<ArrayBuffer> {
-    const range = depthRange(raw);
+  /**
+   * `pictureChange` tells how different the frame is from the one before. Without it, only the depth decides.
+   * `seen` holds the depth of what isn't a black bar: the AI takes bars for something near, and that flattened the rest.
+   */
+  push(raw: Float32Array, pictureChange = UNCLEAR, seen = raw): Uint8Array<ArrayBuffer> {
+    const range = depthRange(seen);
     const previous = this.previous?.length === raw.length ? this.previous : null;
     const current = this.relative(raw, range);
     const isCut = previous !== null && (pictureChange > NEW_PICTURE || (pictureChange > PICTURE_THRESHOLD && this.isOtherShape(previous, current)));
