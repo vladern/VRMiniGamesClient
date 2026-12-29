@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, type OnDestroy, type OnInit, computed, inject, output, signal } from '@angular/core';
 import { connectionAdvice, connectionChecks } from '../../domain/library/connection-checks';
-import type { ConnectionResult } from '../../domain/library/connection.types';
+import type { ConnectionResult, NearbySearch, NearbyServer } from '../../domain/library/connection.types';
 import type { QuickCode } from '../../domain/ports/media-server.port';
 import { LibrarySession } from '../session/library-session';
 import type { CheckRow } from './connect-server.types';
@@ -19,6 +19,9 @@ export class ConnectServerComponent implements OnInit, OnDestroy {
   readonly closed = output<void>();
 
   protected readonly address = signal(this.library.server.address);
+  protected readonly isSearching = signal(false);
+  /** Null until a search ends. */
+  protected readonly nearby = signal<NearbySearch | null>(null);
   protected readonly isChecking = signal(false);
   protected readonly result = signal<ConnectionResult | null>(null);
   protected readonly quick = signal<QuickCode | null>(null);
@@ -35,31 +38,53 @@ export class ConnectServerComponent implements OnInit, OnDestroy {
     const { answers, isSafe, allowsUs } = result ? connectionChecks(result) : { answers: null, isSafe: null, allowsUs: null };
     return [
       { text: 'The server answers', isFine: answers },
-      { text: 'The connection is safe', isFine: isSafe },
+      { text: 'The browser allows the connection', isFine: isSafe },
       { text: 'The video can be turned into 3D', isFine: allowsUs },
     ];
   });
   /** In two groups, as it is easier to copy. */
   protected readonly code = computed(() => this.quick()?.code.replace(/^(.{3})(.{3})$/, '$1 $2') ?? '');
+  private search = new AbortController();
   private timer = 0;
   private isGone = false;
 
   ngOnInit(): void {
-    if (this.address()) void this.check();
+    void this.begin();
   }
 
   ngOnDestroy(): void {
     this.isGone = true;
     clearTimeout(this.timer);
+    this.search.abort();
   }
 
   protected valueOf({ target }: Event): string {
     return (target as HTMLInputElement).value;
   }
 
+  /** With only one server at home there is nothing to choose. */
+  protected async find(): Promise<void> {
+    this.search.abort();
+    const search = (this.search = new AbortController());
+    this.nearby.set(null);
+    this.isSearching.set(true);
+    const nearby = await this.library.server.find(search.signal);
+    if (search.signal.aborted) return;
+    this.isSearching.set(false);
+    this.nearby.set(nearby);
+    if (nearby.servers.length === 1) await this.choose(nearby.servers[0]);
+  }
+
+  protected async choose({ address }: NearbyServer): Promise<void> {
+    this.address.set(address);
+    await this.check();
+  }
+
   protected async check(event?: Event): Promise<void> {
     event?.preventDefault();
     if (this.isChecking()) return;
+    this.search.abort();
+    this.isSearching.set(false);
     clearTimeout(this.timer);
     this.quick.set(null);
     this.result.set(null);
@@ -79,6 +104,12 @@ export class ConnectServerComponent implements OnInit, OnDestroy {
     this.isEntering.set(true);
     await this.library.ask(() => this.library.server.signIn(String(form.get('name')), String(form.get('password'))));
     this.isEntering.set(false);
+  }
+
+  /** The server of the last time, unless the router has given it another address. */
+  private async begin(): Promise<void> {
+    if (this.address()) await this.check();
+    if (!this.isGone && this.result() !== 'ok') await this.find();
   }
 
   private async newCode(): Promise<void> {

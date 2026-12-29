@@ -9,6 +9,8 @@ h2 { margin: 0; font: 600 18px/24px var(--font-sans); }
 .cards { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 24px; }
 .card { @include card; display: flex; flex-direction: column; gap: 24px; min-width: 0; padding: clamp(20px, 4vw, 32px); }
 .server { flex: 1 1 320px; }
+.nearby { display: flex; flex-direction: column; gap: 12px; }
+.nearby:not(:has(*)) { display: none; }
 .access { flex: 1 1 380px; background: var(--bg-elevated); }
 .access form { display: flex; flex-direction: column; gap: 12px; }
 label { margin-bottom: -16px; font: 500 14px/20px var(--font-sans); }

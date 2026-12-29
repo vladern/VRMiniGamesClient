@@ -13,9 +13,22 @@
   <div class="cards">
     <form class="card server" (submit)="check($event)">
       <h2>Your server</h2>
+      <div class="nearby" role="status">
+        @if (isSearching()) {
+          <div class="waiting"><span class="dot"></span>Looking for Jellyfin on your network…</div>
+          <p class="soft">If the browser asks to use your local network, allow it.</p>
+        } @else if (nearby(); as search) {
+          @for (server of search.servers; track server.address) {
+            <button type="button" class="button" (click)="choose(server)">{{ server.name }}</button>
+          } @empty {
+            <p class="soft">{{ search.isDenied ? "The browser isn't letting this page look at your local network. Allow it in the site's permissions, or type the address." : "There's no Jellyfin in sight on your network. Check that it's on, or type its address." }}</p>
+          }
+        }
+      </div>
+      @if (!isSearching()) { <button id="find" type="button" class="link" (click)="find()">{{ nearby() ? "Look again" : "Look for it on my network" }}</button> }
       <label for="server">Address</label>
       <!-- Not type="url": it would ask for the https:// that most people leave out. -->
-      <input id="server" type="text" inputmode="url" autocapitalize="none" autocomplete="url" spellcheck="false" placeholder="https://jellyfin.example.com" [value]="address()" (input)="address.set(valueOf($event))" />
+      <input id="server" type="text" inputmode="url" autocapitalize="none" autocomplete="url" spellcheck="false" placeholder="192.168.1.10" [value]="address()" (input)="address.set(valueOf($event))" />
       <ul>
         @for (check of checks(); track check.text) {
           <li [class.bad]="check.isFine === false" [class.unknown]="check.isFine === null">

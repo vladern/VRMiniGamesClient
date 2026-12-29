@@ -1,10 +1,13 @@
-import type { ConnectionResult } from '../../domain/library/connection.types';
+import type { ConnectionResult, NearbySearch } from '../../domain/library/connection.types';
 import type { LibraryHome, LibraryItem, LibraryPage } from '../../domain/library/library.types';
+import { isHomeHost } from '../../domain/library/home-network';
 import { isSafeAddress, serverAddress } from '../../domain/library/server-address';
 import type { MediaServer, PlayableFilm, QuickCode } from '../../domain/ports/media-server.port';
 import { deviceProfile } from './device-profile';
+import { findServers } from './find-servers';
 import { JellyfinClient } from './jellyfin-client';
-import type { JellyfinItem, JellyfinItems, JellyfinLogin, JellyfinPlayback, JellyfinQuickConnect } from './jellyfin.types';
+import type { JellyfinInfo, JellyfinItem, JellyfinItems, JellyfinLogin, JellyfinPlayback, JellyfinQuickConnect } from './jellyfin.types';
+import { localNetworkPermission } from './local-network-permission';
 import { playableFilm } from './playable-film';
 import { ServerError } from './server-error';
 import { TICKS, toLibraryItem } from './to-library-item';
@@ -28,6 +31,11 @@ export class JellyfinServer implements MediaServer {
     return this.client.isSignedIn;
   }
 
+  find(stop: AbortSignal): Promise<NearbySearch> {
+    const last = this.address ? [new URL(this.address).hostname] : [];
+    return findServers([...last, location.hostname], stop);
+  }
+
   async check(typed: string): Promise<ConnectionResult> {
     const address = serverAddress(typed);
     if (!address) return 'invalid';
@@ -35,9 +43,10 @@ export class JellyfinServer implements MediaServer {
     const url = `${address}/System/Info/Public`;
     try {
       const response = await fetch(url, { signal: AbortSignal.timeout(PATIENCE_MS) });
-      const info = (await response.json().catch(() => null)) as { Version?: string; ProductName?: string } | null;
+      const info = (await response.json().catch(() => null)) as JellyfinInfo | null;
       if (!info?.Version) return 'not-jellyfin';
     } catch (error) {
+      if (isHomeHost(new URL(address).hostname) && (await localNetworkPermission()) === 'denied') return 'denied';
       if (error instanceof DOMException && error.name === 'TimeoutError') return 'unreachable';
       // The browser doesn't say why. If it gets there without reading the answer, what is missing is the permission.
       return fetch(url, { mode: 'no-cors', signal: AbortSignal.timeout(PATIENCE_MS) }).then(() => 'blocked' as const, () => 'unreachable' as const);

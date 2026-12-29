@@ -1,5 +1,5 @@
 import type { FrameLayout } from '../film/frame-layout.types';
-import type { ConnectionResult } from '../library/connection.types';
+import type { ConnectionResult, NearbySearch } from '../library/connection.types';
 import type { LibraryHome, LibraryItem, LibraryPage } from '../library/library.types';
 
 export interface QuickCode {
@@ -29,6 +29,8 @@ export interface MediaServer {
   /** The one that was connected before, or empty. */
   readonly address: string;
   readonly isSignedIn: boolean;
+  /** Looks for servers in the home network. The browser may ask the viewer first. */
+  find(stop: AbortSignal): Promise<NearbySearch>;
   check(address: string): Promise<ConnectionResult>;
   /** Null when the server has Quick Connect turned off. */
   askForCode(): Promise<QuickCode | null>;

@@ -65,3 +65,10 @@ export interface JellyfinAccount {
   token: string;
   userId: string;
 }
+
+/** What a server tells anybody who asks. */
+export interface JellyfinInfo {
+  Id?: string;
+  ServerName?: string;
+  Version?: string;
+}
