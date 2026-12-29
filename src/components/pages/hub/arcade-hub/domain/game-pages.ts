@@ -133,15 +133,15 @@ export const GAME_PAGES: Readonly<Record<string, GamePageCopy>> = {
     intro:
       'Open a video from your headset or computer and take a seat. An AI works out how far everything in the picture is, and each eye gets its own view.',
     howToPlay: [
-      'Pick a video from this device. MP4 and WebM files work best.',
-      'Press Get ready. The first time, the AI model has to download.',
-      'Press Enter the cinema to watch it in your headset, or play it on this screen to see both views.',
-      'Switch between 2D and 3D at any moment with the trigger or a pinch.',
+      'Open a video or a photo from this device, or connect your own Jellyfin server.',
+      'The first time, the AI model has to download. After that it also works without a connection.',
+      'Press Enter the cinema to take a seat with your headset, or watch it on this screen with coloured glasses.',
+      'In the cinema, pull the trigger or pinch to see the controls: depth, screen size, subtitles and seat.',
     ],
     questions: [
       {
         question: 'Do you upload my videos?',
-        answer: 'No. The file is read and converted on your own device, and nothing of it is sent anywhere.',
+        answer: 'No. The file is read and converted on your own device, and nothing of it is sent anywhere. With Jellyfin, your browser talks straight to your server.',
       },
       {
         question: 'What do I need?',
@@ -149,7 +149,7 @@ export const GAME_PAGES: Readonly<Record<string, GamePageCopy>> = {
       },
       {
         question: 'Can I watch Netflix or other streaming services?',
-        answer: 'No. Their protection keeps the browser from reading the picture, so it only works with your own files.',
+        answer: 'No. Their protection keeps the browser from reading the picture, so it only works with your own files and your own Jellyfin server.',
       },
     ],
   },

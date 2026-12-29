@@ -85,7 +85,7 @@ export const DEFAULT_GAMES: GameInfo[] = [
     description: 'A cinema for your headset that turns your 2D videos into 3D while they play.',
     category: 'WebXR Cinema',
     players: 'Solo',
-    controls: 'Trigger or pinch: switch 2D and 3D · Grip: show the figures',
+    controls: 'Trigger or pinch: show the controls · Stick: jump 10 seconds',
     accentColor: '#9b5de5',
     coverImage: '/games/relieve.jpg',
     coverAlt: 'Relieve: rows of red seats in a dark cinema, in front of a large curved screen',
