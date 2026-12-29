@@ -18,8 +18,6 @@ export interface PanelState {
   /** 0 to 1. */
   intensity: number;
   swapEyes: boolean;
-  /** Whether the picture is near the eyes, with more room for depth. */
-  isClose: boolean;
   /** The subtitles that are on, or empty if the film has none. */
   captions: string;
   seat: Seat;
@@ -27,7 +25,7 @@ export interface PanelState {
 
 /** What can be pressed. A slider and a seat come with their value. */
 export type PanelAction =
-  | { id: 'play' | 'back' | 'forward' | 'relief' | 'swap' | 'captions' | 'leave' | 'recentre' | 'smaller' | 'larger' | 'farther' | 'nearer' | 'close' }
+  | { id: 'play' | 'back' | 'forward' | 'relief' | 'swap' | 'captions' | 'leave' | 'recentre' | 'smaller' | 'larger' | 'farther' | 'nearer' }
   | { id: 'view'; view: PanelView }
   | { id: 'seek' | 'intensity'; value: number }
   | { id: 'seat'; seat: Seat };

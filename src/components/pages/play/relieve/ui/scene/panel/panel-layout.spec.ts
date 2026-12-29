@@ -3,7 +3,7 @@ import { PANEL_WIDTH, TARGET, panelLayout } from './panel-layout';
 import type { PanelState } from './panel.types';
 
 const state: PanelState = {
-  view: 'main', title: 'A film', message: '', position: 30, duration: 120, wantsPlay: true, isRelief: true, intensity: 0.4, swapEyes: false, isClose: true, captions: 'English',
+  view: 'main', title: 'A film', message: '', position: 30, duration: 120, wantsPlay: true, isRelief: true, intensity: 0.4, swapEyes: false, captions: 'English',
   seat: { row: 3, column: 5 },
 };
 

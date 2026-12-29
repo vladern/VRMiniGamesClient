@@ -5,7 +5,7 @@ import { THREE } from './three';
 const SEGMENTS = 48;
 
 /** The curved screen, facing the seats. */
-export function screenGeometry({ width, height, radius, x, centerY, z }: ScreenShape): BufferGeometry {
+export function screenGeometry({ width, height, radius, centerY, z }: ScreenShape): BufferGeometry {
   const positions: number[] = [];
   const uvs: number[] = [];
   const index: number[] = [];
@@ -13,7 +13,7 @@ export function screenGeometry({ width, height, radius, x, centerY, z }: ScreenS
     const u = i / SEGMENTS;
     const angle = ((u - 0.5) * width) / radius;
     for (const v of [0, 1]) {
-      positions.push(x + radius * Math.sin(angle), centerY + (v - 0.5) * height, z + radius - radius * Math.cos(angle));
+      positions.push(radius * Math.sin(angle), centerY + (v - 0.5) * height, z + radius - radius * Math.cos(angle));
       uvs.push(u, v);
     }
     if (i < SEGMENTS) index.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3);
