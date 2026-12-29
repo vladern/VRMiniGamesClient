@@ -12,8 +12,8 @@ let model: DepthModel | null = null;
 
 const send = (message: DepthResponse, transfer: Transferable[] = []): void => self.postMessage(message, { transfer });
 
-async function init({ variant, width, height, newWeight, batch }: DepthInit): Promise<void> {
-  temporal = new TemporalDepth(newWeight);
+async function init({ variant, width, height, isAhead, batch }: DepthInit): Promise<void> {
+  temporal = new TemporalDepth(isAhead);
   const started = performance.now();
   const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
   if (!adapter) throw new Error('This browser has no WebGPU.');
@@ -44,7 +44,7 @@ async function process({ id, frame, startsShot }: DepthJob): Promise<void> {
   }
   const { width, height } = model.output;
   const data = fillFrame(temporal.push(await runModel(model), glimpse.change, startsShot), width, height, glimpse.area);
-  send({ type: 'map', id, width, height, data, inferenceMs: performance.now() - started, cuts: temporal.cuts }, [data.buffer]);
+  send({ type: 'map', id, width, height, data, span: temporal.span, inferenceMs: performance.now() - started, cuts: temporal.cuts }, [data.buffer]);
 }
 
 self.onmessage = ({ data }: MessageEvent<DepthRequest>) => {

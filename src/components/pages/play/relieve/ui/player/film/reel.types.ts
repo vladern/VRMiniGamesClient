@@ -35,7 +35,7 @@ export interface Reel {
   play(): Promise<void>;
   pause(): void;
   seek(time: number): void;
-  /** Called on every frame. Null until there is something to see. */
-  update(now: number): FilmPicture | null;
+  /** Called on every frame, with the intensity of the 3D. Null until there is something to see. */
+  update(now: number, intensity: number): FilmPicture | null;
   dispose(): void;
 }

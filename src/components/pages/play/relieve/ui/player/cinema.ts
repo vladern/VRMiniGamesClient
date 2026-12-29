@@ -153,7 +153,7 @@ export class Cinema {
 
   /** A small picture of what is on, for the list of films left halfway. */
   snapshot(): Promise<Blob | null> {
-    const picture = this.reel.update(performance.now());
+    const picture = this.reel.update(performance.now(), this.picture.intensity);
     if (!picture || this.headset || this.isDisposed) return Promise.resolve(null);
     return takeSnapshot(this.renderer, picture.image, viewParts(this.source.layout)[0], this.reel.aspect);
   }
@@ -175,7 +175,7 @@ export class Cinema {
     if (this.headset && reel.phase === 'playing') this.seen += (now - this.drawnAt) / 1000;
     this.waited = reel.phase === 'waiting' ? this.waited + (now - this.drawnAt) / 1000 : 0;
     this.drawnAt = now;
-    const picture = reel.update(now);
+    const picture = reel.update(now, this.picture.intensity);
     this.captionPicture.write(captionAt(this.captions, reel.position), reel.aspect);
     const session = renderer.xr.getSession();
     if (session && this.headset) {

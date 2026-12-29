@@ -85,7 +85,7 @@ export class PhotoReel implements Reel {
     this.depth = depth;
     try {
       const { width, height } = this.source.picture;
-      await depth.start({ variant: 'fp16', batch: 16, newWeight: 1, ...depthInputSize(width, height, this.depthSide) }, (loaded, total) =>
+      await depth.start({ variant: 'fp16', batch: 16, isAhead: false, ...depthInputSize(width, height, this.depthSide) }, (loaded, total) =>
         this.parts.onProgress(loadingWords(loaded, total)),
       );
       await new Promise<void>((resolve, reject) => {

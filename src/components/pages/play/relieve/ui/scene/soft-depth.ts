@@ -2,7 +2,7 @@ import type { Texture, WebGLRenderTarget, WebGLRenderer } from 'three';
 import { FullscreenPass } from './fullscreen-pass';
 import { THREE } from './three';
 
-/** Reads between every two pixels, so 13 reads cover 25. */
+/** With the usual softness it reads between every two pixels, so 13 reads cover 25. */
 const SOFTEN = /* glsl */ `
 precision highp float;
 uniform sampler2D source;
@@ -22,12 +22,17 @@ void main() {
   color = vec4(sum / total, 0.0, 0.0, 1.0);
 }`;
 
+/** Things only move sideways, so softening up and down keeps what is upright straight without blurring its edge. */
+const TALLER = 1.5;
+
 /**
  * Softens the depth before the picture is moved with it. Where depth has a hard edge, the outline of a thing is cut a bit
  * here and a bit there, never twice in the same place, and in motion it bends and trembles. With a soft one the picture
  * stretches a little around it and stays straight.
  */
 export class SoftDepth {
+  /** How many times softer than usual. */
+  amount = 1;
   private readonly across: WebGLRenderTarget;
   private readonly done: WebGLRenderTarget;
   private readonly uniforms = { source: { value: null as Texture | null }, way: { value: [0, 0] } };
@@ -46,10 +51,10 @@ export class SoftDepth {
 
   soften(renderer: WebGLRenderer, depth: Texture): void {
     this.uniforms.source.value = depth;
-    this.uniforms.way.value = [1 / this.width, 0];
+    this.uniforms.way.value = [this.amount / this.width, 0];
     this.pass.render(renderer, this.across);
     this.uniforms.source.value = this.across.texture;
-    this.uniforms.way.value = [0, 1 / this.height];
+    this.uniforms.way.value = [0, (this.amount * TALLER) / this.height];
     this.pass.render(renderer, this.done);
   }
 

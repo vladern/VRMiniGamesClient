@@ -1,5 +1,6 @@
 import { correlation } from './correlation';
 import { depthRange } from './depth-range';
+import type { DepthSpan } from './film/depth-span.types';
 import { scaleBetween } from './scale-between';
 
 /** Mean change of the relative depth map above which the shot is taken as a new one. */
@@ -13,17 +14,26 @@ const NEW_PICTURE = 0.5;
 /** Between both, when only the depth can tell. */
 const UNCLEAR = 0.4;
 const RANGE_WEIGHT = 0.15;
+/** What a new map counts against the ones before it: lower is steadier, higher follows movement better. */
+const NEW_WEIGHT = 0.6;
 
-/** Turns raw model output into steady 0-255 maps (255 is nearest), starting afresh on every cut. */
+/**
+ * Turns raw model output into 0-255 maps (255 is nearest), starting afresh on every cut. Maps shown at once are made steady
+ * with the ones before. Those made ahead come as they are, with their span, for whoever knows the whole shot.
+ */
 export class TemporalDepth {
   cuts = 0;
   private previous: Float32Array | null = null;
   /** What the AI answered last, already in the scale of its shot. */
   private answer: Float32Array | null = null;
-  private range = { min: 0, max: 0 };
+  private range: DepthSpan = { min: 0, max: 0 };
 
-  /** `newWeight` is that of the newest map: lower is steadier, higher follows movement better. */
-  constructor(private readonly newWeight = 0.6) {}
+  constructor(private readonly isAhead = false) {}
+
+  /** What 0 and 255 stand for in the last map. */
+  get span(): DepthSpan {
+    return this.range;
+  }
 
   /**
    * `pictureChange` tells how different the frame is from the one before. Without it, only the depth decides.
@@ -43,12 +53,14 @@ export class TemporalDepth {
       // The AI answers each time in a scale of its own.
       const scale = scaleBetween(this.answer, raw);
       answer = raw.map((value) => value * scale);
-      this.range = {
-        min: this.range.min + (range.min * scale - this.range.min) * RANGE_WEIGHT,
-        max: this.range.max + (range.max * scale - this.range.max) * RANGE_WEIGHT,
-      };
-      result = this.relative(answer, this.range);
-      for (let i = 0; i < result.length; i++) result[i] = previous[i] + (result[i] - previous[i]) * this.newWeight;
+      const own = { min: range.min * scale, max: range.max * scale };
+      if (this.isAhead) {
+        this.range = own;
+      } else {
+        this.range = { min: this.range.min + (own.min - this.range.min) * RANGE_WEIGHT, max: this.range.max + (own.max - this.range.max) * RANGE_WEIGHT };
+        result = this.relative(answer, this.range);
+        for (let i = 0; i < result.length; i++) result[i] = previous[i] + (result[i] - previous[i]) * NEW_WEIGHT;
+      }
     } else {
       this.range = range;
     }

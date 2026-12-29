@@ -1,4 +1,6 @@
 import type { Texture, WebGLRenderTarget, WebGLRenderer } from 'three';
+import { betweenSpans } from '../../domain/film/between-spans';
+import { shotSpan } from '../../domain/film/shot-span';
 import type { DepthMap } from '../../domain/ports/depth-estimator.port';
 import type { Around } from '../../domain/around.types';
 import type { ShownDepth, StoredDepth } from './depth-store.types';
@@ -35,6 +37,8 @@ export class DepthStore {
     previousMotion: { value: null as Texture | null },
     hasPrevious: { value: false },
     blend: { value: 0 },
+    toShot: { value: [1, 0] },
+    nextToShot: { value: [1, 0] },
     texel: { value: [0, 0] },
   };
   private readonly keys: KeyPictures;
@@ -69,17 +73,22 @@ export class DepthStore {
     this.spare = { refined: refined(), small: smallPicture(), time: 0, shot: null };
   }
 
+  /** See `SoftDepth`. */
+  set softness(amount: number) {
+    this.soft.amount = amount;
+  }
+
   get texture(): Texture {
     return this.soft.texture;
   }
 
-  add({ data, width, height }: DepthMap, about: Omit<StoredDepth, 'texture'>): void {
+  add({ data, width, height, span }: DepthMap, about: Omit<StoredDepth, 'texture' | 'span'>): void {
     const texture = new THREE.DataTexture(data, width, height, THREE.RedFormat, THREE.UnsignedByteType);
     texture.minFilter = texture.magFilter = THREE.LinearFilter;
     texture.unpackAlignment = 1;
     texture.needsUpdate = true;
     if (this.maps.length === this.capacity) this.maps.shift()?.texture.dispose();
-    this.maps.push({ ...about, texture });
+    this.maps.push({ ...about, span, texture });
   }
 
   mark(renderer: WebGLRenderer, frame: VideoFrame): number {
@@ -98,6 +107,8 @@ export class DepthStore {
     uniforms.depthMap.value = before.texture;
     uniforms.nextMap.value = after.texture;
     uniforms.blend.value = side ?? -1;
+    uniforms.toShot.value = this.toShot(before, time);
+    uniforms.nextToShot.value = this.toShot(after, time);
     const { width, height } = before.texture.image as { width: number; height: number };
     uniforms.texel.value = [1 / width, 1 / height];
     uniforms.isFollowed.value = false;
@@ -132,6 +143,11 @@ export class DepthStore {
     this.steady.dispose();
     this.choice.dispose();
     for (const motion of this.motions) motion.dispose();
+  }
+
+  /** How to turn the values of a map into those of its whole shot. */
+  private toShot(map: StoredDepth, time: number): [number, number] {
+    return betweenSpans(map.span, shotSpan(this.maps, this.maps.indexOf(map), time));
   }
 
   /** Finds where each part of the picture is in those of both maps and in the one shown before. */

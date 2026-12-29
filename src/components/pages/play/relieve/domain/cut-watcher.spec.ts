@@ -37,3 +37,10 @@ it('compares with nothing after jumping to another point of the film', () => {
   watcher.forget();
   expect(watcher.look(picture(12, 1, 3))).toBe(false);
 });
+
+it('sees one new shot when the picture comes out of the black and another when it goes back', () => {
+  const watcher = new CutWatcher();
+  const lights = [0, 0, 0, 0.02, 0.15, 0.3, 0.5, 0.8, 1, 0.6, 0.3, 0.1, 0.02, 0, 0];
+  const seen = lights.map((light, i) => watcher.look(picture(i / 10, light, 3)));
+  expect(seen.flatMap((isCut, i) => (isCut ? [i] : []))).toEqual([4, 12]);
+});

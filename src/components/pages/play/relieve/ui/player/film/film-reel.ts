@@ -9,6 +9,7 @@ import { newestAt } from '../../../domain/newest-at';
 import { percentile } from '../../../domain/percentile';
 import type { DepthEstimator, DepthReady } from '../../../domain/ports/depth-estimator.port';
 import type { QualityLevel } from '../../../domain/quality/quality.types';
+import { softness } from '../../../domain/softness';
 import { steadyDelay } from '../../../domain/steady-delay';
 import { DepthStore } from '../../scene/depth-store';
 import { FrameGlance } from '../../scene/frame-glance';
@@ -33,8 +34,6 @@ const LIVE_MAPS_KEPT = 6;
 const EXTRA_SECONDS = 6;
 /** Every change of shot asks for one more map, and a trailer has many. */
 const ROOM_FOR_CUTS = 2;
-/** Maps made ahead are far apart, so averaging them would leave a ghost of what moves. */
-const NEW_WEIGHT = { live: 0.6, ahead: 1 };
 /** With less depth ready than this the film stops to wait for it. */
 const LEAST_MARGIN = 0.3;
 const DELAY_EVERY_MS = 1000;
@@ -153,7 +152,8 @@ export class FilmReel implements Reel {
     this.watcher.forget();
   }
 
-  update(now: number): FilmPicture | null {
+  update(now: number, intensity: number): FilmPicture | null {
+    this.depths.softness = softness(intensity);
     this.capture();
     this.keepAhead(now);
     this.feeder?.feed(now);
@@ -227,7 +227,7 @@ export class FilmReel implements Reel {
     };
     const isAhead = this.ahead !== null || (this.settings.aheadSeconds > 0 && !this.isReady);
     this.ai = await depth.start(
-      { variant, batch, newWeight: isAhead ? NEW_WEIGHT.ahead : NEW_WEIGHT.live, ...depthInputSize(videoWidth, videoHeight, depthSide) },
+      { variant, batch, isAhead, ...depthInputSize(videoWidth, videoHeight, depthSide) },
       (loaded, total) => this.parts.onProgress(loadingWords(loaded, total)),
     );
     // From here on, an error is the graphics chip giving up in the middle of the film.

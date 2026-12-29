@@ -16,22 +16,40 @@ const float LIGHT = 1.0;
 const float MOST_LIGHT = 0.12;
 /** So that a plain sky, which looks the same everywhere, stays still. */
 const float EFFORT = 0.06;
+/** The smallest copy of all, a single pixel with the mean of the picture. */
+const float MEAN = 7.0;
+/** Darker than this, on average, there isn't detail enough to compare. */
+const float DARK = 0.15;
+/** Differences of light this small are what comes in and goes out of the picture. */
+const float SAME_LIGHT = 1.2;
+/** What each picture is multiplied by, so that one that fades in or out can be compared with the rest. */
+float gain;
+float otherGain;
 /** The part of the picture that is looked for: always the same, so it is read only once. */
 vec3 light;
 vec3 details[9];
 
+float brightness(sampler2D of) {
+  return max(0.01, dot(textureLod(of, vec2(0.5), MEAN).rgb, vec3(0.333)));
+}
+
 void readPart() {
-  light = textureLod(picture, vUv, level + 1.0).rgb;
-  for (int i = 0; i < 9; i++) details[i] = textureLod(picture, vUv + vec2(i % 3 - 1, i / 3 - 1) * pixel, level).rgb - light;
+  float bright = brightness(picture);
+  float otherBright = brightness(other);
+  float wanted = max(DARK, max(bright, otherBright));
+  gain = max(1.0, wanted / bright / SAME_LIGHT);
+  otherGain = max(1.0, wanted / otherBright / SAME_LIGHT);
+  light = textureLod(picture, vUv, level + 1.0).rgb * gain;
+  for (int i = 0; i < 9; i++) details[i] = textureLod(picture, vUv + vec2(i % 3 - 1, i / 3 - 1) * pixel, level).rgb * gain - light;
 }
 
 float difference(vec2 way) {
   vec2 there = vUv + way;
   if (there != clamp(there, 0.0, 1.0)) return 9.0;
-  vec3 otherLight = textureLod(other, there, level + 1.0).rgb;
+  vec3 otherLight = textureLod(other, there, level + 1.0).rgb * otherGain;
   float sum = 0.0;
   for (int i = 0; i < 9; i++) {
-    vec3 otherDetail = textureLod(other, there + vec2(i % 3 - 1, i / 3 - 1) * pixel, level).rgb - otherLight;
+    vec3 otherDetail = textureLod(other, there + vec2(i % 3 - 1, i / 3 - 1) * pixel, level).rgb * otherGain - otherLight;
     sum += dot(abs(details[i] - otherDetail), vec3(0.333));
   }
   return sum / 9.0 + LIGHT * min(MOST_LIGHT, dot(abs(light - otherLight), vec3(0.333))) + EFFORT * length(way);

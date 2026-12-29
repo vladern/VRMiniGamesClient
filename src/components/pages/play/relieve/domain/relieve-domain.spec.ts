@@ -96,6 +96,16 @@ describe('TemporalDepth', () => {
     expect(temporal.cuts).toBe(0);
   });
 
+  it('gives the maps made ahead as they are, with a span that can be compared', () => {
+    const temporal = new TemporalDepth(true);
+    const first = temporal.push(ramp);
+    const { span } = temporal;
+    expect(temporal.push(ramp.map((value) => value * 1.2), 0.1, false)).toEqual(first);
+    expect(temporal.span.max).toBeCloseTo(span.max, 3);
+    temporal.push(ramp.map((value, i) => (i > 90 ? value * 3 : value)), 0.1, false);
+    expect(temporal.span.max).toBeGreaterThan(span.max * 2);
+  });
+
   it('returns a mid plane for a flat image and never NaN', () => {
     expect([...new TemporalDepth().push(new Float32Array(4))]).toEqual([128, 128, 128, 128]);
   });

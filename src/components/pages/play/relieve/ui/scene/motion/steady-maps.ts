@@ -1,4 +1,5 @@
 import type { Texture, WebGLRenderTarget, WebGLRenderer } from 'three';
+import { betweenSpans } from '../../../domain/film/between-spans';
 import type { StoredDepth } from '../depth-store.types';
 import { FullscreenPass } from '../fullscreen-pass';
 import { THREE } from '../three';
@@ -26,6 +27,8 @@ export class SteadyMaps {
     toEarlier: { value: this.motions[0].texture },
     toLater: { value: this.motions[1].texture },
     present: { value: [0, 0] },
+    earlierToOwn: { value: [1, 0] },
+    laterToOwn: { value: [1, 0] },
   };
   private readonly pass = new FullscreenPass(STEADY_FRAGMENT, this.uniforms);
 
@@ -42,6 +45,8 @@ export class SteadyMaps {
     uniforms.own.value = map.texture;
     uniforms.earlier.value = (earlier ?? map).texture;
     uniforms.later.value = (later ?? map).texture;
+    uniforms.earlierToOwn.value = betweenSpans((earlier ?? map).span, map.span);
+    uniforms.laterToOwn.value = betweenSpans((later ?? map).span, map.span);
     uniforms.present.value = [this.follow(renderer, map, earlier, 0), this.follow(renderer, map, later, 1)];
     this.pass.render(renderer, target);
     return target.texture;

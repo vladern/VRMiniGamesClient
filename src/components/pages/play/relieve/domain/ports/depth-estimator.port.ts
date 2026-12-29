@@ -1,11 +1,13 @@
+import type { DepthSpan } from '../film/depth-span.types';
+
 export type ModelVariant = 'fp16' | 'fp32';
 
 export interface DepthOptions {
   variant: ModelVariant;
   width: number;
   height: number;
-  /** 0 to 1, what a new map counts against the ones before it. */
-  newWeight: number;
+  /** The maps are kept and shown later, so each comes in a span of its own instead of blended with the ones before it. */
+  isAhead: boolean;
   /** Steps of the model handed to the GPU at once. With fewer, it can draw the room in between. */
   batch: number;
 }
@@ -21,6 +23,8 @@ export interface DepthMap {
   height: number;
   /** One byte per pixel: 255 is the nearest point and 0 the farthest. */
   data: Uint8Array<ArrayBuffer>;
+  /** What 0 and 255 stand for, to compare it with other maps of its shot. */
+  span: DepthSpan;
   inferenceMs: number;
   /** Changes of shot seen so far. */
   cuts: number;

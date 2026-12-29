@@ -16,6 +16,8 @@ uniform sampler2D previous;
 uniform sampler2D previousMotion;
 uniform bool hasPrevious;
 uniform float blend;
+uniform vec2 toShot;
+uniform vec2 nextToShot;
 uniform bool isFollowed;
 uniform vec2 texel;
 in vec2 vUv;
@@ -25,22 +27,22 @@ const float DOUBT = 30.0;
 /** Something is always left, for what neither of the maps saw. */
 const float LEAST = 0.0005;
 /** The most the picture before counts, and how soon it stops doing so where its depth is another. */
-const float KEEP = 0.85;
-const float OTHER_DEPTH = 2.0;
+const float KEEP = 0.93;
+const float OTHER_DEPTH = 1.0;
 
-float depthIn(sampler2D map, vec2 spot) {
-  return texture(map, vec2(spot.x, 1.0 - spot.y)).r;
+float depthIn(sampler2D map, vec2 spot, vec2 scale) {
+  return clamp(texture(map, vec2(spot.x, 1.0 - spot.y)).r * scale.x + scale.y, 0.0, 1.0);
 }
 
 /** Depth and how much to trust it. */
 vec2 depthAt(vec2 spot, float part) {
-  if (!isFollowed) return vec2(mix(depthIn(depthMap, spot), depthIn(nextMap, spot), part), 1.0);
+  if (!isFollowed) return vec2(mix(depthIn(depthMap, spot, toShot), depthIn(nextMap, spot, nextToShot), part), 1.0);
   vec3 way = textureLod(motion, spot, 0.0).xyz;
   vec3 nextWay = textureLod(nextMotion, spot, 0.0).xyz;
   float trust = (1.0 - part) * (exp(-way.z * DOUBT) + LEAST);
   float nextTrust = part * (exp(-nextWay.z * DOUBT) + LEAST);
   float sum = trust + nextTrust;
-  return vec2((depthIn(depthMap, spot + way.xy) * trust + depthIn(nextMap, spot + nextWay.xy) * nextTrust) / sum, sum);
+  return vec2((depthIn(depthMap, spot + way.xy, toShot) * trust + depthIn(nextMap, spot + nextWay.xy, nextToShot) * nextTrust) / sum, sum);
 }
 
 void main() {
