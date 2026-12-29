@@ -4,6 +4,8 @@ import type { QualityChoice } from '../quality/quality.types';
 export interface Preferences {
   picture: PictureSettings;
   quality: QualityChoice;
+  /** The best score in the game for the wait. */
+  bestScore: number;
 }
 
 /** What the viewer chose the last time. */

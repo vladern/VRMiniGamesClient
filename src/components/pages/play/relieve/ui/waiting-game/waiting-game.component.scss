@@ -1,0 +1,17 @@
+@use '../styles/controls' as *;
+
+:host { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 8px; padding: 112px 16px 16px; border-radius: var(--radius-lg); background: rgba(9, 10, 16, 0.94); text-align: center; }
+.game { flex: 1; min-height: 0; width: 100%; padding: 0; border: 0; border-radius: var(--radius-lg); background: transparent; cursor: pointer; touch-action: manipulation; user-select: none; @include focus; }
+svg { display: block; width: 100%; height: 100%; isolation: isolate; }
+/* The colours of the logo, one for each eye. Where both meet it goes white, as with the glasses. */
+.left { fill: #ff2e97; }
+.right { fill: #00f5d4; mix-blend-mode: screen; }
+.together path { fill: #f4f5f9; }
+.words { margin: 0; font: 600 18px/24px var(--font-sans); }
+.score { display: flex; gap: 24px; margin: 0; color: var(--text-muted); font: 400 14px/20px var(--font-sans); }
+.score strong { color: var(--text-primary); font-family: var(--font-mono); }
+
+@media (max-width: 640px) {
+  :host { gap: 2px; padding: 8px; }
+  .words { font-size: 15px; line-height: 20px; }
+}

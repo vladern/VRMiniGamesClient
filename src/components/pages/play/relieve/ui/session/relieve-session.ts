@@ -32,6 +32,7 @@ export class RelieveSession {
   readonly track = signal(-1);
   readonly picture = signal<PictureSettings>({ ...DEFAULT_PREFERENCES.picture, ...this.saved.picture });
   readonly quality = signal<QualityChoice>(this.saved.quality ?? DEFAULT_PREFERENCES.quality);
+  readonly bestScore = signal(this.saved.bestScore ?? DEFAULT_PREFERENCES.bestScore);
   readonly watched = signal<WatchedEntry[]>([]);
   readonly isOpening = signal(false);
   /** What went wrong, in words the viewer can act on. */
@@ -119,6 +120,11 @@ export class RelieveSession {
     this.keepPreferences();
   }
 
+  keepScore(points: number): void {
+    this.bestScore.set(points);
+    this.keepPreferences();
+  }
+
   /** The viewer knows better whether the file is 3D already. `position` is where the film goes on. */
   setLayout(layout: FrameLayout, position: number): void {
     this.source.update((source) => source && (source.kind === 'video' ? { ...source, layout, start: position } : { ...source, layout }));
@@ -158,6 +164,6 @@ export class RelieveSession {
   }
 
   private keepPreferences(): void {
-    this.preferences.save({ picture: this.picture(), quality: this.quality() });
+    this.preferences.save({ picture: this.picture(), quality: this.quality(), bestScore: this.bestScore() });
   }
 }

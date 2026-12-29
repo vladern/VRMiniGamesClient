@@ -1,0 +1,8 @@
+<button type="button" class="game" [class.together]="isTogether()" aria-label="Press when both pictures meet" (pointerdown)="press()" (click)="onClick($event)">
+  <svg viewBox="-40 0 180 100" aria-hidden="true">
+    <path #left class="left" fill-rule="evenodd" [attr.d]="picture()" />
+    <path #right class="right" fill-rule="evenodd" [attr.d]="picture()" />
+  </svg>
+</button>
+<p class="words" role="status">{{ words() }}</p>
+<p class="score"><span>Points <strong>{{ score().points }}</strong></span><span>In a row <strong>{{ score().streak }}</strong></span><span>Best <strong>{{ best() }}</strong></span></p>

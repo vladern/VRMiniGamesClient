@@ -12,8 +12,9 @@
   <div class="columns">
     <div #theatre class="theatre" [class.fills]="isFilling()" [class.idle]="isIdle()" (pointermove)="wake()" (pointerdown)="wake()">
       <div #stage class="stage" (click)="onStage()"></div>
+      @if (showsGame()) { <vrmg-relieve-waiting-game class="game" [record]="session.bestScore()" (beaten)="session.keepScore($event)" /> }
       <p id="message" class="message" role="status">{{ message() }}</p>
-      @if (state().preparation && wantsPlay()) { <button id="start-now" type="button" class="start-now" (click)="startNow()">Start now</button> }
+      @if (state().preparation) { <button id="start-now" type="button" class="start-now" (click)="startNow()">Start now</button> }
       @if (session.source()?.kind === 'video') {
         <div class="transport">
           <button id="play" type="button" class="play" [attr.aria-label]="wantsPlay() ? 'Pause' : 'Play'" (click)="togglePlay()">

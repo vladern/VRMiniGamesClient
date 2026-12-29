@@ -9,6 +9,7 @@ import { loadRoom } from '../scene/room/load-room';
 import { isLightDevice } from '../session/is-light-device';
 import { RelieveSession } from '../session/relieve-session';
 import { BENCH_REPORTS, NEW_DEPTH_ESTIMATOR } from '../tokens';
+import { WaitingGameComponent } from '../waiting-game/waiting-game.component';
 import { ViewingPanelComponent } from './viewing-panel.component';
 
 const NOTHING: CinemaState = { phase: 'preparing', wantsPlay: false, position: 0, duration: 0, isInHeadset: false, waited: 0, preparation: null };
@@ -19,7 +20,7 @@ const REMEMBER_MS = 10_000;
 /** Plays the film on the page, and opens the door of the cinema. */
 @Component({
   selector: 'vrmg-relieve-player',
-  imports: [ViewingPanelComponent],
+  imports: [ViewingPanelComponent, WaitingGameComponent],
   templateUrl: './player-screen.component.html',
   styleUrl: './player-screen.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -53,6 +54,8 @@ export class PlayerScreenComponent implements OnDestroy {
     if (preparation) return preparingWords(preparation);
     return phase === 'waiting' ? waitingWords(waited) : '';
   });
+  /** Only on the page: in the headset the AI makes the view jerk, and following something with the eyes would be unpleasant. */
+  protected readonly showsGame = computed(() => this.state().preparation !== null && !this.state().isInHeadset);
   private cinema: Cinema | null = null;
   /** The one `cinema` has. */
   private playing: FilmSource | null = null;
