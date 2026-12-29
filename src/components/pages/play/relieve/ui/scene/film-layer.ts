@@ -11,7 +11,7 @@ import { THREE } from './three';
 const EYE_SIDE = 1600;
 
 /** Where the axis of the cylinder is. */
-const axis = ({ centerY, radius, z }: ScreenShape): XRRigidTransform => new XRRigidTransform({ x: 0, y: centerY, z: z + radius });
+const axis = ({ x, centerY, radius, z }: ScreenShape): XRRigidTransform => new XRRigidTransform({ x, y: centerY, z: z + radius });
 
 /**
  * The film in a layer of its own. The headset itself keeps it in place at the full refresh rate, even

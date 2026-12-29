@@ -8,7 +8,7 @@ const EDGE = 32;
 export const TARGET = 64;
 const GAP = 12;
 
-const button = (x: number, y: number, width: number, label: string, id: 'relief' | 'swap' | 'captions' | 'leave' | 'recentre', isOn?: boolean): PanelControl => ({
+const button = (x: number, y: number, width: number, label: string, id: 'relief' | 'swap' | 'captions' | 'leave' | 'recentre' | 'close', isOn?: boolean): PanelControl => ({
   kind: 'button', x, y, width, height: TARGET, label, isOn, act: () => ({ id }),
 });
 
@@ -72,7 +72,8 @@ function screenView(state: PanelState): PanelLayout {
       round(half - 24 - TARGET * 2 - GAP, rows[1], '', 'minus', 'nearer'),
       round(half - 24 - TARGET, rows[1], '', 'plus', 'farther'),
       button(half, rows[0], 140, 'Centre', 'recentre'),
-      door(half + 140 + GAP, rows[0], right - half - 140 - GAP, 'Change seat', 'seats'),
+      button(half + 140 + GAP, rows[0], 128, 'Deep 3D', 'close', state.isClose),
+      door(half + 268 + GAP * 2, rows[0], right - half - 268 - GAP * 2, 'Change seat', 'seats'),
       button(half, rows[1], 140, 'Swap eyes', 'swap', state.swapEyes),
       ...(state.captions ? [button(half + 140 + GAP, rows[1], 156, state.captions, 'captions')] : []),
       door(right - 110, rows[1], 110, 'Back', 'main'),

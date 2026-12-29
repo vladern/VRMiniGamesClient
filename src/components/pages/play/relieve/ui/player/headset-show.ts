@@ -1,6 +1,7 @@
 import type { WebGLRenderer } from 'three';
 import type { PictureSettings } from '../../domain/film/picture-settings.types';
 import type { Viewing } from '../../domain/parallax.types';
+import { closeScreen } from '../../domain/room/close-screen';
 import { HOUSE_LIGHTS, dimLights } from '../../domain/room/house-lights';
 import { ROOM_PLAN } from '../../domain/room/room-plan';
 import { SCREEN_LIMITS, screenShape } from '../../domain/room/screen-shape';
@@ -43,9 +44,12 @@ export class HeadsetShow {
   private readonly controls: HeadsetControls;
   private readonly layer: FilmLayer | null;
   private readonly sound: HallSound | null;
-  private readonly screenSettings: ScreenSettings = { size: 0, nearer: 0 };
+  private readonly screenSettings: ScreenSettings = { size: 0, nearer: 0, isClose: true };
   private hall: CinemaHall | null = null;
+  /** The screen of the room, which the light, the seats and the sound go by. */
   private shape: ScreenShape;
+  /** Where the picture really is: there, or near the eyes. */
+  private pictureShape: ScreenShape;
   private seat: Seat = BEST_SEAT;
   private nextSeat: Seat | null = BEST_SEAT;
   private space: XRReferenceSpace;
@@ -70,9 +74,10 @@ export class HeadsetShow {
   ) {
     this.space = floor;
     this.shape = screenShape(reel.aspect, this.screenSettings);
-    this.screen.setShape(this.shape);
+    this.pictureShape = this.placePicture();
+    this.screen.setShape(this.pictureShape);
     this.scene.add(this.screen.group);
-    this.layer = FilmLayer.open(renderer, session, floor, reel.aspect, this.shape);
+    this.layer = FilmLayer.open(renderer, session, floor, reel.aspect, this.pictureShape);
     this.sound = reel instanceof FilmReel ? reel.audio.enterHall() : null;
     this.sound?.setScreen(this.shape);
     this.controls = new HeadsetControls(this.scene, session, (action) => this.act(action));
@@ -96,8 +101,9 @@ export class HeadsetShow {
   }
 
   get viewing(): Viewing {
-    const { width, z } = this.shape;
-    return { widthMeters: width, distanceMeters: seatPlace(this.seat).z - z };
+    const { width, x, z } = this.pictureShape;
+    const seat = seatPlace(this.seat);
+    return { widthMeters: width, distanceMeters: Math.hypot(seat.x - x, seat.z - z) };
   }
 
   get filmSize(): string | null {
@@ -116,7 +122,7 @@ export class HeadsetShow {
     if (frame) {
       const { phase, position, duration, wantsPlay } = state;
       const { isRelief, intensity, swapEyes } = picture;
-      const panel = { view: this.view, title: this.title, message: this.message || message, position, duration, wantsPlay, isRelief, intensity, swapEyes, captions, seat: this.seat };
+      const panel = { view: this.view, title: this.title, message: this.message || message, position, duration, wantsPlay, isRelief, intensity, swapEyes, isClose: this.screenSettings.isClose, captions, seat: this.seat };
       this.controls.update(now, frame, this.space, panel, phase === 'preparing' || phase === 'waiting' || this.isComparing);
       this.listen(frame);
     }
@@ -198,6 +204,8 @@ export class HeadsetShow {
       case 'nearer':
       case 'farther':
         return this.setScreen({ ...screenSettings, nearer: screenSettings.nearer + (action.id === 'nearer' ? 1 : -1) });
+      case 'close':
+        return this.setScreen({ ...screenSettings, isClose: !screenSettings.isClose });
       case 'recentre':
         this.nextSeat = this.seat;
         return;
@@ -213,14 +221,24 @@ export class HeadsetShow {
     }
   }
 
-  private setScreen({ size, nearer }: ScreenSettings): void {
+  private setScreen({ size, nearer, isClose }: ScreenSettings): void {
     const within = (value: number, [least, most]: readonly [number, number]): number => Math.min(most, Math.max(least, value));
-    Object.assign(this.screenSettings, { size: within(size, SCREEN_LIMITS.size), nearer: within(nearer, SCREEN_LIMITS.nearer) });
+    Object.assign(this.screenSettings, { size: within(size, SCREEN_LIMITS.size), nearer: within(nearer, SCREEN_LIMITS.nearer), isClose });
     this.shape = screenShape(this.reel.aspect, this.screenSettings);
-    this.screen.setShape(this.shape);
-    this.layer?.setShape(this.shape);
+    this.movePicture();
     this.hall?.setScreen(this.shape);
     this.sound?.setScreen(this.shape);
+  }
+
+  private movePicture(): void {
+    this.pictureShape = this.placePicture();
+    this.screen.setShape(this.pictureShape);
+    this.layer?.setShape(this.pictureShape);
+  }
+
+  private placePicture(): ScreenShape {
+    const { x, y, z } = seatPlace(this.seat);
+    return this.screenSettings.isClose ? closeScreen(this.shape, { x, y: y + ROOM_PLAN.eyeHeight, z }) : this.shape;
   }
 
   /** The lamps go down when the film starts and come back when it stops, and everything goes dark to change seats. */
@@ -261,6 +279,7 @@ export class HeadsetShow {
     this.controls.panel.setEyes(eyes.x, eyes.y, eyes.z, eyes.turn);
     this.seat = seat;
     this.nextSeat = null;
+    this.movePicture();
   }
 
   private listen(frame: XRFrame): void {
