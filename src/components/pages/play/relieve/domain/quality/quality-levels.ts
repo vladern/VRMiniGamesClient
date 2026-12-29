@@ -15,9 +15,12 @@ export const QUALITY_LEVELS: readonly QualityLevel[] = [
   { depthSide: 196, mapsPerSecond: 2, pictureSide: 1280 },
 ];
 
-/** Where each choice starts. The two best levels are too much for the graphics chip of a headset. */
+/**
+ * Where each choice starts. The two best levels are too much for the graphics chip of a headset. By itself it starts
+ * there at 196 pixels, the size that ran smoothly on a Quest 3: while the AI looks at a picture, nothing else is drawn.
+ */
 export function startingLevel(choice: QualityChoice, isLightDevice: boolean): number {
   if (choice === 'light') return 5;
   if (choice === 'best') return isLightDevice ? 2 : 0;
-  return isLightDevice ? 3 : 1;
+  return isLightDevice ? 5 : 1;
 }

@@ -8,7 +8,7 @@ const jerky = { missedRefreshRatio: 0.3, aheadSeconds: 30 };
 describe('quality', () => {
   it('starts lower in a headset or a phone', () => {
     expect(startingLevel('auto', true)).toBeGreaterThan(startingLevel('auto', false));
-    expect(QUALITY_LEVELS[startingLevel('auto', true)].depthSide).toBe(336);
+    expect(QUALITY_LEVELS[startingLevel('auto', true)].depthSide).toBe(196);
     expect(startingLevel('best', true)).toBeLessThan(startingLevel('auto', true));
     expect(startingLevel('best', false)).toBe(0);
   });
