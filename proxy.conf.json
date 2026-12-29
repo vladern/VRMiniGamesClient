@@ -1,3 +1,4 @@
 {
-  "/graphql": { "target": "http://localhost:3333", "secure": false }
+  "/graphql": { "target": "http://localhost:3333", "secure": false },
+  "/jellyfin": { "target": "http://localhost:8096", "secure": false, "pathRewrite": { "^/jellyfin": "" } }
 }
