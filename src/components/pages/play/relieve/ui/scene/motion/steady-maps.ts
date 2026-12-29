@@ -12,13 +12,10 @@ import { STEADY_FRAGMENT } from './steady-shader';
 const newTarget = (): WebGLRenderTarget =>
   new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false, format: THREE.RedFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
 
-/** Averages each map with its neighbours of the same shot. Keeps the last two, which are those around the picture on show. */
+/** Averages each map with its neighbours of the same shot. Keeps the two around the picture on show and the one that comes next. */
 export class SteadyMaps {
-  /** From the older to the newer. */
-  private readonly done: SteadyMap[] = [
-    { of: null, target: newTarget() },
-    { of: null, target: newTarget() },
-  ];
+  /** From the first made to the last. */
+  private readonly done: SteadyMap[] = Array.from({ length: 3 }, () => ({ of: null, target: newTarget() }));
   private readonly motions = [new MotionField(FAR), new MotionField(FAR)] as const;
   private readonly uniforms = {
     own: { value: null as Texture | null },
@@ -68,11 +65,11 @@ export class SteadyMaps {
     return 1;
   }
 
-  /** Takes the place of the older one. The size of the maps changes with the quality. */
+  /** Takes the place of the oldest one. The size of the maps changes with the quality. */
   private makeRoom(map: StoredDepth): WebGLRenderTarget {
     const { width, height } = map.texture.image as { width: number; height: number };
-    this.done.reverse();
-    const place = this.done[1];
+    const place = this.done.shift()!;
+    this.done.push(place);
     place.of = map;
     place.target.setSize(width, height);
     return place.target;

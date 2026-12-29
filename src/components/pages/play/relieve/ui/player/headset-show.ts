@@ -9,6 +9,7 @@ import { BEST_SEAT, seatPlace } from '../../domain/room/seat-place';
 import { seatTransform } from '../../domain/room/seat-transform';
 import type { Stance } from '../../domain/room/seat-transform.types';
 import type { Seat } from '../../domain/room/seat.types';
+import { matchingRate } from '../../domain/film/matching-rate';
 import { TARGETS } from '../../domain/targets';
 import { FilmLayer } from '../scene/film-layer';
 import type { PanelAction, PanelView } from '../scene/panel/panel.types';
@@ -56,6 +57,8 @@ export class HeadsetShow {
   private drawn = { version: -1, relief: 0, screenPlane: 0, light: 0 };
   private picture!: PictureSettings;
   private isReleased = false;
+  /** Whether the refresh rate is already the one that suits the film. */
+  private isPaced = false;
 
   private constructor(
     private readonly renderer: WebGLRenderer,
@@ -107,6 +110,7 @@ export class HeadsetShow {
     this.drawnAt = now;
     this.picture = picture;
     this.keepLight(seconds, state.phase === 'playing');
+    this.pace();
     if (this.nextSeat && this.fade === 0 && frame) this.sit(frame, this.nextSeat);
     if (film) this.drawFilm({ ...film, light: this.fade }, version, frame);
     if (frame) {
@@ -117,6 +121,16 @@ export class HeadsetShow {
       this.listen(frame);
     }
     this.renderer.render(this.scene, this.camera);
+  }
+
+  /** Asks the headset for a refresh rate at which every picture of the film stays the same time. */
+  private pace(): void {
+    const { session, reel } = this;
+    const rates = session.supportedFrameRates;
+    if (this.isPaced || !rates || !(reel instanceof FilmReel) || reel.rate === null) return;
+    this.isPaced = true;
+    const rate = matchingRate(reel.rate, Array.from(rates), TARGETS.refreshHz);
+    if (rate !== session.frameRate) void session.updateTargetFrameRate(rate).catch(() => undefined);
   }
 
   /** Measures one window of the film as it is watched and with parts of the work left out, and then goes on as always. Leaving the headset ends it and keeps what was measured. */

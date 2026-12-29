@@ -12,8 +12,8 @@ in vec2 vUv;
 out vec4 color;
 void main() { color = vec4(textureLod(source, vec3(vUv, slot), 0.0).rgb, 1.0); }`;
 
-/** The maps on show and their neighbours. */
-const AT_HAND = 4;
+/** The maps on show, the next one and their neighbours. */
+const AT_HAND = 5;
 
 /** Small copies of the frames the AI saw, to follow what moved between them and the one on show. Never leaves the GPU. */
 export class KeyPictures {
@@ -43,7 +43,7 @@ export class KeyPictures {
     return slot;
   }
 
-  /** The picture in a slot. The last four asked for can be used at once. */
+  /** The picture in a slot. The last five asked for can be used at once. */
   get(renderer: WebGLRenderer, slot: number): Texture {
     const index = Math.max(0, this.shown.findIndex((shown) => shown.slot === slot));
     const [shown] = this.shown.splice(index, 1);

@@ -2,6 +2,7 @@ import type { Texture } from 'three';
 import { around } from '../../../domain/around';
 import { CutWatcher } from '../../../domain/cut-watcher';
 import { depthInputSize } from '../../../domain/depth-input-size';
+import { FilmClock } from '../../../domain/film/film-clock';
 import { viewAspect } from '../../../domain/film/view-aspect';
 import { frameOffset } from '../../../domain/frame-offset';
 import { nearestTo } from '../../../domain/nearest-to';
@@ -10,7 +11,6 @@ import { percentile } from '../../../domain/percentile';
 import type { DepthEstimator, DepthReady } from '../../../domain/ports/depth-estimator.port';
 import type { QualityLevel } from '../../../domain/quality/quality.types';
 import { reliefOf } from '../../../domain/relief-of';
-import { softness } from '../../../domain/softness';
 import { steadyDelay } from '../../../domain/steady-delay';
 import { DepthStore } from '../../scene/depth-store';
 import { FrameGlance } from '../../scene/frame-glance';
@@ -45,6 +45,8 @@ const MOST_FLAT = 40;
 /** Times the AI may start again in one film before it goes on in 2D. */
 const MOST_FAILURES = 5;
 const RETRY_MS = 1000;
+/** With the depth made ahead, picture and sound still wait this long, so that a picture that arrives late is in time. */
+const SLACK_SECONDS = 0.04;
 /** Steps of the model the GPU gets at once. One at a time ruins the refresh rate of a Quest 3; between 4 and 16 it depends on the run. */
 const BATCH = 16;
 
@@ -56,6 +58,7 @@ export class FilmReel implements Reel {
   private readonly depths: DepthStore;
   private readonly watcher: FrameWatcher;
   private readonly glance = new FrameGlance();
+  private readonly clock = new FilmClock();
   private readonly latencies: number[] = [];
   private frames: FrameStore;
   private depth: DepthEstimator | null = null;
@@ -112,6 +115,11 @@ export class FilmReel implements Reel {
     return Number.isFinite(this.video.duration) ? this.video.duration : 0;
   }
 
+  /** Pictures per second of the film, once it is known. */
+  get rate(): number | null {
+    return this.watcher.rate;
+  }
+
   get phase(): ReelPhase {
     const { video, wantsPlay } = this;
     if (video.ended) return 'ended';
@@ -165,8 +173,7 @@ export class FilmReel implements Reel {
     this.watcher.forget();
   }
 
-  update(now: number, intensity: number): FilmPicture | null {
-    this.depths.softness = softness(intensity);
+  update(now: number, intensity: number, refreshAt = now): FilmPicture | null {
     this.capture();
     this.keepAhead(now);
     this.feeder?.feed(now);
@@ -174,7 +181,7 @@ export class FilmReel implements Reel {
       this.delayAt = now;
       this.adjustDelay();
     }
-    return this.pick();
+    return this.pick(refreshAt);
   }
 
   /** Changes how much work the AI and the picture give, without stopping the film. */
@@ -311,6 +318,8 @@ export class FilmReel implements Reel {
     if (this.position > 0) ahead.jump(this.position);
     this.ahead = ahead;
     this.closeAhead = close;
+    this.delay = SLACK_SECONDS;
+    this.audio.setDelay(SLACK_SECONDS);
   }
 
   private stopAhead(): void {
@@ -366,12 +375,14 @@ export class FilmReel implements Reel {
   }
 
   /** The frame that matches what is being heard, with the map closest to it. */
-  private pick(): FilmPicture | null {
+  private pick(refreshAt: number): FilmPicture | null {
     const { video, shown } = this;
-    const heard = video.currentTime - (video.paused ? 0 : this.delay + this.audio.outputLatency);
+    if (video.paused) this.clock.forget();
+    const heard = video.paused ? video.currentTime : this.clock.read(video.currentTime, refreshAt) - this.delay - this.audio.outputLatency;
     const frame = newestAt(this.frames.frames, heard);
     // While it jumps, the last picture stays.
     if (!frame) return this.last;
+    const isShowing = this.next !== null;
     if (this.next) this.last = this.next;
     this.next = null;
     if (!video.paused) this.recorder.audioOffset(frameOffset(this.frames.frames, frame, heard) * 1000);
@@ -386,6 +397,8 @@ export class FilmReel implements Reel {
       const picture = { image: frame.texture, depthMap: depth ? this.depths.texture : null, version: this.version };
       if (this.settings.isSpread && this.last) this.next = picture;
       else this.last = picture;
+    } else if (depth && !isShowing) {
+      this.depths.prepare(this.parts.renderer, depth.after);
     }
     return this.last;
   }

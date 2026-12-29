@@ -7,6 +7,8 @@ import type { PanelAction, PanelControl, PanelLayout, PanelState } from './panel
 /** Pixels of the picture per pixel of the design. */
 const SHARPNESS = 2;
 const METRES = 0.94;
+/** Painting it and handing it to the graphics chip takes a while, and doing so every second was a jerk of the film every second. */
+const CLOCK_STEP_SECONDS = 5;
 /** From the eyes. It stays under the picture, whose bottom edge never moves. */
 const DISTANCE = 0.85;
 const TOP_ANGLE = 0.29;
@@ -46,8 +48,10 @@ export class ControlPanel {
   }
 
   /** Draws it again only if something changed. */
-  show(state: PanelState): void {
-    const shown = JSON.stringify({ ...state, position: Math.floor(state.position), hovered: this.hovered });
+  show(now: PanelState): void {
+    const step = now.wantsPlay ? CLOCK_STEP_SECONDS : 1;
+    const state = { ...now, position: Math.floor(now.position / step) * step };
+    const shown = JSON.stringify({ ...state, hovered: this.hovered });
     if (shown === this.shown) return;
     this.shown = shown;
     this.layout = panelLayout(state);

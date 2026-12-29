@@ -75,11 +75,6 @@ export class DepthStore {
   /** Without it, the depth goes from one map to the next without looking at what moves. Only to measure what it costs. */
   follows = true;
 
-  /** See `SoftDepth`. */
-  set softness(amount: number) {
-    this.soft.amount = amount;
-  }
-
   get texture(): Texture {
     return this.soft.texture;
   }
@@ -122,6 +117,13 @@ export class DepthStore {
     }
     this.pass.render(renderer, this.shown.refined);
     this.soft.soften(renderer, this.shown.refined.texture);
+  }
+
+  /** Gets the map that comes after `shown` ready, so that the picture that needs it doesn't have to wait. */
+  prepare(renderer: WebGLRenderer, shown: StoredDepth): void {
+    const index = this.maps.indexOf(shown) + 1;
+    // It is averaged with the one after it, which has to be there.
+    if (this.follows && index > 0 && index + 1 < this.maps.length && this.maps[index].mark !== null) this.steady.get(renderer, this.maps[index], this.maps);
   }
 
   clear(): void {

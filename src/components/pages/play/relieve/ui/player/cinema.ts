@@ -179,7 +179,7 @@ export class Cinema {
     if (this.headset && reel.phase === 'playing') this.seen += (now - this.drawnAt) / 1000;
     this.waited = reel.phase === 'waiting' ? this.waited + (now - this.drawnAt) / 1000 : 0;
     this.drawnAt = now;
-    const picture = reel.update(now, this.picture.intensity);
+    const picture = reel.update(now, this.picture.intensity, time);
     this.captionPicture.write(captionAt(this.captions, reel.position), reel.aspect);
     const session = renderer.xr.getSession();
     if (session && this.headset) {

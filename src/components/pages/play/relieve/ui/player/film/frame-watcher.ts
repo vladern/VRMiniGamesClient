@@ -1,6 +1,8 @@
 /** Without callbacks for this long while playing, the watcher looks at the clock of the video instead. */
 const SILENCE_MS = 250;
 const MIN_STEP_SECONDS = 1 / 65;
+/** Steps between pictures to look at before saying how many there are per second. */
+const STEPS = 24;
 
 /** Tells when the video has a new frame, and how many went by unseen. */
 export class FrameWatcher {
@@ -12,9 +14,18 @@ export class FrameWatcher {
   private lastCount = 0;
   private pending: number | null = null;
   private lastTime = -1;
+  private lastMediaTime = 0;
+  private readonly steps: number[] = [];
 
   constructor(private readonly video: HTMLVideoElement) {
     this.listen();
+  }
+
+  /** Pictures per second of the film, or null until enough were seen. */
+  get rate(): number | null {
+    if (this.steps.length < STEPS) return null;
+    // Some go by unseen and make a longer step, so the usual one is on the short side.
+    return 1 / [...this.steps].sort((a, b) => a - b)[STEPS >> 2];
   }
 
   /** Media time of a frame not seen before, or null. */
@@ -51,6 +62,9 @@ export class FrameWatcher {
     this.handle = this.video.requestVideoFrameCallback((_now, { mediaTime, presentedFrames }) => {
       if (this.lastCount > 0) this.skipped += Math.max(0, presentedFrames - this.lastCount - 1);
       this.lastCount = presentedFrames;
+      const step = mediaTime - this.lastMediaTime;
+      this.lastMediaTime = mediaTime;
+      if (step > 0 && step < 0.5 && this.steps.push(step) > STEPS) this.steps.shift();
       this.lastCallback = performance.now();
       this.source = 'callback';
       if (this.pending !== null) this.skipped++;

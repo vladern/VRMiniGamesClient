@@ -2,8 +2,8 @@ import type { Parallax, ParallaxSettings } from './parallax.types';
 
 /** On a normal screen both views never separate more than 2 % of the image width. */
 const MAX_SEPARATION = 0.02;
-/** In the headset, with the slider at the end. Films shot in 3D use about 2 %, which is a little under the middle. */
-const MAX_CINEMA_SEPARATION = 0.04;
+/** In the headset, with the slider at the end. Films shot in 3D use about 2 %, which is about a quarter of the way. */
+const MAX_CINEMA_SEPARATION = 0.055;
 /** Makes the first half of the slider give more than the second one. */
 const CINEMA_CURVE = 0.75;
 /** With this much behind the screen the eyes look straight ahead, as at the horizon. */
