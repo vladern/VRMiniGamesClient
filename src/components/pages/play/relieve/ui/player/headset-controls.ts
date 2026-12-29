@@ -32,6 +32,8 @@ export class HeadsetControls {
     scene: Object3D,
     private readonly session: XRSession,
     private readonly act: (action: PanelAction) => void,
+    /** Whether a hand is doing something else. */
+    private readonly isBusy: (source: XRInputSource) => boolean,
   ) {
     scene.add(this.panel.group, ...this.beams.map(({ group }) => group));
     session.addEventListener('selectstart', ({ inputSource }) => this.pressed.add(inputSource));
@@ -55,6 +57,11 @@ export class HeadsetControls {
     for (const [index, source] of [...this.session.inputSources].slice(0, this.beams.length).entries()) {
       const pose = frame.getPose(source.targetRaySpace, space);
       if (!pose) continue;
+      if (source !== this.holder && this.isBusy(source)) {
+        this.pressed.delete(source);
+        this.tapped.delete(source);
+        continue;
+      }
       this.matrix.fromArray(pose.transform.matrix);
       this.ray.origin.setFromMatrixPosition(this.matrix);
       this.ray.direction.set(0, 0, -1).transformDirection(this.matrix);

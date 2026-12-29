@@ -13,7 +13,7 @@ export class HallSound {
   readonly output: GainNode;
   private readonly fronts: PannerNode[];
 
-  constructor(private readonly context: AudioContext) {
+  constructor(readonly context: AudioContext) {
     this.input = context.createGain();
     this.output = context.createGain();
     // A stereo track, or a mono one in both speakers.

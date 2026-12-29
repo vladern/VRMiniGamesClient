@@ -4,7 +4,7 @@ import type { PanelState } from './panel.types';
 
 const state: PanelState = {
   view: 'main', title: 'A film', message: '', position: 30, duration: 120, wantsPlay: true, isRelief: true, intensity: 0.4, swapEyes: false, captions: 'English', canStart: false,
-  seat: { row: 3, column: 5 },
+  seat: { row: 3, column: 5 }, hasSnacks: true,
 };
 
 describe('panelLayout', () => {
@@ -30,7 +30,7 @@ describe('panelLayout', () => {
   });
 
   it('lets the film start without the rest of its depth', () => {
-    expect(panelLayout({ ...state, canStart: true }).controls[0].act(0)).toEqual({ id: 'start' });
+    expect(panelLayout({ ...state, canStart: true }).controls.map((control) => control.act(0))).toContainEqual({ id: 'start' });
   });
 
   it('offers every seat', () => {

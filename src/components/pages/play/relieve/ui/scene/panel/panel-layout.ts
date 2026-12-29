@@ -8,8 +8,9 @@ const EDGE = 32;
 export const TARGET = 64;
 const GAP = 12;
 const START_WIDTH = 140;
+const SEAT_WIDTH = 116;
 
-const button = (x: number, y: number, width: number, label: string, id: 'relief' | 'swap' | 'captions' | 'leave' | 'recentre' | 'start', isOn?: boolean): PanelControl => ({
+const button = (x: number, y: number, width: number, label: string, id: 'relief' | 'swap' | 'captions' | 'leave' | 'snacks' | 'recentre' | 'start', isOn?: boolean): PanelControl => ({
   kind: 'button', x, y, width, height: TARGET, label, isOn, act: () => ({ id }),
 });
 
@@ -23,13 +24,14 @@ const door = (x: number, y: number, width: number, label: string, view: PanelSta
 
 /** Where everything is on the panel of the headset. */
 export function panelLayout(state: PanelState): PanelLayout {
-  const title: PanelText = { text: state.message || state.title, x: EDGE, y: 40, align: 'left', isTitle: true, width: PANEL_WIDTH - EDGE * 2 - (state.canStart ? START_WIDTH + GAP : 0) };
+  const title: PanelText = { text: state.message || state.title, x: EDGE, y: 40, align: 'left', isTitle: true, width: PANEL_WIDTH - EDGE * 2 - SEAT_WIDTH - GAP - (state.canStart ? START_WIDTH + GAP : 0) };
   if (state.view === 'screen') return screenView(state);
   if (state.view === 'seats') return seatView(state);
 
   const isFilm = state.duration > 0;
   const texts = [title];
-  const controls: PanelControl[] = state.canStart ? [button(PANEL_WIDTH - EDGE - START_WIDTH, 4, START_WIDTH, 'Start now', 'start')] : [];
+  const controls: PanelControl[] = [door(PANEL_WIDTH - EDGE - SEAT_WIDTH, 4, SEAT_WIDTH, 'My seat', 'seats')];
+  if (state.canStart) controls.push(button(PANEL_WIDTH - EDGE - SEAT_WIDTH - GAP - START_WIDTH, 4, START_WIDTH, 'Start now', 'start'));
   let y = 68;
   if (isFilm) {
     texts.push(
@@ -73,7 +75,6 @@ function screenView(state: PanelState): PanelLayout {
       round(half - 24 - TARGET * 2 - GAP, rows[1], '', 'minus', 'nearer'),
       round(half - 24 - TARGET, rows[1], '', 'plus', 'farther'),
       button(half, rows[0], 140, 'Centre', 'recentre'),
-      door(half + 140 + GAP, rows[0], right - half - 140 - GAP, 'Change seat', 'seats'),
       button(half, rows[1], 140, 'Swap eyes', 'swap', state.swapEyes),
       ...(state.captions ? [button(half + 140 + GAP, rows[1], 156, state.captions, 'captions')] : []),
       door(right - 110, rows[1], 110, 'Back', 'main'),
@@ -81,7 +82,7 @@ function screenView(state: PanelState): PanelLayout {
   };
 }
 
-function seatView({ seat }: PanelState): PanelLayout {
+function seatView({ seat, hasSnacks }: PanelState): PanelLayout {
   const { rows, seatsPerRow } = ROOM_PLAN;
   const left = (PANEL_WIDTH - seatsPerRow * (TARGET + 4)) / 2;
   const seats: PanelControl[] = [];
@@ -96,11 +97,12 @@ function seatView({ seat }: PanelState): PanelLayout {
     }
   }
   return {
-    height: 112 + rows * (TARGET + 4) + 20,
+    height: 112 + rows * (TARGET + 4) + 56,
     texts: [
       { text: 'Choose your seat', x: EDGE, y: 44, align: 'left', isTitle: true },
       { text: 'The screen is on this side', x: PANEL_WIDTH / 2, y: 92, align: 'center', isMuted: true },
+      { text: hasSnacks ? 'Reach for the popcorn or the drink, and pull the trigger or pinch' : '', x: PANEL_WIDTH / 2, y: 112 + rows * (TARGET + 4) + 26, align: 'center', isMuted: true },
     ],
-    controls: [door(PANEL_WIDTH - EDGE - 110, 12, 110, 'Back', 'screen'), ...seats],
+    controls: [door(PANEL_WIDTH - EDGE - 110, 8, 110, 'Back', 'main'), button(PANEL_WIDTH - EDGE - 110 - GAP - 130, 8, 130, 'Snacks', 'snacks', hasSnacks), ...seats],
   };
 }

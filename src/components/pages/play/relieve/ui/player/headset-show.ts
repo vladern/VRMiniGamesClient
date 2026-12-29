@@ -23,6 +23,8 @@ import type { HallSound } from './film/hall-sound';
 import type { Reel } from './film/reel.types';
 import { headStance } from './head-stance';
 import { HeadsetControls } from './headset-controls';
+import { HeadsetSnacks } from './headset-snacks';
+import { SnackSound } from './snack-sound';
 import type { HeadsetEvents, HeadsetFrame } from './headset-show.types';
 import type { SessionMeter } from './measure/session-meter';
 import { AS_WATCHED, TUNING_STEPS, tuningLine } from './measure/tuning';
@@ -41,6 +43,7 @@ export class HeadsetShow {
   private readonly screen = new StereoScreen();
   private readonly screenLight = new ScreenLight();
   private readonly controls: HeadsetControls;
+  private readonly snacks: HeadsetSnacks;
   private readonly layer: FilmLayer | null;
   private readonly sound: HallSound | null;
   private readonly screenSettings: ScreenSettings = { size: 0, nearer: 0 };
@@ -75,7 +78,8 @@ export class HeadsetShow {
     this.layer = FilmLayer.open(renderer, session, floor, reel.aspect, this.shape);
     this.sound = reel instanceof FilmReel ? reel.audio.enterHall() : null;
     this.sound?.setScreen(this.shape);
-    this.controls = new HeadsetControls(this.scene, session, (action) => this.act(action));
+    this.snacks = new HeadsetSnacks(this.scene, session, this.screenLight.texture, this.sound && new SnackSound(this.sound.context, this.sound.context.destination));
+    this.controls = new HeadsetControls(this.scene, session, (action) => this.act(action), (source) => this.snacks.has(source));
     this.controls.show(performance.now());
     session.addEventListener('end', () => {
       this.release();
@@ -116,7 +120,8 @@ export class HeadsetShow {
     if (frame) {
       const { phase, position, duration, wantsPlay } = state;
       const { isRelief, intensity, swapEyes } = picture;
-      const panel = { view: this.view, title: this.title, message: this.message || message, position, duration, wantsPlay, isRelief, intensity, swapEyes, captions, canStart: (state.preparation !== null || state.others !== '') && wantsPlay, seat: this.seat };
+      const panel = { view: this.view, title: this.title, message: this.message || message, position, duration, wantsPlay, isRelief, intensity, swapEyes, captions, canStart: (state.preparation !== null || state.others !== '') && wantsPlay, seat: this.seat, hasSnacks: this.snacks.isOn };
+      this.snacks.update(frame, this.space, this.session.inputSources, seconds);
       this.controls.update(now, frame, this.space, panel, phase === 'preparing' || phase === 'waiting' || this.isComparing);
       this.listen(frame);
     }
@@ -201,6 +206,9 @@ export class HeadsetShow {
       case 'nearer':
       case 'farther':
         return this.setScreen({ ...screenSettings, nearer: screenSettings.nearer + (action.id === 'nearer' ? 1 : -1) });
+      case 'snacks':
+        this.snacks.isOn = !this.snacks.isOn;
+        return;
       case 'recentre':
         this.nextSeat = this.seat;
         return;
@@ -234,6 +242,7 @@ export class HeadsetShow {
     const step = seconds / BLINK;
     this.fade = this.nextSeat ? Math.max(0, this.fade - step) : Math.min(1, this.fade + step);
     this.hall?.setLight(this.lamps, this.fade);
+    this.snacks.setLight(this.lamps, this.fade);
   }
 
   private drawFilm(film: NonNullable<HeadsetFrame['film']>, version: number, frame: XRFrame | undefined): void {
@@ -261,6 +270,7 @@ export class HeadsetShow {
     this.renderer.xr.setReferenceSpace(this.space);
     this.layer?.setSpace(this.space);
     this.hall?.setSeat(place);
+    this.snacks.setSeat(place);
     this.controls.panel.setEyes(eyes.x, eyes.y, eyes.z, eyes.turn);
     this.seat = seat;
     this.nextSeat = null;
@@ -281,6 +291,7 @@ export class HeadsetShow {
     this.screen.dispose();
     this.screenLight.dispose();
     this.controls.dispose();
+    this.snacks.dispose();
     this.hall?.dispose();
   }
 }

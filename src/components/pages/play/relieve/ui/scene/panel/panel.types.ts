@@ -23,11 +23,13 @@ export interface PanelState {
   /** The subtitles that are on, or empty if the film has none. */
   captions: string;
   seat: Seat;
+  /** Whether there is popcorn and a drink at the seat. */
+  hasSnacks: boolean;
 }
 
 /** What can be pressed. A slider and a seat come with their value. */
 export type PanelAction =
-  | { id: 'play' | 'start' | 'back' | 'forward' | 'relief' | 'swap' | 'captions' | 'leave' | 'recentre' | 'smaller' | 'larger' | 'farther' | 'nearer' }
+  | { id: 'play' | 'start' | 'back' | 'forward' | 'relief' | 'swap' | 'captions' | 'leave' | 'snacks' | 'recentre' | 'smaller' | 'larger' | 'farther' | 'nearer' }
   | { id: 'view'; view: PanelView }
   | { id: 'seek' | 'intensity'; value: number }
   | { id: 'seat'; seat: Seat };
