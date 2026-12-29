@@ -12,6 +12,8 @@ export interface CinemaState {
   position: number;
   duration: number;
   isInHeadset: boolean;
+  /** Seconds the viewer has been waiting for more film. */
+  waited: number;
 }
 
 export interface CinemaOptions {
@@ -29,6 +31,8 @@ export interface CinemaEvents {
   onPicture(picture: PictureSettings): void;
   onNextCaptions(): void;
   onProgress(message: string): void;
+  /** The film can't go on. */
+  onBroken(message: string): void;
   onDepthLost(message: string): void;
   onReport(report: BenchReport): void;
 }

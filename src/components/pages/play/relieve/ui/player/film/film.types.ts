@@ -4,6 +4,8 @@ import type { FrameLayout } from '../../../domain/film/frame-layout.types';
 export interface OpenVideo {
   video: HTMLVideoElement;
   close(): void;
+  /** Set by whoever plays it, to know that it can't go on. */
+  onBroken?: () => void;
 }
 
 export interface VideoSource {

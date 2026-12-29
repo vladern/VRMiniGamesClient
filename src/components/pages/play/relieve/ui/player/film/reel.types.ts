@@ -15,6 +15,8 @@ export interface ReelParts {
   /** Null when this browser can't run the AI. */
   newDepth: (() => DepthEstimator) | null;
   onProgress(message: string): void;
+  /** The film can't go on. */
+  onBroken(message: string): void;
   /** The film goes on in 2D. */
   onDepthLost(message: string): void;
 }

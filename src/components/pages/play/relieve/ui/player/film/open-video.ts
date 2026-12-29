@@ -8,6 +8,7 @@ export async function openVideo(source: string, settings: Partial<HTMLVideoEleme
   // Without `crossOrigin`, the pictures of a server could be seen but not read, and there would be no 3D.
   const video = Object.assign(document.createElement('video'), { playsInline: true, preload: 'auto', crossOrigin: 'anonymous', ...settings, ...(source && { src: source }) });
   const close = (): void => {
+    video.onerror = null;
     video.pause();
     video.removeAttribute('src');
     video.load();
@@ -18,7 +19,9 @@ export async function openVideo(source: string, settings: Partial<HTMLVideoEleme
     close();
     throw error;
   }
-  return { video, close };
+  const film: OpenVideo = { video, close };
+  video.onerror = () => film.onBroken?.();
+  return film;
 }
 
 async function firstPicture(video: HTMLVideoElement): Promise<void> {

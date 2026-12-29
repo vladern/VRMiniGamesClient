@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, ElementRef, NgZone, type OnDestroy, computed, effect, inject, output, signal, untracked, viewChild } from '@angular/core';
 import { clock } from '../../domain/watched/clock';
+import { waitingWords } from '../../domain/watched/waiting-words';
 import { Cinema } from '../player/cinema';
 import type { CinemaState } from '../player/cinema.types';
 import type { FilmSource } from '../player/film/film.types';
@@ -9,7 +10,7 @@ import { RelieveSession } from '../session/relieve-session';
 import { BENCH_REPORTS, NEW_DEPTH_ESTIMATOR } from '../tokens';
 import { ViewingPanelComponent } from './viewing-panel.component';
 
-const NOTHING: CinemaState = { phase: 'preparing', wantsPlay: false, position: 0, duration: 0, isInHeadset: false };
+const NOTHING: CinemaState = { phase: 'preparing', wantsPlay: false, position: 0, duration: 0, isInHeadset: false, waited: 0 };
 const JUMP_SECONDS = 10;
 const IDLE_MS = 3000;
 const REMEMBER_MS = 10_000;
@@ -46,9 +47,9 @@ export class PlayerScreenComponent implements OnDestroy {
   protected readonly position = computed(() => this.dragged() ?? this.state().position);
   protected readonly wantsPlay = computed(() => this.isAsked() || (this.state().wantsPlay && this.state().phase !== 'ended'));
   protected readonly message = computed(() => {
-    const { phase } = this.state();
+    const { phase, waited } = this.state();
     if (phase === 'preparing') return this.progress() || 'Getting the 3D ready…';
-    return phase === 'waiting' ? 'One moment, more is on its way…' : '';
+    return phase === 'waiting' ? waitingWords(waited) : '';
   });
   private cinema: Cinema | null = null;
   /** The one `cinema` has. */
@@ -218,6 +219,7 @@ export class PlayerScreenComponent implements OnDestroy {
           onPicture: (picture) => this.session.setPicture(picture),
           onNextCaptions: () => this.session.nextTrack(),
           onProgress: (message) => this.progress.set(message),
+          onBroken: (message) => this.problem.set(message),
           onDepthLost: (message) => {
             console.warn('The 3D stopped', message);
             this.problem.set("The 3D couldn't go on, so you're seeing the original picture. Open the film again to try once more.");

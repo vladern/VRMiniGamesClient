@@ -81,6 +81,10 @@ export class FilmReel implements Reel {
     this.depths = new DepthStore(videoWidth, videoHeight, Math.max(LIVE_MAPS_KEPT, Math.ceil((settings.aheadSeconds + EXTRA_SECONDS) * this.level.mapsPerSecond)));
     this.watcher = new FrameWatcher(video);
     this.audio = new DelayedAudio(video);
+    film.onBroken = () => {
+      this.wantsPlay = false;
+      parts.onBroken('The film stopped arriving. Check the connection and open it again: it goes on from here.');
+    };
   }
 
   get position(): number {

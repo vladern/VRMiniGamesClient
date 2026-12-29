@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, type OnDestroy, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DOCUMENT, type OnDestroy, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { map } from 'rxjs';
@@ -7,6 +7,7 @@ import { HomeScreenComponent } from '../home-screen/home-screen.component';
 import { JellyfinScreenComponent } from '../jellyfin-screen/jellyfin-screen.component';
 import { PlayerScreenComponent } from '../player-screen/player-screen.component';
 import { filesDropped } from '../session/files-dropped';
+import { makeInstallable } from '../session/installable';
 import { RelieveSession } from '../session/relieve-session';
 import type { Screen } from '../session/relieve-session.types';
 
@@ -30,7 +31,10 @@ export class RelievePageComponent implements OnDestroy {
   /** After reloading the page there is no film to go back to. */
   protected readonly screen = computed<Screen>(() => (this.asked() === 'player' && !this.session.source() ? 'home' : (this.asked() ?? 'home')));
 
+  private readonly removeManifest = makeInstallable(inject(DOCUMENT));
+
   ngOnDestroy(): void {
+    this.removeManifest();
     this.session.close();
   }
 

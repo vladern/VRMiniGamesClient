@@ -1,0 +1,18 @@
+{
+  "id": "/play/relieve",
+  "name": "Relieve",
+  "short_name": "Relieve",
+  "description": "Watch your own videos and photos in 3D, in a headset or with coloured glasses.",
+  "lang": "en",
+  "start_url": "/play/relieve",
+  "scope": "/play/relieve",
+  "display": "standalone",
+  "background_color": "#090a10",
+  "theme_color": "#090a10",
+  "categories": ["entertainment", "photo"],
+  "icons": [
+    { "src": "/relieve/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/relieve/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/relieve/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

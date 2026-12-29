@@ -8,6 +8,8 @@ import { QualityGovernor } from '../../domain/quality/quality-governor';
 import { QUALITY_LEVELS, startingLevel } from '../../domain/quality/quality-levels';
 import type { QualityChoice } from '../../domain/quality/quality.types';
 import { TARGETS } from '../../domain/targets';
+import { restReminder } from '../../domain/watched/rest-reminder';
+import { waitingWords } from '../../domain/watched/waiting-words';
 import { CaptionPicture } from '../scene/caption-picture';
 import { FlatScreen } from '../scene/flat-screen';
 import type { FilmView } from '../scene/film-view.types';
@@ -30,6 +32,11 @@ export class Cinema {
   /** What the panel of the headset calls them, or empty if there are none to choose. */
   captionsName = '';
   private message = '';
+  private isBroken = false;
+  /** Seconds of film seen in the headset without leaving it. */
+  private seen = 0;
+  private drawnAt = 0;
+  private waited = 0;
   private readonly meter = new SessionMeter();
   private readonly flat = new FlatScreen();
   private readonly captionPicture = new CaptionPicture();
@@ -71,6 +78,11 @@ export class Cinema {
         cinema.message = message;
         events.onProgress(message);
       },
+      onBroken: (message: string) => {
+        cinema.message = message;
+        cinema.isBroken = true;
+        events.onBroken(message);
+      },
       onDepthLost: (message: string) => events.onDepthLost(message),
     };
     try {
@@ -79,13 +91,14 @@ export class Cinema {
       cinema.dispose();
       throw error;
     }
+    canvas.addEventListener('webglcontextlost', () => !cinema.isDisposed && parts.onBroken('The graphics chip restarted. Open the film again: it goes on from here.'));
     renderer.setAnimationLoop((time, frame) => cinema.draw(time, frame));
     return cinema;
   }
 
   get state(): CinemaState {
     const { phase, wantsPlay, position, duration } = this.reel;
-    return { phase, wantsPlay, position, duration, isInHeadset: this.headset !== null };
+    return { phase, wantsPlay, position, duration, isInHeadset: this.headset !== null, waited: this.waited };
   }
 
   async prepare(): Promise<void> {
@@ -131,6 +144,7 @@ export class Cinema {
         this.publish(true);
       },
     });
+    this.seen = 0;
     this.meter.restart();
     if (compares && reel instanceof FilmReel) await this.headset.compare(reel, this.meter, () => this.publish(false));
     else await reel.play();
@@ -157,6 +171,9 @@ export class Cinema {
   private draw(time: number, frame?: XRFrame): void {
     const now = performance.now();
     const { reel, renderer } = this;
+    if (this.headset && reel.phase === 'playing') this.seen += (now - this.drawnAt) / 1000;
+    this.waited = reel.phase === 'waiting' ? this.waited + (now - this.drawnAt) / 1000 : 0;
+    this.drawnAt = now;
     const picture = reel.update(now);
     this.captionPicture.write(captionAt(this.captions, reel.position), reel.aspect);
     const session = renderer.xr.getSession();
@@ -172,8 +189,10 @@ export class Cinema {
   /** What to say to somebody who waits. */
   private get words(): string {
     const { phase, wantsPlay } = this.reel;
+    if (this.isBroken) return this.message;
+    if (!wantsPlay && phase !== 'preparing') return restReminder(this.seen);
     if (phase === 'preparing') return this.message || 'Getting the 3D ready…';
-    return phase === 'waiting' && wantsPlay ? 'One moment, more is on its way…' : '';
+    return phase === 'waiting' && wantsPlay ? waitingWords(this.waited) : '';
   }
 
   private view({ image, depthMap }: FilmPicture, isRelief: boolean, screenWidthMeters: number | null): FilmView {
