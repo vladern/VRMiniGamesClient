@@ -1,10 +1,12 @@
+import type { Voice } from '../../domain/company/company.types';
+import { VOICE_SLOTS } from '../../domain/company/voice-slot';
 import type { PartyLine } from '../../domain/ports/film-rooms.port';
 import { ParcelJoiner } from '../../domain/together/parcel-joiner';
 import { cutParcel, packParcel } from '../../domain/together/parcels';
 import type { Parcel, Talk } from '../../domain/together/together.types';
 import { FULL_BYTES, ICE, ICE_TIMEOUT_MS, LOW_BYTES, PIECE_BYTES } from './webrtc-line.constants';
 
-/** Two channels straight to the other person: one for the film, and one for what can't wait behind it. */
+/** Straight to the other person: a channel for the film, one for what can't wait behind it, one for how everybody moves, and the voices. */
 export class WebRtcLine implements PartyLine {
   onTalk: (talk: Talk) => void = (talk) => this.early.push(() => this.onTalk(talk));
   onParcel: (parcel: Parcel) => void = (parcel) => this.early.push(() => this.onParcel(parcel));
@@ -15,16 +17,17 @@ export class WebRtcLine implements PartyLine {
   // Agreed beforehand, so neither side has to wait for the other to announce them.
   private readonly talk = this.connection.createDataChannel('talk', { negotiated: true, id: 0 });
   private readonly film = this.connection.createDataChannel('film', { negotiated: true, id: 1 });
+  private readonly here = this.connection.createDataChannel('here', { negotiated: true, id: 2, ordered: false, maxRetransmits: 0 });
   private readonly joiner = new ParcelJoiner();
   /** What arrived before anybody listened. */
   private readonly early: (() => void)[] = [];
   private isClosed = false;
 
   constructor() {
-    const { connection, talk, film } = this;
+    const { connection, talk, film, here } = this;
     film.binaryType = 'arraybuffer';
     film.bufferedAmountLowThreshold = LOW_BYTES;
-    talk.onmessage = ({ data }: MessageEvent<string>) => this.onTalk(JSON.parse(data) as Talk);
+    talk.onmessage = here.onmessage = ({ data }: MessageEvent<string>) => this.onTalk(JSON.parse(data) as Talk);
     film.onmessage = ({ data }: MessageEvent<ArrayBuffer>) => {
       const parcel = this.joiner.add(new Uint8Array(data));
       if (parcel) this.onParcel(parcel);
@@ -47,12 +50,15 @@ export class WebRtcLine implements PartyLine {
   }
 
   async offer(): Promise<string> {
+    // Room for every voice from the start, so that the microphone can come and go without agreeing again.
+    for (let slot = 0; slot < VOICE_SLOTS; slot++) this.connection.addTransceiver('audio', { direction: slot === 0 ? 'sendrecv' : 'sendonly' });
     await this.connection.setLocalDescription(await this.connection.createOffer());
     return this.description();
   }
 
   async answer(offer: string): Promise<string> {
     await this.connection.setRemoteDescription({ type: 'offer', sdp: offer });
+    this.connection.getTransceivers()[0].direction = 'sendrecv';
     await this.connection.setLocalDescription(await this.connection.createAnswer());
     return this.description();
   }
@@ -68,6 +74,19 @@ export class WebRtcLine implements PartyLine {
 
   say(talk: Talk): void {
     if (this.talk.readyState === 'open') this.talk.send(JSON.stringify(talk));
+  }
+
+  sayNow(talk: Talk): void {
+    if (this.here.readyState === 'open') this.here.send(JSON.stringify(talk));
+  }
+
+  get voices(): readonly Voice[] {
+    return this.connection.getTransceivers().map(({ receiver }) => receiver.track);
+  }
+
+  setVoice(slot: number, voice: Voice | null): void {
+    if (this.isClosed) return;
+    void this.connection.getTransceivers()[slot]?.sender.replaceTrack(voice as MediaStreamTrack | null).catch((error: unknown) => console.warn('A voice got lost', error));
   }
 
   sendParcel(parcel: Parcel): void {

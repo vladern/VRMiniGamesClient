@@ -1,4 +1,6 @@
 import type { WebGLRenderer } from 'three';
+import { Company } from '../../application/together/company';
+import type { HatName } from '../../domain/company/company.types';
 import { captionAt } from '../../domain/captions/caption-at';
 import type { Caption } from '../../domain/captions/caption.types';
 import type { PictureSettings } from '../../domain/film/picture-settings.types';
@@ -38,6 +40,8 @@ export class Cinema {
   private isBroken = false;
   private hasLostDepth = false;
   private hasCompany = false;
+  private readonly alone = new Company(() => undefined);
+  private company = this.alone;
   /** Seconds of film seen in the headset without leaving it. */
   private seen = 0;
   private drawnAt = 0;
@@ -118,7 +122,14 @@ export class Cinema {
   /** Watches the film with a room, or alone again. */
   accompany(companion: Companion | null): void {
     this.hasCompany = companion !== null;
+    this.company = companion?.company ?? this.alone;
+    this.headset?.accompany(this.company);
     if (this.reel instanceof FilmReel) this.reel.accompany(companion);
+  }
+
+  /** What the viewer has on their head while there is nobody else. */
+  wear(hat: HatName): void {
+    this.alone.me.hat = hat;
   }
 
   async prepare(): Promise<void> {
@@ -162,13 +173,15 @@ export class Cinema {
         this.events.onPicture(picture);
       },
       onNextCaptions: () => this.events.onNextCaptions(),
+      onHat: (hat) => this.events.onHat(hat),
+      onMic: () => this.events.onMic(),
       onEnd: () => {
         this.headset = null;
         this.meter.stop();
         this.reel.pause();
         this.publish(true);
       },
-    });
+    }, this.company);
     this.seen = 0;
     this.meter.restart();
     if (compares && reel instanceof FilmReel) await this.headset.compare(reel, this.meter, () => this.publish(false));

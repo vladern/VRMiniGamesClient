@@ -79,6 +79,10 @@ export class PlayerScreenComponent implements OnDestroy {
       this.cinema?.setPicture(picture);
     });
     effect(() => {
+      const hat = this.session.hat();
+      this.cinema?.wear(hat);
+    });
+    effect(() => {
       const captions = this.session.captions();
       const name = this.session.captionsName();
       if (this.cinema) Object.assign(this.cinema, { captions, captionsName: name });
@@ -235,6 +239,8 @@ export class PlayerScreenComponent implements OnDestroy {
           onState: (state) => this.follow(state),
           onPicture: (picture) => this.session.setPicture(picture),
           onNextCaptions: () => this.session.nextTrack(),
+          onHat: (hat) => this.session.setHat(hat),
+          onMic: () => this.party.toggleMic(),
           onProgress: (message) => this.progress.set(message),
           onBroken: (message) => this.problem.set(message),
           onDepthLost: (message) => {
@@ -254,6 +260,7 @@ export class PlayerScreenComponent implements OnDestroy {
       cinema.captions = this.session.captions();
       cinema.captionsName = this.session.captionsName();
       cinema.setPicture(this.session.picture());
+      cinema.wear(this.session.hat());
       this.accompany();
       if (this.isAsked()) this.run(() => cinema.play());
       this.isAsked.set(false);

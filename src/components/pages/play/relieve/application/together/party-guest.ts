@@ -1,6 +1,9 @@
 import type { PartyLine } from '../../domain/ports/film-rooms.port';
+import type { Voice } from '../../domain/company/company.types';
+import { voiceSlot } from '../../domain/company/voice-slot';
 import type { ArrivedDepth, NamedCaptions, Pace, Parcel, RoomFilm, Talk, Wish } from '../../domain/together/together.types';
 import { unsqueeze } from '../../domain/together/squeeze';
+import { Company } from './company';
 import type { GuestFilm } from './party.types';
 
 const TELL_EVERY_MS = 1000;
@@ -11,11 +14,14 @@ const FOLD_BYTES = 8 << 20;
 /** The side of who joins: gets the film and its depth, and follows the pace of the host. */
 export class PartyGuest {
   readonly role = 'guest';
+  readonly company = new Company((here) => this.line.sayNow({ kind: 'here', who: this.id, here }));
   /** Maps that have arrived. The list is a new one when the host throws them away. */
   depth: ArrivedDepth[] = [];
   names: string[] = [];
   /** How much of the film has arrived, from 0 to 1. */
   share = 0;
+  /** Which of the people in the room this is. The host tells. */
+  private id = 0;
   private film: RoomFilm | null = null;
   private captions: NamedCaptions[] = [];
   private data: Blob | null = null;
@@ -81,6 +87,10 @@ export class PartyGuest {
     return this.host?.wantsPlay ? 'Waiting for the others…' : '';
   }
 
+  setVoice(voice: Voice | null): void {
+    this.line.setVoice(0, voice);
+  }
+
   close(): void {
     clearInterval(this.pinging);
     this.line.close();
@@ -98,8 +108,13 @@ export class PartyGuest {
       const trip = (performance.now() - talk.at) / 2;
       // One message that got stuck says little about the rest.
       this.delay = this.delay === 0 ? trip : Math.min(this.delay * 1.2 + 1, trip * 0.3 + this.delay * 0.7);
+    } else if (talk.kind === 'here') {
+      this.company.hear(talk.who, talk.here);
     } else if (talk.kind === 'people') {
-      this.names = talk.names;
+      const { you, people } = talk;
+      this.id = you;
+      this.names = people.map(({ name }) => name);
+      this.company.introduce(you, people, (id) => this.line.voices[voiceSlot(id, you)] ?? null);
       this.onChange();
     }
   }

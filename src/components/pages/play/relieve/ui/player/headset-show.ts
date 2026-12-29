@@ -16,12 +16,15 @@ import type { PanelAction, PanelView } from '../scene/panel/panel.types';
 import { CinemaHall } from '../scene/room/cinema-hall';
 import { loadRoom } from '../scene/room/load-room';
 import { ScreenLight } from '../scene/screen-light';
+import { ScreenHole } from '../scene/screen-hole';
 import { StereoScreen } from '../scene/stereo-screen';
 import { THREE } from '../scene/three';
 import { FilmReel } from './film/film-reel';
 import type { HallSound } from './film/hall-sound';
 import type { Reel } from './film/reel.types';
 import { headStance } from './head-stance';
+import type { Company } from '../../application/together/company';
+import { HeadsetCompany } from './company/headset-company';
 import { HeadsetControls } from './headset-controls';
 import { HeadsetSnacks } from './headset-snacks';
 import { SnackSound } from './snack-sound';
@@ -34,6 +37,8 @@ const JUMP_SECONDS = 10;
 const BLINK = 0.25;
 /** The film has a layer of its own, so the room can lose some detail at the edges of the view. */
 const FOVEATION = 0.6;
+/** How long something that went wrong stays on the panel. */
+const NOTICE_MS = 7000;
 
 /** The film in the cinema, for as long as the headset session lasts. */
 export class HeadsetShow {
@@ -41,19 +46,22 @@ export class HeadsetShow {
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(60, 1, 0.05, 60);
   private readonly screen = new StereoScreen();
+  private readonly hole = new ScreenHole();
   private readonly screenLight = new ScreenLight();
   private readonly controls: HeadsetControls;
   private readonly snacks: HeadsetSnacks;
+  private readonly people: HeadsetCompany;
   private readonly layer: FilmLayer | null;
   private readonly sound: HallSound | null;
   private readonly screenSettings: ScreenSettings = { size: 0, nearer: 0 };
   private hall: CinemaHall | null = null;
   private shape: ScreenShape;
   private seat: Seat = BEST_SEAT;
-  private nextSeat: Seat | null = BEST_SEAT;
+  private nextSeat: Seat | null;
   private space: XRReferenceSpace;
   private view: PanelView = 'main';
   private message = '';
+  private notice = { text: '', until: 0 };
   private lamps: number = HOUSE_LIGHTS.open;
   private fade = 0;
   private drawnAt = 0;
@@ -70,11 +78,15 @@ export class HeadsetShow {
     private readonly reel: Reel,
     private readonly title: string,
     private readonly events: HeadsetEvents,
+    company: Company,
   ) {
     this.space = floor;
     this.shape = screenShape(reel.aspect, this.screenSettings);
     this.screen.setShape(this.shape);
-    this.scene.add(this.screen.group);
+    this.hole.setShape(this.shape);
+    this.scene.add(this.screen.group, this.hole.mesh);
+    this.people = new HeadsetCompany(this.scene, this.screenLight.texture, company);
+    this.nextSeat = this.people.seat;
     this.layer = FilmLayer.open(renderer, session, floor, reel.aspect, this.shape);
     this.sound = reel instanceof FilmReel ? reel.audio.enterHall() : null;
     this.sound?.setScreen(this.shape);
@@ -90,18 +102,23 @@ export class HeadsetShow {
     void this.furnish();
   }
 
-  static async enter(renderer: WebGLRenderer, reel: Reel, title: string, events: HeadsetEvents): Promise<HeadsetShow> {
+  static async enter(renderer: WebGLRenderer, reel: Reel, title: string, events: HeadsetEvents, company: Company): Promise<HeadsetShow> {
     const { xr } = renderer;
     const session = await navigator.xr!.requestSession('immersive-vr', { requiredFeatures: ['local-floor'], optionalFeatures: ['layers', 'hand-tracking'] });
     await xr.setSession(session);
     xr.setFoveation(FOVEATION);
     if (session.supportedFrameRates?.includes(TARGETS.refreshHz)) await session.updateTargetFrameRate(TARGETS.refreshHz).catch(() => undefined);
-    return new HeadsetShow(renderer, session, xr.getReferenceSpace()!, reel, title, events);
+    return new HeadsetShow(renderer, session, xr.getReferenceSpace()!, reel, title, events, company);
   }
 
   get viewing(): Viewing {
     const { width, z } = this.shape;
     return { widthMeters: width, distanceMeters: seatPlace(this.seat).z - z };
+  }
+
+  /** Others came in, or the viewer is alone again. */
+  accompany(company: Company): void {
+    this.people.company = company;
   }
 
   get filmSize(): string | null {
@@ -115,12 +132,20 @@ export class HeadsetShow {
     this.picture = picture;
     this.keepLight(seconds, state.phase === 'playing');
     this.pace();
+    // Somebody else was in that seat.
+    if (!this.nextSeat && this.people.seat !== this.seat) this.nextSeat = this.people.seat;
     if (this.nextSeat && this.fade === 0 && frame) this.sit(frame, this.nextSeat);
     if (film) this.drawFilm({ ...film, light: this.fade }, version, frame);
     if (frame) {
       const { phase, position, duration, wantsPlay } = state;
       const { isRelief, intensity, swapEyes } = picture;
-      const panel = { view: this.view, title: this.title, message: this.message || message, position, duration, wantsPlay, isRelief, intensity, swapEyes, captions, canStart: (state.preparation !== null || state.others !== '') && wantsPlay, seat: this.seat, hasSnacks: this.snacks.isOn };
+      const { me, others } = this.people.company;
+      const neighbours = [...others.values()].map(({ name, here }) => ({ name, seat: here.seat }));
+      const panel = {
+        view: this.view, title: this.title, message: (now < this.notice.until && this.notice.text) || this.message || message, position, duration, wantsPlay, isRelief, intensity, swapEyes, captions,
+        canStart: (state.preparation !== null || state.others !== '') && wantsPlay, seat: this.seat, hasSnacks: this.snacks.isOn, hat: me.hat, hasMic: neighbours.length > 0 ? me.hasMic : null, others: neighbours,
+      };
+      if (this.nextSeat === null) this.people.update(frame, this.space, this.session.inputSources, now, seconds, this.controls.isVisible && this.view === 'hats');
       this.snacks.update(frame, this.space, this.session.inputSources, seconds);
       this.controls.update(now, frame, this.space, panel, phase === 'preparing' || phase === 'waiting' || this.isComparing);
       this.listen(frame);
@@ -209,6 +234,11 @@ export class HeadsetShow {
       case 'snacks':
         this.snacks.isOn = !this.snacks.isOn;
         return;
+      case 'hat':
+        return this.events.onHat(action.hat);
+      case 'mic':
+        void this.events.onMic().catch((error: Error) => (this.notice = { text: error.message, until: performance.now() + NOTICE_MS }));
+        return;
       case 'recentre':
         this.nextSeat = this.seat;
         return;
@@ -229,6 +259,7 @@ export class HeadsetShow {
     Object.assign(this.screenSettings, { size: within(size, SCREEN_LIMITS.size), nearer: within(nearer, SCREEN_LIMITS.nearer) });
     this.shape = screenShape(this.reel.aspect, this.screenSettings);
     this.screen.setShape(this.shape);
+    this.hole.setShape(this.shape);
     this.layer?.setShape(this.shape);
     this.hall?.setScreen(this.shape);
     this.sound?.setScreen(this.shape);
@@ -243,6 +274,7 @@ export class HeadsetShow {
     this.fade = this.nextSeat ? Math.max(0, this.fade - step) : Math.min(1, this.fade + step);
     this.hall?.setLight(this.lamps, this.fade);
     this.snacks.setLight(this.lamps, this.fade);
+    this.people.setLight(this.lamps, this.fade);
   }
 
   private drawFilm(film: NonNullable<HeadsetFrame['film']>, version: number, frame: XRFrame | undefined): void {
@@ -252,6 +284,7 @@ export class HeadsetShow {
     if (layer?.ready && frame) {
       if (isNew || film.relief !== drawn.relief || film.screenPlane !== drawn.screenPlane || film.light !== drawn.light || layer.needsRedraw) layer.draw(frame, film);
       this.screen.group.visible = false;
+      this.hole.mesh.visible = true;
     } else {
       this.screen.show(film);
       this.screen.group.visible = true;
@@ -273,6 +306,7 @@ export class HeadsetShow {
     this.snacks.setSeat(place);
     this.controls.panel.setEyes(eyes.x, eyes.y, eyes.z, eyes.turn);
     this.seat = seat;
+    this.people.company.me.seat = seat;
     this.nextSeat = null;
   }
 
@@ -289,6 +323,8 @@ export class HeadsetShow {
     if (this.sound && this.reel instanceof FilmReel) this.reel.audio.leaveHall(this.sound);
     this.layer?.dispose();
     this.screen.dispose();
+    this.hole.dispose();
+    this.people.dispose();
     this.screenLight.dispose();
     this.controls.dispose();
     this.snacks.dispose();

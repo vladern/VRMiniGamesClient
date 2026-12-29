@@ -1,4 +1,5 @@
 import type { Caption } from '../captions/caption.types';
+import type { Presence } from '../company/company.types';
 import type { DepthSpan } from '../film/depth-span.types';
 import type { FrameLayout } from '../film/frame-layout.types';
 import type { ShotStart } from '../film/shot.types';
@@ -47,13 +48,22 @@ export interface Pace extends HostPace {
   maps: number;
 }
 
+export interface NamedPerson {
+  /** 0 is the host. */
+  id: number;
+  name: string;
+}
+
 /** What somebody presses. The host does it for everybody. */
 export type Wish = { do: 'play' | 'pause' | 'start-now' } | { do: 'seek'; time: number };
 
 /** Short messages, which mustn't wait behind the film. */
 export type Talk =
   | { kind: 'hello'; name: string }
-  | { kind: 'people'; names: string[] }
+  /** Everybody in the room, and which of them it is told to. */
+  | { kind: 'people'; you: number; people: NamedPerson[] }
+  /** How somebody looks right now. */
+  | { kind: 'here'; who: number; here: Presence }
   | { kind: 'pace'; pace: Pace }
   /** From a guest. `share` is how much of the film has arrived. */
   | { kind: 'ready'; film: number; isReady: boolean; share: number }

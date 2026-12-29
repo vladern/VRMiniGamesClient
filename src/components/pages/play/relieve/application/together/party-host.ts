@@ -1,5 +1,8 @@
 import type { PartyLine } from '../../domain/ports/film-rooms.port';
+import { VOICE_SLOTS, voiceSlot } from '../../domain/company/voice-slot';
+import type { Voice } from '../../domain/company/company.types';
 import type { DepthNote, HostPace, Pace, Parcel, Person, Talk, Wish } from '../../domain/together/together.types';
+import { Company } from './company';
 import { GuestFeed } from './guest-feed';
 import type { FilmFile, HostFilm } from './party.types';
 
@@ -14,6 +17,7 @@ const STOPPED: HostPace = { wantsPlay: false, runs: false, position: 0, preparat
 /** The side of who opened the room: gives the others the film and its depth, and sets the pace. */
 export class PartyHost {
   readonly role = 'host';
+  readonly company = new Company((here) => this.sayNow({ kind: 'here', who: 0, here }));
   private readonly guests = new Set<GuestFeed>();
   /** Everything about the film that somebody who arrives now has to get. */
   private news: Parcel[] = [{ header: { kind: 'film', film: null }, body: NOTHING }];
@@ -23,6 +27,7 @@ export class PartyHost {
   private wishes: Wish[] = [];
   private told: Pace = { ...STOPPED, film: 0, maps: 0 };
   private toldAt = -Infinity;
+  private voice: Voice | null = null;
 
   constructor(
     private readonly name: string,
@@ -38,12 +43,17 @@ export class PartyHost {
   }
 
   add(line: PartyLine): void {
-    const guest = new GuestFeed(line);
+    const taken = new Set([...this.guests].map(({ id }) => id));
+    let id = 1;
+    while (taken.has(id)) id++;
+    const guest = new GuestFeed(line, id);
     this.guests.add(guest);
+    this.connectVoices(guest);
     line.onTalk = (talk) => this.hear(guest, talk);
     line.onClose = () => {
       guest.stop();
       this.guests.delete(guest);
+      for (const other of this.guests) other.line.setVoice(voiceSlot(guest.id, other.id), null);
       this.introduce();
     };
     guest.feed(this.news);
@@ -122,6 +132,12 @@ export class PartyHost {
     return `Waiting for ${late.map(({ name, share }) => `${name || 'somebody'}${share < 1 ? ` (${Math.floor(share * 100)} %)` : ''}`).join(' and ')}…`;
   }
 
+  /** What the others hear from here, or null. */
+  setVoice(voice: Voice | null): void {
+    this.voice = voice;
+    for (const { line } of this.guests) line.setVoice(0, voice);
+  }
+
   close(): void {
     for (const { line } of [...this.guests]) line.close();
   }
@@ -151,6 +167,10 @@ export class PartyHost {
         if (talk.isReady) guest.isSkipped = false;
         this.onChange();
         break;
+      case 'here':
+        this.company.hear(guest.id, talk.here);
+        for (const other of this.guests) if (other !== guest) other.line.sayNow({ kind: 'here', who: guest.id, here: talk.here });
+        break;
       case 'wish':
         this.wishes.push(talk.wish);
         break;
@@ -166,8 +186,25 @@ export class PartyHost {
   }
 
   private introduce(): void {
-    this.say({ kind: 'people', names: [this.name, ...this.people.map(({ name }) => name)] });
+    const known = [...this.guests].filter(({ name }) => name);
+    const people = [{ id: 0, name: this.name }, ...known.map(({ id, name }) => ({ id, name }))];
+    for (const { id, line } of this.guests) line.say({ kind: 'people', you: id, people });
+    this.company.introduce(0, people, (id) => known.find((guest) => guest.id === id)?.line.voices[0] ?? null);
     this.onChange();
+  }
+
+  /** Guests only have a connection with the host, so everybody hears each other through here. */
+  private connectVoices(guest: GuestFeed): void {
+    guest.line.setVoice(0, this.voice);
+    for (const other of this.guests) {
+      if (other === guest || other.id > VOICE_SLOTS || guest.id > VOICE_SLOTS) continue;
+      other.line.setVoice(voiceSlot(guest.id, other.id), guest.line.voices[0] ?? null);
+      guest.line.setVoice(voiceSlot(other.id, guest.id), other.line.voices[0] ?? null);
+    }
+  }
+
+  private sayNow(talk: Talk): void {
+    for (const { line } of this.guests) line.sayNow(talk);
   }
 
   private say(talk: Talk): void {

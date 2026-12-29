@@ -3,6 +3,14 @@
   <p id="room-people">{{ people() }}</p>
   <p id="room-news" class="news" role="status">{{ news() }}</p>
 </div>
+<button id="mic" type="button" class="button" [attr.aria-pressed]="party.hasMic()" (click)="toggleMic()">{{ party.hasMic() ? 'Turn the mic off' : 'Turn the mic on' }}</button>
+<label class="hat">Hat
+  <select id="hat" (change)="wear($event)">
+    @for (hat of hats; track hat.name) {
+      <option [value]="hat.name" [selected]="hat.name === session.hat()">{{ hat.label }}</option>
+    }
+  </select>
+</label>
 @if (party.role() === 'host') {
   <button type="button" class="button" (click)="invite.copy()">{{ invite.copied() ? 'Copied!' : 'Copy the link' }}</button>
 }

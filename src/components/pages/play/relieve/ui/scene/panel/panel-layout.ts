@@ -1,3 +1,4 @@
+import { HATS } from '../../../domain/company/hats';
 import { ROOM_PLAN } from '../../../domain/room/room-plan';
 import { clock } from '../../../domain/watched/clock';
 import type { PanelControl, PanelLayout, PanelState, PanelText } from './panel.types';
@@ -9,8 +10,10 @@ export const TARGET = 64;
 const GAP = 12;
 const START_WIDTH = 140;
 const SEAT_WIDTH = 116;
+const HAT_WIDTH = 84;
+const MIC_WIDTH = 104;
 
-const button = (x: number, y: number, width: number, label: string, id: 'relief' | 'swap' | 'captions' | 'leave' | 'snacks' | 'recentre' | 'start', isOn?: boolean): PanelControl => ({
+const button = (x: number, y: number, width: number, label: string, id: 'relief' | 'swap' | 'captions' | 'leave' | 'snacks' | 'mic' | 'recentre' | 'start', isOn?: boolean): PanelControl => ({
   kind: 'button', x, y, width, height: TARGET, label, isOn, act: () => ({ id }),
 });
 
@@ -24,14 +27,18 @@ const door = (x: number, y: number, width: number, label: string, view: PanelSta
 
 /** Where everything is on the panel of the headset. */
 export function panelLayout(state: PanelState): PanelLayout {
-  const title: PanelText = { text: state.message || state.title, x: EDGE, y: 40, align: 'left', isTitle: true, width: PANEL_WIDTH - EDGE * 2 - SEAT_WIDTH - GAP - (state.canStart ? START_WIDTH + GAP : 0) };
   if (state.view === 'screen') return screenView(state);
   if (state.view === 'seats') return seatView(state);
+  if (state.view === 'hats') return hatView(state);
 
   const isFilm = state.duration > 0;
-  const texts = [title];
-  const controls: PanelControl[] = [door(PANEL_WIDTH - EDGE - SEAT_WIDTH, 4, SEAT_WIDTH, 'My seat', 'seats')];
-  if (state.canStart) controls.push(button(PANEL_WIDTH - EDGE - SEAT_WIDTH - GAP - START_WIDTH, 4, START_WIDTH, 'Start now', 'start'));
+  // From the right edge to the left.
+  let edge = PANEL_WIDTH - EDGE;
+  const next = (width: number): number => (edge -= width + GAP) + GAP;
+  const controls: PanelControl[] = [door(next(SEAT_WIDTH), 4, SEAT_WIDTH, 'My seat', 'seats'), door(next(HAT_WIDTH), 4, HAT_WIDTH, 'Hats', 'hats')];
+  if (state.hasMic !== null) controls.push(button(next(MIC_WIDTH), 4, MIC_WIDTH, 'Mic', 'mic', state.hasMic));
+  if (state.canStart) controls.push(button(next(START_WIDTH), 4, START_WIDTH, 'Start now', 'start'));
+  const texts: PanelText[] = [{ text: state.message || state.title, x: EDGE, y: 40, align: 'left', isTitle: true, width: edge - EDGE }];
   let y = 68;
   if (isFilm) {
     texts.push(
@@ -82,17 +89,34 @@ function screenView(state: PanelState): PanelLayout {
   };
 }
 
-function seatView({ seat, hasSnacks }: PanelState): PanelLayout {
+function hatView({ hat }: PanelState): PanelLayout {
+  const columns = 4;
+  const width = (PANEL_WIDTH - EDGE * 2 - GAP * (columns - 1)) / columns;
+  return {
+    height: 84 + Math.ceil(HATS.length / columns) * (TARGET + GAP) + 16,
+    texts: [{ text: 'What will the others see on your head?', x: EDGE, y: 44, align: 'left', isTitle: true }],
+    controls: [
+      door(PANEL_WIDTH - EDGE - 110, 8, 110, 'Back', 'main'),
+      ...HATS.map(({ name, label }, i): PanelControl => ({
+        kind: 'button', x: EDGE + (i % columns) * (width + GAP), y: 84 + Math.floor(i / columns) * (TARGET + GAP), width, height: TARGET, label, isOn: name === hat,
+        act: () => ({ id: 'hat', hat: name }),
+      })),
+    ],
+  };
+}
+
+function seatView({ seat, hasSnacks, others }: PanelState): PanelLayout {
   const { rows, seatsPerRow } = ROOM_PLAN;
   const left = (PANEL_WIDTH - seatsPerRow * (TARGET + 4)) / 2;
   const seats: PanelControl[] = [];
   for (let row = 0; row < rows; row++) {
     for (let column = 0; column < seatsPerRow; column++) {
       const isOn = row === seat.row && column === seat.column;
+      const other = others.find((person) => person.seat.row === row && person.seat.column === column);
       seats.push({
-        kind: 'seat', x: left + column * (TARGET + 4), y: 112 + row * (TARGET + 4), width: TARGET, height: TARGET, isOn,
-        label: `${String.fromCharCode(65 + row)}${column + 1}`,
-        act: () => ({ id: 'seat', seat: { row, column } }),
+        kind: 'seat', x: left + column * (TARGET + 4), y: 112 + row * (TARGET + 4), width: TARGET, height: TARGET, isOn, isTaken: other !== undefined,
+        label: other ? other.name.slice(0, 6) : `${String.fromCharCode(65 + row)}${column + 1}`,
+        act: () => (other ? { id: 'view', view: 'seats' } : { id: 'seat', seat: { row, column } }),
       });
     }
   }

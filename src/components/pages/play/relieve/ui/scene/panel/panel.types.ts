@@ -1,6 +1,7 @@
+import type { HatName } from '../../../domain/company/company.types';
 import type { Seat } from '../../../domain/room/seat.types';
 
-export type PanelView = 'main' | 'screen' | 'seats';
+export type PanelView = 'main' | 'screen' | 'seats' | 'hats';
 
 export type IconName = 'play' | 'pause' | 'back' | 'forward' | 'minus' | 'plus';
 
@@ -25,13 +26,19 @@ export interface PanelState {
   seat: Seat;
   /** Whether there is popcorn and a drink at the seat. */
   hasSnacks: boolean;
+  hat: HatName;
+  /** Null with nobody to talk to. */
+  hasMic: boolean | null;
+  /** The seats of the others, with their names. */
+  others: readonly { seat: Seat; name: string }[];
 }
 
 /** What can be pressed. A slider and a seat come with their value. */
 export type PanelAction =
-  | { id: 'play' | 'start' | 'back' | 'forward' | 'relief' | 'swap' | 'captions' | 'leave' | 'snacks' | 'recentre' | 'smaller' | 'larger' | 'farther' | 'nearer' }
+  | { id: 'play' | 'start' | 'back' | 'forward' | 'relief' | 'swap' | 'captions' | 'leave' | 'snacks' | 'mic' | 'recentre' | 'smaller' | 'larger' | 'farther' | 'nearer' }
   | { id: 'view'; view: PanelView }
   | { id: 'seek' | 'intensity'; value: number }
+  | { id: 'hat'; hat: HatName }
   | { id: 'seat'; seat: Seat };
 
 export interface PanelControl {
@@ -47,6 +54,8 @@ export interface PanelControl {
   value?: number;
   isOn?: boolean;
   isMain?: boolean;
+  /** Only to be seen. */
+  isTaken?: boolean;
   /** What it does at a point from 0 to 1 along it. */
   act(along: number): PanelAction;
 }

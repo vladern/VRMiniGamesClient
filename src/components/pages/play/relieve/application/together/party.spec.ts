@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { PartyLine } from '../../domain/ports/film-rooms.port';
 import { squeeze } from '../../domain/together/squeeze';
+import type { Voice } from '../../domain/company/company.types';
 import type { DepthNote, HostPace, Parcel, Talk } from '../../domain/together/together.types';
 import { PartyGuest } from './party-guest';
 import { PartyHost } from './party-host';
@@ -9,12 +10,17 @@ import type { GuestFilm, HostFilm } from './party.types';
 /** Both ends of a connection. What one says, the other hears a moment later. */
 function wire(): [PartyLine, PartyLine] {
   const ends: PartyLine[] = [];
+  // The voice each end sends arrives at the other one.
+  const voices: Voice[][] = [[], []];
   const end = (other: number): PartyLine => {
     const line: PartyLine = {
       onTalk: () => undefined,
       onParcel: () => undefined,
       onClose: () => undefined,
       say: (talk: Talk) => queueMicrotask(() => ends[other].onTalk(talk)),
+      sayNow: (talk: Talk) => queueMicrotask(() => ends[other].onTalk(talk)),
+      voices: voices[1 - other],
+      setVoice: (slot, voice) => void (voice ? (voices[other][slot] = voice) : delete voices[other][slot]),
       sendParcel: (parcel: Parcel) => queueMicrotask(() => ends[other].onParcel(parcel)),
       drained: () => Promise.resolve(),
       close: () => {
@@ -64,6 +70,38 @@ describe('watching together', () => {
       expect(depth.map(({ time, data }) => [time, ...data])).toEqual([[0, 1, 2, 3, 4], [1, 5, 6, 7, 8]]);
     }
     expect(third.names).toEqual(['Ana', 'Leo', 'Eva', 'Max']);
+  });
+
+  it('seats everybody apart, and shows each one how the others look', async () => {
+    const { host, guests: [leo, eva] } = party(['Leo', 'Eva']);
+    const all = [host, leo.side, eva.side];
+    leo.side.company.me.hat = 'viking';
+    for (let round = 0; round < 4; round++) {
+      await Promise.resolve();
+      await Promise.resolve();
+      for (const { company } of all) company.tell(round * 2000);
+    }
+    await vi.waitFor(() => expect(eva.side.company.others.get(1)).toMatchObject({ name: 'Leo', here: { hat: 'viking' } }));
+    expect(new Set(all.map(({ company }) => JSON.stringify(company.me.seat))).size).toBe(3);
+    for (const { company } of all) expect(company.others.size).toBe(2);
+    expect(eva.side.company.others.get(1)!.here.seat).toEqual(leo.side.company.me.seat);
+    leo.line.close();
+    await vi.waitFor(() => expect([...eva.side.company.others.keys()]).toEqual([0]));
+  });
+
+  it('lets everybody hear each other through the host', () => {
+    const [toLeo, leo] = wire();
+    const [toEva, eva] = wire();
+    leo.setVoice(0, { id: 'leo' });
+    eva.setVoice(0, { id: 'eva' });
+    const host = new PartyHost('Ana', () => undefined);
+    host.setVoice({ id: 'ana' });
+    host.add(toLeo);
+    host.add(toEva);
+    expect(leo.voices.map(({ id }) => id)).toEqual(['ana', 'eva']);
+    expect(eva.voices.map(({ id }) => id)).toEqual(['ana', 'leo']);
+    host.setVoice(null);
+    expect(leo.voices[0]).toBeUndefined();
   });
 
   it('waits until everybody is ready, unless the host goes on without them', async () => {

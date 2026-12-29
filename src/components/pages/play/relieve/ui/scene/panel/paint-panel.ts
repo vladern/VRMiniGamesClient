@@ -1,7 +1,7 @@
 import { PANEL_WIDTH } from './panel-layout';
 import type { IconName, PanelControl, PanelLayout, PanelText } from './panel.types';
 
-const COLORS = { panel: '#121420', raised: '#1a1d2e', hover: '#2a2f49', line: 'rgba(255, 255, 255, 0.22)', text: '#f4f5f9', muted: '#98a0b8', accent: '#00f5d4', ink: '#061214' } as const;
+const COLORS = { panel: '#121420', raised: '#1a1d2e', hover: '#2a2f49', line: 'rgba(255, 255, 255, 0.22)', text: '#f4f5f9', muted: '#98a0b8', accent: '#00f5d4', taken: '#5b3fa8', ink: '#061214' } as const;
 const SANS = 'Inter, system-ui, sans-serif';
 
 const ICONS: Record<IconName, string> = {
@@ -53,10 +53,10 @@ function paintSlider(context: CanvasRenderingContext2D, { x, y, width, height, v
   context.fill();
 }
 
-function paintButton(context: CanvasRenderingContext2D, { kind, x, y, width, height, label, icon, isOn, isMain }: PanelControl, isHovered: boolean): void {
+function paintButton(context: CanvasRenderingContext2D, { kind, x, y, width, height, label, icon, isOn, isMain, isTaken }: PanelControl, isHovered: boolean): void {
   const isBright = isMain || isOn;
   const inset = kind === 'seat' ? 5 : 0;
-  block(context, x + inset, y + inset, width - inset * 2, height - inset * 2, icon ? height / 2 : 14, isBright ? COLORS.accent : isHovered ? COLORS.hover : COLORS.raised, isHovered ? COLORS.text : isBright ? '' : COLORS.line);
+  block(context, x + inset, y + inset, width - inset * 2, height - inset * 2, icon ? height / 2 : 14, isBright ? COLORS.accent : isTaken ? COLORS.taken : isHovered ? COLORS.hover : COLORS.raised, isHovered ? COLORS.text : isBright ? '' : COLORS.line);
   context.fillStyle = isBright ? COLORS.ink : COLORS.text;
   const [middleX, middleY] = [x + width / 2, y + height / 2];
   if (icon) {
@@ -68,7 +68,7 @@ function paintButton(context: CanvasRenderingContext2D, { kind, x, y, width, hei
     context.restore();
   }
   context.textAlign = 'center';
-  context.font = icon ? `700 13px ${SANS}` : `600 ${kind === 'seat' ? 17 : 20}px ${SANS}`;
+  context.font = icon ? `700 13px ${SANS}` : `600 ${isTaken ? 14 : kind === 'seat' ? 17 : 20}px ${SANS}`;
   // The tick tells it is on also to those who can't tell the colours apart.
   if (label) context.fillText(isOn && kind !== 'seat' ? `✓ ${label}` : label, middleX, middleY + (icon ? 3 : 1), width - 12);
 }

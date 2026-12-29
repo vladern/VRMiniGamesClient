@@ -25,7 +25,10 @@ export class GuestFeed implements Person {
   private isAsked = false;
   private isClosed = false;
 
-  constructor(readonly line: PartyLine) {}
+  constructor(
+    readonly line: PartyLine,
+    readonly id: number,
+  ) {}
 
   /** `news` may grow later: `wake` tells. `from` is where to start. */
   feed(news: readonly Parcel[], from = 0): void {

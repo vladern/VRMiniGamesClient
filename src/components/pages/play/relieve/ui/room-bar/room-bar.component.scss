@@ -8,5 +8,8 @@ p { margin: 0; font: 400 16px/22px var(--font-sans); }
 .who .news { color: var(--text-primary); font-weight: 600; }
 .news:empty { display: none; }
 .button { @include button; }
+.button[aria-pressed='true'] { border-color: var(--accent); }
+.hat { display: flex; align-items: center; gap: 8px; font: 600 16px/22px var(--font-sans); }
+.hat select { @include field; min-height: 44px; }
 
 @media (max-width: 640px) { :host { width: calc(100% - 24px); margin-top: 12px; padding: 12px; } }

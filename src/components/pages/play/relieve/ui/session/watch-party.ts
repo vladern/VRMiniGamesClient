@@ -1,16 +1,20 @@
-import { Injectable, NgZone, type OnDestroy, computed, inject, signal } from '@angular/core';
+import { Injectable, NgZone, type OnDestroy, computed, effect, inject, signal } from '@angular/core';
 import { ArcadeState } from '../../../../../../shared/application/arcade-state';
 import { PartyGuest } from '../../application/together/party-guest';
 import { PartyHost } from '../../application/together/party-host';
 import type { GuestFilm } from '../../application/together/party.types';
 import type { RoomDoor } from '../../domain/ports/film-rooms.port';
 import type { NamedCaptions, Person } from '../../domain/together/together.types';
+import { Voices } from '../player/company/voices';
 import type { FilmSource } from '../player/film/film.types';
 import type { Companion } from '../player/film/together.types';
-import { FILM_ROOMS } from '../tokens';
+import { FILM_ROOMS, MICROPHONE } from '../tokens';
+import { RelieveSession } from './relieve-session';
 
 /** The host sends the whole film to each one, so its connection sets the limit. */
 const MOST_GUESTS = 3;
+/** How often it looks at how everybody moves and talks. */
+const LOOK_EVERY_MS = 40;
 
 /** The room in which several people watch the same film. */
 @Injectable()
@@ -18,6 +22,8 @@ export class WatchParty implements OnDestroy {
   /** So that the others don't wait for a page that isn't there. */
   private readonly onPageHide = (): void => this.leave();
   private readonly rooms = inject(FILM_ROOMS);
+  private readonly microphone = inject(MICROPHONE);
+  private readonly session = inject(RelieveSession);
   private readonly arcade = inject(ArcadeState);
   private readonly zone = inject(NgZone);
   /** This side of the room, or null outside of one. */
@@ -35,12 +41,21 @@ export class WatchParty implements OnDestroy {
   readonly notice = signal('');
   readonly isBusy = signal(false);
   readonly problem = signal('');
+  /** Whether the others hear this one. Off until somebody turns it on. */
+  readonly hasMic = signal(false);
+  private voices: Voices | null = null;
+  private looking = 0;
   private door: RoomDoor | null = null;
   /** Goes up when leaving, to tell what was asked before. */
   private stay = 0;
 
   constructor() {
     window.addEventListener('pagehide', this.onPageHide);
+    effect(() => {
+      const companion = this.companion();
+      const hat = this.session.hat();
+      if (companion) companion.company.me.hat = hat;
+    });
   }
 
   ngOnDestroy(): void {
@@ -62,7 +77,7 @@ export class WatchParty implements OnDestroy {
         return;
       }
       this.door = door;
-      this.companion.set(host);
+      this.meet(host);
     });
   }
 
@@ -85,7 +100,7 @@ export class WatchParty implements OnDestroy {
         this.problem.set('The room was closed, or the connection was lost.');
       };
       this.code.set(code.trim().toUpperCase().replace(/^ROOM-/, ''));
-      this.companion.set(guest);
+      this.meet(guest);
     });
   }
 
@@ -103,8 +118,29 @@ export class WatchParty implements OnDestroy {
     host.show({ id, title, layout, mapRoom, from: shared === 'demo' ? 'demo' : 'file', data: shared === 'demo' ? null : shared, captions: captions.map(({ name, captions: lines }) => ({ name, captions: lines })) });
   }
 
+  /** Turns the microphone on or off. Rejects with words for the viewer. */
+  async toggleMic(): Promise<void> {
+    const companion = this.companion();
+    if (!companion) return;
+    const isOn = !this.hasMic();
+    const voice = isOn ? await this.zone.runOutsideAngular(() => this.microphone.open()) : null;
+    if (companion !== this.companion()) {
+      this.microphone.close();
+      return;
+    }
+    companion.setVoice(voice);
+    if (!isOn) this.microphone.close();
+    companion.company.me.hasMic = isOn;
+    this.hasMic.set(isOn);
+  }
+
   leave(): void {
     this.stay++;
+    clearInterval(this.looking);
+    this.voices?.dispose();
+    this.voices = null;
+    this.microphone.close();
+    this.hasMic.set(false);
     const companion = this.companion();
     this.door?.close();
     this.door = null;
@@ -116,6 +152,16 @@ export class WatchParty implements OnDestroy {
     this.share.set(0);
     this.code.set('');
     this.notice.set('');
+  }
+
+  private meet(companion: Companion): void {
+    const voices = new Voices(companion.company);
+    this.voices = voices;
+    this.looking = window.setInterval(() => {
+      companion.company.tell(performance.now());
+      voices.update();
+    }, LOOK_EVERY_MS);
+    this.companion.set(companion);
   }
 
   private async enter(work: (isStill: () => boolean) => Promise<void>): Promise<void> {

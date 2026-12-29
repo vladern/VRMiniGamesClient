@@ -1,3 +1,4 @@
+import type { Voice } from '../company/company.types';
 import type { Parcel, Talk } from '../together/together.types';
 
 /** Direct connection with another person of the room. */
@@ -7,6 +8,11 @@ export interface PartyLine {
   /** Called once, also when this side closes it. */
   onClose: () => void;
   say(talk: Talk): void;
+  /** For what is old a moment later: if it gets lost, it isn't sent again. */
+  sayNow(talk: Talk): void;
+  /** The voices that come from the other side. See `voiceSlot`. */
+  readonly voices: readonly Voice[];
+  setVoice(slot: number, voice: Voice | null): void;
   sendParcel(parcel: Parcel): void;
   /** Waits until what was sent has nearly left. */
   drained(): Promise<void>;

@@ -54,7 +54,8 @@ export class FilmLayer {
         centralAngle: shape.width / shape.radius,
         aspectRatio: aspect,
       });
-      void session.updateRenderState({ layers: [room, layer] });
+      // The film goes behind, and is seen through a `ScreenHole` of the room.
+      void session.updateRenderState({ layers: [layer, room] });
       return new FilmLayer(renderer, session, binding, layer);
     } catch (error) {
       console.warn('The film goes without a layer of its own', error);
