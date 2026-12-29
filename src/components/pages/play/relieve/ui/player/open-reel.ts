@@ -7,9 +7,9 @@ import type { BenchRecorder } from './measure/bench-recorder';
 
 /** The AI was trained with pictures of this size, but on a headset or a phone they take too long. */
 const PHOTO_DEPTH_SIDE = { light: 392, full: 518 };
-const AHEAD_SECONDS = 60;
+const AHEAD_SECONDS = 120;
 /** On a page the film can start sooner: a pause there doesn't bother as much as inside a headset. */
-const START_SECONDS = { light: 8, full: 3 };
+const START_SECONDS = { light: 20, full: 3 };
 
 export async function openReel(source: FilmSource, level: number, isLightDevice: boolean, parts: ReelParts, recorder: BenchRecorder): Promise<FilmReel | PhotoReel> {
   const device = isLightDevice ? 'light' : 'full';

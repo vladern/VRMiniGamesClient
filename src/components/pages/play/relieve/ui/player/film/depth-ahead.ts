@@ -9,12 +9,14 @@ const EASY_LOAD = 0.7;
 const FASTEST = 3;
 /** Faster than the film, to recover, but not so much that the AI keeps the GPU busy all the time. */
 const CATCH_UP = 1.15;
+/** With this much ready there is no hurry: the less the AI does while the film plays, the smoother it goes. */
+const AMPLE_SECONDS = 20;
 /** A hole this long means that nobody was looking at the frames, for example while the headset view opened or the AI got going. */
 const HOLE_SECONDS = 0.5;
 /** Frames being compared at once. The video player has few to lend. */
 const MOST_LOOKED_AT = 2;
 /** To find the cuts it isn't necessary to look at every frame, and each one takes its time to upload. */
-const LOOK_EVERY_SECONDS = 0.07;
+const LOOK_EVERY_SECONDS = 0.12;
 
 /** Reads the film ahead of the viewer and gives the AI evenly spaced frames, and the first one of every shot, so their depth is ready in time. */
 export class DepthAhead {
@@ -78,6 +80,11 @@ export class DepthAhead {
     if (time < this.from - 0.001 || this.lookedAt === MOST_LOOKED_AT) return;
     if (time < this.next - 0.001 && Math.abs(time - this.lastSeen) < LOOK_EVERY_SECONDS) return;
     void this.look({ frame: this.parts.grab(), time }, now);
+  }
+
+  /** Stops reading until the next update. */
+  rest(): void {
+    if (!this.parts.lead.paused) this.parts.lead.pause();
   }
 
   /** Lets go of the frames it holds. */
@@ -177,7 +184,7 @@ export class DepthAhead {
     }
     // As fast as the AI can take it without spacing out the frames, once it has got going.
     let rate = this.done === this.from ? 1 : Math.min(FASTEST, Math.max(0.5, 0.9 / (this.settings.mapsPerSecond * (this.pace + 0.02))));
-    if (isPlaying) rate = ahead < seconds - 2 ? Math.min(CATCH_UP, Math.max(1, rate)) : 1;
+    if (isPlaying) rate = ahead < Math.min(AMPLE_SECONDS, seconds - 2) ? Math.min(CATCH_UP, Math.max(1, rate)) : 1;
     if (Math.abs(rate - lead.playbackRate) > 0.04) lead.playbackRate = rate;
   }
 }

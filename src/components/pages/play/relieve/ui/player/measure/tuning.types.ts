@@ -9,7 +9,16 @@ export interface DepthSettings {
   batch: number;
 }
 
+/** A part of the work that is left out to see what it costs. */
+export interface Trial {
+  name: string;
+  /** The AI goes on reading ahead. */
+  hasAi: boolean;
+  /** The depth follows what moves. */
+  follows: boolean;
+}
+
 export interface TuningResult {
-  settings: DepthSettings;
+  trial: Trial;
   window: BenchWindow;
 }

@@ -31,6 +31,12 @@ describe('quality', () => {
     expect(governor.level).toBe(2);
   });
 
+  it('can go down several levels at once, never past the last', () => {
+    const governor = new QualityGovernor(3, 2);
+    const after = [1, 2, 3, 4].map(() => (governor.judge(jerky), governor.level));
+    expect(after).toEqual([3, 5, 5, QUALITY_LEVELS.length - 1]);
+  });
+
   it('stops at the lightest', () => {
     const governor = new QualityGovernor(QUALITY_LEVELS.length - 1);
     expect([1, 2, 3].map(() => governor.judge(jerky))).toEqual([false, false, false]);

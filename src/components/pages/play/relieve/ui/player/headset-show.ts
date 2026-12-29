@@ -24,7 +24,7 @@ import { headStance } from './head-stance';
 import { HeadsetControls } from './headset-controls';
 import type { HeadsetEvents, HeadsetFrame } from './headset-show.types';
 import type { SessionMeter } from './measure/session-meter';
-import { TUNING_STEPS, tuningLine, tuningName } from './measure/tuning';
+import { AS_WATCHED, TUNING_STEPS, tuningLine } from './measure/tuning';
 
 const JUMP_SECONDS = 10;
 /** Seconds to go dark, and as many to see again, when the viewer changes seats. */
@@ -119,20 +119,20 @@ export class HeadsetShow {
     this.renderer.render(this.scene, this.camera);
   }
 
-  /** Measures one window with each of the settings. Leaving the headset ends it and keeps what was measured. */
+  /** Measures one window of the film as it is watched and with parts of the work left out, and then goes on as always. Leaving the headset ends it and keeps what was measured. */
   async compare(reel: FilmReel, meter: SessionMeter, publish: () => void): Promise<void> {
     this.isComparing = true;
     this.controls.show(performance.now());
     meter.tuning.length = 0;
-    for (const [index, settings] of TUNING_STEPS.entries()) {
-      this.message = `Test ${index + 1} of ${TUNING_STEPS.length}: ${tuningName(settings)}`;
-      await reel.measure(settings);
-      if (this.isReleased) return;
+    for (const [index, trial] of TUNING_STEPS.entries()) {
+      this.message = `Test ${index + 1} of ${TUNING_STEPS.length}: ${trial.name}`;
+      reel.trial = trial;
       await reel.play();
       meter.restart();
       const window = await meter.next();
+      reel.trial = AS_WATCHED;
       if (!window) return;
-      meter.tuning.push(tuningLine({ settings, window }));
+      meter.tuning.push(tuningLine({ trial, window }));
       publish();
     }
     this.message = 'The test is over. You can take the headset off.';

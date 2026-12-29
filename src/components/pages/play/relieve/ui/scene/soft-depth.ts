@@ -2,19 +2,19 @@ import type { Texture, WebGLRenderTarget, WebGLRenderer } from 'three';
 import { FullscreenPass } from './fullscreen-pass';
 import { THREE } from './three';
 
-/** With the usual softness it reads between every two pixels, so 13 reads cover 25. */
+/** Reads far enough apart for 9 to cover 21 pixels. */
 const SOFTEN = /* glsl */ `
 precision highp float;
 uniform sampler2D source;
 uniform vec2 way;
 in vec2 vUv;
 out vec4 color;
-const float SPREAD = 4.5;
+const float SPREAD = 4.0;
 void main() {
   float sum = 0.0;
   float total = 0.0;
-  for (int i = -6; i <= 6; i++) {
-    float far = float(i) * 2.0;
+  for (int i = -4; i <= 4; i++) {
+    float far = float(i) * 2.5;
     float weight = exp(-far * far / (2.0 * SPREAD * SPREAD));
     sum += texture(source, vUv + way * far).r * weight;
     total += weight;

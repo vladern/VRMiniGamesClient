@@ -9,6 +9,7 @@ import { newestAt } from '../../../domain/newest-at';
 import { percentile } from '../../../domain/percentile';
 import type { DepthEstimator, DepthReady } from '../../../domain/ports/depth-estimator.port';
 import type { QualityLevel } from '../../../domain/quality/quality.types';
+import { reliefOf } from '../../../domain/relief-of';
 import { softness } from '../../../domain/softness';
 import { steadyDelay } from '../../../domain/steady-delay';
 import { DepthStore } from '../../scene/depth-store';
@@ -16,7 +17,8 @@ import { FrameGlance } from '../../scene/frame-glance';
 import { frameSize } from '../../scene/frame-size';
 import { FrameStore } from '../../scene/frame-store';
 import type { BenchRecorder } from '../measure/bench-recorder';
-import type { DepthSettings } from '../measure/tuning.types';
+import { AS_WATCHED } from '../measure/tuning';
+import type { DepthSettings, Trial } from '../measure/tuning.types';
 import { DelayedAudio } from './delayed-audio';
 import type { DepthAhead } from './depth-ahead';
 import { DepthFeeder } from './depth-feeder';
@@ -37,6 +39,9 @@ const ROOM_FOR_CUTS = 2;
 /** With less depth ready than this the film stops to wait for it. */
 const LEAST_MARGIN = 0.3;
 const DELAY_EVERY_MS = 1000;
+/** With less relief than this a scene looks like 2D. */
+const FLAT = 0.2;
+const MOST_FLAT = 40;
 /** Steps of the model the GPU gets at once: more is faster, and on every device tried it also misses fewer refreshes. */
 const BATCH = 16;
 
@@ -56,6 +61,7 @@ export class FilmReel implements Reel {
   private closeAhead: () => void = () => undefined;
   private ai: DepthReady | null = null;
   private level: QualityLevel;
+  private tried = AS_WATCHED;
   wantsPlay = false;
   private isReady = false;
   private isDisposed = false;
@@ -65,6 +71,7 @@ export class FilmReel implements Reel {
   private delayChanges = 0;
   private delayAt = 0;
   private cuts = 0;
+  private readonly flatAt: number[] = [];
   private shown = { frame: -1, map: -1, image: null as Texture | null };
   private last: FilmPicture | null = null;
   private version = 0;
@@ -108,9 +115,9 @@ export class FilmReel implements Reel {
   }
 
   get figures(): ReelFigures {
-    const { ai, watcher, ahead, delay, delayChanges, cuts } = this;
+    const { ai, watcher, ahead, delay, delayChanges, cuts, flatAt } = this;
     return {
-      ai, delay, delayChanges, cuts,
+      ai, delay, delayChanges, cuts, flatAt,
       shown: watcher.presented,
       dropped: watcher.skipped,
       frameSource: watcher.source,
@@ -185,10 +192,10 @@ export class FilmReel implements Reel {
     }
   }
 
-  /** Works the depth out while the film plays, with these settings, to measure them. */
-  async measure(settings: DepthSettings): Promise<void> {
-    this.stopAhead();
-    await this.startDepth(settings);
+  /** Leaves a part of the work out for a while, to measure what it costs. */
+  set trial(trial: Trial) {
+    this.tried = trial;
+    this.depths.follows = trial.follows;
   }
 
   dispose(): void {
@@ -218,7 +225,8 @@ export class FilmReel implements Reel {
       const early = this.ahead?.finish(map.id, performance.now());
       const job = early ?? feeder.finish(map.id);
       if (!job) return;
-      this.depths.add(map, { time: job.time, shot: early?.shot ?? (startsShot ? { after: this.depths.maps.at(-1)?.time ?? 0, from: job.time } : null), mark: early?.mark ?? null });
+      this.depths.add(map, { time: job.time, shot: early ? early.shot : startsShot ? { after: this.depths.maps.at(-1)?.time ?? 0, from: job.time } : null, mark: early?.mark ?? null });
+      if (reliefOf(map.data) < FLAT && this.flatAt.length < MOST_FLAT) this.flatAt.push(Math.round(job.time * 10) / 10);
       this.recorder.depthMap(map.inferenceMs, performance.now() - job.at);
       if (early) return;
       // How far the video has gone since that frame, waits included: what the picture and the audio have to be held back.
@@ -282,11 +290,12 @@ export class FilmReel implements Reel {
   private keepAhead(now: number): void {
     const { ahead, video } = this;
     if (!ahead) return;
-    ahead.update(video.currentTime, !video.paused, now);
+    if (this.tried.hasAi) ahead.update(video.currentTime, !video.paused, now);
+    else ahead.rest();
     if (!this.wantsPlay || video.ended) return;
     if (video.paused && ahead.isReady(video.currentTime)) {
       void video.play().catch(() => (this.wantsPlay = false));
-    } else if (!video.paused && ahead.margin(video.currentTime) < LEAST_MARGIN) {
+    } else if (!video.paused && this.tried.hasAi && ahead.margin(video.currentTime) < LEAST_MARGIN) {
       video.pause();
       ahead.wait();
     }

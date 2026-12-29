@@ -5,11 +5,12 @@ import { AGREE_FRAGMENT, SEARCH_FRAGMENT, SHARPEN_FRAGMENT } from './motion-shad
 import { SMALL } from './small-picture';
 
 /** From the smallest copy to the largest: each one starts from what the one before found. */
-const LEVELS = [2, 1, 0];
+const LEVELS = [3, 2, 1];
 
 /** Follows each part of a picture to where it is in another one. */
 export class MotionField {
-  private readonly targets = LEVELS.map((level) => ({ found: this.target(level), agreed: this.target(level) }));
+  private readonly targets = LEVELS.map((level) => this.target(level));
+  private readonly agreed = this.target(LEVELS[LEVELS.length - 1]);
   private readonly uniforms = {
     picture: { value: null as Texture | null },
     other: { value: null as Texture | null },
@@ -23,14 +24,14 @@ export class MotionField {
 
   private readonly agree = new FullscreenPass(AGREE_FRAGMENT, this.uniforms);
 
-  /** How far to look, in 40ths of the width and 22nds of the height of the picture. */
+  /** How far to look, in 20ths of the width and 11ths of the height of the picture. */
   constructor(around: readonly [number, number]) {
     this.uniforms.around.value = [...around];
   }
 
   /** The way to each part of `other` and how different it is there. */
   get texture(): Texture {
-    return this.targets[LEVELS.length - 1].agreed.texture;
+    return this.agreed.texture;
   }
 
   follow(renderer: WebGLRenderer, picture: Texture, other: Texture): void {
@@ -38,21 +39,18 @@ export class MotionField {
     uniforms.picture.value = picture;
     uniforms.other.value = other;
     for (const [index, level] of LEVELS.entries()) {
-      const { found, agreed } = targets[index];
+      const found = targets[index];
       uniforms.level.value = level;
       uniforms.pixel.value = [1 / found.width, 1 / found.height];
-      uniforms.coarse.value = index > 0 ? targets[index - 1].agreed.texture : null;
+      uniforms.coarse.value = index > 0 ? targets[index - 1].texture : null;
       (index > 0 ? this.sharpen : this.search).render(renderer, found);
-      uniforms.coarse.value = found.texture;
-      this.agree.render(renderer, agreed);
     }
+    uniforms.coarse.value = targets[targets.length - 1].texture;
+    this.agree.render(renderer, this.agreed);
   }
 
   dispose(): void {
-    for (const { found, agreed } of this.targets) {
-      found.dispose();
-      agreed.dispose();
-    }
+    for (const target of [...this.targets, this.agreed]) target.dispose();
   }
 
   private target(level: number): WebGLRenderTarget {

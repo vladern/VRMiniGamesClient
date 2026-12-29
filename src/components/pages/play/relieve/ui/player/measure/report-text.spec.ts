@@ -12,9 +12,9 @@ const report: BenchReport = {
 };
 
 it('puts the comparison first, one line per test', () => {
-  const lines = [TUNING_STEPS[0], TUNING_STEPS[2]].map((settings) => tuningLine({ settings, window }));
-  expect(lines[0]).toContain('fp16 196 px, up to 5/s, 16 at once: 71.9 Hz, 0.4% refreshes missed');
-  expect(lines[1]).toContain('1 at once');
+  const lines = [TUNING_STEPS[0], TUNING_STEPS[1]].map((trial) => tuningLine({ trial, window }));
+  expect(lines[0]).toContain('as you watch it: 71.9 Hz, 0.4% refreshes missed');
+  expect(lines[1]).toContain('without following movement');
   expect(lines[1]).toContain('6.0 maps/s of 97 ms');
   expect(reportText({ ...report, tuning: lines }).split('\n').slice(1, 3)).toEqual(lines);
 });

@@ -37,14 +37,14 @@ export class TemporalDepth {
 
   /**
    * `pictureChange` tells how different the frame is from the one before. Without it, only the depth decides.
-   * `startsShot` is for who knows already. A picture with nothing in common, in infinity, is a cut anyway.
+   * `startsShot` is for who knows already. Otherwise a picture with nothing in common, in infinity, is a cut.
    */
   push(raw: Float32Array, pictureChange = UNCLEAR, startsShot?: boolean): Uint8Array<ArrayBuffer> {
     const range = depthRange(raw);
     const previous = this.previous?.length === raw.length ? this.previous : null;
     const current = this.relative(raw, range);
     const looksCut = (): boolean => pictureChange > NEW_PICTURE || (pictureChange > PICTURE_THRESHOLD && previous !== null && this.isOtherShape(previous, current));
-    const isCut = previous !== null && (pictureChange === Infinity || (startsShot ?? looksCut()));
+    const isCut = previous !== null && (startsShot ?? (pictureChange === Infinity || looksCut()));
     if (isCut) this.cuts++;
 
     let result = current;

@@ -18,7 +18,7 @@ import { SoftDepth } from './soft-depth';
 import { THREE } from './three';
 
 /** Little, because it is softened afterwards: `SoftDepth` counts on this size. */
-const REFINED_LONG_SIDE = 240;
+const REFINED_LONG_SIDE = 160;
 /** Pictures farther apart than this are not one after another. */
 const IN_A_ROW_SECONDS = 0.15;
 
@@ -26,7 +26,6 @@ const IN_A_ROW_SECONDS = 0.15;
 export class DepthStore {
   readonly maps: StoredDepth[] = [];
   private readonly uniforms = {
-    image: { value: null as Texture | null },
     depthMap: { value: null as Texture | null },
     nextMap: { value: null as Texture | null },
     motion: { value: null as Texture | null },
@@ -39,7 +38,6 @@ export class DepthStore {
     blend: { value: 0 },
     toShot: { value: [1, 0] },
     nextToShot: { value: [1, 0] },
-    texel: { value: [0, 0] },
   };
   private readonly keys: KeyPictures;
   private readonly steady: SteadyMaps;
@@ -73,6 +71,9 @@ export class DepthStore {
     this.spare = { refined: refined(), small: smallPicture(), time: 0, shot: null };
   }
 
+  /** Without it, the depth goes from one map to the next without looking at what moves. Only to measure what it costs. */
+  follows = true;
+
   /** See `SoftDepth`. */
   set softness(amount: number) {
     this.soft.amount = amount;
@@ -103,19 +104,16 @@ export class DepthStore {
     this.shown.time = time;
     // A picture that may be on either side of a cut has nothing to do with the one before.
     this.shown.shot = side === null ? null : shotOf(this.maps, side === 1 ? after : before);
-    uniforms.image.value = image;
     uniforms.depthMap.value = before.texture;
     uniforms.nextMap.value = after.texture;
     uniforms.blend.value = side ?? -1;
     uniforms.toShot.value = this.toShot(before, time);
     uniforms.nextToShot.value = this.toShot(after, time);
-    const { width, height } = before.texture.image as { width: number; height: number };
-    uniforms.texel.value = [1 / width, 1 / height];
     uniforms.isFollowed.value = false;
     uniforms.hasPrevious.value = false;
     // Even unused, it can't be the one being drawn.
     uniforms.previous.value = this.spare.refined.texture;
-    if (before.mark !== null && after.mark !== null) {
+    if (this.follows && before.mark !== null && after.mark !== null) {
       uniforms.isFollowed.value = true;
       uniforms.depthMap.value = this.steady.get(renderer, before, this.maps);
       uniforms.nextMap.value = this.steady.get(renderer, after, this.maps);

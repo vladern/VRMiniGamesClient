@@ -11,9 +11,10 @@ export const WHOLE_FRAME: PictureArea = { left: 0, top: 0, width: 1, height: 1 }
 
 /**
  * Leaves out the black bars of a film, which always come in equal pairs. `picture` holds three channels, one after
- * another. One line more goes on each side with a bar, as the edge of the bar may fall in the middle of it.
+ * another. One line more goes on each side with a bar, as the edge of the bar may fall in the middle of it. Null if the
+ * picture is too dark to tell.
  */
-export function pictureArea(picture: Float32Array, width: number, height: number): PictureArea {
+export function pictureArea(picture: Float32Array, width: number, height: number): PictureArea | null {
   const size = width * height;
   const isDark = (i: number): boolean => DARK.every((limit, channel) => picture[channel * size + i] < limit);
   const isBar = (start: number, step: number, count: number): boolean => {
@@ -30,5 +31,5 @@ export function pictureArea(picture: Float32Array, width: number, height: number
   const top = pairs(height, (y) => isBar(y * width, 1, width)) / height;
   const left = pairs(width, (x) => isBar(x, width, height)) / width;
   const area = { left, top, width: 1 - 2 * left, height: 1 - 2 * top };
-  return area.width >= LEAST_SHARE && area.height >= LEAST_SHARE ? area : WHOLE_FRAME;
+  return area.width >= LEAST_SHARE && area.height >= LEAST_SHARE ? area : null;
 }

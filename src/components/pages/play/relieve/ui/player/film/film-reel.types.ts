@@ -22,4 +22,6 @@ export interface ReelFigures {
   delay: number;
   delayChanges: number;
   cuts: number;
+  /** Seconds of the film at which the AI saw almost no depth, for the report. */
+  flatAt: readonly number[];
 }

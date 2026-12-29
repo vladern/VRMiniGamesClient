@@ -65,7 +65,7 @@ export class SessionMeter {
     return window;
   }
 
-  report(settings: BenchReport['settings'], place: BenchReport['device'], { ai, frameSource, delay, delayChanges, waits, cuts }: ReelFigures, hasEnded: boolean): BenchReport {
+  report(settings: BenchReport['settings'], place: BenchReport['device'], { ai, frameSource, delay, delayChanges, waits, cuts, flatAt }: ReelFigures, hasEnded: boolean): BenchReport {
     const device = {
       browser: navigator.userAgent,
       gpu: ai?.gpu ?? null,
@@ -75,6 +75,7 @@ export class SessionMeter {
       delayChanges,
       waits,
       shotCuts: cuts,
+      flatAt: flatAt.join(' '),
       ...place,
     };
     return buildReport({ settings, device, tuning: this.tuning, windows: this.windows }, this.startedAt, TARGETS.sessionMinutes, hasEnded);
