@@ -4,6 +4,7 @@ import type { WatchedEntry } from '../../domain/ports/watched-films.port';
 import { timeLeft } from '../../domain/watched/time-left';
 import { PerformancePanelComponent } from '../performance-panel/performance-panel.component';
 import type { FilePickers, FilmFile, PermissionHandle } from '../session/film-file.types';
+import { DEMO_FILM } from '../session/demo-film';
 import { isLightDevice } from '../session/is-light-device';
 import { LibrarySession } from '../session/library-session';
 import { RelieveSession } from '../session/relieve-session';
@@ -39,6 +40,12 @@ export class HomeScreenComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.forgetPictures();
+  }
+
+  protected playDemo(): void {
+    this.session.problem.set('');
+    this.session.show(DEMO_FILM);
+    this.opened.emit();
   }
 
   protected async pick(): Promise<void> {

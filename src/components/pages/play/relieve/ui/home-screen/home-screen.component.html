@@ -13,6 +13,7 @@
       <p>Open a video or a photo and watch it in 3D, in your headset or on any screen with coloured glasses.</p>
       <div class="open">
         <button id="open" type="button" class="primary" [disabled]="session.isOpening()" (click)="pick()">{{ session.isOpening() ? 'Opening…' : 'Open a file' }}</button>
+        <button id="demo" type="button" class="button" [disabled]="session.isOpening()" (click)="playDemo()">Watch the 3D demo</button>
         <span class="note">The file never leaves your device.</span>
       </div>
       <!-- No "accept": a headset's file picker may grey out the videos whose type it doesn't know. -->

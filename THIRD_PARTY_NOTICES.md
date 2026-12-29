@@ -43,6 +43,8 @@ with `scripts/convert_ablast_assets.py`):
 - `public/relieve/room.bin` and `public/relieve/room-light.webp`: the cinema, its armchairs and its light. Modelled and baked for this project
   with `scripts/blender/build_relieve_room.py`, without third-party models or textures. The materials are drawn by a shader when the room opens,
   and the echo of the hall is made in the browser (`hall-echo.ts`).
+- `public/relieve-demo/robots-sbs.mp4`: the 3D demo. Rendered in Blender for this project with its own Volt Bow models (listed
+  below), and turned into 3D from one view with Depth Anything V2 Small (Apache-2.0) and an own script.
 - `public/relieve/icon-*.png`: the logo of Relieve, drawn for this project from its own SVG.
 - The lighthouse of the start screen (`demo-scene.component.html`) was drawn for this project.
 
