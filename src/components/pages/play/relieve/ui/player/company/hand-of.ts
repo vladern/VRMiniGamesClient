@@ -4,7 +4,7 @@ import { apart } from '../../../domain/snacks/points';
 import { poseOf } from './pose-of';
 
 /** How closed a hand is around a controller when no button is pressed. */
-const HOLDING = 0.45;
+const HOLDING = 0.6;
 
 /** From the fingers if the headset sees them, and otherwise from the controller and its buttons. */
 export function handOf({ hand, gripSpace, gamepad }: XRInputSource, side: 'left' | 'right', frame: XRFrame, space: XRReferenceSpace): { pose: Pose; grip: number } | null {

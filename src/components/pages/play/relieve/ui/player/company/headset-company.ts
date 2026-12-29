@@ -27,15 +27,13 @@ export class HeadsetCompany {
     this.crew.setLight(lamps, fade);
   }
 
-  update(frame: XRFrame, space: XRReferenceSpace, sources: Iterable<XRInputSource>, seconds: number, hasMirror: boolean, isBusy: (source: XRInputSource) => boolean): void {
+  update(frame: XRFrame, space: XRReferenceSpace, sources: Iterable<XRInputSource>, seconds: number, hasMirror: boolean): void {
     const viewer = frame.getViewerPose(space);
     if (!viewer) return;
     const { me, others, id } = this.company;
     const head = poseOf(viewer.transform);
     const hands: [Pose | null, Pose | null] = [null, null];
     const grips: [number, number] = [0, 0];
-    /** The viewer sees their own when there is something to do with them: during the film they would be in the way. */
-    const own: [Pose | null, Pose | null] = [null, null];
     for (const source of sources) {
       const { handedness } = source;
       const found = handedness !== 'none' && handOf(source, handedness, frame, space);
@@ -43,10 +41,9 @@ export class HeadsetCompany {
       const side = handedness === 'left' ? 0 : 1;
       hands[side] = found.pose;
       grips[side] = found.grip;
-      if (hasMirror || isBusy(source)) own[side] = found.pose;
     }
     Object.assign(me, { head, hands, grips } satisfies Partial<Presence>);
-    this.crew.reach(me, id, own, seconds);
+    this.crew.reach(me, id, seconds);
     this.crew.show(others, head, seconds);
     this.crew.reflect(me, id, hasMirror, this.company.loudness, seconds);
   }

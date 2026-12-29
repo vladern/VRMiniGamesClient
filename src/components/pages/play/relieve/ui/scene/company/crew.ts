@@ -74,16 +74,16 @@ export class Crew {
     }
   }
 
-  /** The body of the viewer, and their hands where they are wanted. */
-  reach(me: Presence, id: number, poses: Presence['hands'], seconds: number): void {
+  /** The body and the hands of the viewer. */
+  reach(me: Presence, id: number, seconds: number): void {
     const person = personFor(me.person, id);
     if (this.hands?.person !== person) {
       if (this.hands) this.group.remove(this.hands.group);
       this.hands?.dispose();
-      this.hands = new PersonHands(person, this.ownPaint, this.models);
+      this.hands = new PersonHands(person, this.ownPaint, this.models, true);
       this.group.add(this.hands.group);
     }
-    this.hands.show(poses, me.grips, seconds, true);
+    this.hands.show(me.hands, me.grips, seconds);
     if (this.body?.person !== person) {
       if (this.body) this.group.remove(this.body.group);
       this.body?.dispose();
