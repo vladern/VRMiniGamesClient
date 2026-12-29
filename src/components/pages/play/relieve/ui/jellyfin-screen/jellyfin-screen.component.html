@@ -1,0 +1,5 @@
+@if (library.isSignedIn()) {
+  <vrmg-relieve-library (closed)="closed.emit()" (opened)="opened.emit()" />
+} @else {
+  <vrmg-relieve-connect (closed)="closed.emit()" />
+}

@@ -65,6 +65,7 @@ Bundled in the build (the build writes their full license texts to `dist/vr-mini
 | zone.js | 0.15 | MIT | https://github.com/angular/angular |
 | meshoptimizer (only its decoder) | 1.2 | MIT, Copyright © 2016-2026 Arseny Kapoulkine | https://github.com/zeux/meshoptimizer |
 | ONNX Runtime Web (only in Relieve) | 1.31.1 | MIT, Copyright © Microsoft Corporation | https://github.com/microsoft/onnxruntime |
+| hls.js (only in Relieve, for films that Jellyfin converts) | 1.7.5 | Apache-2.0, Copyright © 2017 Dailymotion | https://github.com/video-dev/hls.js |
 
 Development only, not shipped: glTF-Transform (MIT, https://github.com/donmccurdy/glTF-Transform, in `scripts/models`), Angular CLI and `@angular/build` (MIT), TypeScript (Apache-2.0), Vitest (MIT), `@types/node` (MIT), `@types/three` (MIT), `@webgpu/types` (BSD-3-Clause).
 

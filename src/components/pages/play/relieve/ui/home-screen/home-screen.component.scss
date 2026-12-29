@@ -2,7 +2,6 @@
 
 .page { display: flex; flex-direction: column; gap: 40px; max-width: 1184px; margin: 0 auto; padding: 24px 24px 48px; }
 header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
-nav { display: flex; flex-wrap: wrap; gap: 12px; }
 .name { display: flex; align-items: center; gap: 12px; font: 700 24px/30px var(--font-title); }
 .button { @include button; }
 .primary { @include primary; }

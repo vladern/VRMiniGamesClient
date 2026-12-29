@@ -1,6 +1,8 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import type { PictureSettings } from '../../domain/film/picture-settings.types';
 import type { FrameLayout } from '../../domain/film/frame-layout.types';
+import type { LibraryItem } from '../../domain/library/library.types';
+import type { PlayableFilm } from '../../domain/ports/media-server.port';
 import { decodeText } from '../../domain/captions/decode-text';
 import { parseCaptions } from '../../domain/captions/parse-captions';
 import type { WatchedEntry } from '../../domain/ports/watched-films.port';
@@ -11,6 +13,7 @@ import { PREFERENCES, WATCHED_FILMS } from '../tokens';
 import type { FilmSource } from '../player/film/film.types';
 import { DEFAULT_PREFERENCES } from './default-preferences';
 import type { FilmFile } from './film-file.types';
+import { libraryFilm } from './library-film';
 import { openFilmFile } from './open-film-file';
 import type { CaptionTrack } from './relieve-session.types';
 
@@ -71,6 +74,19 @@ export class RelieveSession {
     }
   }
 
+  /** Puts on a film of the server, with its subtitles. */
+  async openLibraryFilm(item: LibraryItem, film: PlayableFilm): Promise<void> {
+    this.show(libraryFilm(item, film));
+    const source = this.source();
+    const texts = await Promise.allSettled(film.captions.map(async ({ name, url }) => ({ name, captions: parseCaptions(await (await fetch(url)).text()) })));
+    if (this.source()?.id !== source?.id) return;
+    const names = texts.map((text) => (text.status === 'fulfilled' && text.value.captions.length > 0 ? text.value : null));
+    const tracks = names.filter((text) => text !== null);
+    this.tracks.set(tracks);
+    const chosen = names[film.chosen];
+    this.track.set(chosen ? tracks.indexOf(chosen) : -1);
+  }
+
   /** Puts a film on, in place of the one there was. */
   show(source: FilmSource, close: () => void = () => undefined): void {
     this.close();
@@ -109,15 +125,16 @@ export class RelieveSession {
   }
 
   /** Remembers where the film was left, or forgets it when it was over. */
-  async remember(position: number, duration: number, picture: Promise<Blob | null>): Promise<void> {
+  async remember(position: number, duration: number, picture: Promise<Blob | null>, isPaused: boolean): Promise<void> {
     const source = this.source();
     const { handle } = this;
+    if (source?.kind === 'video') source.report?.('progress', position, isPaused);
     if (source?.kind !== 'video' || !source.id.startsWith('device:')) return;
     if (!resumePoint(position, duration)) {
       if (position > 0) await this.watchedFilms.remove(source.id);
       return;
     }
-    const film = { id: source.id, title: source.title, origin: 'device' as const, position, duration, at: Date.now() };
+    const film = { id: source.id, title: source.title, position, duration, at: Date.now() };
     // In the headset there is no picture to take, so the last one stays.
     const known = this.watched().find((entry) => entry.film.id === film.id);
     const entry = { film, picture: (await picture) ?? known?.picture ?? null, handle };

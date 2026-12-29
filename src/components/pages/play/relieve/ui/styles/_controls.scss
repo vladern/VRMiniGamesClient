@@ -25,3 +25,15 @@
   background: var(--bg-sunken); color: var(--text-primary); font: 500 16px var(--font-sans);
   @include focus;
 }
+
+@mixin back {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 8px 0 0; border: 0; border-radius: var(--radius-sm);
+  background: transparent; color: var(--text-primary); font: 600 16px/22px var(--font-sans); cursor: pointer;
+  @include focus;
+}
+
+@mixin link {
+  min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--accent); font: 600 16px/22px var(--font-sans);
+  text-decoration: underline; text-underline-offset: 4px; cursor: pointer;
+  @include focus;
+}

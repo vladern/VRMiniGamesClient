@@ -2,7 +2,6 @@
 export interface WatchedFilm {
   id: string;
   title: string;
-  origin: 'device' | 'jellyfin';
   /** Seconds. */
   position: number;
   duration: number;

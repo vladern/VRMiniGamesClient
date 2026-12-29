@@ -1,6 +1,7 @@
 @switch (screen()) {
-  @case ('player') { <vrmg-relieve-player (closed)="go('home')" /> }
-  @default { <vrmg-relieve-home (opened)="go('player')" /> }
+  @case ('player') { <vrmg-relieve-player (closed)="leaveFilm()" /> }
+  @case ('jellyfin') { <vrmg-relieve-jellyfin (closed)="go('home')" (opened)="go('player')" /> }
+  @default { <vrmg-relieve-home (opened)="go('player')" (connected)="go('jellyfin')" /> }
 }
 @if (isDragging()) {
   <div class="drop">Drop it here to watch it</div>

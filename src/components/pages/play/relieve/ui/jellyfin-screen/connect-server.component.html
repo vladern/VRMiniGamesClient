@@ -1,0 +1,66 @@
+<div class="page">
+  <header>
+    <button type="button" class="back" (click)="closed.emit()">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+      Start
+    </button>
+  </header>
+  <div class="intro">
+    <h1>Connect your Jellyfin</h1>
+    <p>Allow it from your phone or computer. There's no password to type with the headset on.</p>
+  </div>
+
+  <div class="cards">
+    <form class="card server" (submit)="check($event)">
+      <h2>Your server</h2>
+      <label for="server">Address</label>
+      <!-- Not type="url": it would ask for the https:// that most people leave out. -->
+      <input id="server" type="text" inputmode="url" autocapitalize="none" autocomplete="url" spellcheck="false" placeholder="https://jellyfin.example.com" [value]="address()" (input)="address.set(valueOf($event))" />
+      <ul>
+        @for (check of checks(); track check.text) {
+          <li [class.bad]="check.isFine === false" [class.unknown]="check.isFine === null">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              @switch (check.isFine) {
+                @case (true) { <path d="M5 12.5l4.5 4.5L19 7.5" /> }
+                @case (false) { <path d="M6 6l12 12M18 6L6 18" /> }
+                @default { <circle cx="12" cy="12" r="3" /> }
+              }
+            </svg>
+            <span>{{ check.text }}<span class="hidden">{{ check.isFine === null ? ': not checked yet' : check.isFine ? ': yes' : ': no' }}</span></span>
+          </li>
+        }
+      </ul>
+      <p id="advice" class="advice" role="status">{{ advice() }}</p>
+      <button id="check" type="submit" class="button" [disabled]="isChecking()">{{ isChecking() ? 'Looking for it…' : result() ? 'Try again' : 'Connect' }}</button>
+    </form>
+
+    @if (result() === 'ok') {
+      <section class="card access">
+        @if (usesPassword()) {
+          <h2>Your account</h2>
+          @if (hasNoCodes()) { <p class="soft">Quick Connect is turned off in this server, so it has to be with your name and password.</p> }
+          <form (submit)="signIn($event)">
+            <label for="name">User name</label>
+            <input id="name" name="name" type="text" required autocapitalize="none" autocomplete="username" />
+            <label for="password">Password</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" />
+            <p class="soft">The password goes to your server and isn't kept.</p>
+            <button id="sign-in" type="submit" class="primary" [disabled]="isEntering()">{{ isEntering() ? 'Signing in…' : 'Sign in' }}</button>
+          </form>
+          @if (quick()) { <button type="button" class="link" (click)="usesPassword.set(false)">Use a code instead</button> }
+        } @else if (quick()) {
+          <h2>Your Quick Connect code</h2>
+          <div id="code" class="code">{{ code() }}</div>
+          <ol>
+            <li>Open Jellyfin where you're signed in already.</li>
+            <li>Go to your profile and choose Quick Connect.</li>
+            <li>Type the code and confirm.</li>
+          </ol>
+          <div class="waiting"><span class="dot"></span><span role="status">Waiting for your confirmation</span></div>
+          <button id="use-password" type="button" class="link" (click)="usesPassword.set(true)">Use your name and password</button>
+        }
+      </section>
+    }
+  </div>
+  <p id="message" class="advice" role="alert">{{ library.problem() }}</p>
+</div>

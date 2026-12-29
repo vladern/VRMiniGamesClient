@@ -1,0 +1,13 @@
+@use '../styles/controls' as *;
+
+:host { display: block; height: 100%; }
+.card { display: flex; flex-direction: column; width: 100%; height: 100%; padding: 0; border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); overflow: hidden; background: var(--bg-surface); color: var(--text-primary); text-align: left; cursor: pointer; @include focus; }
+.card:hover { background: var(--bg-elevated); }
+.picture { display: block; aspect-ratio: 2 / 3; background: linear-gradient(135deg, #1f2850, #14182b); }
+.picture.wide { aspect-ratio: 16 / 9; }
+img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.bar { height: 4px; background: var(--bg-elevated); }
+.bar span { display: block; height: 4px; background: var(--accent); }
+.words { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px 16px; }
+strong { display: -webkit-box; overflow: hidden; font: 600 16px/22px var(--font-sans); -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+small { color: var(--text-muted); font: 400 14px/20px var(--font-sans); }

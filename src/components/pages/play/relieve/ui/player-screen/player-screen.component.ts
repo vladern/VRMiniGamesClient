@@ -21,7 +21,7 @@ const REMEMBER_MS = 10_000;
   templateUrl: './player-screen.component.html',
   styleUrl: './player-screen.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '(document:keydown)': 'onKey($event)', '(document:fullscreenchange)': 'onFullscreen()', '(window:pagehide)': 'remember()' },
+  host: { '(document:keydown)': 'onKey($event)', '(document:fullscreenchange)': 'onFullscreen()', '(window:pagehide)': 'onPageHide()' },
 })
 export class PlayerScreenComponent implements OnDestroy {
   private readonly zone = inject(NgZone);
@@ -51,6 +51,8 @@ export class PlayerScreenComponent implements OnDestroy {
     return phase === 'waiting' ? 'One moment, more is on its way…' : '';
   });
   private cinema: Cinema | null = null;
+  /** The one `cinema` has. */
+  private playing: FilmSource | null = null;
   private idleTimer = 0;
   private rememberedAt = 0;
 
@@ -58,7 +60,7 @@ export class PlayerScreenComponent implements OnDestroy {
     void navigator.xr?.isSessionSupported('immersive-vr').then((supported) => {
       this.hasHeadset.set(supported);
       // So the room is there when the viewer goes in.
-      if (supported) return loadRoom();
+      return supported ? loadRoom() : null;
     }).catch(() => undefined);
     effect(() => {
       const source = this.session.source();
@@ -84,8 +86,7 @@ export class PlayerScreenComponent implements OnDestroy {
   ngOnDestroy(): void {
     clearTimeout(this.idleTimer);
     this.remember();
-    this.cinema?.dispose();
-    this.cinema = null;
+    this.stop();
   }
 
   protected valueOf({ target }: Event): string {
@@ -173,7 +174,22 @@ export class PlayerScreenComponent implements OnDestroy {
     const { session } = this;
     // The film may be closed by the time its picture is ready, so it has to be asked for now.
     const picture = cinema.snapshot();
-    void session.remember(position, duration, picture);
+    void session.remember(position, duration, picture, !this.wantsPlay());
+  }
+
+  /** Headsets and phones may never come back to the page. */
+  protected onPageHide(): void {
+    this.remember();
+    const { cinema, playing } = this;
+    if (playing?.kind === 'video' && cinema) playing.report?.('stopped', cinema.state.position, true);
+  }
+
+  private stop(): void {
+    const { cinema, playing } = this;
+    if (playing?.kind === 'video' && cinema) playing.report?.('stopped', cinema.state.position, true);
+    cinema?.dispose();
+    this.cinema = null;
+    this.playing = null;
   }
 
   /** Between no 3D and the way of watching it had before. */
@@ -185,8 +201,7 @@ export class PlayerScreenComponent implements OnDestroy {
   private lastMode = this.session.picture().mode === 'flat' ? ('red-cyan' as const) : this.session.picture().mode;
 
   private async open(source: FilmSource, stage: HTMLElement): Promise<void> {
-    this.cinema?.dispose();
-    this.cinema = null;
+    this.stop();
     this.state.set(NOTHING);
     this.problem.set('');
     this.progress.set('');
@@ -215,6 +230,8 @@ export class PlayerScreenComponent implements OnDestroy {
         return;
       }
       this.cinema = cinema;
+      this.playing = source;
+      if (source.kind === 'video') source.report?.('playing', cinema.state.position, true);
       cinema.captions = this.session.captions();
       cinema.captionsName = this.session.captionsName();
       cinema.setPicture(this.session.picture());

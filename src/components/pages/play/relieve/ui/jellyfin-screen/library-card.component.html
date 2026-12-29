@@ -1,0 +1,5 @@
+<button type="button" class="card" (click)="chosen.emit()">
+  <span class="picture" [class.wide]="isWide()">@if (item().picture) { <img [src]="item().picture" alt="" loading="lazy" /> }</span>
+  <span class="bar">@if (share()) { <span [style.width.%]="share() * 100"></span> }</span>
+  <span class="words"><strong>{{ item().title }}</strong>@if (detail()) { <small>{{ detail() }}</small> }</span>
+</button>

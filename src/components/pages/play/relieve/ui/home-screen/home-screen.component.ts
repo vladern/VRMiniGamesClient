@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, ElementRef, type OnDestroy, type OnInit, computed, inject, output, viewChild } from '@angular/core';
+import type { LibraryItem } from '../../domain/library/library.types';
 import type { WatchedEntry } from '../../domain/ports/watched-films.port';
 import { timeLeft } from '../../domain/watched/time-left';
 import { PerformancePanelComponent } from '../performance-panel/performance-panel.component';
 import type { FilePickers, FilmFile, PermissionHandle } from '../session/film-file.types';
 import { isLightDevice } from '../session/is-light-device';
+import { LibrarySession } from '../session/library-session';
 import { RelieveSession } from '../session/relieve-session';
 import { DemoSceneComponent } from './demo-scene.component';
 import type { WatchedCard } from './watched-card.types';
@@ -18,18 +20,21 @@ import type { WatchedCard } from './watched-card.types';
 })
 export class HomeScreenComponent implements OnInit, OnDestroy {
   protected readonly session = inject(RelieveSession);
+  protected readonly library = inject(LibrarySession);
   readonly opened = output<void>();
+  readonly connected = output<void>();
   private readonly picker = viewChild.required<ElementRef<HTMLInputElement>>('picker');
   private urls: string[] = [];
 
   protected readonly cards = computed<WatchedCard[]>(() => {
     this.forgetPictures();
-    return this.session.watched().map((entry) => this.card(entry));
+    return [...this.session.watched().map((entry) => this.card(entry)), ...(this.library.home()?.resumable ?? []).map((item) => this.serverCard(item))];
   });
 
   ngOnInit(): void {
     this.session.close();
     void this.session.refreshWatched();
+    void this.library.refresh();
   }
 
   ngOnDestroy(): void {
@@ -55,7 +60,11 @@ export class HomeScreenComponent implements OnInit, OnDestroy {
     await this.open(files);
   }
 
-  protected async resume({ id, title }: WatchedCard): Promise<void> {
+  protected async resume({ id, title, item }: WatchedCard): Promise<void> {
+    if (item) {
+      if (await this.library.open(item)) this.opened.emit();
+      return;
+    }
     const handle = this.session.watched().find(({ film }) => film.id === id)?.handle as (FileSystemFileHandle & PermissionHandle) | null | undefined;
     if (handle && (await handle.requestPermission?.({ mode: 'read' })) !== 'denied') {
       const file = await handle.getFile().catch(() => null);
@@ -77,8 +86,14 @@ export class HomeScreenComponent implements OnInit, OnDestroy {
       title: film.title,
       picture: url,
       share: film.position / film.duration,
-      detail: `${film.origin === 'jellyfin' ? 'Jellyfin' : 'On this device'} · ${timeLeft(film.position, film.duration)}`,
+      detail: `On this device · ${timeLeft(film.position, film.duration)}`,
+      item: null,
     };
+  }
+
+  private serverCard(item: LibraryItem): WatchedCard {
+    const { id, title, picture, position, duration } = item;
+    return { id, title, picture, share: position / duration, detail: `Jellyfin · ${timeLeft(position, duration)}`, item };
   }
 
   private forgetPictures(): void {

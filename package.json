@@ -20,6 +20,7 @@
     "@angular/platform-server": "^22.3.4",
     "@angular/router": "^22.3.4",
     "@angular/ssr": "^22.3.2",
+    "hls.js": "1.7.5",
     "meshoptimizer": "^1.2.0",
     "onnxruntime-web": "1.31.1",
     "rxjs": "~7.8.2",

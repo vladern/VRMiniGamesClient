@@ -1,3 +1,5 @@
+import type { LibraryItem } from '../../domain/library/library.types';
+
 export interface WatchedCard {
   id: string;
   title: string;
@@ -6,4 +8,6 @@ export interface WatchedCard {
   /** 0 to 1. */
   share: number;
   detail: string;
+  /** The film of the server it stands for. Null for files of the device. */
+  item: LibraryItem | null;
 }

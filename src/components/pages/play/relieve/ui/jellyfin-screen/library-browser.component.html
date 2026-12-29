@@ -1,0 +1,52 @@
+<div class="page">
+  <header>
+    <button id="library-back" type="button" class="back" (click)="back()">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+      {{ isInside() ? 'Back' : 'Start' }}
+    </button>
+    <button id="sign-out" type="button" class="button" (click)="library.signOut()">Sign out</button>
+  </header>
+  <div class="top">
+    <h1>{{ title() }}</h1>
+    <input id="search" type="search" aria-label="Search your library" placeholder="Search films and series" autocomplete="off" [value]="text()" (input)="onSearch($event)" />
+  </div>
+  <p id="message" class="problem" role="alert">{{ library.problem() }}</p>
+
+  @if (isInside()) {
+    @if (page(); as page) {
+      <ul class="grid" [class.wide]="folder()?.kind === 'series' && !text()">
+        @for (item of page.items; track item.id) {
+          <li><vrmg-relieve-library-card [item]="item" [isOpening]="library.opening() === item.id" [isWide]="folder()?.kind === 'series' && !text()" (chosen)="choose(item)" /></li>
+        }
+      </ul>
+      @if (!page.items.length) { <p class="empty">{{ text() ? 'Nothing with that name.' : 'There is nothing in here.' }}</p> }
+      @if (!text() && page.items.length < page.total) {
+        <button type="button" class="button more" [disabled]="isLoading()" (click)="more()">Show more</button>
+      }
+    }
+  } @else if (library.home(); as home) {
+    @if (home.resumable.length) {
+      <section>
+        <h2>Continue watching</h2>
+        <ul class="grid wide">
+          @for (item of home.resumable; track item.id) { <li><vrmg-relieve-library-card [item]="item" [isWide]="true" [isOpening]="library.opening() === item.id" (chosen)="choose(item)" /></li> }
+        </ul>
+      </section>
+    }
+    @if (home.next.length) {
+      <section>
+        <h2>Next episodes</h2>
+        <ul class="grid wide">
+          @for (item of home.next; track item.id) { <li><vrmg-relieve-library-card [item]="item" [isWide]="true" [isOpening]="library.opening() === item.id" (chosen)="choose(item)" /></li> }
+        </ul>
+      </section>
+    }
+    <section>
+      <h2>Libraries</h2>
+      <ul class="grid wide">
+        @for (item of home.folders; track item.id) { <li><vrmg-relieve-library-card [item]="item" [isWide]="true" (chosen)="choose(item)" /></li> }
+      </ul>
+    </section>
+  }
+  @if (isLoading()) { <p class="empty" role="status">Loading…</p> }
+</div>

@@ -13,6 +13,8 @@ export interface VideoSource {
   layout: FrameLayout;
   /** Seconds. */
   start: number;
+  /** Tells whoever lent the film how far it is. */
+  report?(moment: 'playing' | 'progress' | 'stopped', position: number, isPaused: boolean): void;
   /** Opens it in a new player. Reading ahead needs a second one. */
   open(settings?: Partial<HTMLVideoElement>): Promise<OpenVideo>;
 }

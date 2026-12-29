@@ -4,6 +4,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { map } from 'rxjs';
 import { provideRelieve } from '../composition-root';
 import { HomeScreenComponent } from '../home-screen/home-screen.component';
+import { JellyfinScreenComponent } from '../jellyfin-screen/jellyfin-screen.component';
 import { PlayerScreenComponent } from '../player-screen/player-screen.component';
 import { filesDropped } from '../session/files-dropped';
 import { RelieveSession } from '../session/relieve-session';
@@ -12,7 +13,7 @@ import type { Screen } from '../session/relieve-session.types';
 /** Relieve: one screen at a time. The address tells which, so the back button works as anywhere else. */
 @Component({
   selector: 'vrmg-relieve-page',
-  imports: [HomeScreenComponent, PlayerScreenComponent],
+  imports: [HomeScreenComponent, JellyfinScreenComponent, PlayerScreenComponent],
   templateUrl: './relieve-page.component.html',
   styleUrl: './relieve-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -31,6 +32,11 @@ export class RelievePageComponent implements OnDestroy {
 
   ngOnDestroy(): void {
     this.session.close();
+  }
+
+  /** Back to where the film came from. */
+  protected leaveFilm(): void {
+    this.go(this.session.source()?.id.startsWith('jellyfin:') ? 'jellyfin' : 'home');
   }
 
   protected go(screen: Screen): void {

@@ -1,15 +1,19 @@
 import type { OpenVideo } from './film.types';
 
-/** A media element can only be wired to one audio graph, so every playback opens a new one. */
-export async function openVideo(source: string, settings: Partial<HTMLVideoElement> = {}): Promise<OpenVideo> {
-  const video = Object.assign(document.createElement('video'), { playsInline: true, preload: 'auto', ...settings, src: source });
+/**
+ * A media element can only be wired to one audio graph, so every playback opens a new one.
+ * `feed` is for films that don't come from an address: it gives them to the element, and only ends if it can't.
+ */
+export async function openVideo(source: string, settings: Partial<HTMLVideoElement> = {}, feed?: (video: HTMLVideoElement) => Promise<never>): Promise<OpenVideo> {
+  // Without `crossOrigin`, the pictures of a server could be seen but not read, and there would be no 3D.
+  const video = Object.assign(document.createElement('video'), { playsInline: true, preload: 'auto', crossOrigin: 'anonymous', ...settings, ...(source && { src: source }) });
   const close = (): void => {
     video.pause();
     video.removeAttribute('src');
     video.load();
   };
   try {
-    await firstPicture(video);
+    await Promise.race([firstPicture(video), ...(feed ? [feed(video)] : [])]);
   } catch (error) {
     close();
     throw error;
