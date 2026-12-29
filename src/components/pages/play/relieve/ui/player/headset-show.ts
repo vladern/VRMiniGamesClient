@@ -28,6 +28,7 @@ import { HeadsetCompany } from './company/headset-company';
 import { HeadsetControls } from './headset-controls';
 import { HeadsetSnacks } from './headset-snacks';
 import { SnackSound } from './snack-sound';
+import { personFor } from '../../domain/company/people';
 import type { HeadsetEvents, HeadsetFrame } from './headset-show.types';
 import type { SessionMeter } from './measure/session-meter';
 import { AS_WATCHED, TUNING_STEPS, tuningLine } from './measure/tuning';
@@ -139,13 +140,13 @@ export class HeadsetShow {
     if (frame) {
       const { phase, position, duration, wantsPlay } = state;
       const { isRelief, intensity, swapEyes } = picture;
-      const { me, others } = this.people.company;
+      const { me, others, id } = this.people.company;
       const neighbours = [...others.values()].map(({ name, here }) => ({ name, seat: here.seat }));
       const panel = {
         view: this.view, title: this.title, message: (now < this.notice.until && this.notice.text) || this.message || message, position, duration, wantsPlay, isRelief, intensity, swapEyes, captions,
-        canStart: (state.preparation !== null || state.others !== '') && wantsPlay, seat: this.seat, hasSnacks: this.snacks.isOn, hat: me.hat, hasMic: neighbours.length > 0 ? me.hasMic : null, others: neighbours,
+        canStart: (state.preparation !== null || state.others !== '') && wantsPlay, seat: this.seat, hasSnacks: this.snacks.isOn, person: personFor(me.person, id), hat: me.hat, hasMic: neighbours.length > 0 ? me.hasMic : null, others: neighbours,
       };
-      if (this.nextSeat === null) this.people.update(frame, this.space, this.session.inputSources, now, seconds, this.controls.isVisible && this.view === 'hats');
+      if (this.nextSeat === null) this.people.update(frame, this.space, this.session.inputSources, seconds, this.controls.isVisible && this.view === 'look', (source) => this.snacks.isNear(source));
       this.snacks.update(frame, this.space, this.session.inputSources, seconds);
       this.controls.update(now, frame, this.space, panel, phase === 'preparing' || phase === 'waiting' || this.isComparing);
       this.listen(frame);
@@ -234,6 +235,8 @@ export class HeadsetShow {
       case 'snacks':
         this.snacks.isOn = !this.snacks.isOn;
         return;
+      case 'person':
+        return this.events.onPerson(action.person);
       case 'hat':
         return this.events.onHat(action.hat);
       case 'mic':

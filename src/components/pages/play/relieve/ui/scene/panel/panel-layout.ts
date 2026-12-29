@@ -1,7 +1,8 @@
 import { HATS } from '../../../domain/company/hats';
+import { PEOPLE } from '../../../domain/company/people';
 import { ROOM_PLAN } from '../../../domain/room/room-plan';
 import { clock } from '../../../domain/watched/clock';
-import type { PanelControl, PanelLayout, PanelState, PanelText } from './panel.types';
+import type { PanelAction, PanelControl, PanelLayout, PanelState, PanelText } from './panel.types';
 
 export const PANEL_WIDTH = 940;
 const EDGE = 32;
@@ -10,7 +11,7 @@ export const TARGET = 64;
 const GAP = 12;
 const START_WIDTH = 140;
 const SEAT_WIDTH = 116;
-const HAT_WIDTH = 84;
+const LOOK_WIDTH = 124;
 const MIC_WIDTH = 104;
 
 const button = (x: number, y: number, width: number, label: string, id: 'relief' | 'swap' | 'captions' | 'leave' | 'snacks' | 'mic' | 'recentre' | 'start', isOn?: boolean): PanelControl => ({
@@ -29,13 +30,13 @@ const door = (x: number, y: number, width: number, label: string, view: PanelSta
 export function panelLayout(state: PanelState): PanelLayout {
   if (state.view === 'screen') return screenView(state);
   if (state.view === 'seats') return seatView(state);
-  if (state.view === 'hats') return hatView(state);
+  if (state.view === 'look') return lookView(state);
 
   const isFilm = state.duration > 0;
   // From the right edge to the left.
   let edge = PANEL_WIDTH - EDGE;
   const next = (width: number): number => (edge -= width + GAP) + GAP;
-  const controls: PanelControl[] = [door(next(SEAT_WIDTH), 4, SEAT_WIDTH, 'My seat', 'seats'), door(next(HAT_WIDTH), 4, HAT_WIDTH, 'Hats', 'hats')];
+  const controls: PanelControl[] = [door(next(SEAT_WIDTH), 4, SEAT_WIDTH, 'My seat', 'seats'), door(next(LOOK_WIDTH), 4, LOOK_WIDTH, 'My look', 'look')];
   if (state.hasMic !== null) controls.push(button(next(MIC_WIDTH), 4, MIC_WIDTH, 'Mic', 'mic', state.hasMic));
   if (state.canStart) controls.push(button(next(START_WIDTH), 4, START_WIDTH, 'Start now', 'start'));
   const texts: PanelText[] = [{ text: state.message || state.title, x: EDGE, y: 40, align: 'left', isTitle: true, width: edge - EDGE }];
@@ -89,20 +90,23 @@ function screenView(state: PanelState): PanelLayout {
   };
 }
 
-function hatView({ hat }: PanelState): PanelLayout {
-  const columns = 4;
-  const width = (PANEL_WIDTH - EDGE * 2 - GAP * (columns - 1)) / columns;
+function lookView({ person, hat }: PanelState): PanelLayout {
+  const hatsFrom = 84 + TARGET + 28;
   return {
-    height: 84 + Math.ceil(HATS.length / columns) * (TARGET + GAP) + 16,
-    texts: [{ text: 'What will the others see on your head?', x: EDGE, y: 44, align: 'left', isTitle: true }],
+    height: hatsFrom + Math.ceil(HATS.length / 4) * (TARGET + GAP) + 16,
+    texts: [{ text: 'How will the others see you?', x: EDGE, y: 44, align: 'left', isTitle: true }],
     controls: [
       door(PANEL_WIDTH - EDGE - 110, 8, 110, 'Back', 'main'),
-      ...HATS.map(({ name, label }, i): PanelControl => ({
-        kind: 'button', x: EDGE + (i % columns) * (width + GAP), y: 84 + Math.floor(i / columns) * (TARGET + GAP), width, height: TARGET, label, isOn: name === hat,
-        act: () => ({ id: 'hat', hat: name }),
-      })),
+      ...PEOPLE.map(({ name, label }, i) => choice(PEOPLE.length, i, 84, label, name === person, { id: 'person', person: name })),
+      ...HATS.map(({ name, label }, i) => choice(4, i, hatsFrom, label, name === hat, { id: 'hat', hat: name })),
     ],
   };
+}
+
+/** One of several to choose from, in rows of `columns` that start at `top`. */
+function choice(columns: number, i: number, top: number, label: string, isOn: boolean, action: PanelAction): PanelControl {
+  const width = (PANEL_WIDTH - EDGE * 2 - GAP * (columns - 1)) / columns;
+  return { kind: 'button', x: EDGE + (i % columns) * (width + GAP), y: top + Math.floor(i / columns) * (TARGET + GAP), width, height: TARGET, label, isOn, act: () => action };
 }
 
 function seatView({ seat, hasSnacks, others }: PanelState): PanelLayout {

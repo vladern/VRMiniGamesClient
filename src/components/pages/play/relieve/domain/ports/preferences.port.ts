@@ -1,4 +1,4 @@
-import type { HatName } from '../company/company.types';
+import type { HatName, PersonName } from '../company/company.types';
 import type { PictureSettings } from '../film/picture-settings.types';
 import type { QualityChoice } from '../quality/quality.types';
 
@@ -7,6 +7,8 @@ export interface Preferences {
   quality: QualityChoice;
   /** The best score in the game for the wait. */
   bestScore: number;
+  /** Null until they choose. */
+  person: PersonName | null;
   hat: HatName;
 }
 

@@ -53,8 +53,8 @@ export class WatchParty implements OnDestroy {
     window.addEventListener('pagehide', this.onPageHide);
     effect(() => {
       const companion = this.companion();
-      const hat = this.session.hat();
-      if (companion) companion.company.me.hat = hat;
+      const look = { person: this.session.person(), hat: this.session.hat() };
+      if (companion) Object.assign(companion.company.me, look);
     });
   }
 
@@ -130,6 +130,7 @@ export class WatchParty implements OnDestroy {
     }
     companion.setVoice(voice);
     if (!isOn) this.microphone.close();
+    companion.company.voice = voice;
     companion.company.me.hasMic = isOn;
     this.hasMic.set(isOn);
   }

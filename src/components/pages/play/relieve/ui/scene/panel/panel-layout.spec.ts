@@ -4,11 +4,11 @@ import type { PanelState } from './panel.types';
 
 const state: PanelState = {
   view: 'main', title: 'A film', message: '', position: 30, duration: 120, wantsPlay: true, isRelief: true, intensity: 0.4, swapEyes: false, captions: 'English', canStart: false,
-  seat: { row: 3, column: 5 }, hasSnacks: true, hat: 'none', hasMic: null, others: [],
+  seat: { row: 3, column: 5 }, hasSnacks: true, person: 'cat', hat: 'none', hasMic: null, others: [],
 };
 
 describe('panelLayout', () => {
-  it.each([state, { ...state, canStart: true, hasMic: false }, { ...state, view: 'hats' as const }, { ...state, duration: 0 }, { ...state, view: 'screen' as const }, { ...state, view: 'seats' as const }])('has big controls inside the panel that don’t overlap ($view, $duration s)', (shown) => {
+  it.each([state, { ...state, canStart: true, hasMic: false }, { ...state, view: 'look' as const }, { ...state, duration: 0 }, { ...state, view: 'screen' as const }, { ...state, view: 'seats' as const }])('has big controls inside the panel that don’t overlap ($view, $duration s)', (shown) => {
     const { controls, height } = panelLayout(shown);
     for (const control of controls) {
       expect(control.width).toBeGreaterThanOrEqual(TARGET);

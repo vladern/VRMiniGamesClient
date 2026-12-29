@@ -76,12 +76,13 @@ describe('watching together', () => {
     const { host, guests: [leo, eva] } = party(['Leo', 'Eva']);
     const all = [host, leo.side, eva.side];
     leo.side.company.me.hat = 'viking';
+    leo.side.company.me.person = 'wolf';
     for (let round = 0; round < 4; round++) {
       await Promise.resolve();
       await Promise.resolve();
       for (const { company } of all) company.tell(round * 2000);
     }
-    await vi.waitFor(() => expect(eva.side.company.others.get(1)).toMatchObject({ name: 'Leo', here: { hat: 'viking' } }));
+    await vi.waitFor(() => expect(eva.side.company.others.get(1)).toMatchObject({ name: 'Leo', here: { hat: 'viking', person: 'wolf' } }));
     expect(new Set(all.map(({ company }) => JSON.stringify(company.me.seat))).size).toBe(3);
     for (const { company } of all) expect(company.others.size).toBe(2);
     expect(eva.side.company.others.get(1)!.here.seat).toEqual(leo.side.company.me.seat);

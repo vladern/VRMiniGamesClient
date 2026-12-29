@@ -1,5 +1,5 @@
 import type { BenchReport } from '../../domain/bench.types';
-import type { HatName } from '../../domain/company/company.types';
+import type { HatName, PersonName } from '../../domain/company/company.types';
 import type { PictureSettings } from '../../domain/film/picture-settings.types';
 import type { DepthEstimator } from '../../domain/ports/depth-estimator.port';
 import type { QualityChoice } from '../../domain/quality/quality.types';
@@ -36,6 +36,7 @@ export interface CinemaEvents {
   /** Changed from inside the headset. */
   onPicture(picture: PictureSettings): void;
   onNextCaptions(): void;
+  onPerson(person: PersonName): void;
   onHat(hat: HatName): void;
   /** Turns the microphone on or off. Rejects with words for the viewer. */
   onMic(): Promise<void>;

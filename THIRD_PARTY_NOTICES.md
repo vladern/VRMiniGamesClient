@@ -46,6 +46,11 @@ with `scripts/convert_ablast_assets.py`):
 - `public/relieve-demo/robots-sbs.mp4`: the 3D demo. Rendered in Blender for this project with its own Volt Bow models (listed
   below), and turned into 3D from one view with Depth Anything V2 Small (Apache-2.0) and an own script.
 - `public/relieve/icon-*.png`: the logo of Relieve, drawn for this project from its own SVG.
+- `public/relieve/people/*.glb`: the six people of the cinema (cat, robot, bulldog, chameleon, wolf and alien) and their hands, 2026-12-29.
+  Original characters drawn for this project with Nano Banana 3 in the Gemini app, under the Google terms below. TRELLIS (MIT, see
+  "AI-generated models") turned their front, side and back views into the heads and bodies. The hands were shaped from their drawings
+  with own scripts, without an AI model. Blender 4.5 cut the necks and mouths and painted everything with the drawings.
+- The hats, the popcorn and the drink are built by code (`hat-shapes.ts` and the `snacks` folder), without third-party models.
 - The lighthouse of the start screen (`demo-scene.component.html`) was drawn for this project.
 
 ## Libraries

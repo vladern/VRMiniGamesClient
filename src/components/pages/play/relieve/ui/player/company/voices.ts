@@ -1,7 +1,7 @@
 import type { Company } from '../../../application/together/company';
-import type { Neighbour, Pose, Voice } from '../../../domain/company/company.types';
+import type { Pose, Voice } from '../../../domain/company/company.types';
 import { restingHead } from '../../../domain/company/resting-head';
-import type { HeardVoice } from './voices.types';
+import type { HeardVoice, MeteredVoice } from './voices.types';
 
 /** What counts as shouting, as the average of the samples. */
 const LOUD = 0.12;
@@ -9,10 +9,12 @@ const LOUD = 0.12;
 const NEAR = 1.2;
 const FADING = 0.35;
 
-/** What the others say, coming from where they sit. */
+/** What the others say, coming from where they sit, and how loud everybody talks. */
 export class Voices {
   private readonly context = new AudioContext();
   private readonly heard = new Map<number, HeardVoice>();
+  /** The viewer, who sees their own mouth in the mirror. */
+  private own: MeteredVoice | null = null;
   private readonly samples = new Float32Array(512);
   /** Browsers want a click before any sound. */
   private readonly onPress = (): void => void this.context.resume();
@@ -31,8 +33,13 @@ export class Voices {
       if (!other.voice) continue;
       const line = heard.get(id) ?? this.listenTo(id, other.voice);
       this.place(line.speaker, (other.here.head ?? restingHead(other.here.seat)).at);
-      this.measure(line, other);
+      other.loudness = this.measure(line);
     }
+    if ((this.own?.voice ?? null) !== company.voice) {
+      this.own?.source.disconnect();
+      this.own = company.voice && this.meter(company.voice, new MediaStream([company.voice as MediaStreamTrack]));
+    }
+    company.loudness = this.own ? this.measure(this.own) : 0;
   }
 
   dispose(): void {
@@ -47,14 +54,19 @@ export class Voices {
     // Chrome gives no sound from another person to the mixer unless something plays it too.
     const element = Object.assign(new Audio(), { srcObject: stream, muted: true });
     void element.play().catch(() => undefined);
-    const source = context.createMediaStreamSource(stream);
+    const metered = this.meter(voice, stream);
     const speaker = new PannerNode(context, { panningModel: 'HRTF', distanceModel: 'inverse', refDistance: NEAR, rolloffFactor: FADING });
-    const meter = new AnalyserNode(context, { fftSize: this.samples.length });
-    source.connect(meter);
-    source.connect(speaker).connect(context.destination);
-    const line = { voice, element, source, speaker, meter };
+    metered.source.connect(speaker).connect(context.destination);
+    const line = { ...metered, element, speaker };
     this.heard.set(id, line);
     return line;
+  }
+
+  private meter(voice: Voice, stream: MediaStream): MeteredVoice {
+    const source = this.context.createMediaStreamSource(stream);
+    const meter = new AnalyserNode(this.context, { fftSize: this.samples.length });
+    source.connect(meter);
+    return { voice, source, meter };
   }
 
   private forget(id: number): void {
@@ -66,11 +78,11 @@ export class Voices {
     line.speaker.disconnect();
   }
 
-  private measure({ meter }: HeardVoice, other: Neighbour): void {
+  private measure({ meter }: MeteredVoice): number {
     meter.getFloatTimeDomainData(this.samples);
     let sum = 0;
     for (const sample of this.samples) sum += sample * sample;
-    other.loudness = Math.min(1, Math.sqrt(sum / this.samples.length) / LOUD);
+    return Math.min(1, Math.sqrt(sum / this.samples.length) / LOUD);
   }
 
   private place({ positionX, positionY, positionZ }: PannerNode, { x, y, z }: Pose['at']): void {

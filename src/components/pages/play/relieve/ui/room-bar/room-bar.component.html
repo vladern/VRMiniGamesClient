@@ -4,7 +4,17 @@
   <p id="room-news" class="news" role="status">{{ news() }}</p>
 </div>
 <button id="mic" type="button" class="button" [attr.aria-pressed]="party.hasMic()" (click)="toggleMic()">{{ party.hasMic() ? 'Turn the mic off' : 'Turn the mic on' }}</button>
-<label class="hat">Hat
+<label class="look">Character
+  <select id="person" (change)="become($event)">
+    @if (!session.person()) {
+      <option value="" selected disabled>Surprise me</option>
+    }
+    @for (person of characters; track person.name) {
+      <option [value]="person.name" [selected]="person.name === session.person()">{{ person.label }}</option>
+    }
+  </select>
+</label>
+<label class="look">Hat
   <select id="hat" (change)="wear($event)">
     @for (hat of hats; track hat.name) {
       <option [value]="hat.name" [selected]="hat.name === session.hat()">{{ hat.label }}</option>

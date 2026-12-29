@@ -1,6 +1,6 @@
 import type { WebGLRenderer } from 'three';
 import { Company } from '../../application/together/company';
-import type { HatName } from '../../domain/company/company.types';
+import type { HatName, PersonName } from '../../domain/company/company.types';
 import { captionAt } from '../../domain/captions/caption-at';
 import type { Caption } from '../../domain/captions/caption.types';
 import type { PictureSettings } from '../../domain/film/picture-settings.types';
@@ -127,9 +127,9 @@ export class Cinema {
     if (this.reel instanceof FilmReel) this.reel.accompany(companion);
   }
 
-  /** What the viewer has on their head while there is nobody else. */
-  wear(hat: HatName): void {
-    this.alone.me.hat = hat;
+  /** Who the viewer is, and what they have on their head, while there is nobody else. */
+  dress(person: PersonName | null, hat: HatName): void {
+    Object.assign(this.alone.me, { person, hat });
   }
 
   async prepare(): Promise<void> {
@@ -173,6 +173,7 @@ export class Cinema {
         this.events.onPicture(picture);
       },
       onNextCaptions: () => this.events.onNextCaptions(),
+      onPerson: (person) => this.events.onPerson(person),
       onHat: (hat) => this.events.onHat(hat),
       onMic: () => this.events.onMic(),
       onEnd: () => {

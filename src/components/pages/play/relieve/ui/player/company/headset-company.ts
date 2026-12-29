@@ -1,13 +1,10 @@
 import type { Object3D, Texture } from 'three';
 import type { Company } from '../../../application/together/company';
-import type { Pose } from '../../../domain/company/company.types';
-import { ROOM_PLAN } from '../../../domain/room/room-plan';
-import { seatPlace } from '../../../domain/room/seat-place';
+import type { Pose, Presence } from '../../../domain/company/company.types';
 import type { Seat } from '../../../domain/room/seat.types';
 import { Crew } from '../../scene/company/crew';
-
-/** Where the mirror hangs, from the eyes, and how it turns to show both sides. */
-const MIRROR = { ahead: 0.8, up: -0.02, sway: 0.7, speed: 0.9 };
+import { handOf } from './hand-of';
+import { poseOf } from './pose-of';
 
 /** The viewer and the others in the cinema: tells how this one moves, and draws the rest. */
 export class HeadsetCompany {
@@ -30,37 +27,34 @@ export class HeadsetCompany {
     this.crew.setLight(lamps, fade);
   }
 
-  update(frame: XRFrame, space: XRReferenceSpace, sources: Iterable<XRInputSource>, now: number, seconds: number, hasMirror: boolean): void {
+  update(frame: XRFrame, space: XRReferenceSpace, sources: Iterable<XRInputSource>, seconds: number, hasMirror: boolean, isBusy: (source: XRInputSource) => boolean): void {
     const viewer = frame.getViewerPose(space);
     if (!viewer) return;
     const { me, others, id } = this.company;
     const head = poseOf(viewer.transform);
     const hands: [Pose | null, Pose | null] = [null, null];
-    for (const { handedness, hand, gripSpace } of sources) {
-      const wrist = hand?.get('wrist');
-      const pose = wrist ? frame.getJointPose?.(wrist, space) : gripSpace && frame.getPose(gripSpace, space);
-      if (pose && handedness !== 'none') hands[handedness === 'left' ? 0 : 1] = poseOf(pose.transform);
+    const grips: [number, number] = [0, 0];
+    /** The viewer sees their own when there is something to do with them: during the film they would be in the way. */
+    const own: [Pose | null, Pose | null] = [null, null];
+    for (const source of sources) {
+      const { handedness } = source;
+      const found = handedness !== 'none' && handOf(source, handedness, frame, space);
+      if (!found) continue;
+      const side = handedness === 'left' ? 0 : 1;
+      hands[side] = found.pose;
+      grips[side] = found.grip;
+      if (hasMirror || isBusy(source)) own[side] = found.pose;
     }
-    Object.assign(me, { head, hands });
+    Object.assign(me, { head, hands, grips } satisfies Partial<Presence>);
+    this.crew.reach(me, id, own, seconds);
     this.crew.show(others, head, seconds);
-    this.crew.reflect(me, id, hasMirror ? this.mirror(now) : null, seconds);
+    this.crew.reflect(me, id, hasMirror, this.company.loudness, seconds);
   }
 
   /** The others keep seeing the viewer in their seat, still. */
   dispose(): void {
-    Object.assign(this.company.me, { head: null, hands: [null, null] });
+    Object.assign(this.company.me, { head: null, hands: [null, null], grips: [0, 0] });
     this.parent.remove(this.crew.group);
     this.crew.dispose();
   }
-
-  private mirror(now: number): Pose {
-    const { x, y, z, turn } = seatPlace(this.seat);
-    const facing = turn + Math.PI + Math.sin((now / 1000) * MIRROR.speed) * MIRROR.sway;
-    return {
-      at: { x: x - Math.sin(turn) * MIRROR.ahead, y: y + ROOM_PLAN.eyeHeight + MIRROR.up, z: z - Math.cos(turn) * MIRROR.ahead },
-      turn: [0, Math.sin(facing / 2), 0, Math.cos(facing / 2)],
-    };
-  }
 }
-
-const poseOf = ({ position: { x, y, z }, orientation }: XRRigidTransform): Pose => ({ at: { x, y, z }, turn: [orientation.x, orientation.y, orientation.z, orientation.w] });

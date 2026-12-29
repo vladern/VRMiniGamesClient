@@ -1,9 +1,13 @@
 import type { Voice } from '../../../domain/company/company.types';
 
-export interface HeardVoice {
+/** A voice and how loud it is. */
+export interface MeteredVoice {
   voice: Voice;
-  element: HTMLAudioElement;
   source: MediaStreamAudioSourceNode;
-  speaker: PannerNode;
   meter: AnalyserNode;
+}
+
+export interface HeardVoice extends MeteredVoice {
+  element: HTMLAudioElement;
+  speaker: PannerNode;
 }

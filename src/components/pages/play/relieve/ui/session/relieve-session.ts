@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import type { GuestFilm } from '../../application/together/party.types';
-import type { HatName } from '../../domain/company/company.types';
+import type { HatName, PersonName } from '../../domain/company/company.types';
 import type { PictureSettings } from '../../domain/film/picture-settings.types';
 import type { FrameLayout } from '../../domain/film/frame-layout.types';
 import type { LibraryItem } from '../../domain/library/library.types';
@@ -36,6 +36,7 @@ export class RelieveSession {
   readonly picture = signal<PictureSettings>({ ...DEFAULT_PREFERENCES.picture, ...this.saved.picture });
   readonly quality = signal<QualityChoice>(this.saved.quality ?? DEFAULT_PREFERENCES.quality);
   readonly bestScore = signal(this.saved.bestScore ?? DEFAULT_PREFERENCES.bestScore);
+  readonly person = signal<PersonName | null>(this.saved.person ?? DEFAULT_PREFERENCES.person);
   readonly hat = signal<HatName>(this.saved.hat ?? DEFAULT_PREFERENCES.hat);
   readonly watched = signal<WatchedEntry[]>([]);
   readonly isOpening = signal(false);
@@ -132,6 +133,11 @@ export class RelieveSession {
     this.keepPreferences();
   }
 
+  setPerson(person: PersonName): void {
+    this.person.set(person);
+    this.keepPreferences();
+  }
+
   setHat(hat: HatName): void {
     this.hat.set(hat);
     this.keepPreferences();
@@ -181,6 +187,6 @@ export class RelieveSession {
   }
 
   private keepPreferences(): void {
-    this.preferences.save({ picture: this.picture(), quality: this.quality(), bestScore: this.bestScore(), hat: this.hat() });
+    this.preferences.save({ picture: this.picture(), quality: this.quality(), bestScore: this.bestScore(), person: this.person(), hat: this.hat() });
   }
 }

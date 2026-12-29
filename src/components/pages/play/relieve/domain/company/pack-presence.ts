@@ -10,6 +10,6 @@ const packPose = (pose: Pose | null): Pose | null => {
 };
 
 /** The same, as it travels. */
-export function packPresence({ seat, head, hands: [left, right], hat, hasMic }: Presence): Presence {
-  return { seat, head: packPose(head), hands: [packPose(left), packPose(right)], hat, hasMic };
+export function packPresence({ seat, head, hands: [left, right], grips, person, hat, hasMic }: Presence): Presence {
+  return { seat, head: packPose(head), hands: [packPose(left), packPose(right)], grips: [round(grips[0]), round(grips[1])], person, hat, hasMic };
 }

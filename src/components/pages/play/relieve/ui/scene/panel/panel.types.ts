@@ -1,7 +1,7 @@
-import type { HatName } from '../../../domain/company/company.types';
+import type { HatName, PersonName } from '../../../domain/company/company.types';
 import type { Seat } from '../../../domain/room/seat.types';
 
-export type PanelView = 'main' | 'screen' | 'seats' | 'hats';
+export type PanelView = 'main' | 'screen' | 'seats' | 'look';
 
 export type IconName = 'play' | 'pause' | 'back' | 'forward' | 'minus' | 'plus';
 
@@ -26,6 +26,7 @@ export interface PanelState {
   seat: Seat;
   /** Whether there is popcorn and a drink at the seat. */
   hasSnacks: boolean;
+  person: PersonName;
   hat: HatName;
   /** Null with nobody to talk to. */
   hasMic: boolean | null;
@@ -38,6 +39,7 @@ export type PanelAction =
   | { id: 'play' | 'start' | 'back' | 'forward' | 'relief' | 'swap' | 'captions' | 'leave' | 'snacks' | 'mic' | 'recentre' | 'smaller' | 'larger' | 'farther' | 'nearer' }
   | { id: 'view'; view: PanelView }
   | { id: 'seek' | 'intensity'; value: number }
+  | { id: 'person'; person: PersonName }
   | { id: 'hat'; hat: HatName }
   | { id: 'seat'; seat: Seat };
 

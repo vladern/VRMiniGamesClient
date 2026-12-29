@@ -4,12 +4,11 @@ import { apart } from '../../domain/snacks/points';
 import { SnackTray } from '../../domain/snacks/snack-tray';
 import type { HandNow, Point, SnackEvent } from '../../domain/snacks/snacks.types';
 import { SnackScene } from '../scene/snacks/snack-scene';
-import { ViewerHands } from '../scene/snacks/viewer-hands';
 import type { SnackSound } from './snack-sound';
 
 /** From the eyes to the mouth: down and forward. */
 const MOUTH = { down: 0.075, forward: 0.05 };
-/** Hands farther than this from the snacks aren't drawn. */
+/** The viewer doesn't see their hands farther than this from the snacks. */
 const SHOWN_WITHIN = 0.42;
 /** How strong the controller shakes, and for how long. */
 const SHAKES: Partial<Record<SnackEvent['kind'], [number, number]>> = { take: [0.25, 25], grab: [0.35, 35], crunch: [0.4, 70], sip: [0.15, 90], slurp: [0.3, 90] };
@@ -18,7 +17,6 @@ const SHAKES: Partial<Record<SnackEvent['kind'], [number, number]>> = { take: [0
 export class HeadsetSnacks {
   private readonly tray = new SnackTray();
   private readonly scene: SnackScene;
-  private readonly hands: ViewerHands;
   private readonly presses = new Map<XRInputSource, 'pick' | 'grab'>();
   private readonly closed = new Map<XRInputSource, Set<'pick' | 'grab'>>();
   /** Where each hand was seen last. */
@@ -32,8 +30,7 @@ export class HeadsetSnacks {
     private readonly sound: SnackSound | null,
   ) {
     this.scene = new SnackScene(screenLight);
-    this.hands = new ViewerHands(screenLight);
-    parent.add(this.scene.group, this.hands.group);
+    parent.add(this.scene.group);
     for (const [event, press] of [['select', 'pick'], ['squeeze', 'grab']] as const) {
       session.addEventListener(`${event}start`, ({ inputSource }) => {
         this.presses.set(inputSource, press);
@@ -49,7 +46,6 @@ export class HeadsetSnacks {
 
   setLight(lamps: number, fade: number): void {
     this.scene.setLight(lamps, fade);
-    this.hands.setLight(lamps, fade);
   }
 
   /** Whether this hand is busy with the snacks, and the panel shouldn't mind what it does. */
@@ -58,10 +54,15 @@ export class HeadsetSnacks {
     return this.isOn && point !== undefined && (this.tray.isBusy(this.name(source)) || this.tray.within(point) !== null);
   }
 
+  /** Whether the viewer needs to see this hand. */
+  isNear(source: XRInputSource): boolean {
+    const { tray } = this;
+    const point = this.points.get(source);
+    return this.isOn && point !== undefined && (tray.isBusy(this.name(source)) || Math.min(apart(point, tray.popcorn.point), apart(point, tray.drink.point)) <= SHOWN_WITHIN);
+  }
+
   update(frame: XRFrame, space: XRReferenceSpace, sources: Iterable<XRInputSource>, seconds: number): void {
     this.scene.group.visible = this.isOn;
-    this.hands.group.visible = this.isOn;
-    this.hands.clear();
     const viewer = frame.getViewerPose(space);
     if (!this.isOn || !viewer) {
       this.presses.clear();
@@ -78,8 +79,6 @@ export class HeadsetSnacks {
       now.push({ id: this.name(source), point, press: this.presses.get(source) ?? null, isClosed: this.closedBy(source).size > 0 });
       const within = tray.isBusy(this.name(source)) ? null : tray.within(point);
       if (within) near[within === 'drink' ? 'drink' : 'popcorn'] = true;
-      if (!tray.isBusy(this.name(source)) && Math.min(apart(point, tray.popcorn.point), apart(point, tray.drink.point)) > SHOWN_WITHIN) continue;
-      if (!source.hand || !this.hands.addHand(frame, source.hand, space)) this.hands.addMark(point as DOMPointReadOnly);
     }
     this.presses.clear();
     const { position, matrix: m } = viewer.transform;
@@ -93,9 +92,8 @@ export class HeadsetSnacks {
   }
 
   dispose(): void {
-    this.parent.remove(this.scene.group, this.hands.group);
+    this.parent.remove(this.scene.group);
     this.scene.dispose();
-    this.hands.dispose();
   }
 
   private tell({ kind, hand }: SnackEvent): void {

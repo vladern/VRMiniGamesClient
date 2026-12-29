@@ -7,10 +7,27 @@ export interface Pose {
   turn: readonly [number, number, number, number];
 }
 
+/** A head and its body, as a neck allows it. */
+export interface Sitting {
+  head: Pose;
+  body: Pose;
+  /** Where the shoulders look, as a turn around the vertical. */
+  shoulders: number;
+  /** How much longer the body is, to reach the seat. */
+  stretch: number;
+}
+
 export type HatName = 'none' | 'headphones' | 'viking' | 'space' | 'top-hat' | 'party' | 'crown' | 'cowboy' | 'propeller' | 'popcorn' | 'cone' | 'wizard';
 
 export interface Hat {
   name: HatName;
+  label: string;
+}
+
+export type PersonName = 'cat' | 'robot' | 'bulldog' | 'chameleon' | 'wolf' | 'alien';
+
+export interface Person {
+  name: PersonName;
   label: string;
 }
 
@@ -21,6 +38,10 @@ export interface Presence {
   head: Pose | null;
   /** Left and right. */
   hands: readonly [Pose | null, Pose | null];
+  /** How closed each hand is, from 0 to 1. */
+  grips: readonly [number, number];
+  /** Null until they choose. */
+  person: PersonName | null;
   hat: HatName;
   hasMic: boolean;
 }

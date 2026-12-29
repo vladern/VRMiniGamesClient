@@ -11,10 +11,13 @@ const STILL_MS = 1000;
 
 /** Who sits in the cinema, and how each one looks. */
 export class Company {
-  readonly me: Presence = { seat: BEST_SEAT, head: null, hands: [null, null], hat: 'none', hasMic: false };
+  readonly me: Presence = { seat: BEST_SEAT, head: null, hands: [null, null], grips: [0, 0], person: null, hat: 'none', hasMic: false };
   readonly others = new Map<number, Neighbour>();
   /** Which of the people in the room this is. */
   id = 0;
+  /** What this one says, and how loud, from 0 to 1. */
+  voice: Voice | null = null;
+  loudness = 0;
   private told = '';
   private toldAt = -Infinity;
 
@@ -29,7 +32,7 @@ export class Company {
       const known = this.others.get(person.id);
       const voice = voiceOf(person.id);
       if (known) Object.assign(known, { name: person.name, voice });
-      else this.others.set(person.id, { name: person.name, voice, loudness: 0, here: { seat: this.seatFor(person.id), head: null, hands: [null, null], hat: 'none', hasMic: false } });
+      else this.others.set(person.id, { name: person.name, voice, loudness: 0, here: { seat: this.seatFor(person.id), head: null, hands: [null, null], grips: [0, 0], person: null, hat: 'none', hasMic: false } });
     }
     // Whoever has just come in wants to know at once.
     this.toldAt = -Infinity;
@@ -50,7 +53,7 @@ export class Company {
   /** Called often: the others only hear about it as often as it is worth it. */
   tell(now: number): void {
     const { me } = this;
-    const key = JSON.stringify([me.seat, me.hat, me.hasMic, me.head === null]);
+    const key = JSON.stringify([me.seat, me.person, me.hat, me.hasMic, me.head === null]);
     if (key === this.told && now - this.toldAt < (me.head ? MOVING_MS : STILL_MS)) return;
     this.told = key;
     this.toldAt = now;

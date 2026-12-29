@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { InviteLink } from '../../../../../shared/online-room/invite-link';
-import type { HatName } from '../../domain/company/company.types';
+import type { HatName, PersonName } from '../../domain/company/company.types';
 import { HATS } from '../../domain/company/hats';
+import { PEOPLE } from '../../domain/company/people';
 import { RelieveSession } from '../session/relieve-session';
 import { WatchParty } from '../session/watch-party';
 
@@ -15,6 +16,7 @@ import { WatchParty } from '../session/watch-party';
 export class RoomBarComponent {
   protected readonly party = inject(WatchParty);
   protected readonly session = inject(RelieveSession);
+  protected readonly characters = PEOPLE;
   protected readonly hats = HATS;
   /** Why the microphone doesn't work. */
   private readonly problem = signal('');
@@ -34,6 +36,10 @@ export class RoomBarComponent {
   protected toggleMic(): void {
     this.problem.set('');
     this.party.toggleMic().catch((error: Error) => this.problem.set(error.message));
+  }
+
+  protected become({ target }: Event): void {
+    this.session.setPerson((target as HTMLSelectElement).value as PersonName);
   }
 
   protected wear({ target }: Event): void {

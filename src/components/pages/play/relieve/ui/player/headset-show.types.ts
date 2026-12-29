@@ -1,4 +1,4 @@
-import type { HatName } from '../../domain/company/company.types';
+import type { HatName, PersonName } from '../../domain/company/company.types';
 import type { PictureSettings } from '../../domain/film/picture-settings.types';
 import type { FilmView } from '../scene/film-view.types';
 import type { CinemaState } from './cinema.types';
@@ -7,6 +7,7 @@ export interface HeadsetEvents {
   onPicture(picture: PictureSettings): void;
   /** Puts on the next subtitles, or none after the last. */
   onNextCaptions(): void;
+  onPerson(person: PersonName): void;
   onHat(hat: HatName): void;
   /** Turns the microphone on or off. Rejects with words for the viewer. */
   onMic(): Promise<void>;
