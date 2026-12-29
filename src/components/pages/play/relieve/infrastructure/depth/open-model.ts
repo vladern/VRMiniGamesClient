@@ -9,8 +9,8 @@ import { runModel } from './run-model';
 const numberType = (metadata: ort.InferenceSession.ValueMetadata): 'float16' | 'float32' =>
   metadata.isTensor && metadata.type === 'float16' ? 'float16' : 'float32';
 
-const open = async (weights: Uint8Array, width: number, height: number, graphCapture: boolean): Promise<DepthModel> => {
-  const session = await createSession(weights, width, height, graphCapture);
+const open = async (weights: Uint8Array, width: number, height: number, batch: number, graphCapture: boolean): Promise<DepthModel> => {
+  const session = await createSession(weights, width, height, batch, graphCapture);
   // The runtime creates the device, so the frames have to be prepared on that same one.
   const device = await ort.env.webgpu.device;
   const type = numberType(session.inputMetadata[0]);
@@ -27,11 +27,11 @@ const open = async (weights: Uint8Array, width: number, height: number, graphCap
 };
 
 /** Repeating recorded commands is faster, but not every model, size or driver allows it. */
-export const openModel = async (weights: Uint8Array, width: number, height: number): Promise<DepthModel> => {
+export const openModel = async (weights: Uint8Array, width: number, height: number, batch: number): Promise<DepthModel> => {
   try {
-    return await open(weights, width, height, true);
+    return await open(weights, width, height, batch, true);
   } catch (error) {
     console.warn('Graph capture does not work with this model', error);
-    return open(weights, width, height, false);
+    return open(weights, width, height, batch, false);
   }
 };

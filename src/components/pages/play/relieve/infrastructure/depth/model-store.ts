@@ -2,7 +2,7 @@ import type { ModelVariant } from '../../domain/ports/depth-estimator.port';
 
 /** Depth Anything V2 Small, Apache 2.0. Pinned so a change upstream can't alter the measurements. */
 const REPOSITORY = 'https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/4472b7362082ad9968fee890ca0f1e5aca36b93d/onnx';
-const FILES: Record<ModelVariant, string> = { fp16: 'model_fp16.onnx', q4f16: 'model_q4f16.onnx', fp32: 'model.onnx' };
+const FILES: Record<ModelVariant, string> = { fp16: 'model_fp16.onnx', fp32: 'model.onnx' };
 const CACHE = 'relieve-models-v1';
 
 /** Returns the model, downloading it only the first time. */

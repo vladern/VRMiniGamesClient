@@ -22,11 +22,12 @@ import { THREE } from '../scene/three';
 import { BenchRecorder } from './bench-recorder';
 import { buildReport } from './build-report';
 import { DelayedAudio } from './delayed-audio';
-import { DepthAhead } from './depth-ahead';
+import type { DepthAhead } from './depth-ahead';
 import { DepthFeeder } from './depth-feeder';
 import { FrameWatcher } from './frame-watcher';
 import { figureLines } from './figure-lines';
-import { openVideo } from './open-video';
+import { openAhead } from './open-ahead';
+import { progressLine } from './progress-line';
 import { renderPage } from './render-page';
 import { TUNING_STEPS, tuningLine, tuningName } from './tuning';
 import type { CinemaEvents, CinemaOptions } from './cinema.types';
@@ -68,7 +69,7 @@ export class Cinema {
   private feeder: DepthFeeder;
   /** Works out the depth before it is needed, unless it is done while the film plays. */
   private ahead: DepthAhead | null = null;
-  private lead: { video: HTMLVideoElement; watcher: FrameWatcher } | null = null;
+  private closeAhead: () => void = () => undefined;
   private wantsPlay = false;
   private aheadSince = 0;
   /** Seconds it took to have enough depth to start, or null while it isn't so. */
@@ -205,7 +206,7 @@ export class Cinema {
   }
 
   /** Puts a new AI to work with these settings, in place of the one there was. */
-  private async startDepth({ variant, depthSide, maxMapsPerSecond }: DepthSettings): Promise<void> {
+  private async startDepth({ variant, depthSide, maxMapsPerSecond, batch }: DepthSettings): Promise<void> {
     const { videoWidth, videoHeight } = this.video;
     if (this.ai) {
       this.feeder.clear();
@@ -230,38 +231,31 @@ export class Cinema {
     this.depth.onError = (message) => this.events.onError(message);
     this.cuts = 0;
     const newWeight = this.options.aheadSeconds > 0 && !this.stage ? NEW_WEIGHT.ahead : NEW_WEIGHT.live;
-    this.ai = await this.depth.start({ variant, newWeight, ...depthInputSize(videoWidth, videoHeight, depthSide) }, (loaded, total) =>
+    this.ai = await this.depth.start({ variant, newWeight, batch, ...depthInputSize(videoWidth, videoHeight, depthSide) }, (loaded, total) =>
       this.events.onLoading(total ? `Downloading the model: ${Math.round((loaded / total) * 100)}%` : 'Downloading the model…'),
     );
   }
 
-  /** Opens the film a second time, to read it before the viewer gets there. */
   private async startAhead(): Promise<void> {
-    const video = await openVideo(this.video.src, { muted: true, loop: false });
-    if (this.isDisposed) return;
-    const watcher = new FrameWatcher(video);
-    this.lead = { video, watcher };
-    this.aheadSince = performance.now();
-    this.ahead = new DepthAhead(
-      {
-        depth: this.depth,
-        lead: video,
-        take: () => watcher.take(),
-        grab: () => new VideoFrame(video),
-        mark: (frame) => this.depths.mark(this.renderer, frame),
-        maps: this.depths.maps,
-      },
-      { seconds: this.options.aheadSeconds, mapsPerSecond: this.options.aheadMapsPerSecond },
+    const { aheadSeconds, aheadMapsPerSecond } = this.options;
+    const mark = (frame: VideoFrame): number => this.depths.mark(this.renderer, frame);
+    const { ahead, close } = await openAhead(
+      this.video.src,
+      { depth: this.depth, mark, maps: this.depths.maps },
+      { seconds: aheadSeconds, mapsPerSecond: aheadMapsPerSecond },
     );
+    if (this.isDisposed) {
+      close();
+      return;
+    }
+    this.ahead = ahead;
+    this.closeAhead = close;
+    this.aheadSince = performance.now();
   }
 
   private stopAhead(): void {
-    if (!this.lead) return;
-    this.lead.watcher.dispose();
-    this.lead.video.pause();
-    this.lead.video.removeAttribute('src');
-    this.lead.video.load();
-    this.lead = null;
+    if (!this.ahead) return;
+    this.closeAhead();
     this.ahead = null;
     this.depths.clear();
   }
@@ -437,12 +431,15 @@ export class Cinema {
   }
 
   private statusLines(now: number): string[] {
-    const minutes = this.startedAt ? Math.max(0, now - this.startedAt) / 60_000 : 0;
     const title = this.stage || `Relieve · ${this.relief ? '3D' : '2D'}`;
-    let progress = `${minutes.toFixed(1)} of ${this.options.minutes} minutes`;
-    if (this.wantsPlay && this.video.paused) progress = 'Getting the 3D ready before it plays';
-    else if (this.stage) progress = 'Keep watching: it moves on by itself';
-    else if (this.finished) progress = 'Test finished: you can leave now';
+    const progress = progressLine({
+      isPreparing: this.ahead !== null && this.preparedIn === null,
+      isWaiting: this.ahead !== null && this.wantsPlay && this.video.paused,
+      isComparing: this.stage !== '',
+      isFinished: this.finished,
+      minutes: this.startedAt ? Math.max(0, now - this.startedAt) / 60_000 : null,
+      total: this.options.minutes,
+    });
     return [title, progress, ...figureLines(this.windows.at(-1), this.delay, this.ahead?.margin(this.video.currentTime) ?? null)];
   }
 }

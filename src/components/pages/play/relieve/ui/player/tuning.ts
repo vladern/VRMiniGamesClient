@@ -1,21 +1,20 @@
 import type { DepthSettings, TuningResult } from './tuning.types';
 
-/** So few that the AI only works on the first frame, to know how the cinema goes without it. */
-const ALMOST_NONE = 0.0001;
-
-/** From no AI at all to all it can do, changing one thing at a time. */
+/**
+ * Without AI a Quest 3 never misses a refresh, and at 196 pixels it misses the fewest.
+ * What is left to know is how much to give the GPU at once, and if a bigger picture fits then.
+ */
 export const TUNING_STEPS: readonly DepthSettings[] = [
-  { variant: 'fp16', depthSide: 252, maxMapsPerSecond: ALMOST_NONE },
-  { variant: 'fp16', depthSide: 252, maxMapsPerSecond: 15 },
-  { variant: 'fp16', depthSide: 252, maxMapsPerSecond: 6 },
-  { variant: 'fp16', depthSide: 224, maxMapsPerSecond: 8 },
-  { variant: 'fp16', depthSide: 196, maxMapsPerSecond: 15 },
-  { variant: 'fp16', depthSide: 196, maxMapsPerSecond: 8 },
-  { variant: 'q4f16', depthSide: 252, maxMapsPerSecond: 15 },
+  { variant: 'fp16', depthSide: 196, maxMapsPerSecond: 5, batch: 16 },
+  { variant: 'fp16', depthSide: 196, maxMapsPerSecond: 5, batch: 4 },
+  { variant: 'fp16', depthSide: 196, maxMapsPerSecond: 5, batch: 1 },
+  { variant: 'fp16', depthSide: 196, maxMapsPerSecond: 3, batch: 16 },
+  { variant: 'fp16', depthSide: 252, maxMapsPerSecond: 5, batch: 4 },
+  { variant: 'fp16', depthSide: 252, maxMapsPerSecond: 5, batch: 1 },
 ];
 
-export const tuningName = ({ variant, depthSide, maxMapsPerSecond }: DepthSettings): string =>
-  maxMapsPerSecond < 1 ? 'no AI' : `${variant} ${depthSide} px, up to ${maxMapsPerSecond}/s`;
+export const tuningName = ({ variant, depthSide, maxMapsPerSecond, batch }: DepthSettings): string =>
+  `${variant} ${depthSide} px, up to ${maxMapsPerSecond}/s, ${batch} at once`;
 
 /** One line per test, with what tells a smooth one from a jerky one. */
 export function tuningLine({ settings, window }: TuningResult): string {

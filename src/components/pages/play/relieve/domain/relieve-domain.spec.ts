@@ -80,6 +80,13 @@ describe('TemporalDepth', () => {
     expect(temporal.cuts).toBe(0);
   });
 
+  it('sees a cut when the picture is another one, even with a similar depth', () => {
+    const temporal = new TemporalDepth();
+    temporal.push(ramp);
+    temporal.push(ramp, 0.7);
+    expect(temporal.cuts).toBe(1);
+  });
+
   it('stays in the shot when something near shifts all the values but not the shape', () => {
     const temporal = new TemporalDepth();
     const steps = Float32Array.from({ length: 1000 }, (_, i) => i / 999);

@@ -2,6 +2,10 @@ import type { AheadJob, AheadParts, AheadSettings } from './depth-ahead.types';
 
 /** After running out in the middle of the film, it goes on with this much instead of making the viewer wait for all. */
 const REFILL_SECONDS = 15;
+/** Enough to start with when the AI is well ahead of the film's pace: the rest is made while it plays. */
+const START_SECONDS = 10;
+/** Share of the time the AI may be busy at the film's own pace and still count as well ahead of it. */
+const EASY_LOAD = 0.7;
 const FASTEST = 3;
 /** Faster than the film, to recover, but not so much that the AI keeps the GPU busy all the time. */
 const CATCH_UP = 1.15;
@@ -36,7 +40,9 @@ export class DepthAhead {
   }
 
   isReady(playhead: number): boolean {
-    return this.margin(playhead) >= this.goal - this.step * 2;
+    const isEasy = this.pace * this.settings.mapsPerSecond < EASY_LOAD;
+    const goal = isEasy ? Math.min(this.goal, START_SECONDS) : this.goal;
+    return this.margin(playhead) >= goal - this.step * 2;
   }
 
   /** The film had to stop. */

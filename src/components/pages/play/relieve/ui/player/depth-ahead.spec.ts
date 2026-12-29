@@ -51,6 +51,21 @@ it('gets the wanted seconds ready faster than they last, evenly spaced, and then
   expect(ahead.margin(0)).toBeLessThan(22);
 });
 
+it('starts early only when the AI is well ahead of the pace of the film, and still builds up the rest', () => {
+  const quick = setUp(300, 97);
+  quick.run(9);
+  expect(quick.ahead.margin(0)).toBeLessThan(18);
+  expect(quick.ahead.isReady(0)).toBe(true);
+  quick.film.playing = true;
+  quick.run(100);
+  expect(quick.ahead.margin(quick.film.time)).toBeGreaterThan(17);
+
+  const slow = setUp(300, 330);
+  slow.run(24);
+  expect(slow.ahead.margin(0)).toBeGreaterThan(10);
+  expect(slow.ahead.isReady(0)).toBe(false);
+});
+
 it('keeps its distance while the film plays', () => {
   const { ahead, film, run } = setUp(300, 97);
   run(16);

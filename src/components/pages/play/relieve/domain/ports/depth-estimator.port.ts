@@ -1,4 +1,4 @@
-export type ModelVariant = 'fp16' | 'q4f16' | 'fp32';
+export type ModelVariant = 'fp16' | 'fp32';
 
 export interface DepthOptions {
   variant: ModelVariant;
@@ -6,6 +6,8 @@ export interface DepthOptions {
   height: number;
   /** 0 to 1, what a new map counts against the ones before it. */
   newWeight: number;
+  /** Steps of the model handed to the GPU at once. With fewer, it can draw the room in between. */
+  batch: number;
 }
 
 export interface DepthReady {

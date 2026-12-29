@@ -2,7 +2,8 @@ import type { CinemaOptions } from '../player/cinema.types';
 
 export const DEFAULT_OPTIONS: CinemaOptions = {
   variant: 'fp16',
-  depthSide: 252,
+  depthSide: 196,
+  batch: 16,
   maxMapsPerSecond: 15,
   aheadSeconds: 60,
   aheadMapsPerSecond: 5,
@@ -20,11 +21,11 @@ export const FILM_LAYERS = [
 
 export const VARIANTS = [
   { id: 'fp16', label: '16-bit (50 MB)' },
-  { id: 'q4f16', label: 'Compressed (19 MB)' },
   { id: 'fp32', label: '32-bit (99 MB)' },
 ] as const;
 
 export const DEPTH_SIDES = [196, 224, 252, 280, 336, 392] as const;
+export const BATCHES = [16, 4, 1] as const;
 export const MAP_RATES = [
   { value: 12, label: '12' },
   { value: 15, label: '15' },
@@ -32,8 +33,8 @@ export const MAP_RATES = [
   { value: 60, label: 'No limit' },
 ] as const;
 export const AHEAD_TIMES = [
-  { value: 60, label: '1 minute' },
-  { value: 20, label: '20 seconds' },
+  { value: 60, label: 'Up to 1 minute' },
+  { value: 20, label: 'Up to 20 seconds' },
   { value: 0, label: 'Nothing, all while it plays' },
 ] as const;
 export const AHEAD_RATES = [3, 5, 8] as const;

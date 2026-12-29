@@ -13,7 +13,7 @@ let model: DepthModel | null = null;
 
 const send = (message: DepthResponse, transfer: Transferable[] = []): void => self.postMessage(message, { transfer });
 
-async function init({ variant, width, height, newWeight }: DepthInit): Promise<void> {
+async function init({ variant, width, height, newWeight, batch }: DepthInit): Promise<void> {
   temporal = new TemporalDepth(newWeight);
   const started = performance.now();
   const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
@@ -25,7 +25,7 @@ async function init({ variant, width, height, newWeight }: DepthInit): Promise<v
   ort.env.wasm.wasmPaths = { wasm: ORT_WASM_URL };
 
   const weights = await loadModel(variant, (loaded, total) => send({ type: 'progress', loaded, total }));
-  model = await openModel(weights, width, height);
+  model = await openModel(weights, width, height, batch);
   const device = await ort.env.webgpu.device;
   void device.lost.then(({ message }) => send({ type: 'error', message: `The GPU restarted: ${message}`, fatal: true }));
   const { vendor, architecture, description } = adapter.info;

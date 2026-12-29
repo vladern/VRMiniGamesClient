@@ -7,6 +7,10 @@ const CUT_THRESHOLD = 0.16;
 const SAME_SHOT_CORRELATION = 0.8;
 /** Mean change of the picture, in the units the model sees, below which it can't be a new shot, whatever the depth says. */
 const PICTURE_THRESHOLD = 0.25;
+/** Above this it is a new shot, even if its depth happens to look like that of the one before. */
+const NEW_PICTURE = 0.5;
+/** Between both, when only the depth can tell. */
+const UNCLEAR = 0.4;
 const RANGE_WEIGHT = 0.25;
 
 /** Turns raw model output into steady 0-255 maps (255 is nearest), starting afresh on every cut. */
@@ -19,15 +23,11 @@ export class TemporalDepth {
   constructor(private readonly newWeight = 0.6) {}
 
   /** `pictureChange` tells how different the frame is from the one before. Without it, only the depth decides. */
-  push(raw: Float32Array, pictureChange = Infinity): Uint8Array<ArrayBuffer> {
+  push(raw: Float32Array, pictureChange = UNCLEAR): Uint8Array<ArrayBuffer> {
     const range = depthRange(raw);
     const previous = this.previous?.length === raw.length ? this.previous : null;
     const current = this.relative(raw, range);
-    const isCut =
-      previous !== null &&
-      pictureChange > PICTURE_THRESHOLD &&
-      this.difference(previous, current) > CUT_THRESHOLD &&
-      correlation(previous, current) < SAME_SHOT_CORRELATION;
+    const isCut = previous !== null && (pictureChange > NEW_PICTURE || (pictureChange > PICTURE_THRESHOLD && this.isOtherShape(previous, current)));
     if (isCut) this.cuts++;
 
     let result = current;
@@ -54,6 +54,10 @@ export class TemporalDepth {
     const scale = 1 / (max - min);
     for (let i = 0; i < raw.length; i++) out[i] = Math.min(1, Math.max(0, (raw[i] - min) * scale));
     return out;
+  }
+
+  private isOtherShape(previous: Float32Array, current: Float32Array): boolean {
+    return this.difference(previous, current) > CUT_THRESHOLD && correlation(previous, current) < SAME_SHOT_CORRELATION;
   }
 
   private difference(a: Float32Array, b: Float32Array): number {

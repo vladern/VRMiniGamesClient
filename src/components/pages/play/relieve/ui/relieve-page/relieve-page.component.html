@@ -13,11 +13,12 @@
         <legend>Video</legend>
         <!-- No "accept": a headset's file picker may grey out the videos whose type it does not know. -->
         <label>From this device <input type="file" (change)="onFile($event)" /></label>
-        <p class="note">Best with 1080p at 24 or 30 frames per second. A short video starts again when it ends.</p>
+        <p class="note">It starts getting ready as soon as you pick it. Best with 1080p at 24 or 30 frames per second. A short video starts again when it ends.</p>
       </fieldset>
 
       <details>
         <summary>Test settings</summary>
+        <p class="note">Set them before picking the video.</p>
         <label>AI model
           <select id="variant" (change)="set({ variant: $any(valueOf($event)) })">
             @for (variant of variants; track variant.id) {
@@ -32,14 +33,21 @@
             }
           </select>
         </label>
-        <label>3D worked out before playing
+        <label>Steps the GPU gets at once
+          <select id="batch" (change)="set({ batch: +valueOf($event) })">
+            @for (batch of batches; track batch) {
+              <option [value]="batch" [selected]="options().batch === batch">{{ batch }}</option>
+            }
+          </select>
+        </label>
+        <label>3D kept ready ahead of the film
           <select id="ahead" (change)="set({ aheadSeconds: +valueOf($event) })">
             @for (time of aheadTimes; track time.value) {
               <option [value]="time.value" [selected]="options().aheadSeconds === time.value">{{ time.label }}</option>
             }
           </select>
         </label>
-        <label>Depth maps per second of film, before playing
+        <label>Depth maps per second of film, ahead of it
           <select id="ahead-rate" (change)="set({ aheadMapsPerSecond: +valueOf($event) })">
             @for (rate of aheadRates; track rate) {
               <option [value]="rate" [selected]="options().aheadMapsPerSecond === rate">{{ rate }}</option>

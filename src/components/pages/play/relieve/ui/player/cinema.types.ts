@@ -6,6 +6,8 @@ export interface CinemaOptions {
   variant: ModelVariant;
   /** Long side of the image the AI looks at, in pixels. */
   depthSide: number;
+  /** Steps of the model handed to the GPU at once. */
+  batch: number;
   /** Ceiling of depth maps per second, so the AI leaves GPU time for the room. */
   maxMapsPerSecond: number;
   /** Seconds of film whose depth is worked out before playing. 0 does it while it plays. */

@@ -6,7 +6,7 @@ import { Cinema } from '../player/cinema';
 import type { CinemaOptions } from '../player/cinema.types';
 import { openVideo } from '../player/open-video';
 import { reportText } from '../player/report-text';
-import { AHEAD_RATES, AHEAD_TIMES, DEFAULT_OPTIONS, DEPTH_SIDES, DURATIONS, FILM_LAYERS, MAP_RATES, VARIANTS } from './relieve-page.constants';
+import { AHEAD_RATES, AHEAD_TIMES, BATCHES, DEFAULT_OPTIONS, DEPTH_SIDES, DURATIONS, FILM_LAYERS, MAP_RATES, VARIANTS } from './relieve-page.constants';
 
 /** Relieve page: picks a video, opens the cinema with it and shows how the headset coped. */
 @Component({
@@ -28,6 +28,7 @@ export class RelievePageComponent implements OnDestroy {
   protected readonly depthSides = DEPTH_SIDES;
   protected readonly aheadTimes = AHEAD_TIMES;
   protected readonly aheadRates = AHEAD_RATES;
+  protected readonly batches = BATCHES;
   protected readonly mapRates = MAP_RATES;
   protected readonly durations = DURATIONS;
   protected readonly options = signal<CinemaOptions>(DEFAULT_OPTIONS);
@@ -63,6 +64,8 @@ export class RelievePageComponent implements OnDestroy {
     const file = (event.target as HTMLInputElement).files?.[0];
     this.forgetFile();
     this.source.set(file ? URL.createObjectURL(file) : '');
+    // Without waiting for a button, so the 3D is well under way by the time the viewer goes in.
+    if (file) void this.prepare();
   }
 
   protected async prepare(): Promise<void> {
@@ -96,7 +99,7 @@ export class RelievePageComponent implements OnDestroy {
       await this.zone.runOutsideAngular(() => cinema.prepare());
       if (this.cinema !== cinema) return;
       this.step.set('ready');
-      this.message.set('Ready.');
+      this.message.set('You can go in now.');
     } catch (error) {
       if (this.isGone) return;
       this.close();

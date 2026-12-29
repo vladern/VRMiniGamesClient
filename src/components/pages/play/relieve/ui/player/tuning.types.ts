@@ -6,6 +6,7 @@ export interface DepthSettings {
   variant: ModelVariant;
   depthSide: number;
   maxMapsPerSecond: number;
+  batch: number;
 }
 
 export interface TuningResult {
