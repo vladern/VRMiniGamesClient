@@ -9,6 +9,7 @@ import { QualityGovernor } from '../../domain/quality/quality-governor';
 import { QUALITY_LEVELS, startingLevel } from '../../domain/quality/quality-levels';
 import type { QualityChoice } from '../../domain/quality/quality.types';
 import { TARGETS } from '../../domain/targets';
+import { preparingWords } from '../../domain/watched/preparing-words';
 import { restReminder } from '../../domain/watched/rest-reminder';
 import { waitingWords } from '../../domain/watched/waiting-words';
 import { CaptionPicture } from '../scene/caption-picture';
@@ -103,7 +104,7 @@ export class Cinema {
 
   get state(): CinemaState {
     const { phase, wantsPlay, position, duration } = this.reel;
-    return { phase, wantsPlay, position, duration, isInHeadset: this.headset !== null, waited: this.waited };
+    return { phase, wantsPlay, position, duration, isInHeadset: this.headset !== null, waited: this.waited, preparation: this.reel instanceof FilmReel ? this.reel.preparation : null };
   }
 
   async prepare(): Promise<void> {
@@ -112,6 +113,11 @@ export class Cinema {
 
   play(): Promise<void> {
     return this.reel.play();
+  }
+
+  /** Without waiting for the rest of the depth. */
+  async startNow(): Promise<void> {
+    if (this.reel instanceof FilmReel) await this.reel.startNow();
   }
 
   pause(): void {
@@ -196,6 +202,8 @@ export class Cinema {
     const { phase, wantsPlay } = this.reel;
     if (this.isBroken) return this.message;
     if (this.hasLostDepth) return "The 3D stopped. Open the film again to get it back.";
+    const { preparation } = this.state;
+    if (preparation && wantsPlay) return preparingWords(preparation);
     if (!wantsPlay && phase !== 'preparing') return restReminder(this.seen);
     if (phase === 'preparing') return this.message || 'Getting the 3D ready…';
     return phase === 'waiting' && wantsPlay ? waitingWords(this.waited) : '';
@@ -220,8 +228,10 @@ export class Cinema {
     const window = this.meter.tick(now, time, refreshHz, reel);
     if (!window || this.headset?.isComparing) return;
     if (session) this.publish(false);
+    // What happens while it gets ready says nothing about how it plays.
+    if (reel.isStill && reel.phase !== 'playing') return;
     // On a page the refresh rate of the screen is unknown, so only the depth tells.
-    const strain = { missedRefreshRatio: session ? window.missedRefreshRatio : 0, aheadSeconds: window.aheadSeconds ?? null };
+    const strain = { missedRefreshRatio: session ? window.missedRefreshRatio : 0, aheadSeconds: reel.isStill ? null : (window.aheadSeconds ?? null) };
     if (this.options.quality === 'auto' && this.governor.judge(strain)) void this.applyLevel();
   }
 

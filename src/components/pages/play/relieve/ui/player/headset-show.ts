@@ -116,7 +116,7 @@ export class HeadsetShow {
     if (frame) {
       const { phase, position, duration, wantsPlay } = state;
       const { isRelief, intensity, swapEyes } = picture;
-      const panel = { view: this.view, title: this.title, message: this.message || message, position, duration, wantsPlay, isRelief, intensity, swapEyes, captions, seat: this.seat };
+      const panel = { view: this.view, title: this.title, message: this.message || message, position, duration, wantsPlay, isRelief, intensity, swapEyes, captions, canStart: state.preparation !== null && wantsPlay, seat: this.seat };
       this.controls.update(now, frame, this.space, panel, phase === 'preparing' || phase === 'waiting' || this.isComparing);
       this.listen(frame);
     }
@@ -178,6 +178,9 @@ export class HeadsetShow {
       case 'play':
         if (reel.wantsPlay && reel.phase !== 'ended') reel.pause();
         else void reel.play();
+        return;
+      case 'start':
+        if (reel instanceof FilmReel) void reel.startNow();
         return;
       case 'back':
       case 'forward':

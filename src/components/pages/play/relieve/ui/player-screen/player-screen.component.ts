@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, ElementRef, NgZone, type OnDestroy, computed, effect, inject, output, signal, untracked, viewChild } from '@angular/core';
 import { clock } from '../../domain/watched/clock';
+import { preparingWords } from '../../domain/watched/preparing-words';
 import { waitingWords } from '../../domain/watched/waiting-words';
 import { Cinema } from '../player/cinema';
 import type { CinemaState } from '../player/cinema.types';
@@ -10,7 +11,7 @@ import { RelieveSession } from '../session/relieve-session';
 import { BENCH_REPORTS, NEW_DEPTH_ESTIMATOR } from '../tokens';
 import { ViewingPanelComponent } from './viewing-panel.component';
 
-const NOTHING: CinemaState = { phase: 'preparing', wantsPlay: false, position: 0, duration: 0, isInHeadset: false, waited: 0 };
+const NOTHING: CinemaState = { phase: 'preparing', wantsPlay: false, position: 0, duration: 0, isInHeadset: false, waited: 0, preparation: null };
 const JUMP_SECONDS = 10;
 const IDLE_MS = 3000;
 const REMEMBER_MS = 10_000;
@@ -47,8 +48,9 @@ export class PlayerScreenComponent implements OnDestroy {
   protected readonly position = computed(() => this.dragged() ?? this.state().position);
   protected readonly wantsPlay = computed(() => this.isAsked() || (this.state().wantsPlay && this.state().phase !== 'ended'));
   protected readonly message = computed(() => {
-    const { phase, waited } = this.state();
+    const { phase, waited, preparation } = this.state();
     if (phase === 'preparing') return this.progress() || 'Getting the 3D ready…';
+    if (preparation) return preparingWords(preparation);
     return phase === 'waiting' ? waitingWords(waited) : '';
   });
   private cinema: Cinema | null = null;
@@ -109,6 +111,11 @@ export class PlayerScreenComponent implements OnDestroy {
       this.run(() => cinema.play());
     }
     this.state.set(cinema.state);
+  }
+
+  protected startNow(): void {
+    const { cinema } = this;
+    if (cinema) this.run(() => cinema.startNow());
   }
 
   protected onStage(): void {

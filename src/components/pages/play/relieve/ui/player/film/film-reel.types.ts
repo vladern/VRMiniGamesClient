@@ -9,6 +9,8 @@ export interface FilmReelSettings {
   startSeconds: number;
   /** Works out the depth of a picture in one refresh and shows it in the next, so that neither has too much to do. */
   isSpread: boolean;
+  /** Works out the depth only while the film is stopped, and before it starts. */
+  isStill: boolean;
 }
 
 /** What the measurements need to know of the film. */

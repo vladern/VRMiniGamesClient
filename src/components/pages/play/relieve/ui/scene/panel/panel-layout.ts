@@ -7,8 +7,9 @@ const EDGE = 32;
 /** Everything that can be pressed is at least this big: about four degrees, easy to hit with a hand. */
 export const TARGET = 64;
 const GAP = 12;
+const START_WIDTH = 140;
 
-const button = (x: number, y: number, width: number, label: string, id: 'relief' | 'swap' | 'captions' | 'leave' | 'recentre', isOn?: boolean): PanelControl => ({
+const button = (x: number, y: number, width: number, label: string, id: 'relief' | 'swap' | 'captions' | 'leave' | 'recentre' | 'start', isOn?: boolean): PanelControl => ({
   kind: 'button', x, y, width, height: TARGET, label, isOn, act: () => ({ id }),
 });
 
@@ -22,13 +23,13 @@ const door = (x: number, y: number, width: number, label: string, view: PanelSta
 
 /** Where everything is on the panel of the headset. */
 export function panelLayout(state: PanelState): PanelLayout {
-  const title: PanelText = { text: state.message || state.title, x: EDGE, y: 40, align: 'left', isTitle: true, width: PANEL_WIDTH - EDGE * 2 };
+  const title: PanelText = { text: state.message || state.title, x: EDGE, y: 40, align: 'left', isTitle: true, width: PANEL_WIDTH - EDGE * 2 - (state.canStart ? START_WIDTH + GAP : 0) };
   if (state.view === 'screen') return screenView(state);
   if (state.view === 'seats') return seatView(state);
 
   const isFilm = state.duration > 0;
   const texts = [title];
-  const controls: PanelControl[] = [];
+  const controls: PanelControl[] = state.canStart ? [button(PANEL_WIDTH - EDGE - START_WIDTH, 4, START_WIDTH, 'Start now', 'start')] : [];
   let y = 68;
   if (isFilm) {
     texts.push(

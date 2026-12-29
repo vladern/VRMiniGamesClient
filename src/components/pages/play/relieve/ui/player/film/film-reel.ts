@@ -11,6 +11,7 @@ import { percentile } from '../../../domain/percentile';
 import type { DepthEstimator, DepthReady } from '../../../domain/ports/depth-estimator.port';
 import type { QualityLevel } from '../../../domain/quality/quality.types';
 import { reliefOf } from '../../../domain/relief-of';
+import type { Preparation } from '../../../domain/watched/preparation.types';
 import { steadyDelay } from '../../../domain/steady-delay';
 import { DepthStore } from '../../scene/depth-store';
 import { FrameGlance } from '../../scene/frame-glance';
@@ -34,6 +35,8 @@ const LATENCIES_KEPT = 60;
 const LIVE_MAPS_KEPT = 6;
 /** Beyond the ones ahead, so that going back a little doesn't throw them away. */
 const EXTRA_SECONDS = 6;
+/** Copies of pictures a graphics chip can keep together. */
+const MOST_MAPS = 2000;
 /** Every change of shot asks for one more map, and a trailer has many. */
 const ROOM_FOR_CUTS = 2;
 /** With less depth ready than this the film stops to wait for it. */
@@ -98,7 +101,7 @@ export class FilmReel implements Reel {
     this.level = settings.level;
     this.aspect = viewAspect(source.layout, videoWidth, videoHeight);
     this.frames = new FrameStore(...frameSize(videoWidth, videoHeight, this.level.pictureSide), FRAMES_KEPT);
-    this.depths = new DepthStore(videoWidth, videoHeight, Math.max(LIVE_MAPS_KEPT, Math.ceil((settings.aheadSeconds + EXTRA_SECONDS) * this.level.mapsPerSecond * ROOM_FOR_CUTS)));
+    this.depths = new DepthStore(videoWidth, videoHeight, this.room(settings.aheadSeconds));
     this.watcher = new FrameWatcher(video);
     this.audio = new DelayedAudio(video);
     film.onBroken = () => {
@@ -126,6 +129,22 @@ export class FilmReel implements Reel {
     if (!this.isReady) return 'preparing';
     if (wantsPlay) return video.paused || video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA ? 'waiting' : 'playing';
     return 'paused';
+  }
+
+  /** How far the depth is from being ready to start, or null if the film can play. */
+  get preparation(): Preparation | null {
+    return this.settings.isStill && this.video.paused && this.isReady && !this.video.ended ? (this.ahead?.preparation(this.position, this.duration) ?? null) : null;
+  }
+
+  /** Whether the AI rests while the film plays. */
+  get isStill(): boolean {
+    return this.settings.isStill;
+  }
+
+  /** Plays with the depth there is, without waiting for the rest. */
+  startNow(): Promise<void> {
+    this.ahead?.hurry();
+    return this.play();
   }
 
   get figures(): ReelFigures {
@@ -220,6 +239,12 @@ export class FilmReel implements Reel {
     this.glance.dispose();
   }
 
+  /** Maps to keep. A short film needs few, and there is no use in taking the memory of a long one. */
+  private room(aheadSeconds: number): number {
+    const seconds = Math.min(aheadSeconds, this.duration || aheadSeconds) + EXTRA_SECONDS;
+    return Math.min(MOST_MAPS, Math.max(LIVE_MAPS_KEPT, Math.ceil(seconds * this.level.mapsPerSecond * ROOM_FOR_CUTS)));
+  }
+
   private async startDepth({ variant, depthSide, maxMapsPerSecond, batch }: DepthSettings): Promise<void> {
     const { videoWidth, videoHeight } = this.video;
     this.stopDepth();
@@ -302,14 +327,14 @@ export class FilmReel implements Reel {
   }
 
   private async startAhead(): Promise<void> {
-    const { aheadSeconds, startSeconds } = this.settings;
+    const { aheadSeconds, startSeconds, isStill } = this.settings;
     const mark = (frame: VideoFrame): number => this.depths.mark(this.parts.renderer, frame);
     const cuts = new CutWatcher();
     const isCut = async (frame: VideoFrame): Promise<boolean> => cuts.look(await this.glance.take(this.parts.renderer, frame));
     const { ahead, close } = await openAhead(
       this.source,
       { depth: this.depth!, isCut, mark, maps: this.depths.maps },
-      { seconds: aheadSeconds, startSeconds, mapsPerSecond: this.level.mapsPerSecond },
+      { seconds: aheadSeconds, startSeconds, isStill, mapsPerSecond: this.level.mapsPerSecond },
     );
     if (this.isDisposed) {
       close();

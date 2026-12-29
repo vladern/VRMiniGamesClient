@@ -25,6 +25,8 @@ export interface AheadSettings {
   /** Enough to start with when the AI is well ahead of the film's pace: the rest is made while it plays. */
   startSeconds: number;
   mapsPerSecond: number;
+  /** The AI only works while the film is stopped. On a headset it can't do so without the picture jerking. */
+  isStill: boolean;
 }
 
 export interface AheadJob extends DepthJobInfo {

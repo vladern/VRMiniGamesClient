@@ -2,6 +2,7 @@ import type { BenchReport } from '../../domain/bench.types';
 import type { PictureSettings } from '../../domain/film/picture-settings.types';
 import type { DepthEstimator } from '../../domain/ports/depth-estimator.port';
 import type { QualityChoice } from '../../domain/quality/quality.types';
+import type { Preparation } from '../../domain/watched/preparation.types';
 import type { ReelPhase } from './film/reel.types';
 
 export interface CinemaState {
@@ -14,6 +15,8 @@ export interface CinemaState {
   isInHeadset: boolean;
   /** Seconds the viewer has been waiting for more film. */
   waited: number;
+  /** How far the depth is from being ready, or null if there is nothing to wait for. */
+  preparation: Preparation | null;
 }
 
 export interface CinemaOptions {

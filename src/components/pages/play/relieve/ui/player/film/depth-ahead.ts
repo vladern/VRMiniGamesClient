@@ -1,12 +1,21 @@
+import type { Preparation } from '../../../domain/watched/preparation.types';
 import type { ShotStart } from '../../../domain/film/shot.types';
 import type { DepthEstimator } from '../../../domain/ports/depth-estimator.port';
 import type { AheadFrame, AheadJob, AheadParts, AheadSettings } from './depth-ahead.types';
 
 /** After running out in the middle of the film, it goes on with this much instead of making the viewer wait for all. */
 const REFILL_SECONDS = 15;
+/** The same when the AI rests while the film plays: with little, it would stop again and again. */
+const STILL_REFILL_SECONDS = 120;
+/** For somebody who doesn't want to wait. */
+const HURRY_SECONDS = 3;
 /** Share of the time the AI may be busy at the film's own pace and still count as well ahead of it. */
 const EASY_LOAD = 0.7;
 const FASTEST = 3;
+/** With nothing on show the video player has more to give. */
+const STILL_FASTEST = 4;
+/** Before this the speed of the AI can't be told. */
+const LEAST_TIMED_MS = 2000;
 /** Faster than the film, to recover, but not so much that the AI keeps the GPU busy all the time. */
 const CATCH_UP = 1.15;
 /** With this much ready there is no hurry: the less the AI does while the film plays, the smoother it goes. */
@@ -41,6 +50,10 @@ export class DepthAhead {
   private pace = 0.1;
   private done = 0;
   private goal: number;
+  /** Where it was when it last began to work without a rest. */
+  private since: { at: number; done: number } | null = null;
+  /** Seconds of film made ready in each second. */
+  private speed = 0;
 
   constructor(
     private readonly parts: AheadParts,
@@ -57,7 +70,7 @@ export class DepthAhead {
   }
 
   isReady(playhead: number): boolean {
-    const isEasy = this.pace * this.settings.mapsPerSecond < EASY_LOAD;
+    const isEasy = !this.settings.isStill && this.pace * this.settings.mapsPerSecond < EASY_LOAD;
     const goal = isEasy ? Math.min(this.goal, this.settings.startSeconds) : this.goal;
     return this.margin(playhead) >= goal - this.step * 2;
   }
@@ -65,10 +78,27 @@ export class DepthAhead {
   /** The film had to stop. */
   wait(): void {
     this.waits++;
-    this.goal = Math.min(this.settings.seconds, REFILL_SECONDS);
+    this.goal = this.refill;
+  }
+
+  /** Starts with what there is. */
+  hurry(): void {
+    this.goal = HURRY_SECONDS;
+  }
+
+  /** How far it is from being ready, or null if it is. */
+  preparation(playhead: number, duration: number): Preparation | null {
+    if (this.isReady(playhead)) return null;
+    const total = Math.max(this.step, Math.min(this.goal, duration - playhead));
+    const left = Math.max(0, total - this.margin(playhead));
+    return { share: 1 - left / total, secondsLeft: this.speed > 0 ? left / this.speed : null };
   }
 
   update(playhead: number, isPlaying: boolean, now: number): void {
+    if (isPlaying && this.settings.isStill) {
+      this.rest();
+      return;
+    }
     this.steer(playhead, isPlaying);
     this.sendWaiting(now);
     const time = this.parts.take();
@@ -86,6 +116,7 @@ export class DepthAhead {
 
   /** Stops reading until the next update. */
   rest(): void {
+    this.since = null;
     if (!this.parts.lead.paused) this.parts.lead.pause();
   }
 
@@ -101,6 +132,9 @@ export class DepthAhead {
     this.sent.delete(id);
     this.done = job.time;
     this.pace += ((now - job.at) / 1000 - this.pace) * 0.2;
+    this.since ??= { at: now, done: this.done };
+    const worked = now - this.since.at;
+    if (worked > LEAST_TIMED_MS) this.speed = ((this.done - this.since.done) * 1000) / worked;
     return job;
   }
 
@@ -114,7 +148,8 @@ export class DepthAhead {
     this.lastSeen = time;
     this.done = time;
     this.soughtFor = -1;
-    this.goal = Math.min(this.settings.seconds, REFILL_SECONDS);
+    this.since = null;
+    this.goal = this.refill;
     lead.currentTime = time;
     return true;
   }
@@ -133,6 +168,10 @@ export class DepthAhead {
     if (this.done > 0) this.next = this.done + this.step;
     this.from = this.next;
     this.soughtFor = -1;
+  }
+
+  private get refill(): number {
+    return Math.min(this.settings.seconds, this.settings.isStill ? STILL_REFILL_SECONDS : REFILL_SECONDS);
   }
 
   /** Picks the frames whose turn it is and those that start a shot. */
@@ -184,7 +223,7 @@ export class DepthAhead {
   private steer(playhead: number, isPlaying: boolean): void {
     const { lead } = this.parts;
     const ahead = this.next - playhead;
-    const { seconds } = this.settings;
+    const { seconds, isStill } = this.settings;
     if (lead.ended) return;
     if (lead.paused) {
       if (ahead < seconds) void lead.play().catch(() => undefined);
@@ -192,7 +231,7 @@ export class DepthAhead {
       lead.pause();
     }
     // As fast as the AI can take it without spacing out the frames, once it has got going.
-    let rate = this.done === this.from ? 1 : Math.min(FASTEST, Math.max(0.5, 0.9 / (this.settings.mapsPerSecond * (this.pace + 0.02))));
+    let rate = this.done === this.from ? 1 : Math.min(isStill ? STILL_FASTEST : FASTEST, Math.max(0.5, 0.9 / (this.settings.mapsPerSecond * (this.pace + 0.02))));
     if (isPlaying) rate = ahead < Math.min(AMPLE_SECONDS, seconds - 2) ? Math.min(CATCH_UP, Math.max(1, rate)) : 1;
     if (Math.abs(rate - lead.playbackRate) > 0.04) lead.playbackRate = rate;
   }

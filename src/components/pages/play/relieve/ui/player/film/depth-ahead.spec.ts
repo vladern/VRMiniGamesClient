@@ -6,7 +6,7 @@ import { DepthAhead } from './depth-ahead';
 const FPS = 25;
 
 /** A film of `length` seconds and an AI that takes `aiMs` with each frame, both on a clock of 10 ms steps. */
-function setUp(length: number, aiMs: number, settings = { seconds: 20, startSeconds: 10, mapsPerSecond: 5 }) {
+function setUp(length: number, aiMs: number, settings = { seconds: 20, startSeconds: 10, mapsPerSecond: 5, isStill: false }) {
   const lead = { currentTime: 0, playbackRate: 1, paused: true, ended: false, play: () => ((lead.paused = false), Promise.resolve()), pause: () => (lead.paused = true) };
   const maps: { time: number; shot?: ShotStart | null }[] = [];
   let job: { id: number; until: number } | null = null;
@@ -124,7 +124,7 @@ it('goes back when frames went by unseen', async () => {
 });
 
 it('gives every shot a map of its own at once, even the shortest ones', async () => {
-  const { maps, run, cutsAt, depth } = setUp(300, 60, { seconds: 20, startSeconds: 10, mapsPerSecond: 2 });
+  const { maps, run, cutsAt, depth } = setUp(300, 60, { seconds: 20, startSeconds: 10, mapsPerSecond: 2, isStill: false });
   cutsAt.push(1.04, 1.24, 1.48, 3);
   await run(5);
   const shots = maps.filter(({ shot }) => shot);
@@ -153,4 +153,45 @@ it('keeps the values of another AI apart from those of the one before', async ()
   await run(2);
   expect(maps[count].shot).toEqual({ after: last, from: maps[count].time });
   expect(maps.slice(count + 1).every(({ shot }) => shot === null)).toBe(true);
+});
+
+const still = { seconds: 600, startSeconds: 20, mapsPerSecond: 1, isStill: true };
+
+it('has a whole film ready before it starts, tells how long it takes, and rests while it plays', async () => {
+  const { ahead, maps, film, run, depth } = setUp(60, 200, still);
+  await run(8);
+  const { share, secondsLeft } = ahead.preparation(0, 60)!;
+  expect(share).toBeGreaterThan(0.2);
+  expect(share).toBeLessThan(0.7);
+  let seconds = 0;
+  while (!ahead.isReady(0) && seconds < 60) {
+    await run(1);
+    seconds++;
+  }
+  expect(Math.abs(seconds - secondsLeft!)).toBeLessThan(5);
+  expect(ahead.margin(0)).toBe(Infinity);
+  expect(Math.max(...gaps(maps))).toBeLessThan(1.3);
+  const { length } = vi.mocked(depth.send).mock.calls;
+  film.playing = true;
+  await run(50);
+  expect(vi.mocked(depth.send).mock.calls).toHaveLength(length);
+});
+
+it('starts at once for who is in a hurry, and gets a good stretch ready when that is over', async () => {
+  const { ahead, film, run } = setUp(900, 200, still);
+  await run(6);
+  expect(ahead.isReady(0)).toBe(false);
+  ahead.hurry();
+  expect(ahead.isReady(0)).toBe(true);
+  film.playing = true;
+  const margin = ahead.margin(0);
+  await run(3);
+  expect(ahead.margin(film.time)).toBeLessThan(margin - 1);
+  film.playing = false;
+  ahead.wait();
+  await run(15);
+  expect(ahead.isReady(film.time)).toBe(false);
+  await run(40);
+  expect(ahead.isReady(film.time)).toBe(true);
+  expect(ahead.margin(film.time)).toBeGreaterThan(110);
 });
