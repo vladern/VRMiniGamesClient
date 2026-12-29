@@ -1,5 +1,6 @@
 import type { WebGLRenderer } from 'three';
 import type { PictureSettings } from '../../domain/film/picture-settings.types';
+import type { Viewing } from '../../domain/parallax.types';
 import { HOUSE_LIGHTS, dimLights } from '../../domain/room/house-lights';
 import { ROOM_PLAN } from '../../domain/room/room-plan';
 import { SCREEN_LIMITS, screenShape } from '../../domain/room/screen-shape';
@@ -52,7 +53,7 @@ export class HeadsetShow {
   private lamps: number = HOUSE_LIGHTS.open;
   private fade = 0;
   private drawnAt = 0;
-  private drawn = { version: -1, relief: 0, light: 0 };
+  private drawn = { version: -1, relief: 0, screenPlane: 0, light: 0 };
   private picture!: PictureSettings;
   private isReleased = false;
 
@@ -91,8 +92,9 @@ export class HeadsetShow {
     return new HeadsetShow(renderer, session, xr.getReferenceSpace()!, reel, title, events);
   }
 
-  get screenWidth(): number {
-    return this.shape.width;
+  get viewing(): Viewing {
+    const { width, z } = this.shape;
+    return { widthMeters: width, distanceMeters: seatPlace(this.seat).z - z };
   }
 
   get filmSize(): string | null {
@@ -222,13 +224,13 @@ export class HeadsetShow {
     const isNew = version !== drawn.version;
     if (isNew) this.screenLight.update(this.renderer, film.image, film.parts[0]);
     if (layer?.ready && frame) {
-      if (isNew || film.relief !== drawn.relief || film.light !== drawn.light || layer.needsRedraw) layer.draw(frame, film);
+      if (isNew || film.relief !== drawn.relief || film.screenPlane !== drawn.screenPlane || film.light !== drawn.light || layer.needsRedraw) layer.draw(frame, film);
       this.screen.group.visible = false;
     } else {
       this.screen.show(film);
       this.screen.group.visible = true;
     }
-    this.drawn = { version, relief: film.relief, light: film.light };
+    this.drawn = { version, relief: film.relief, screenPlane: film.screenPlane, light: film.light };
   }
 
   /** Turns the cinema so that the viewer, wherever they are and look, is in their seat in front of the screen. */

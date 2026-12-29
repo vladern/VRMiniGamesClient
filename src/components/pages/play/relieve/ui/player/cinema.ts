@@ -3,7 +3,8 @@ import { captionAt } from '../../domain/captions/caption-at';
 import type { Caption } from '../../domain/captions/caption.types';
 import type { PictureSettings } from '../../domain/film/picture-settings.types';
 import { viewParts } from '../../domain/film/view-parts';
-import { parallaxScale } from '../../domain/parallax-scale';
+import { parallax } from '../../domain/parallax';
+import type { Viewing } from '../../domain/parallax.types';
 import { QualityGovernor } from '../../domain/quality/quality-governor';
 import { QUALITY_LEVELS, startingLevel } from '../../domain/quality/quality-levels';
 import type { QualityChoice } from '../../domain/quality/quality.types';
@@ -178,7 +179,7 @@ export class Cinema {
     this.captionPicture.write(captionAt(this.captions, reel.position), reel.aspect);
     const session = renderer.xr.getSession();
     if (session && this.headset) {
-      this.headset.draw({ now, frame, film: picture && this.view(picture, this.picture.isRelief, this.headset.screenWidth), version: picture ? picture.version + this.captionPicture.version : 0, picture: this.picture, captions: this.captionsName, message: this.words, state: this.state });
+      this.headset.draw({ now, frame, film: picture && this.view(picture, this.picture.isRelief, this.headset.viewing), version: picture ? picture.version + this.captionPicture.version : 0, picture: this.picture, captions: this.captionsName, message: this.words, state: this.state });
     } else if (picture && !session) {
       this.flat.draw(renderer, this.view(picture, this.picture.mode !== 'flat', null), reel.aspect, this.picture);
     }
@@ -195,10 +196,11 @@ export class Cinema {
     return phase === 'waiting' && wantsPlay ? waitingWords(this.waited) : '';
   }
 
-  private view({ image, depthMap }: FilmPicture, isRelief: boolean, screenWidthMeters: number | null): FilmView {
-    const { intensity, screenPlane, swapEyes } = this.picture;
+  private view({ image, depthMap }: FilmPicture, isRelief: boolean, viewing: Viewing | null): FilmView {
+    const { intensity, swapEyes } = this.picture;
+    const { separation, screenPlane } = parallax({ intensity, screenPlane: this.picture.screenPlane, viewing });
     // A file with both views in it has its own relief; the strength only applies to the one the AI makes.
-    const scale = this.source.layout === 'mono' ? parallaxScale({ intensity, screenPlane, screenWidthMeters }) : 1;
+    const scale = this.source.layout === 'mono' ? separation : 1;
     return {
       image, depthMap, screenPlane,
       parts: viewParts(this.source.layout),

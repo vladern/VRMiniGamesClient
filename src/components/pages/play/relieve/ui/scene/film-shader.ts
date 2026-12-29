@@ -4,7 +4,7 @@
  * Both views are at most a few pixels apart, so few steps are enough.
  * `side` is 1 for the left eye and -1 for the right one.
  * `across` and `down` are the size of a pixel on the picture.
- * The subtitles go on top, after the conversion, so it can't bend them, a hair in front of the screen.
+ * The subtitles go on top, after the conversion, so it can't bend them, a hair in front of the nearest thing.
  */
 const FILM = /* glsl */ `
 precision highp float;
@@ -55,7 +55,7 @@ vec3 film(vec2 uv, float side, vec2 across, vec2 down) {
   sum += texture(image, spot + across * 0.5 - down).rgb + texture(image, spot - across * 0.5 + down).rgb;
   sum /= 4.0;
   if (captionBox.z > captionBox.x) {
-    vec2 place = (vec2(uv.x - side * CAPTION_SHIFT, uv.y) - captionBox.xy) / (captionBox.zw - captionBox.xy);
+    vec2 place = (vec2(uv.x - ownShift * (1.0 - screenPlane) - side * CAPTION_SHIFT, uv.y) - captionBox.xy) / (captionBox.zw - captionBox.xy);
     if (place == clamp(place, 0.0, 1.0)) {
       vec4 caption = textureLod(captions, place, 0.0);
       sum = mix(sum, caption.rgb, caption.a);

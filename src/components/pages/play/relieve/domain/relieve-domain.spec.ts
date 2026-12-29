@@ -6,7 +6,8 @@ import { evaluateBench } from './evaluate-bench';
 import { frameOffset } from './frame-offset';
 import { nearestTo } from './nearest-to';
 import { newestAt } from './newest-at';
-import { parallaxScale } from './parallax-scale';
+import { parallax } from './parallax';
+import type { Parallax } from './parallax.types';
 import { percentile } from './percentile';
 import { steadyDelay } from './steady-delay';
 import { TemporalDepth } from './temporal-depth';
@@ -100,16 +101,32 @@ describe('TemporalDepth', () => {
   });
 });
 
-describe('parallaxScale', () => {
+describe('parallax', () => {
+  const wanted = { screenPlane: 0.85 };
+  const cinema = { widthMeters: 10, distanceMeters: 10 };
+  const behind = ({ separation, screenPlane }: Parallax, width: number): number => separation * screenPlane * width;
+  const inFront = ({ separation, screenPlane }: Parallax, width: number): number => separation * (1 - screenPlane) * width;
+
   it('follows the intensity up to 2 % of the image', () => {
-    expect(parallaxScale({ intensity: 0.4, screenPlane: 0.85, screenWidthMeters: null })).toBeCloseTo(0.008);
-    expect(parallaxScale({ intensity: 5, screenPlane: 0.85, screenWidthMeters: null })).toBeCloseTo(0.02);
+    expect(parallax({ ...wanted, intensity: 0.4, viewing: null })).toEqual({ separation: 0.008, screenPlane: 0.85 });
+    expect(parallax({ ...wanted, intensity: 5, viewing: null }).separation).toBeCloseTo(0.02);
+    expect(parallax({ ...wanted, intensity: 5, viewing: cinema }).separation).toBeCloseTo(0.02);
+    expect(parallax({ ...wanted, intensity: 0, viewing: cinema })).toEqual({ separation: 0, screenPlane: 0.85 });
   });
 
   it('never makes the eyes diverge on a real-size screen', () => {
-    const screenPlane = 0.85;
-    const scale = parallaxScale({ intensity: 1, screenPlane, screenWidthMeters: 10 });
-    expect(scale * screenPlane * 10).toBeCloseTo(0.058);
+    for (const intensity of [0.1, 0.4, 0.7, 1]) expect(behind(parallax({ ...wanted, intensity, viewing: cinema }), 10)).toBeLessThan(0.0581);
+  });
+
+  it('goes on growing with the intensity on a big screen, out of it', () => {
+    const [low, middle, high] = [0.2, 0.4, 1].map((intensity) => inFront(parallax({ ...wanted, intensity, viewing: cinema }), 10));
+    expect(middle).toBeGreaterThan(low * 1.5);
+    expect(high).toBeGreaterThan(middle * 1.5);
+  });
+
+  it('comes out less when the viewer sits close', () => {
+    const near = parallax({ ...wanted, intensity: 1, viewing: { widthMeters: 12, distanceMeters: 2.4 } });
+    expect(inFront(near, 12)).toBeCloseTo(0.042);
   });
 });
 
