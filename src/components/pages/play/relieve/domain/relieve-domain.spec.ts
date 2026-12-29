@@ -73,6 +73,13 @@ describe('TemporalDepth', () => {
     expect(temporal.cuts).toBe(1);
   });
 
+  it('stays in the shot when the depth jumps but the picture is almost the same', () => {
+    const temporal = new TemporalDepth();
+    temporal.push(ramp);
+    temporal.push(Float32Array.from(ramp).reverse(), 0.03);
+    expect(temporal.cuts).toBe(0);
+  });
+
   it('stays in the shot when something near shifts all the values but not the shape', () => {
     const temporal = new TemporalDepth();
     const steps = Float32Array.from({ length: 1000 }, (_, i) => i / 999);
@@ -143,6 +150,13 @@ describe('evaluateBench', () => {
 
   it('does not judge heat in a short session', () => {
     expect(evaluateBench([window(10)]).some((check) => check.name.includes('heat'))).toBe(false);
+  });
+
+  it('asks for depth on time, not for a pace, when it is made ahead', () => {
+    const checks = evaluateBench([window(10, { depthMapsPerSecond: 5, aheadSeconds: 18 }), window(20, { depthMapsPerSecond: 0, aheadSeconds: null })]);
+    expect(checks.some(({ name }) => name === 'Depth maps')).toBe(false);
+    expect(checks.find(({ name }) => name.includes('ahead'))).toMatchObject({ value: '18.0 s', passed: true });
+    expect(evaluateBench([window(10, { aheadSeconds: 0.5 })]).find(({ name }) => name.includes('ahead'))?.passed).toBe(false);
   });
 });
 

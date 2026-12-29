@@ -32,7 +32,21 @@
             }
           </select>
         </label>
-        <label>Depth maps per second, at most
+        <label>3D worked out before playing
+          <select id="ahead" (change)="set({ aheadSeconds: +valueOf($event) })">
+            @for (time of aheadTimes; track time.value) {
+              <option [value]="time.value" [selected]="options().aheadSeconds === time.value">{{ time.label }}</option>
+            }
+          </select>
+        </label>
+        <label>Depth maps per second of film, before playing
+          <select id="ahead-rate" (change)="set({ aheadMapsPerSecond: +valueOf($event) })">
+            @for (rate of aheadRates; track rate) {
+              <option [value]="rate" [selected]="options().aheadMapsPerSecond === rate">{{ rate }}</option>
+            }
+          </select>
+        </label>
+        <label>Depth maps per second, at most, all while it plays
           <select (change)="set({ maxMapsPerSecond: +valueOf($event) })">
             @for (rate of mapRates; track rate.value) {
               <option [value]="rate.value" [selected]="options().maxMapsPerSecond === rate.value">{{ rate.label }}</option>

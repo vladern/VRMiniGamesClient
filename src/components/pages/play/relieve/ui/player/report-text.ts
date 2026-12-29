@@ -3,8 +3,12 @@ import { mean } from '../../domain/mean';
 
 /** The report as plain text, short enough to paste in a message. */
 export function reportText({ seconds, settings, device, checks, windows, tuning }: BenchReport): string {
-  const average = (key: Exclude<keyof BenchWindow, 'batteryPercent'>): string => mean(windows.map((window) => window[key])).toFixed(1);
+  const average = (key: Exclude<keyof BenchWindow, 'batteryPercent' | 'aheadSeconds'>): string => mean(windows.map((window) => window[key])).toFixed(1);
   const times = {
+    ...(windows.some(({ aheadSeconds }) => aheadSeconds !== undefined) && {
+      mapsPerSecond: average('depthMapsPerSecond'),
+      ahead: windows.map(({ aheadSeconds }) => aheadSeconds?.toFixed(0) ?? 'end').join(' '),
+    }),
     videoFps: average('videoFps'),
     worstFrameMs: Math.max(0, ...windows.map((window) => window.worstFrameMs)).toFixed(1),
     mapMs: average('inferenceMs'),

@@ -1,4 +1,5 @@
 import * as ort from 'onnxruntime-web/webgpu';
+import { BufferReader } from './buffer-reader';
 import { createSession } from './create-session';
 import { DepthOutput } from './depth-output';
 import type { DepthModel } from './depth-worker.types';
@@ -16,7 +17,8 @@ const open = async (weights: Uint8Array, width: number, height: number, graphCap
   const preprocessor = new FramePreprocessor(device, width, height, type === 'float16');
   const input = ort.Tensor.fromGpuBuffer(preprocessor.buffer, { dataType: type, dims: [1, 3, height, width] });
   const output = new DepthOutput(device, width, height, numberType(session.outputMetadata[0]));
-  const model = { session, preprocessor, input, output, graphCapture };
+  const picture = new BufferReader(device, preprocessor.buffer, width * height * 3, type);
+  const model = { session, preprocessor, input, picture, output, graphCapture };
   // The first run compiles every shader and records the commands. The second one repeats them, which with some
   // models and sizes fails because the runtime has already freed a buffer they use.
   await runModel(model);

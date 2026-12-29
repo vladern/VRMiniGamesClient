@@ -8,6 +8,10 @@ export interface CinemaOptions {
   depthSide: number;
   /** Ceiling of depth maps per second, so the AI leaves GPU time for the room. */
   maxMapsPerSecond: number;
+  /** Seconds of film whose depth is worked out before playing. 0 does it while it plays. */
+  aheadSeconds: number;
+  /** Depth maps per second of film when working ahead. */
+  aheadMapsPerSecond: number;
   /** 0 to 1. */
   intensity: number;
   swapEyes: boolean;

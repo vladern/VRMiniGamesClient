@@ -4,6 +4,8 @@ export interface DepthOptions {
   variant: ModelVariant;
   width: number;
   height: number;
+  /** 0 to 1, what a new map counts against the ones before it. */
+  newWeight: number;
 }
 
 export interface DepthReady {

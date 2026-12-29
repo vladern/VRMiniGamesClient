@@ -13,7 +13,9 @@ export class StatusPanel {
 
   constructor() {
     this.texture.colorSpace = THREE.SRGBColorSpace;
-    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.9, (0.9 * this.canvas.height) / WIDTH), new THREE.MeshBasicMaterial({ map: this.texture }));
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.9, (0.9 * this.canvas.height) / WIDTH), new THREE.MeshBasicMaterial({ map: this.texture, depthTest: false }));
+    // Over the seats, which would hide most of it.
+    this.mesh.renderOrder = 10;
     this.mesh.position.set(0, 0.55, -1.15);
     this.mesh.rotation.x = -0.6;
   }

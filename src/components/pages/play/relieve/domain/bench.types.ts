@@ -12,6 +12,8 @@ export interface BenchWindow {
   depthLatencyMs: number;
   audioVideoOffsetMs: number;
   batteryPercent: number | null;
+  /** Seconds of film with their depth ready, when it is worked out ahead. Null once it reached the end. */
+  aheadSeconds?: number | null;
 }
 
 export interface BenchCheck {

@@ -4,6 +4,8 @@ export const DEFAULT_OPTIONS: CinemaOptions = {
   variant: 'fp16',
   depthSide: 252,
   maxMapsPerSecond: 15,
+  aheadSeconds: 60,
+  aheadMapsPerSecond: 5,
   intensity: 0.4,
   swapEyes: false,
   filmLayer: 'stereo-left-right',
@@ -29,4 +31,10 @@ export const MAP_RATES = [
   { value: 24, label: '24' },
   { value: 60, label: 'No limit' },
 ] as const;
+export const AHEAD_TIMES = [
+  { value: 60, label: '1 minute' },
+  { value: 20, label: '20 seconds' },
+  { value: 0, label: 'Nothing, all while it plays' },
+] as const;
+export const AHEAD_RATES = [3, 5, 8] as const;
 export const DURATIONS = [1, 5, 20] as const;

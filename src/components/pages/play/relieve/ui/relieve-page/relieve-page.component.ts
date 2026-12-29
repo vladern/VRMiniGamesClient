@@ -6,7 +6,7 @@ import { Cinema } from '../player/cinema';
 import type { CinemaOptions } from '../player/cinema.types';
 import { openVideo } from '../player/open-video';
 import { reportText } from '../player/report-text';
-import { DEFAULT_OPTIONS, DEPTH_SIDES, DURATIONS, FILM_LAYERS, MAP_RATES, VARIANTS } from './relieve-page.constants';
+import { AHEAD_RATES, AHEAD_TIMES, DEFAULT_OPTIONS, DEPTH_SIDES, DURATIONS, FILM_LAYERS, MAP_RATES, VARIANTS } from './relieve-page.constants';
 
 /** Relieve page: picks a video, opens the cinema with it and shows how the headset coped. */
 @Component({
@@ -26,6 +26,8 @@ export class RelievePageComponent implements OnDestroy {
   protected readonly filmLayers = FILM_LAYERS;
   protected readonly variants = VARIANTS;
   protected readonly depthSides = DEPTH_SIDES;
+  protected readonly aheadTimes = AHEAD_TIMES;
+  protected readonly aheadRates = AHEAD_RATES;
   protected readonly mapRates = MAP_RATES;
   protected readonly durations = DURATIONS;
   protected readonly options = signal<CinemaOptions>(DEFAULT_OPTIONS);

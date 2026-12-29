@@ -5,8 +5,8 @@ import { depthRange } from './depth-range';
 const CUT_THRESHOLD = 0.16;
 /** A map this similar in shape is the same shot, even if something near came in and shifted all the values. */
 const SAME_SHOT_CORRELATION = 0.8;
-/** Weight of the newest map. Lower is steadier, higher follows movement better. */
-const NEW_WEIGHT = 0.6;
+/** Mean change of the picture, in the units the model sees, below which it can't be a new shot, whatever the depth says. */
+const PICTURE_THRESHOLD = 0.25;
 const RANGE_WEIGHT = 0.25;
 
 /** Turns raw model output into steady 0-255 maps (255 is nearest), starting afresh on every cut. */
@@ -15,11 +15,19 @@ export class TemporalDepth {
   private previous: Float32Array | null = null;
   private range = { min: 0, max: 0 };
 
-  push(raw: Float32Array): Uint8Array<ArrayBuffer> {
+  /** `newWeight` is that of the newest map: lower is steadier, higher follows movement better. */
+  constructor(private readonly newWeight = 0.6) {}
+
+  /** `pictureChange` tells how different the frame is from the one before. Without it, only the depth decides. */
+  push(raw: Float32Array, pictureChange = Infinity): Uint8Array<ArrayBuffer> {
     const range = depthRange(raw);
     const previous = this.previous?.length === raw.length ? this.previous : null;
     const current = this.relative(raw, range);
-    const isCut = previous !== null && this.difference(previous, current) > CUT_THRESHOLD && correlation(previous, current) < SAME_SHOT_CORRELATION;
+    const isCut =
+      previous !== null &&
+      pictureChange > PICTURE_THRESHOLD &&
+      this.difference(previous, current) > CUT_THRESHOLD &&
+      correlation(previous, current) < SAME_SHOT_CORRELATION;
     if (isCut) this.cuts++;
 
     let result = current;
@@ -29,7 +37,7 @@ export class TemporalDepth {
         max: this.range.max + (range.max - this.range.max) * RANGE_WEIGHT,
       };
       result = this.relative(raw, this.range);
-      for (let i = 0; i < result.length; i++) result[i] = previous[i] + (result[i] - previous[i]) * NEW_WEIGHT;
+      for (let i = 0; i < result.length; i++) result[i] = previous[i] + (result[i] - previous[i]) * this.newWeight;
     } else {
       this.range = range;
     }

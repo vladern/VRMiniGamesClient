@@ -1,10 +1,11 @@
 import type { Texture, WebGLRenderTarget, WebGLRenderer } from 'three';
 import type { DepthMap } from '../../domain/ports/depth-estimator.port';
-import type { StoredFrame } from './frame-store.types';
+import type { Around } from '../../domain/around.types';
+import type { StoredDepth } from './depth-store.types';
 import { FullscreenPass } from './fullscreen-pass';
+import { PictureMarks } from './picture-marks';
 import { THREE } from './three';
 
-const CAPACITY = 6;
 const REFINED_LONG_SIDE = 640;
 
 /** Joint bilateral filter: depth is averaged only with neighbours of a similar colour, so edges follow the image. */
@@ -12,10 +13,19 @@ const REFINE = /* glsl */ `
 precision highp float;
 uniform sampler2D image;
 uniform sampler2D depthMap;
+uniform sampler2D nextMap;
+uniform sampler2D choice;
+uniform float blend;
 uniform vec2 texel;
 in vec2 vUv;
 out vec4 color;
+float depthAt(vec2 spot, float part) {
+  vec2 place = vec2(spot.x, 1.0 - spot.y);
+  return mix(texture(depthMap, place).r, texture(nextMap, place).r, part);
+}
 void main() {
+  // Between two shots there is nothing to blend: the map is that of the shot the picture belongs to.
+  float part = blend < 0.0 ? texelFetch(choice, ivec2(0), 0).r : blend;
   vec3 center = texture(image, vUv).rgb;
   float sum = 0.0;
   float total = 0.0;
@@ -24,7 +34,7 @@ void main() {
       vec2 spot = vUv + vec2(x, y) * texel;
       vec3 difference = texture(image, spot).rgb - center;
       float weight = exp(-dot(difference, difference) * 60.0 - float(x * x + y * y) * 0.35);
-      sum += texture(depthMap, vec2(spot.x, 1.0 - spot.y)).r * weight;
+      sum += depthAt(spot, part) * weight;
       total += weight;
     }
   }
@@ -33,12 +43,22 @@ void main() {
 
 /** Holds the latest depth maps and sharpens the one in use to the edges of its frame. */
 export class DepthStore {
-  readonly maps: StoredFrame[] = [];
+  readonly maps: StoredDepth[] = [];
   private readonly refined: WebGLRenderTarget;
-  private readonly uniforms = { image: { value: null as Texture | null }, depthMap: { value: null as Texture | null }, texel: { value: [0, 0] } };
+  private readonly uniforms = {
+    image: { value: null as Texture | null },
+    depthMap: { value: null as Texture | null },
+    nextMap: { value: null as Texture | null },
+    choice: { value: null as Texture | null },
+    blend: { value: 0 },
+    texel: { value: [0, 0] },
+  };
+  private readonly marks: PictureMarks;
   private readonly pass = new FullscreenPass(REFINE, this.uniforms);
 
-  constructor(videoWidth: number, videoHeight: number) {
+  constructor(videoWidth: number, videoHeight: number, private readonly capacity: number) {
+    // One more than the maps, for the frame the AI is busy with.
+    this.marks = new PictureMarks(capacity + 1);
     const scale = REFINED_LONG_SIDE / Math.max(videoWidth, videoHeight);
     this.refined = new THREE.WebGLRenderTarget(Math.round(videoWidth * scale), Math.round(videoHeight * scale), {
       depthBuffer: false,
@@ -52,19 +72,27 @@ export class DepthStore {
     return this.refined.texture;
   }
 
-  add({ data, width, height }: DepthMap, time: number): void {
+  add({ data, width, height }: DepthMap, about: Omit<StoredDepth, 'texture'>): void {
     const texture = new THREE.DataTexture(data, width, height, THREE.RedFormat, THREE.UnsignedByteType);
     texture.minFilter = texture.magFilter = THREE.LinearFilter;
     texture.unpackAlignment = 1;
     texture.needsUpdate = true;
     this.uniforms.texel.value = [1 / width, 1 / height];
-    if (this.maps.length === CAPACITY) this.maps.shift()?.texture.dispose();
-    this.maps.push({ time, texture });
+    if (this.maps.length === this.capacity) this.maps.shift()?.texture.dispose();
+    this.maps.push({ ...about, texture });
   }
 
-  refine(renderer: WebGLRenderer, image: Texture, depthMap: Texture): void {
+  mark(renderer: WebGLRenderer, frame: VideoFrame): number {
+    return this.marks.take(renderer, frame);
+  }
+
+  refine(renderer: WebGLRenderer, image: Texture, { before, after, mix }: Around<StoredDepth>): void {
+    const isCut = after !== before && after.startsShot;
     this.uniforms.image.value = image;
-    this.uniforms.depthMap.value = depthMap;
+    this.uniforms.depthMap.value = before.texture;
+    this.uniforms.nextMap.value = after.texture;
+    this.uniforms.blend.value = isCut ? -1 : mix;
+    if (isCut) this.uniforms.choice.value = this.marks.choose(renderer, image, before.mark, after.mark);
     this.pass.render(renderer, this.refined);
   }
 
@@ -76,5 +104,6 @@ export class DepthStore {
   dispose(): void {
     this.clear();
     this.refined.dispose();
+    this.marks.dispose();
   }
 }

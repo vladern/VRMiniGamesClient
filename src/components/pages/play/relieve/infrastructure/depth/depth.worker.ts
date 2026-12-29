@@ -1,4 +1,5 @@
 import * as ort from 'onnxruntime-web/webgpu';
+import { PictureChange } from '../../domain/picture-change';
 import { TemporalDepth } from '../../domain/temporal-depth';
 import type { DepthInit, DepthJob, DepthModel, DepthRequest, DepthResponse } from './depth-worker.types';
 import { loadModel } from './model-store';
@@ -6,12 +7,14 @@ import { openModel } from './open-model';
 import { runModel } from './run-model';
 import { ORT_WASM_URL } from './runtime.constants';
 
-const temporal = new TemporalDepth();
+const pictures = new PictureChange();
+let temporal = new TemporalDepth();
 let model: DepthModel | null = null;
 
 const send = (message: DepthResponse, transfer: Transferable[] = []): void => self.postMessage(message, { transfer });
 
-async function init({ variant, width, height }: DepthInit): Promise<void> {
+async function init({ variant, width, height, newWeight }: DepthInit): Promise<void> {
+  temporal = new TemporalDepth(newWeight);
   const started = performance.now();
   const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
   if (!adapter) throw new Error('This browser has no WebGPU.');
@@ -40,8 +43,10 @@ async function process({ id, frame }: DepthJob): Promise<void> {
   } finally {
     frame.close();
   }
-  const data = temporal.push(await runModel(model));
   const { width, height } = model.output;
+  const [picture, depth] = await Promise.all([model.picture.read(), runModel(model)]);
+  const change = pictures.measure(picture, width, height);
+  const data = temporal.push(depth, change);
   send({ type: 'map', id, width, height, data, inferenceMs: performance.now() - started, cuts: temporal.cuts }, [data.buffer]);
 }
 

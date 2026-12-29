@@ -1,5 +1,6 @@
 import type * as ort from 'onnxruntime-web/webgpu';
 import type { DepthMap, DepthOptions, DepthReady } from '../../domain/ports/depth-estimator.port';
+import type { BufferReader } from './buffer-reader';
 import type { DepthOutput } from './depth-output';
 import type { FramePreprocessor } from './frame-preprocessor';
 
@@ -24,6 +25,8 @@ export interface DepthModel {
   session: ort.InferenceSession;
   preprocessor: FramePreprocessor;
   input: ort.Tensor;
+  /** Reads the small picture the model looks at. */
+  picture: BufferReader;
   output: DepthOutput;
   graphCapture: boolean;
 }
