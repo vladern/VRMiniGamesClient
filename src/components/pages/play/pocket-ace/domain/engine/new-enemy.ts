@@ -23,6 +23,7 @@ export function newEnemy(id: number, kind: EnemyKind, pos: Vec3, isBoss: boolean
     fireS: TELEGRAPH_S + rng() * fireEveryS,
     callS: isBoss ? 3 : 0.3,
     burstS: 0,
+    calls: 0,
     isShielded: false,
     laser: null,
     ownerId: null,

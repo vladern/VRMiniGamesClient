@@ -21,6 +21,7 @@ import {
   MAX_MINES,
   MAX_MULTIPLIER,
   MIN_BIRTH_R,
+  OVERDRIVE_BOSS_DPS,
   OVERDRIVE_CHARGES,
   OVERDRIVE_DPS,
   OVERDRIVE_LENGTH,
@@ -287,7 +288,7 @@ export class PocketAceEngine {
       // The beam goes through the shield of a Warden, but not through the armor of a boss.
       const isSafe = enemy.isShielded && enemy.kind !== 'warden';
       if (isSafe || distanceToSegment(enemy.pos, start, end) >= enemy.radius + OVERDRIVE_WIDTH) continue;
-      this.damage(enemy, OVERDRIVE_DPS * dt, events);
+      this.damage(enemy, (isBoss(enemy.kind) ? OVERDRIVE_BOSS_DPS : OVERDRIVE_DPS) * dt, events);
     }
     // The beam also burns away the bullets it crosses.
     s.bullets = s.bullets.filter((b) => distanceToSegment(b.pos, start, end) > OVERDRIVE_WIDTH + b.radius);

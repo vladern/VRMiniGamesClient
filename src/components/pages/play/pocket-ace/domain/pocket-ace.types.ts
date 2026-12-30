@@ -66,6 +66,8 @@ export interface PocketAceEnemy {
   callS: number;
   /** Seconds left of a long attack. */
   burstS: number;
+  /** Phases in which a boss has already called for help. */
+  calls: number;
   /** Shots bounce off while it is true. */
   isShielded: boolean;
   laser: LaserSweep | null;

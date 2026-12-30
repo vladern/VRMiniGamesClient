@@ -76,7 +76,7 @@ export const SECTOR_TWO: readonly WaveSpec[] = [
       { kind: 'scissor', count: 2, everyS: 4, delayS: 9 },
     ],
   },
-  { name: 'THE PRISM', sector: 1, boss: 'prism', groups: [{ kind: 'prism', count: 1, everyS: 0, delayS: 0 }] },
+  { name: 'THE PRISM', sector: 1, boss: 'prism', pace: 1.2, groups: [{ kind: 'prism', count: 1, everyS: 0, delayS: 0 }] },
 ];
 
 /** Sector 3: everything at once. */
@@ -126,7 +126,7 @@ export const SECTOR_THREE: readonly WaveSpec[] = [
     name: 'THE REACTOR',
     sector: 2,
     boss: 'reactor',
-    pace: 1.1,
+    pace: 1.25,
     groups: [{ kind: 'reactor', count: 1, everyS: 0, delayS: 0 }],
   },
 ];

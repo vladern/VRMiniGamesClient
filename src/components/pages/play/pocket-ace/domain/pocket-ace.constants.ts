@@ -20,6 +20,8 @@ export const SHOT_DAMAGE = 1;
 export const OVERDRIVE_CHARGES = 4;
 export const OVERDRIVE_S = 3;
 export const OVERDRIVE_DPS = 40;
+/** Less against a boss, so one beam never skips half of its fight. */
+export const OVERDRIVE_BOSS_DPS = 20;
 export const OVERDRIVE_LENGTH = 2.9;
 export const OVERDRIVE_WIDTH = 0.06;
 
@@ -45,7 +47,7 @@ export const POINTS_CLEAN_WAVE = 1000;
 export const POINTS_BOSS = 5000;
 /** Beating a boss before its target time pays this for each second left. */
 export const POINTS_PER_SECOND_LEFT = 100;
-export const BOSS_TARGET_S: Record<BossKind, number> = { hive: 60, prism: 90, reactor: 120 };
+export const BOSS_TARGET_S: Record<BossKind, number> = { hive: 35, prism: 50, reactor: 70 };
 
 /** Pause with the count of points between two waves. */
 export const COUNT_S = 2;
@@ -83,11 +85,11 @@ export const ENEMY_STATS: Record<EnemyKind, EnemyStats> = {
   sower: { hp: 12, radius: 0.15, points: 300, fireEveryS: 0 },
   warden: { hp: 30, radius: 0.2, points: 600, fireEveryS: 1.6 },
   mine: { hp: 2, radius: 0.05, points: 20, fireEveryS: 0 },
-  pod: { hp: 16, radius: 0.12, points: 250, fireEveryS: 0 },
-  plate: { hp: 20, radius: 0.12, points: 300, fireEveryS: 0 },
-  hive: { hp: 220, radius: 0.25, points: 0, fireEveryS: 2 },
-  prism: { hp: 260, radius: 0.25, points: 0, fireEveryS: 5 },
-  reactor: { hp: 420, radius: 0.25, points: 0, fireEveryS: 1.9 },
+  pod: { hp: 10, radius: 0.12, points: 250, fireEveryS: 0 },
+  plate: { hp: 12, radius: 0.12, points: 300, fireEveryS: 0 },
+  hive: { hp: 140, radius: 0.25, points: 0, fireEveryS: 1.7 },
+  prism: { hp: 150, radius: 0.25, points: 0, fireEveryS: 5 },
+  reactor: { hp: 220, radius: 0.25, points: 0, fireEveryS: 1.3 },
 };
 
 /** Parts that turn around a boss when it appears, at `ringR` metres and `aheadM` in front of it. */
