@@ -15,6 +15,7 @@ const TRIP_S = 0.8;
 /** Over everything the games draw. */
 const ORDER = 900;
 const KEEP_COLOR = '#ffe14d';
+const KEEP_DROP_M = 0.98;
 
 /** The portals around the player, over the game that stands still. */
 export class PortalRing {
@@ -23,7 +24,8 @@ export class PortalRing {
   private readonly portals: ThreeObject[] = [];
   private readonly plates: TextPlate[] = [];
   private readonly beams: ThreeObject[] = [];
-  private readonly note: TextPlate;
+  /** Goes back to the game. It stands after the portals in the numbers of `target`. */
+  private readonly keep: TextPlate;
   private readonly caster: ThreeObject;
   private readonly up: ThreeObject;
   private age = 0;
@@ -51,9 +53,12 @@ export class PortalRing {
     const plane = new T.PlaneGeometry(SIZE_M, SIZE_M);
     const loader = new T.TextureLoader();
     for (const spot of spots) this.group.add(...this.portal(spot, plane, loader));
-    this.note = this.plate(note, KEEP_COLOR, 1.3, 0.08, 1300, 80);
-    this.note.mesh.position.set(0, -NAME_DROP_M - 0.2, -RADIUS_M * 0.97);
-    this.group.add(this.note.mesh);
+    const { mesh: line } = this.plate(note, '#ffffff', 1.3, 0.07, 1300, 70);
+    line.position.set(0, -NAME_DROP_M - 0.14, -RADIUS_M * 0.97);
+    this.keep = this.plate('[ KEEP PLAYING ]', KEEP_COLOR, 1, 0.16, 640, 102);
+    this.keep.mesh.name = 'portal-keep';
+    this.keep.mesh.position.set(0, -KEEP_DROP_M, -RADIUS_M * 0.95);
+    this.group.add(line, this.keep.mesh);
     for (let i = 0; i < 2; i++) this.beams.push(this.beam());
     this.group.add(...this.beams);
   }
@@ -66,7 +71,7 @@ export class PortalRing {
     this.group.updateMatrixWorld(true);
   }
 
-  /** Portal that the hand points at, or -1. */
+  /** Portal that the hand points at, the number after the last one for the way back to the game, or -1. */
   target(hand: number): number {
     return this.pointed[hand] ?? -1;
   }
@@ -96,6 +101,7 @@ export class PortalRing {
       portal.scale.setScalar(open * (1 + uniforms.lit.value * 0.06) * (isChosen ? 1 + near * 2.5 : 1));
     });
     const words = open * (1 - near);
+    this.keep.mesh.scale.setScalar(this.pointed.includes(this.portals.length) ? 1.12 : 1);
     for (const { mesh } of this.plates) mesh.material.opacity = words;
     // The last thing the headset keeps on screen until the next game draws: the night, not a frozen picture.
     if (this.chosen >= 0) this.portals[this.chosen].material.uniforms.fade.value *= 1 - Math.max(0, near - 0.85) / 0.15;
@@ -145,7 +151,7 @@ export class PortalRing {
     mesh.name = `portal-${spot.gameId}`;
     this.stand(mesh, spot.angle, RADIUS_M, 0);
     this.portals.push(mesh);
-    const name = this.plate(spot.isHere ? 'KEEP PLAYING' : spot.title.toUpperCase(), spot.isHere ? KEEP_COLOR : spot.color, 1, 0.13, 640, 84);
+    const name = this.plate(spot.title.toUpperCase(), spot.color, 1, 0.13, 640, 84);
     this.stand(name.mesh, spot.angle, RADIUS_M * 0.97, -NAME_DROP_M);
     return [mesh, name.mesh];
   }
@@ -177,11 +183,12 @@ export class PortalRing {
   }
 
   private point(rays: readonly Ray[]): void {
+    const targets = [...this.portals, this.keep.mesh];
     this.pointed = rays.map(({ origin, direction }, hand) => {
       const from = new this.T.Vector3(origin.x, origin.y, origin.z);
       const along = new this.T.Vector3(direction.x, direction.y, direction.z).normalize();
       this.caster.set(from, along);
-      const [hit] = this.caster.intersectObjects(this.portals, false);
+      const [hit] = this.caster.intersectObjects(targets, false);
       const beam = this.beams[hand];
       if (beam) {
         const inside = this.group.worldToLocal(from.clone());
@@ -190,7 +197,7 @@ export class PortalRing {
         beam.quaternion.setFromUnitVectors(this.up, way);
         beam.scale.set(1, hit?.distance ?? 1.2, 1);
       }
-      return hit ? this.portals.indexOf(hit.object) : -1;
+      return hit ? targets.indexOf(hit.object) : -1;
     });
     this.beams.forEach((beam, hand) => (beam.visible = hand < rays.length));
   }

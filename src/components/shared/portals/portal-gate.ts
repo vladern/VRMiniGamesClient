@@ -132,9 +132,9 @@ export class PortalGate implements FrameGate {
   }
 
   private choose(index: number): void {
+    if (index === this.spots.length) return this.keepPlaying();
     const spot = this.spots[index];
     if (!spot) return;
-    if (spot.isHere) return this.keepPlaying();
     this.chosen = spot;
     this.load = 0.3;
     this.ring?.choose(index);

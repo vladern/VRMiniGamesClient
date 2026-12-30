@@ -12,8 +12,6 @@ export interface PortalSpot {
   cover: string;
   /** To the right of the player, in radians. */
   angle: number;
-  /** The game the player is in: its portal goes back to it. */
-  isHere: boolean;
 }
 
 export interface Ray {
