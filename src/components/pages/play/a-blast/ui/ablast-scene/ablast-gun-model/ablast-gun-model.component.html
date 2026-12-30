@@ -1,5 +1,2 @@
-<!-- An armored right hand, mirrored for the left -->
-<a-entity [attr.gltf-model]="hand" [attr.scale]="side() === 'left' ? '-1 1 1' : '1 1 1'"></a-entity>
-@for (gun of guns; track gun.weapon) {
-  <a-entity [attr.gltf-model]="gun.model" [attr.visible]="weapon() === gun.weapon"></a-entity>
-}
+<!-- gun-rig.ts and hand-rig.ts hang here the gun and the hand that holds it -->
+<a-entity #grip></a-entity>

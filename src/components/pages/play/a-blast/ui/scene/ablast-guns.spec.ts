@@ -4,7 +4,7 @@ import { muzzleShift } from './ablast-guns';
 import { AIM, BARREL_AXIS, BARREL_PITCH_RAD, GUNS, MUZZLE } from './ablast-guns.constants';
 import { WEAPONS } from '../../domain/ablast-weapons.constants';
 
-/** Furthest point of a GLB along the barrel, from its POSITION accessors (models have no node transforms). */
+/** Furthest point of a GLB along the barrel. The vertices of a mesh with bones are already in hand space. */
 function tipAlongBarrel(path: string): number {
   const file = readFileSync(path);
   const jsonLength = file.readUInt32LE(12);
@@ -42,13 +42,13 @@ describe('ablast guns', () => {
     });
   }
 
-  for (const gun of GUNS.filter((g) => g.reach > 0)) {
+  for (const gun of GUNS) {
     it(`${gun.weapon}: the muzzle sits on the tip of its model`, () => {
-      const path = `public${gun.model.slice(4, -1)}`;
+      const path = `public${gun.model}`;
       const shift = muzzleShift(gun.reach);
       // Hand space is the model moved by (0, 0.015, 0.03).
       const muzzle = (MUZZLE.y + shift.y - 0.015) * BARREL_AXIS.y + (MUZZLE.z + shift.z - 0.03) * BARREL_AXIS.z;
-      expect(tipAlongBarrel(path)).toBeCloseTo(muzzle, 2);
+      expect(tipAlongBarrel(path)).toBeCloseTo(muzzle, 3);
     });
   }
 });

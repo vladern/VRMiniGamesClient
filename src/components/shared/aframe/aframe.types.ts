@@ -4,7 +4,7 @@ import type { ThreeObject } from './three.types';
 
 export interface XrGamepad {
   axes?: readonly number[];
-  buttons?: readonly { pressed: boolean }[];
+  buttons?: readonly { pressed: boolean; value?: number }[];
   hapticActuators?: readonly { pulse?: (intensity: number, durationMs: number) => unknown }[];
 }
 

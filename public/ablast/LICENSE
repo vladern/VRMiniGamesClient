@@ -6,7 +6,7 @@ by the A-Frame authors / Mozilla VR, converted to .glb where needed:
 
   public/ablast/sky.jpg
   public/ablast/sounds/*.ogg
-  public/models/ablast/{enemy0,enemy1,enemy2,enemy3,gun,border,ring,
+  public/models/ablast/{enemy0,enemy1,enemy2,enemy3,border,ring,
                         player-bullet,enemy-bullet}.glb
 
 The A-Blast game in this project is also based on that project's code.

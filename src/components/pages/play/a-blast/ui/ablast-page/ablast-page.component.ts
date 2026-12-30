@@ -89,7 +89,8 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
   private readonly sounds = new AblastSounds(this.sound);
   private readonly announcer = new AblastAnnouncer();
   private readonly music = new AblastMusicDirector(this.sound, inject(ABLAST_MUSIC));
-  private readonly scorePop = new ScorePop(prefersReducedMotion());
+  private readonly isCalm = prefersReducedMotion();
+  private readonly scorePop = new ScorePop(this.isCalm);
   private readonly menus = inject(GameMenus);
   private readonly frames = new XrFrameLoop(
     () => this.scene()?.scene,
@@ -319,7 +320,7 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
     this.turnView(dt);
     this.movePlayer(dt);
     this.fireHeld(dt);
-    this.guns.step(dt);
+    this.moveGuns(state, dt);
     this.engine.setHeadPosition(this.scene()?.headPosition() ?? null);
     this.react(this.engine.step(dt));
 
@@ -361,10 +362,24 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
     if (this.fireCooldown > 0) this.fireCooldown -= dt;
     if (this.fireCooldown > 0 || this.engine.getState().status !== 'playing') return;
     const hands = (['left', 'right'] as const).filter((side) => this.controls.isHeld(side));
-    if (this.controls.isHeld('pointer') || this.controls.isHeld('button') || this.controls.isFireKeyHeld()) this.firePointer();
+    if (this.isPointerDown()) this.firePointer();
     else if (hands.length > 0) hands.forEach((side) => this.fireHand(side));
     else return;
     this.fireCooldown = this.engine.fireCooldown();
+  }
+
+  /** The guns and the fingers follow the triggers and the weapon of the player. */
+  private moveGuns({ weapon }: AblastState, dt: number): void {
+    this.guns.equip(weapon, this.isCalm);
+    this.guns.hold('desktop', Number(this.isPointerDown()));
+    for (const side of ['left', 'right'] as const) {
+      this.guns.hold(side, Math.max(Number(this.controls.isHeld(side)), this.scene()?.handTrigger(side) ?? 0));
+    }
+    this.guns.step(dt);
+  }
+
+  private isPointerDown(): boolean {
+    return this.controls.isHeld('pointer') || this.controls.isHeld('button') || this.controls.isFireKeyHeld();
   }
 
   private draw(state: AblastState, dt: number): void {

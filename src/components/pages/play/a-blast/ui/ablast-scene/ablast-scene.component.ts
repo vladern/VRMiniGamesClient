@@ -30,6 +30,7 @@ import { AblastVisorScreen } from '../scene/ablast-visor.screen';
 import { AblastWarpFx } from '../scene/ablast-warp.fx';
 import { AblastBlasts } from '../scene/effects/ablast-blasts';
 import { EnemyStock } from '../scene/enemies/enemy-stock';
+import { GunStock } from '../scene/guns/gun-stock';
 import { MENU_DRONE } from '../scene/enemies/menu-drone.constants';
 import { sectorRoom } from '../scene/sector-room';
 import { ThreatWatch } from '../scene/threat-watch';
@@ -108,6 +109,7 @@ export class AblastSceneComponent implements OnDestroy {
   private readonly reducedMotion = prefersReducedMotion();
   private readonly threatWatch = new ThreatWatch();
   private readonly stock = new EnemyStock();
+  private readonly gunStock = new GunStock();
   private readonly reflections = new SceneReflections();
   protected readonly coat = new SceneryCoat();
   private blasts: AblastBlasts | null = null;
@@ -123,6 +125,7 @@ export class AblastSceneComponent implements OnDestroy {
     this.warp?.dispose();
     this.blasts?.dispose();
     this.stock.dispose();
+    this.gunStock.dispose();
     this.reflections.dispose();
     this.coat.dispose();
   }
@@ -134,9 +137,9 @@ export class AblastSceneComponent implements OnDestroy {
     rig?.position.set(state.playerX, 0, state.playerZ);
     rig?.rotation.set(0, this.inVr() ? 0 : -frame.turn, 0);
     this.syncActors(state, nowS);
-    this.desktopGun()?.apply(guns.getPose('desktop'));
-    this.leftHand().apply(guns.getPose('left'));
-    this.rightHand().apply(guns.getPose('right'));
+    this.desktopGun()?.apply(guns.getPose('desktop'), this.gunStock);
+    this.leftHand().apply(guns.getPose('left'), this.gunStock);
+    this.rightHand().apply(guns.getPose('right'), this.gunStock);
     if (!this.reducedMotion) this.sectorViews().at(this.scenery())?.spin(nowS);
 
     const three = getThree();
@@ -180,6 +183,10 @@ export class AblastSceneComponent implements OnDestroy {
     const camera = this.cameraRef().nativeElement.object3D;
     if (!this.inVr() || !three || !camera) return null;
     return toVec3(camera.getWorldPosition(new three.Vector3()));
+  }
+
+  handTrigger(side: HandSide): number {
+    return this.hand(side).trigger();
   }
 
   /** Both thumbsticks added up. */
@@ -242,6 +249,7 @@ export class AblastSceneComponent implements OnDestroy {
     this.warp = new AblastWarpFx(three, world, this.reducedMotion);
     this.blasts = new AblastBlasts(three, world, this.reducedMotion);
     this.stock.preload();
+    this.gunStock.preload();
   }
 
   private syncVisor({ state, dt, visor }: AblastFrame): void {

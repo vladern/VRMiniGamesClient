@@ -12,6 +12,7 @@ import type { AframeEntity } from '../../../../../../shared/aframe/aframe.types'
 import type { AblastWeaponId } from '../../../domain/ablast-weapons.types';
 import { muzzleShiftAttr } from '../../scene/ablast-guns';
 import type { BlasterPose } from '../../scene/ablast-weapon-anim.types';
+import type { GunStock } from '../../scene/guns/gun-stock';
 import { AblastGunModelComponent } from '../ablast-gun-model/ablast-gun-model.component';
 import { AblastMuzzleFlashComponent } from '../ablast-muzzle-flash/ablast-muzzle-flash.component';
 
@@ -32,12 +33,14 @@ export class AblastDesktopGunComponent {
 
   protected readonly muzzleShift = computed(() => muzzleShiftAttr(this.weapon()));
   private readonly element = inject<ElementRef<AframeEntity>>(ElementRef);
+  private readonly model = viewChild.required(AblastGunModelComponent);
   private readonly flash = viewChild.required(AblastMuzzleFlashComponent);
 
-  apply(pose: BlasterPose): void {
+  apply(pose: BlasterPose, stock: GunStock): void {
     const gun = this.element.nativeElement.object3D;
     gun?.position.set(HOME.x + pose.offsetX, HOME.y + pose.offsetY, HOME.z + pose.offsetZ);
     gun?.rotation.set(pose.pitchDeg * DEG, 0, pose.rollDeg * DEG);
+    this.model().apply(pose.gun, stock);
     this.flash().apply(pose);
   }
 }

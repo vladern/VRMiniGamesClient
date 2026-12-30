@@ -17,6 +17,7 @@ import type { AimRay } from '../../input/aim.types';
 import { muzzleShiftAttr } from '../../scene/ablast-guns';
 import { BARREL_AXIS } from '../../scene/ablast-guns.constants';
 import type { BlasterPose } from '../../scene/ablast-weapon-anim.types';
+import type { GunStock } from '../../scene/guns/gun-stock';
 import { AblastGunModelComponent } from '../ablast-gun-model/ablast-gun-model.component';
 import { AblastMuzzleFlashComponent } from '../ablast-muzzle-flash/ablast-muzzle-flash.component';
 
@@ -40,9 +41,10 @@ export class AblastHandComponent {
   private readonly gun = viewChild.required<ElementRef<AframeEntity>>('gun');
   private readonly muzzle = viewChild.required<ElementRef<AframeEntity>>('muzzle');
   private readonly aim = viewChild.required<ElementRef<AframeEntity>>('aim');
+  private readonly model = viewChild.required(AblastGunModelComponent);
   private readonly flash = viewChild.required(AblastMuzzleFlashComponent);
 
-  apply(pose: BlasterPose): void {
+  apply(pose: BlasterPose, stock: GunStock): void {
     const gun = this.gun().nativeElement.object3D;
     // The recoil goes back along the barrel.
     gun?.position.set(
@@ -51,6 +53,7 @@ export class AblastHandComponent {
       -pose.offsetZ * BARREL_AXIS.z
     );
     gun?.rotation.set(pose.pitchDeg * DEG, 0, pose.rollDeg * DEG);
+    this.model().apply(pose.gun, stock);
     this.flash().apply(pose);
   }
 
@@ -66,6 +69,11 @@ export class AblastHandComponent {
     const { x, y, z } = muzzle.getWorldPosition(new three.Vector3());
     const target = aim.getWorldPosition(new three.Vector3());
     return { origin: { x, y, z }, dir: { x: target.x - x, y: target.y - y, z: target.z - z } };
+  }
+
+  /** How far the real trigger is down, so that the finger of the model follows the one of the player. */
+  trigger(): number {
+    return controllerGamepad(this.element.nativeElement, 'tracked-controls')?.buttons?.[0]?.value ?? 0;
   }
 
   stick(): { x: number; y: number } {

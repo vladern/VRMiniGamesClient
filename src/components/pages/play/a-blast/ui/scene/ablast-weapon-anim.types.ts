@@ -1,3 +1,5 @@
+import type { GunPose } from './guns/gun-pose.types';
+
 export type BlasterSlot = 'desktop' | 'left' | 'right';
 
 export interface BlasterPose {
@@ -10,4 +12,6 @@ export interface BlasterPose {
   flashScale: number;
   flashSpinRad: number;
   lightIntensity: number;
+  /** The pieces of the gun and the fingers. */
+  gun: GunPose;
 }
