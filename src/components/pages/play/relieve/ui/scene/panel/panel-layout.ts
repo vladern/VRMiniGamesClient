@@ -14,8 +14,8 @@ const SEAT_WIDTH = 116;
 const LOOK_WIDTH = 124;
 const MIC_WIDTH = 104;
 
-const button = (x: number, y: number, width: number, label: string, id: 'relief' | 'swap' | 'captions' | 'leave' | 'snacks' | 'mic' | 'recentre' | 'start', isOn?: boolean): PanelControl => ({
-  kind: 'button', x, y, width, height: TARGET, label, isOn, act: () => ({ id }),
+const button = (x: number, y: number, width: number, label: string, id: 'relief' | 'swap' | 'captions' | 'leave' | 'snacks' | 'mic' | 'recentre' | 'start', isOn?: boolean, isMain = false): PanelControl => ({
+  kind: 'button', x, y, width, height: TARGET, label, isOn, isMain, act: () => ({ id }),
 });
 
 const round = (x: number, y: number, label: string, icon: NonNullable<PanelControl['icon']>, id: 'play' | 'back' | 'forward' | 'smaller' | 'larger' | 'farther' | 'nearer', isMain = false): PanelControl => ({
@@ -38,7 +38,7 @@ export function panelLayout(state: PanelState): PanelLayout {
   const next = (width: number): number => (edge -= width + GAP) + GAP;
   const controls: PanelControl[] = [door(next(SEAT_WIDTH), 4, SEAT_WIDTH, 'My seat', 'seats'), door(next(LOOK_WIDTH), 4, LOOK_WIDTH, 'My look', 'look')];
   if (state.hasMic !== null) controls.push(button(next(MIC_WIDTH), 4, MIC_WIDTH, 'Mic', 'mic', state.hasMic));
-  if (state.canStart) controls.push(button(next(START_WIDTH), 4, START_WIDTH, 'Start now', 'start'));
+  if (state.canStart) controls.push(button(next(START_WIDTH), 4, START_WIDTH, 'Start now', 'start', undefined, true));
   const texts: PanelText[] = [{ text: state.message || state.title, x: EDGE, y: 40, align: 'left', isTitle: true, width: edge - EDGE }];
   let y = 68;
   if (isFilm) {

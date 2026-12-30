@@ -1,5 +1,6 @@
 import type { HatName, PersonName } from '../../domain/company/company.types';
 import type { PictureSettings } from '../../domain/film/picture-settings.types';
+import type { LoadingCard } from '../../domain/watched/loading-card.types';
 import type { FilmView } from '../scene/film-view.types';
 import type { CinemaState } from './cinema.types';
 
@@ -24,5 +25,7 @@ export interface HeadsetFrame {
   /** The subtitles that are on, or empty if the film has none. */
   captions: string;
   message: string;
+  /** For the screen, while the film can't start. */
+  card: LoadingCard | null;
   state: CinemaState;
 }

@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, ElementRef, NgZone, type OnDestroy, computed, effect, inject, output, signal, untracked, viewChild } from '@angular/core';
 import { clock } from '../../domain/watched/clock';
-import { preparingWords } from '../../domain/watched/preparing-words';
+import { loadingCard } from '../../domain/watched/loading-card';
 import { waitingWords } from '../../domain/watched/waiting-words';
+import { LoadingScreenComponent } from '../loading-screen/loading-screen.component';
 import { Cinema } from '../player/cinema';
 import type { CinemaState } from '../player/cinema.types';
 import type { FilmSource } from '../player/film/film.types';
@@ -10,12 +11,11 @@ import { isLightDevice } from '../session/is-light-device';
 import { RelieveSession } from '../session/relieve-session';
 import { WatchParty } from '../session/watch-party';
 import { BENCH_REPORTS, NEW_DEPTH_ESTIMATOR } from '../tokens';
-import { WaitingGameComponent } from '../waiting-game/waiting-game.component';
 import { ViewingPanelComponent } from './viewing-panel.component';
 
 /** Seconds from where it starts within which nobody has watched it yet. */
 const JUST_OPEN = 0.5;
-const NOTHING: CinemaState = { phase: 'preparing', wantsPlay: false, position: 0, duration: 0, isInHeadset: false, waited: 0, preparation: null, others: '' };
+const NOTHING: CinemaState = { phase: 'preparing', wantsPlay: false, position: 0, duration: 0, isInHeadset: false, waited: 0, loading: null, preparation: null, others: '' };
 const JUMP_SECONDS = 10;
 const IDLE_MS = 3000;
 const REMEMBER_MS = 10_000;
@@ -23,7 +23,7 @@ const REMEMBER_MS = 10_000;
 /** Plays the film on the page, and opens the door of the cinema. */
 @Component({
   selector: 'vrmg-relieve-player',
-  imports: [ViewingPanelComponent, WaitingGameComponent],
+  imports: [LoadingScreenComponent, ViewingPanelComponent],
   templateUrl: './player-screen.component.html',
   styleUrl: './player-screen.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -47,17 +47,20 @@ export class PlayerScreenComponent implements OnDestroy {
   /** Where the viewer is dragging the slider to, or null. */
   protected readonly dragged = signal<number | null>(null);
   protected readonly problem = signal('');
-  private readonly progress = signal('');
+  /** It won't play, and there is nothing to wait for. */
+  private readonly isBroken = signal(false);
+  /** Its 3D got ready before anybody pressed play. */
+  private readonly hasWaited = signal(false);
   /** Play was pressed before the film was open. */
   private readonly isAsked = signal(false);
   protected readonly position = computed(() => this.dragged() ?? this.state().position);
   protected readonly wantsPlay = computed(() => this.isAsked() || (this.state().wantsPlay && this.state().phase !== 'ended'));
+  protected readonly card = computed(() => (this.isBroken() ? null : loadingCard({ ...this.state(), wantsPlay: this.wantsPlay() })));
   protected readonly message = computed(() => {
-    const { phase, waited, preparation, others } = this.state();
-    if (phase === 'preparing') return this.progress() || 'Getting the 3D ready…';
-    if (preparation) return preparingWords(preparation);
-    return others || (phase === 'waiting' ? waitingWords(waited) : '');
+    const { phase, waited } = this.state();
+    return phase === 'waiting' && !this.card() && !this.isBroken() ? waitingWords(waited) : '';
   });
+  protected readonly isFresh = computed(() => this.hasWaited() && this.state().phase === 'paused' && !this.wantsPlay() && !this.isBroken());
   /** Only on the page: in the headset the AI makes the view jerk, and following something with the eyes would be unpleasant. */
   protected readonly showsGame = computed(() => this.state().preparation !== null && !this.state().isInHeadset);
   private cinema: Cinema | null = null;
@@ -228,7 +231,8 @@ export class PlayerScreenComponent implements OnDestroy {
     this.stop();
     this.state.set(NOTHING);
     this.problem.set('');
-    this.progress.set('');
+    this.isBroken.set(false);
+    this.hasWaited.set(false);
     // A canvas keeps its graphics context for good, so every film gets a new one.
     const canvas = document.createElement('canvas');
     stage.replaceChildren(canvas);
@@ -244,8 +248,7 @@ export class PlayerScreenComponent implements OnDestroy {
           onPerson: (person) => this.session.setPerson(person),
           onHat: (hat) => this.session.setHat(hat),
           onMic: () => this.party.toggleMic(),
-          onProgress: (message) => this.progress.set(message),
-          onBroken: (message) => this.problem.set(message),
+          onBroken: (message) => this.giveUp(message),
           onDepthLost: (message) => {
             console.warn('The 3D stopped', message);
             this.problem.set("The 3D couldn't go on, so you're seeing the original picture. Open the film again to try once more.");
@@ -274,8 +277,13 @@ export class PlayerScreenComponent implements OnDestroy {
       this.isAsked.set(false);
       await this.zone.runOutsideAngular(() => cinema.prepare());
     } catch (error) {
-      this.problem.set(error instanceof Error ? error.message : String(error));
+      if (this.session.source() === source) this.giveUp(error instanceof Error ? error.message : String(error));
     }
+  }
+
+  private giveUp(problem: string): void {
+    this.problem.set(problem);
+    this.isBroken.set(true);
   }
 
   /** A film that is 3D already has nothing to get ready, so it just starts. Not with others, nor if it was stopped halfway. */
@@ -298,6 +306,8 @@ export class PlayerScreenComponent implements OnDestroy {
 
   private follow(state: CinemaState): void {
     this.state.set(state);
+    if (state.preparation) this.hasWaited.set(true);
+    else if (state.phase === 'playing') this.hasWaited.set(false);
     if (state.phase === 'ended' || (state.phase === 'playing' && performance.now() - this.rememberedAt > REMEMBER_MS)) this.remember();
   }
 

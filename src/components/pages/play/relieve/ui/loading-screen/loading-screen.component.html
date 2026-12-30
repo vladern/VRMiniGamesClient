@@ -1,0 +1,24 @@
+<section class="card" aria-labelledby="loading-title">
+  <!-- Only the title is announced: the figures change all the time. -->
+  <h2 id="loading-title" role="status">{{ card().title }}</h2>
+  @if (card().percent !== null) {
+    <p class="figures"><strong id="loading-percent">{{ card().percent }} %</strong><span id="loading-time">{{ card().time }}</span></p>
+  }
+  <div class="bar" role="progressbar" aria-labelledby="loading-title" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="card().percent" [class.unknown]="card().percent === null">
+    <span [style.width.%]="card().percent"></span>
+  </div>
+  @if (card().note) { <p class="note">{{ card().note }}</p> }
+  @if (card().canStart) {
+    <div class="actions">
+      @if (!wantsPlay()) { <button id="play-ready" type="button" class="main" (click)="played.emit()">Play when it’s ready</button> }
+      <button id="start-now" type="button" class="now" aria-describedby="now-note" (click)="started.emit()">Start now</button>
+    </div>
+    <p id="now-note" class="small">If you start now, the film may stop on the way to catch up.</p>
+  }
+</section>
+@if (hasGame()) {
+  <section class="play" aria-labelledby="game-title">
+    <h3 id="game-title">A game while you wait</h3>
+    <vrmg-relieve-waiting-game [record]="record()" (beaten)="beaten.emit($event)" />
+  </section>
+}

@@ -4,6 +4,7 @@ import type { FrameLayout } from '../../domain/film/frame-layout.types';
 import type { PictureSettings } from '../../domain/film/picture-settings.types';
 import type { DepthEstimator } from '../../domain/ports/depth-estimator.port';
 import type { QualityChoice } from '../../domain/quality/quality.types';
+import type { Loading } from '../../domain/watched/loading-card.types';
 import type { Preparation } from '../../domain/watched/preparation.types';
 import type { ReelPhase } from './film/reel.types';
 
@@ -17,6 +18,8 @@ export interface CinemaState {
   isInHeadset: boolean;
   /** Seconds the viewer has been waiting for more film. */
   waited: number;
+  /** How far the AI is from being here, or null if there is none on its way. */
+  loading: Loading | null;
   /** How far the depth is from being ready, or null if there is nothing to wait for. */
   preparation: Preparation | null;
   /** What the film waits for, if it is the others in the room. */
@@ -41,7 +44,6 @@ export interface CinemaEvents {
   onHat(hat: HatName): void;
   /** Turns the microphone on or off. Rejects with words for the viewer. */
   onMic(): Promise<void>;
-  onProgress(message: string): void;
   /** The film can't go on. */
   onBroken(message: string): void;
   onDepthLost(message: string): void;

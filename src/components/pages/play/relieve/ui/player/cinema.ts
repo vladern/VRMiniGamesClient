@@ -11,7 +11,8 @@ import { QualityGovernor } from '../../domain/quality/quality-governor';
 import { QUALITY_LEVELS, startingLevel } from '../../domain/quality/quality-levels';
 import type { QualityChoice } from '../../domain/quality/quality.types';
 import { TARGETS } from '../../domain/targets';
-import { preparingWords } from '../../domain/watched/preparing-words';
+import { loadingCard } from '../../domain/watched/loading-card';
+import type { Loading } from '../../domain/watched/loading-card.types';
 import { restReminder } from '../../domain/watched/rest-reminder';
 import { waitingWords } from '../../domain/watched/waiting-words';
 import { CaptionPicture } from '../scene/caption-picture';
@@ -37,6 +38,7 @@ export class Cinema {
   /** What the panel of the headset calls them, or empty if there are none to choose. */
   captionsName = '';
   private message = '';
+  private loading: Loading | null = null;
   private isBroken = false;
   private hasLostDepth = false;
   private hasCompany = false;
@@ -82,11 +84,11 @@ export class Cinema {
     const { newDepth, isLightDevice } = options;
     const parts = {
       renderer,
-      newDepth,
-      onProgress: (message: string) => {
-        cinema.message = message;
-        events.onProgress(message);
-      },
+      newDepth: newDepth && (() => {
+        cinema.loading = { share: null };
+        return newDepth();
+      }),
+      onLoading: (loading: Loading) => (cinema.loading = loading),
       onBroken: (message: string) => {
         cinema.message = message;
         cinema.isBroken = true;
@@ -112,7 +114,7 @@ export class Cinema {
   get state(): CinemaState {
     const { phase, wantsPlay, position, duration } = this.reel;
     const film = this.reel instanceof FilmReel ? this.reel : null;
-    return { phase, wantsPlay, position, duration, isInHeadset: this.headset !== null, waited: this.waited, preparation: film?.preparation ?? null, others: film?.othersWords ?? '' };
+    return { phase, wantsPlay, position, duration, isInHeadset: this.headset !== null, waited: this.waited, loading: this.loading, preparation: film?.preparation ?? null, others: film?.othersWords ?? '' };
   }
 
   /** Depth maps it keeps at most. */
@@ -220,7 +222,7 @@ export class Cinema {
     this.captionPicture.write(captionAt(this.captions, reel.position), reel.shape.aspect);
     const session = renderer.xr.getSession();
     if (session && this.headset) {
-      this.headset.draw({ now, frame, film: picture && this.view(picture, this.picture.isRelief, this.headset.viewing), version: picture ? picture.version + this.captionPicture.version : 0, picture: this.picture, captions: this.captionsName, message: this.words, state: this.state });
+      this.headset.draw({ now, frame, film: picture && this.view(picture, this.picture.isRelief, this.headset.viewing), version: picture ? picture.version + this.captionPicture.version : 0, picture: this.picture, captions: this.captionsName, message: this.words, card: this.isBroken || this.hasLostDepth ? null : loadingCard(this.state), state: this.state });
     } else if (picture && !session) {
       this.flat.draw(renderer, this.view(picture, this.picture.mode !== 'flat', null), reel.shape.aspect, this.picture);
     }
@@ -228,16 +230,14 @@ export class Cinema {
     this.tell(now);
   }
 
-  /** What to say to somebody who waits. */
+  /** What to say on the panel in place of the title. */
   private get words(): string {
     const { phase, wantsPlay } = this.reel;
     if (this.isBroken) return this.message;
     if (this.hasLostDepth) return "The 3D stopped. Open the film again to get it back.";
-    const { preparation, others } = this.state;
-    if (preparation && wantsPlay) return preparingWords(preparation);
-    if (others) return others;
-    if (!wantsPlay && phase !== 'preparing') return restReminder(this.seen);
-    if (phase === 'preparing') return this.message || 'Getting the 3D ready…';
+    // The card on the screen says it all.
+    if (loadingCard(this.state)) return '';
+    if (!wantsPlay) return restReminder(this.seen);
     return phase === 'waiting' && wantsPlay ? waitingWords(this.waited) : '';
   }
 

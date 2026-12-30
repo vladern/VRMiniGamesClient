@@ -25,7 +25,7 @@ import type { OpenVideo, VideoSource } from './film.types';
 import { FrameWatcher } from './frame-watcher';
 import { openAhead } from './open-ahead';
 import { LiveDelay } from './live-delay';
-import { loadingWords } from './loading-words';
+import { loadingOf } from './loading-of';
 import { mapRoom } from './map-room';
 import { PictureFollower } from './picture-follower';
 import { PicturePicker } from './picture-picker';
@@ -286,7 +286,7 @@ export class FilmReel implements Reel {
     const isAhead = this.own !== null || (this.settings.aheadSeconds > 0 && !this.isReady);
     this.ai = await depth.start(
       { variant, batch, isAhead, ...depthInputSize(videoWidth, videoHeight, depthSide) },
-      (loaded, total) => this.parts.onProgress(loadingWords(loaded, total)),
+      (loaded, total) => this.parts.onLoading(loadingOf(loaded, total)),
     );
     // From here on, an error is the graphics chip giving up in the middle of the film.
     depth.onError = (message) => depth === this.depth && void this.recover(message);

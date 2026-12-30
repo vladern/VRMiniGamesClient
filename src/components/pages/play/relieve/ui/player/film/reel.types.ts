@@ -1,6 +1,7 @@
 import type { Texture, WebGLRenderer } from 'three';
 import type { FrameLayout } from '../../../domain/film/frame-layout.types';
 import type { PictureShape } from '../../../domain/film/picture-shape.types';
+import type { Loading } from '../../../domain/watched/loading-card.types';
 import type { DepthEstimator } from '../../../domain/ports/depth-estimator.port';
 
 export interface FilmPicture {
@@ -16,7 +17,8 @@ export interface ReelParts {
   renderer: WebGLRenderer;
   /** Null when this browser can't run the AI. */
   newDepth: (() => DepthEstimator) | null;
-  onProgress(message: string): void;
+  /** How far the AI is from being here. */
+  onLoading(loading: Loading): void;
   /** The film can't go on. */
   onBroken(message: string): void;
   /** The film goes on in 2D. */

@@ -1,0 +1,43 @@
+@use '../styles/controls' as *;
+
+/* The first picture of the film can still be told behind it. */
+:host { box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 24px; padding: 24px; border-radius: var(--radius-lg); background: rgba(9, 10, 16, 0.78); }
+.card, .play { box-sizing: border-box; border: 1px solid var(--border-strong); border-radius: var(--radius-lg); background: var(--bg-surface); }
+.card { flex: 0 1 480px; display: flex; flex-direction: column; gap: 16px; padding: 28px; }
+h2 { @include title(28px, 34px); }
+p { margin: 0; }
+.figures { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+.figures strong { color: var(--accent); font: 700 56px/60px var(--font-title); }
+.figures span { font: 600 18px/24px var(--font-sans); }
+.bar { height: 14px; border-radius: 7px; background: rgba(255, 255, 255, 0.16); overflow: hidden; }
+.bar span { display: block; height: 100%; border-radius: 7px; background: var(--accent); transition: width 0.4s linear; }
+.unknown span { width: 35%; animation: pass 1.6s ease-in-out infinite; }
+.note { font: 600 18px/26px var(--font-sans); }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.main { @include primary; }
+.now { @include button; min-height: 52px; }
+.small { color: var(--text-muted); font-size: 14px; line-height: 20px; }
+.play { flex: 1 1 320px; max-width: 560px; max-height: 520px; margin-block: auto; align-self: stretch; display: flex; flex-direction: column; min-width: 0; padding: 20px; }
+h3 { margin: 0; font: 600 16px/22px var(--font-sans); text-align: center; }
+.play vrmg-relieve-waiting-game { flex: 1; min-height: 0; }
+
+@keyframes pass { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+@media (prefers-reduced-motion: reduce) {
+  .bar span { transition: none; }
+  .unknown span { width: 100%; opacity: 0.45; animation: none; }
+}
+
+@media (max-width: 900px) {
+  :host { padding: 16px; }
+  .card { padding: 20px; gap: 12px; }
+  h2 { font-size: 24px; line-height: 30px; }
+  .figures strong { font-size: 44px; line-height: 48px; }
+  .note { font-size: 16px; line-height: 22px; }
+}
+/* On a phone the picture is too small to hold all this. */
+@media (max-width: 640px) {
+  :host.long { flex-direction: column; align-items: stretch; gap: 12px; padding: 0 12px; background: none; }
+  :host.long .card { flex: none; }
+  .play { flex: none; max-width: none; margin: 0; padding: 12px; }
+  .play vrmg-relieve-waiting-game { flex: none; height: 200px; }
+}

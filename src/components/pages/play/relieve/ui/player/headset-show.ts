@@ -12,6 +12,7 @@ import type { Seat } from '../../domain/room/seat.types';
 import { matchingRate } from '../../domain/film/matching-rate';
 import { TARGETS } from '../../domain/targets';
 import { FilmLayer } from '../scene/film-layer';
+import { LoadingSign } from '../scene/loading/loading-sign';
 import type { PanelAction, PanelView } from '../scene/panel/panel.types';
 import { CinemaHall } from '../scene/room/cinema-hall';
 import { loadRoom } from '../scene/room/load-room';
@@ -38,6 +39,8 @@ const JUMP_SECONDS = 10;
 const BLINK = 0.25;
 /** The film has a layer of its own, so the room can lose some detail at the edges of the view. */
 const FOVEATION = 0.6;
+/** What is left of the picture behind the card that tells how long to wait. */
+const BEHIND_CARD = 0.22;
 /** How long something that went wrong stays on the panel. */
 const NOTICE_MS = 7000;
 
@@ -48,6 +51,7 @@ export class HeadsetShow {
   private readonly camera = new THREE.PerspectiveCamera(60, 1, 0.05, 60);
   private readonly screen = new StereoScreen();
   private readonly hole = new ScreenHole();
+  private readonly sign = new LoadingSign();
   private readonly screenLight = new ScreenLight();
   private readonly controls: HeadsetControls;
   private readonly snacks: HeadsetSnacks;
@@ -88,7 +92,8 @@ export class HeadsetShow {
     this.shape = screenShape(this.aspect, this.screenSettings);
     this.screen.setShape(this.shape);
     this.hole.setShape(this.shape);
-    this.scene.add(this.screen.group, this.hole.mesh);
+    this.sign.setShape(this.shape);
+    this.scene.add(this.screen.group, this.hole.mesh, this.sign.mesh);
     this.people = new HeadsetCompany(this.scene, this.screenLight.texture, company);
     this.nextSeat = this.people.seat;
     this.layer = FilmLayer.open(renderer, session, floor, Math.min(reel.shape.aspect, reel.shape.fullAspect), this.shape);
@@ -129,7 +134,7 @@ export class HeadsetShow {
     return this.layer?.size ?? null;
   }
 
-  draw({ now, frame, film, version, picture, captions, message, state }: HeadsetFrame): void {
+  draw({ now, frame, film, version, picture, captions, message, card, state }: HeadsetFrame): void {
     if (this.isReleased) return;
     const seconds = Math.min(0.1, (now - this.drawnAt) / 1000);
     this.drawnAt = now;
@@ -141,7 +146,8 @@ export class HeadsetShow {
     // Somebody else was in that seat.
     if (!this.nextSeat && this.people.seat !== this.seat) this.nextSeat = this.people.seat;
     if (this.nextSeat && this.fade === 0 && frame) this.sit(frame, this.nextSeat);
-    if (film) this.drawFilm({ ...film, light: this.fade }, version, frame);
+    this.sign.show(this.isComparing ? null : card, this.fade);
+    if (film) this.drawFilm({ ...film, light: this.fade * (this.sign.mesh.visible ? BEHIND_CARD : 1) }, version, frame);
     if (frame) {
       const { phase, position, duration, wantsPlay } = state;
       const { isRelief, intensity, swapEyes } = picture;
@@ -149,7 +155,7 @@ export class HeadsetShow {
       const neighbours = [...others.values()].map(({ name, here }) => ({ name, seat: here.seat }));
       const panel = {
         view: this.view, title: this.title, message: (now < this.notice.until && this.notice.text) || this.message || message, position, duration, wantsPlay, isRelief, intensity, swapEyes, captions,
-        canStart: (state.preparation !== null || state.others !== '') && wantsPlay, seat: this.seat, hasSnacks: this.snacks.isOn, person: personFor(me.person, id), hat: me.hat, hasMic: neighbours.length > 0 ? me.hasMic : null, others: neighbours,
+        canStart: state.preparation !== null || state.others !== '', seat: this.seat, hasSnacks: this.snacks.isOn, person: personFor(me.person, id), hat: me.hat, hasMic: neighbours.length > 0 ? me.hasMic : null, others: neighbours,
       };
       if (this.nextSeat === null) this.people.update(frame, this.space, this.session.inputSources, seconds, this.controls.isVisible && this.view === 'look');
       this.snacks.update(frame, this.space, this.session.inputSources, seconds);
@@ -274,6 +280,7 @@ export class HeadsetShow {
     this.shape = screenShape(this.aspect, this.screenSettings);
     this.screen.setShape(this.shape);
     this.hole.setShape(this.shape);
+    this.sign.setShape(this.shape);
     this.layer?.setShape(this.shape);
     this.hall?.setScreen(this.shape);
     this.sound?.setScreen(this.shape);
@@ -340,6 +347,7 @@ export class HeadsetShow {
     this.layer?.dispose();
     this.screen.dispose();
     this.hole.dispose();
+    this.sign.dispose();
     this.people.dispose();
     this.screenLight.dispose();
     this.controls.dispose();

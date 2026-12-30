@@ -15,9 +15,15 @@
   <div class="columns">
     <div #theatre class="theatre" [class.fills]="isFilling()" [class.idle]="isIdle()" (pointermove)="wake()" (pointerdown)="wake()">
       <div #stage class="stage" (click)="onStage()"></div>
-      @if (showsGame()) { <vrmg-relieve-waiting-game class="game" [record]="session.bestScore()" (beaten)="session.keepScore($event)" /> }
+      @if (card(); as card) {
+        <vrmg-relieve-loading class="loading" [card]="card" [wantsPlay]="wantsPlay()" [hasGame]="showsGame()" [record]="session.bestScore()" (played)="togglePlay()" (started)="startNow()" (beaten)="session.keepScore($event)" />
+      } @else if (isFresh()) {
+        <button id="ready" type="button" class="ready" (click)="togglePlay()">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" /></svg>
+          The 3D is ready. Play
+        </button>
+      }
       <p id="message" class="message" role="status">{{ message() }}</p>
-      @if (state().preparation || state().others) { <button id="start-now" type="button" class="start-now" (click)="startNow()">Start now</button> }
       @if (session.source()?.kind === 'video') {
         <div class="transport">
           <button id="play" type="button" class="play" [attr.aria-label]="wantsPlay() ? 'Pause' : 'Play'" (click)="togglePlay()">
