@@ -118,6 +118,9 @@ export class PocketAcePageComponent implements AfterViewInit, OnDestroy {
     if (!this.scene()?.isImmersed()) {
       clearAframeFullscreen();
       this.setPaused(true);
+    } else if (this.scene()?.inVr()) {
+      // The menu of the headset keeps the triggers to itself, so nothing else would load the effects.
+      this.wakeAudio();
     }
     this.startFrames();
   }
@@ -211,6 +214,7 @@ export class PocketAcePageComponent implements AfterViewInit, OnDestroy {
   }
 
   private start(mode: RunMode, sector = 0): void {
+    this.wakeAudio();
     this.restartLockS = 0;
     this.isRunSaved = false;
     this.isPaused.set(false);
