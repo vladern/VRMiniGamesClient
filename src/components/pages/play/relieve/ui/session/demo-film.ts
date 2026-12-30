@@ -1,13 +1,13 @@
 import type { VideoSource } from '../player/film/film.types';
 import { openVideo } from '../player/film/open-video';
 
-const ADDRESS = '/relieve-demo/robots-sbs.mp4';
+const ADDRESS = '/relieve-demo/nekovolt-trailer-sbs.mp4';
 
-/** A short film that comes with Relieve, already in 3D, so the headset only has to play it. It starts over when it ends. */
+/** The trailer of all the games, already in 3D, so the headset only has to play it. It starts over when it ends. */
 export const DEMO_FILM: VideoSource = {
   kind: 'video',
-  id: 'demo:robots',
-  title: 'Relieve demo',
+  id: 'demo:trailer',
+  title: 'Nekovolt trailer',
   layout: 'side-by-side',
   shared: 'demo',
   start: 0,

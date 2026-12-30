@@ -43,8 +43,9 @@ with `scripts/convert_ablast_assets.py`):
 - `public/relieve/room.bin` and `public/relieve/room-light.webp`: the cinema, its armchairs and its light. Modelled and baked for this project
   with `scripts/blender/build_relieve_room.py`, without third-party models or textures. The materials are drawn by a shader when the room opens,
   and the echo of the hall is made in the browser (`hall-echo.ts`).
-- `public/relieve-demo/robots-sbs.mp4`: the 3D demo. Rendered in Blender for this project with its own Volt Bow models (listed
-  below), and turned into 3D from one view with Depth Anything V2 Small (Apache-2.0) and an own script.
+- `public/relieve-demo/nekovolt-trailer-sbs.mp4`: the 3D demo, a trailer of all the games. Made for this project by recording its own games
+  and the cinema with one camera for each eye. The music is the A-Blast one and the sounds are those of Pocket Ace and Volt Bow, all listed in
+  this file. No third-party footage, music or samples.
 - `public/relieve/icon-*.png`: the logo of Relieve, drawn for this project from its own SVG.
 - `public/relieve/people/*.glb`: the six people of the cinema (cat, robot, bulldog, chameleon, wolf and alien) and their hands, 2026-12-29.
   Original characters drawn for this project with Nano Banana 3 in the Gemini app, under the Google terms below. TRELLIS (MIT, see
