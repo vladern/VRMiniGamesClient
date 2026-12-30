@@ -41,7 +41,7 @@
   <input #captions id="captions" type="file" accept=".srt,.vtt" hidden (change)="onCaptions($event)" />
   <label class="field">This file is
     <select id="layout" (change)="layoutChosen.emit($any(valueOf($event)))">
-      @for (layout of layouts; track layout.id) { <option [value]="layout.id" [selected]="session.source()?.layout === layout.id">{{ layout.name }}</option> }
+      @for (layout of layouts; track layout.id) { <option [value]="layout.id" [selected]="session.layout() === layout.id">{{ layout.name }}</option> }
     </select>
   </label>
   <label class="field">Quality of the 3D

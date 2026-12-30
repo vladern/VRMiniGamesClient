@@ -24,7 +24,8 @@ const int STEPS = 12;
 const float CAPTION_SHIFT = 0.0008;
 
 float depthAt(vec2 uv, float shift, float depth) {
-  return textureLod(depthMap, vec2(uv.x - shift * (depth - screenPlane), uv.y), 0.0).r - depth;
+  // Only a file with one view has a map, which covers the whole frame, bars included.
+  return textureLod(depthMap, vec2(uv.x - shift * (depth - screenPlane), uv.y) * leftPart.xy + leftPart.zw, 0.0).r - depth;
 }
 
 vec3 film(vec2 uv, float side, vec2 across, vec2 down) {

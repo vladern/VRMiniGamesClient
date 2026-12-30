@@ -42,5 +42,5 @@ function layoutOf({ Video3DFormat, Name = '', MediaStreams }: JellyfinSource): F
   const known = Video3DFormat && LAYOUTS[Video3DFormat];
   if (known) return known;
   const { Width: width = 0, Height: height = 0 } = MediaStreams?.find(({ Type }) => Type === 'Video') ?? {};
-  return detectLayout({ name: Name, width, height, acrossLikeness: [], downLikeness: [] });
+  return detectLayout({ name: Name, width, height, likeness: { across: [], down: [] } });
 }

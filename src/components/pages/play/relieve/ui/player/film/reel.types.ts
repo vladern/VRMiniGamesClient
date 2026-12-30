@@ -1,4 +1,6 @@
 import type { Texture, WebGLRenderer } from 'three';
+import type { FrameLayout } from '../../../domain/film/frame-layout.types';
+import type { PictureShape } from '../../../domain/film/picture-shape.types';
 import type { DepthEstimator } from '../../../domain/ports/depth-estimator.port';
 
 export interface FilmPicture {
@@ -19,12 +21,13 @@ export interface ReelParts {
   onBroken(message: string): void;
   /** The film goes on in 2D. */
   onDepthLost(message: string): void;
+  /** The film turned out to be 3D already. */
+  onLayout(layout: FrameLayout): void;
 }
 
 /** What the cinema shows, moving or still. */
 export interface Reel {
-  /** Proportions of the picture as it has to be seen. */
-  readonly aspect: number;
+  readonly shape: PictureShape;
   readonly phase: ReelPhase;
   /** Whether it plays, or will as soon as it can. */
   readonly wantsPlay: boolean;

@@ -248,6 +248,7 @@ export class PlayerScreenComponent implements OnDestroy {
             console.warn('The 3D stopped', message);
             this.problem.set("The 3D couldn't go on, so you're seeing the original picture. Open the film again to try once more.");
           },
+          onLayout: (layout) => this.zone.run(() => this.session.findLayout(layout)),
           onReport: (report) => this.reports.save(report),
         }),
       );

@@ -37,7 +37,10 @@ export class FilmLayer {
     (renderer as WebGLRenderer & ExternalFramebuffers).setRenderTargetFramebuffer(this.target, this.framebuffer);
   }
 
-  /** Null when the headset has no layers; then the film has to be drawn as part of the room. */
+  /**
+   * Null when the headset has no layers; then the film has to be drawn as part of the room. `aspect` is that of the
+   * tallest picture it will have to show, as the number of pixels can't change later.
+   */
   static open(renderer: WebGLRenderer, session: XRSession, space: XRReferenceSpace, aspect: number, shape: ScreenShape): FilmLayer | null {
     const { xr } = renderer;
     const room = xr.getBaseLayer();
@@ -52,7 +55,7 @@ export class FilmLayer {
         transform: axis(shape),
         radius: shape.radius,
         centralAngle: shape.width / shape.radius,
-        aspectRatio: aspect,
+        aspectRatio: shape.width / shape.height,
       });
       // The film goes behind, and is seen through a `ScreenHole` of the room.
       void session.updateRenderState({ layers: [layer, room] });
@@ -81,6 +84,7 @@ export class FilmLayer {
     this.layer.transform = axis(shape);
     this.layer.radius = shape.radius;
     this.layer.centralAngle = shape.width / shape.radius;
+    this.layer.aspectRatio = shape.width / shape.height;
   }
 
   /**

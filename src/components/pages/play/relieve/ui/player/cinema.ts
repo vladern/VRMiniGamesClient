@@ -3,8 +3,8 @@ import { Company } from '../../application/together/company';
 import type { HatName, PersonName } from '../../domain/company/company.types';
 import { captionAt } from '../../domain/captions/caption-at';
 import type { Caption } from '../../domain/captions/caption.types';
+import type { FrameLayout } from '../../domain/film/frame-layout.types';
 import type { PictureSettings } from '../../domain/film/picture-settings.types';
-import { viewParts } from '../../domain/film/view-parts';
 import { parallax } from '../../domain/parallax';
 import type { Viewing } from '../../domain/parallax.types';
 import { QualityGovernor } from '../../domain/quality/quality-governor';
@@ -96,6 +96,7 @@ export class Cinema {
         cinema.hasLostDepth = true;
         events.onDepthLost(message);
       },
+      onLayout: (layout: FrameLayout) => events.onLayout(layout),
     };
     try {
       cinema.reel = await openReel(source, cinema.governor.level, isLightDevice, parts, cinema.meter.recorder);
@@ -195,7 +196,7 @@ export class Cinema {
   snapshot(): Promise<Blob | null> {
     const picture = this.reel.update(performance.now(), this.picture.intensity);
     if (!picture || this.headset || this.isDisposed) return Promise.resolve(null);
-    return takeSnapshot(this.renderer, picture.image, viewParts(this.source.layout)[0], this.reel.aspect);
+    return takeSnapshot(this.renderer, picture.image, this.reel.shape.views[0], this.reel.shape.aspect);
   }
 
   dispose(): void {
@@ -216,12 +217,12 @@ export class Cinema {
     this.waited = reel.phase === 'waiting' ? this.waited + (now - this.drawnAt) / 1000 : 0;
     this.drawnAt = now;
     const picture = reel.update(now, this.picture.intensity, time);
-    this.captionPicture.write(captionAt(this.captions, reel.position), reel.aspect);
+    this.captionPicture.write(captionAt(this.captions, reel.position), reel.shape.aspect);
     const session = renderer.xr.getSession();
     if (session && this.headset) {
       this.headset.draw({ now, frame, film: picture && this.view(picture, this.picture.isRelief, this.headset.viewing), version: picture ? picture.version + this.captionPicture.version : 0, picture: this.picture, captions: this.captionsName, message: this.words, state: this.state });
     } else if (picture && !session) {
-      this.flat.draw(renderer, this.view(picture, this.picture.mode !== 'flat', null), reel.aspect, this.picture);
+      this.flat.draw(renderer, this.view(picture, this.picture.mode !== 'flat', null), reel.shape.aspect, this.picture);
     }
     if (reel instanceof FilmReel) this.measure(now, time, reel, session);
     this.tell(now);
@@ -244,10 +245,10 @@ export class Cinema {
     const { intensity, swapEyes } = this.picture;
     const { separation, screenPlane } = parallax({ intensity, screenPlane: this.picture.screenPlane, viewing });
     // A file with both views in it has its own relief; the strength only applies to the one the AI makes.
-    const scale = this.source.layout === 'mono' ? separation : 1;
+    const scale = this.reel.shape.layout === 'mono' ? separation : 1;
     return {
       image, depthMap, screenPlane,
-      parts: viewParts(this.source.layout),
+      parts: this.reel.shape.views,
       relief: isRelief ? scale * (swapEyes ? -1 : 1) : 0,
       captions: this.captionPicture,
       light: 1,
@@ -274,7 +275,7 @@ export class Cinema {
     if (!(this.reel instanceof FilmReel) || (this.meter.windows.length === 0 && this.meter.tuning.length === 0)) return;
     const { depthSide, mapsPerSecond, pictureSide } = QUALITY_LEVELS[this.governor.level];
     const { mode: _mode, ...picture } = this.picture;
-    const place = { inHeadset: true, layout: this.source.layout, filmSize: this.headset?.filmSize ?? null };
+    const place = { inHeadset: true, layout: this.reel.shape.layout, filmSize: this.headset?.filmSize ?? null };
     this.events.onReport(this.meter.report({ quality: this.options.quality, depthSide, mapsPerSecond, pictureSide, ...picture }, place, this.reel.figures, hasEnded));
   }
 

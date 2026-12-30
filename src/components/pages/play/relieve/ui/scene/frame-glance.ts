@@ -1,4 +1,4 @@
-import type { WebGLRenderTarget, WebGLRenderer } from 'three';
+import type { Texture, WebGLRenderTarget, WebGLRenderer } from 'three';
 import { FullscreenPass } from './fullscreen-pass';
 import { THREE } from './three';
 
@@ -23,6 +23,11 @@ export class FrameGlance {
   private readonly upload = new THREE.VideoFrameTexture();
   private readonly shrink = new FullscreenPass(SHRINK, { source: { value: this.upload } });
   private readonly target: WebGLRenderTarget = new THREE.WebGLRenderTarget(WIDTH, HEIGHT, { depthBuffer: false });
+
+  /** The last frame that was looked at, whole. */
+  get picture(): Texture {
+    return this.upload;
+  }
 
   /** Four bytes per pixel. */
   async take(renderer: WebGLRenderer, frame: VideoFrame): Promise<Uint8Array> {

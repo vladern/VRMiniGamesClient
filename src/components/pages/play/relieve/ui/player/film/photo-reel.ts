@@ -1,5 +1,6 @@
 import { depthInputSize } from '../../../domain/depth-input-size';
-import { viewAspect } from '../../../domain/film/view-aspect';
+import { pictureShape } from '../../../domain/film/picture-shape';
+import type { PictureShape } from '../../../domain/film/picture-shape.types';
 import type { DepthEstimator } from '../../../domain/ports/depth-estimator.port';
 import { DepthStore } from '../../scene/depth-store';
 import { frameSize } from '../../scene/frame-size';
@@ -12,7 +13,7 @@ const PICTURE_SIDE = 2560;
 
 /** Shows a photo. Its depth is worked out once, so the AI can look at it with all the detail it was trained with. */
 export class PhotoReel implements Reel {
-  readonly aspect: number;
+  readonly shape: PictureShape;
   readonly position = 0;
   readonly duration = 0;
   readonly wantsPlay = false;
@@ -30,7 +31,7 @@ export class PhotoReel implements Reel {
     private readonly parts: ReelParts,
   ) {
     const { width, height } = source.picture;
-    this.aspect = viewAspect(source.layout, width, height);
+    this.shape = pictureShape(source.layout, width, height);
     this.frames = new FrameStore(...frameSize(width, height, PICTURE_SIDE), 1);
     this.depths = new DepthStore(width, height, 1);
   }

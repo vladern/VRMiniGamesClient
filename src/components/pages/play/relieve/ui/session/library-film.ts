@@ -12,6 +12,8 @@ export function libraryFilm({ id, title, position, duration }: LibraryItem, { ur
     id: `jellyfin:${id}`,
     title,
     layout,
+    // The server only knows what the name says.
+    isUnseen: true,
     start: resumePoint(position, duration),
     report,
     open: (settings) => (isConverted ? openStream(url, settings) : openVideo(url, settings)),

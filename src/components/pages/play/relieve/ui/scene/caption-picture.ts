@@ -16,10 +16,12 @@ export class CaptionPicture implements CaptionBox {
   private readonly canvas = Object.assign(document.createElement('canvas'), { width: WIDTH, height: HEIGHT });
   readonly texture = new THREE.CanvasTexture(this.canvas);
   private text = '';
+  private aspect = 0;
 
   write(text: string, aspect: number): void {
-    if (text === this.text) return;
+    if (text === this.text && (!text || aspect === this.aspect)) return;
     this.text = text;
+    this.aspect = aspect;
     this.version++;
     if (!text) {
       this.box = [0, 0, 0, 0];

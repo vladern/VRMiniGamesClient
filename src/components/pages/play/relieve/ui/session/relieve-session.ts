@@ -44,6 +44,9 @@ export class RelieveSession {
   readonly problem = signal('');
   /** Something to know about the film that doesn't stop it. */
   readonly notice = signal('');
+  /** The film that is on turned out to be 3D already. */
+  readonly foundLayout = signal<FrameLayout | null>(null);
+  readonly layout = computed(() => this.foundLayout() ?? this.source()?.layout ?? 'mono');
   readonly captions = computed(() => this.tracks()[this.track()]?.captions ?? []);
   /** For the panel of the headset: empty if there is nothing to choose. */
   readonly captionsName = computed(() => (this.tracks().length === 0 ? '' : this.track() < 0 ? 'Subtitles off' : 'Subtitles on'));
@@ -150,7 +153,14 @@ export class RelieveSession {
 
   /** The viewer knows better whether the file is 3D already. `position` is where the film goes on. */
   setLayout(layout: FrameLayout, position: number): void {
-    this.source.update((source) => source && (source.kind === 'video' ? { ...source, layout, start: position } : { ...source, layout }));
+    this.foundLayout.set(null);
+    this.source.update((source) => source && (source.kind === 'video' ? { ...source, layout, bars: undefined, isUnseen: false, start: position } : { ...source, layout }));
+  }
+
+  /** The pictures of the film told what the server didn't know. */
+  findLayout(layout: FrameLayout): void {
+    this.foundLayout.set(layout);
+    this.notice.set('This film is already in 3D, so you see its own.');
   }
 
   /** Remembers where the film was left, or forgets it when it was over. */
@@ -178,6 +188,7 @@ export class RelieveSession {
 
   close(): void {
     this.source.set(null);
+    this.foundLayout.set(null);
     this.tracks.set([]);
     this.track.set(-1);
     this.notice.set('');

@@ -1,5 +1,6 @@
 import type { BenchReport } from '../../domain/bench.types';
 import type { HatName, PersonName } from '../../domain/company/company.types';
+import type { FrameLayout } from '../../domain/film/frame-layout.types';
 import type { PictureSettings } from '../../domain/film/picture-settings.types';
 import type { DepthEstimator } from '../../domain/ports/depth-estimator.port';
 import type { QualityChoice } from '../../domain/quality/quality.types';
@@ -44,5 +45,7 @@ export interface CinemaEvents {
   /** The film can't go on. */
   onBroken(message: string): void;
   onDepthLost(message: string): void;
+  /** The film turned out to be 3D already. */
+  onLayout(layout: FrameLayout): void;
   onReport(report: BenchReport): void;
 }

@@ -1,17 +1,15 @@
 import { around } from '../../../domain/around';
-import { CutWatcher } from '../../../domain/cut-watcher';
 import { depthInputSize } from '../../../domain/depth-input-size';
 import { FilmClock } from '../../../domain/film/film-clock';
-import { viewAspect } from '../../../domain/film/view-aspect';
+import type { FrameLayout } from '../../../domain/film/frame-layout.types';
+import type { PictureShape } from '../../../domain/film/picture-shape.types';
 import { frameOffset } from '../../../domain/frame-offset';
 import { nearestTo } from '../../../domain/nearest-to';
 import { newestAt } from '../../../domain/newest-at';
 import type { DepthEstimator, DepthReady } from '../../../domain/ports/depth-estimator.port';
 import type { QualityLevel } from '../../../domain/quality/quality.types';
-import { reliefOf } from '../../../domain/relief-of';
 import type { Preparation } from '../../../domain/watched/preparation.types';
 import { DepthStore } from '../../scene/depth-store';
-import { FrameGlance } from '../../scene/frame-glance';
 import { frameSize } from '../../scene/frame-size';
 import { FrameStore } from '../../scene/frame-store';
 import type { BenchRecorder } from '../measure/bench-recorder';
@@ -21,6 +19,7 @@ import { DelayedAudio } from './delayed-audio';
 import type { DepthAhead } from './depth-ahead';
 import type { DepthReading } from './depth-ahead.types';
 import { DepthFeeder } from './depth-feeder';
+import { DepthLog } from './depth-log';
 import type { FilmReelSettings, ReelFigures } from './film-reel.types';
 import type { OpenVideo, VideoSource } from './film.types';
 import { FrameWatcher } from './frame-watcher';
@@ -28,9 +27,11 @@ import { openAhead } from './open-ahead';
 import { LiveDelay } from './live-delay';
 import { loadingWords } from './loading-words';
 import { mapRoom } from './map-room';
+import { PictureFollower } from './picture-follower';
 import { PicturePicker } from './picture-picker';
 import { playSpeed } from './play-speed';
 import { DepthSharer } from './depth-sharer';
+import { reelFigures } from './reel-figures';
 import { SentDepth } from './sent-depth';
 import { Together } from './together';
 import type { Companion } from './together.types';
@@ -41,9 +42,6 @@ import type { FilmPicture, Reel, ReelParts, ReelPhase } from './reel.types';
 const FRAMES_KEPT = 10;
 /** With less depth ready than this the film stops to wait for it. */
 const LEAST_MARGIN = 0.3;
-/** With less relief than this a scene looks like 2D. */
-const FLAT = 0.2;
-const MOST_FLAT = 40;
 /** Times the AI may start again in one film before it goes on in 2D. */
 const MOST_FAILURES = 5;
 const RETRY_MS = 1000;
@@ -54,14 +52,13 @@ const BATCH = { usual: 16, gentle: 4 };
 
 /** Plays a film and has the depth of each picture ready in time. */
 export class FilmReel implements Reel {
-  readonly aspect: number;
   /** Depth maps it keeps at most. */
   readonly mapRoom: number;
   readonly audio: DelayedAudio;
   private readonly video: HTMLVideoElement;
   private readonly depths: DepthStore;
   private readonly watcher: FrameWatcher;
-  private readonly glance = new FrameGlance();
+  private readonly follower: PictureFollower;
   private readonly clock = new FilmClock();
   private readonly delay = new LiveDelay();
   private readonly picker: PicturePicker;
@@ -84,8 +81,7 @@ export class FilmReel implements Reel {
   private hasNoPicture = true;
   private lastCapture = -1;
   private cuts = 0;
-  private readonly flatAt: number[] = [];
-  private readonly failures: string[] = [];
+  private readonly log = new DepthLog();
 
   constructor(
     private readonly film: OpenVideo,
@@ -98,7 +94,7 @@ export class FilmReel implements Reel {
     const { videoWidth, videoHeight } = video;
     this.video = video;
     this.level = settings.level;
-    this.aspect = viewAspect(source.layout, videoWidth, videoHeight);
+    this.follower = new PictureFollower(parts.renderer, video, source, (layout) => this.turnTo(layout));
     this.frames = new FrameStore(...frameSize(videoWidth, videoHeight, this.level.pictureSide), FRAMES_KEPT);
     this.mapRoom = mapRoom(settings.aheadSeconds, video.duration, this.level.mapsPerSecond);
     this.depths = new DepthStore(videoWidth, videoHeight, this.mapRoom);
@@ -109,6 +105,10 @@ export class FilmReel implements Reel {
       this.wantsPlay = false;
       parts.onBroken('The film stopped arriving. Check the connection and open it again: it goes on from here.');
     };
+  }
+
+  get shape(): PictureShape {
+    return this.follower.shape;
   }
 
   get position(): number {
@@ -175,26 +175,19 @@ export class FilmReel implements Reel {
   }
 
   get figures(): ReelFigures {
-    const { ai, watcher, ahead, delay, cuts, flatAt, failures } = this;
-    return {
-      ai, delay: delay.value, delayChanges: delay.changes, cuts, flatAt, failures,
-      shown: watcher.presented,
-      dropped: watcher.skipped,
-      frameSource: watcher.source,
-      margin: ahead?.margin(this.position) ?? null,
-      waits: ahead?.waits ?? 0,
-    };
+    const { ai, watcher, ahead, delay, cuts, log, position } = this;
+    return reelFigures({ ai, watcher, ahead, delay, cuts, log, position });
   }
 
   async prepare(): Promise<void> {
-    if (this.source.layout === 'mono' && this.companion?.role === 'guest') {
+    if (this.shape.layout === 'mono' && this.companion?.role === 'guest') {
       this.receiveDepth(this.companion);
-    } else if (this.source.layout === 'mono' && this.parts.newDepth) {
+    } else if (this.shape.layout === 'mono' && this.parts.newDepth) {
       try {
         await this.startAi();
         if (this.settings.aheadSeconds > 0) await this.startAhead();
       } catch (error) {
-        if (!this.isDisposed) this.loseDepth(error);
+        if (this.needsDepth) this.loseDepth(error);
       }
     }
     this.isReady = true;
@@ -266,7 +259,7 @@ export class FilmReel implements Reel {
     this.film.close();
     this.frames.dispose();
     this.depths.dispose();
-    this.glance.dispose();
+    this.follower.dispose();
   }
 
   private async startDepth({ variant, depthSide, maxMapsPerSecond, batch }: DepthSettings): Promise<void> {
@@ -284,7 +277,7 @@ export class FilmReel implements Reel {
       const job = early ?? feeder.finish(map.id);
       if (!job) return;
       this.depths.add(map, { time: job.time, shot: early ? early.shot : startsShot ? { after: this.depths.maps.at(-1)?.time ?? 0, from: job.time } : null, mark: early?.mark ?? null });
-      if (reliefOf(map.data) < FLAT && this.flatAt.length < MOST_FLAT) this.flatAt.push(Math.round(job.time * 10) / 10);
+      this.log.map(map.data, job.time);
       this.recorder.depthMap(map.inferenceMs, performance.now() - job.at);
       if (early) return;
       // How far the video has gone since that frame, waits included: what the picture and the audio have to be held back.
@@ -312,7 +305,7 @@ export class FilmReel implements Reel {
     try {
       await this.startAi();
     } catch (error) {
-      if (!this.isDisposed) this.loseDepth(error);
+      if (this.needsDepth) this.loseDepth(error);
     }
   }
 
@@ -324,39 +317,50 @@ export class FilmReel implements Reel {
 
   /** One failure isn't the end of the 3D: the AI starts again while the film goes on with the depth that is ready. */
   private async recover(message: string): Promise<void> {
-    this.failures.push(`${this.position.toFixed(0)} s: ${message}`.slice(0, 200));
-    if (this.failures.length > MOST_FAILURES) {
+    this.log.failure(message, this.position);
+    if (this.log.failures.length > MOST_FAILURES) {
       this.loseDepth(new Error(message));
       return;
     }
     // The graphics chip may need a moment before it takes the AI again.
     this.stopDepth();
     await new Promise((resolve) => setTimeout(resolve, RETRY_MS));
-    if (this.isDisposed) return;
+    if (!this.needsDepth) return;
     try {
       await this.startAi();
     } catch (error) {
-      if (!this.isDisposed) await this.recover(error instanceof Error ? error.message : String(error));
+      if (this.needsDepth) await this.recover(error instanceof Error ? error.message : String(error));
     }
   }
 
   private loseDepth(error: unknown): void {
+    this.dropDepth();
+    this.parts.onDepthLost(error instanceof Error ? error.message : String(error));
+  }
+
+  /** The file has both views in it: the AI has nothing to do. */
+  private turnTo(layout: FrameLayout): void {
+    this.dropDepth();
+    this.parts.onLayout(layout);
+  }
+
+  /** The film goes on without the depth of the AI. */
+  private dropDepth(): void {
     this.stopAhead();
     this.stopDepth();
     this.depths.clear();
     this.picker.renew();
-    if (this.wantsPlay && this.isReady) void this.video.play().catch(() => undefined);
-    this.parts.onDepthLost(error instanceof Error ? error.message : String(error));
+    if (this.wantsPlay && this.isReady && !this.together) void this.video.play().catch(() => undefined);
+  }
+
+  private get needsDepth(): boolean {
+    return !this.isDisposed && this.shape.layout === 'mono';
   }
 
   private async startAhead(): Promise<void> {
     const { aheadSeconds, enoughSeconds, startSeconds, isGentle } = this.settings;
-    const mark = (frame: VideoFrame): number => this.depths.mark(this.parts.renderer, frame);
-    const cuts = new CutWatcher();
-    const isCut = async (frame: VideoFrame): Promise<boolean> => cuts.look(await this.glance.take(this.parts.renderer, frame));
     const { ahead, close } = await openAhead(
-      this.source,
-      { depth: this.depth!, isCut, mark, maps: this.depths.maps, room: this.mapRoom },
+      this.source, { renderer: this.parts.renderer, depth: this.depth!, depths: this.depths, follower: this.follower },
       { seconds: aheadSeconds, enoughSeconds, startSeconds, isGentle, playSpeed, mapsPerSecond: this.level.mapsPerSecond },
     );
     if (this.isDisposed) {
@@ -419,7 +423,7 @@ export class FilmReel implements Reel {
   /** For the others, when this is the host. */
   private get pace(): HostPace {
     const { video, ahead, isReady, wantsPlay, position } = this;
-    const hasDepth = ahead !== null || (!isReady && this.source.layout === 'mono' && this.parts.newDepth !== null);
+    const hasDepth = ahead !== null || (!isReady && this.shape.layout === 'mono' && this.parts.newDepth !== null);
     const isDone = ahead?.margin(position) === Infinity && !this.sharer?.isLate;
     return { wantsPlay, runs: !video.paused && !video.ended, position, preparation: this.preparation, hasDepth, isDone };
   }
@@ -438,7 +442,8 @@ export class FilmReel implements Reel {
 
     const frame = new VideoFrame(video, { timestamp: Math.round(time * 1e6) });
     try {
-      this.frames.add(this.parts.renderer, frame, time);
+      const picture = this.frames.add(this.parts.renderer, frame, time);
+      if (!video.paused) this.follower.show(picture, time);
       this.feeder?.offer(frame, time);
     } finally {
       frame.close();

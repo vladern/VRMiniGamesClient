@@ -1,3 +1,4 @@
+import type { Bars } from '../../../domain/film/bars.types';
 import type { FrameLayout } from '../../../domain/film/frame-layout.types';
 
 /** A video element with a film in it, and how to let go of it. */
@@ -13,6 +14,10 @@ export interface VideoSource {
   id: string;
   title: string;
   layout: FrameLayout;
+  /** Nobody has looked at its pictures yet, so it may turn out to be 3D already. */
+  isUnseen?: boolean;
+  /** Its black bars, if they are known before it starts. */
+  bars?: Bars;
   /** What others need to watch it too: the file, or nothing else if it comes with Volt Cinema. Without it, it can't be shared. */
   shared?: Blob | 'demo';
   /** Seconds. */

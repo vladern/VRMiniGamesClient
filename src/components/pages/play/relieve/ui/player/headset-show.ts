@@ -57,6 +57,8 @@ export class HeadsetShow {
   private readonly screenSettings: ScreenSettings = { size: 0, nearer: 0 };
   private hall: CinemaHall | null = null;
   private shape: ScreenShape;
+  /** Proportions of the picture the screen was made for. */
+  private aspect: number;
   private seat: Seat = BEST_SEAT;
   private nextSeat: Seat | null;
   private space: XRReferenceSpace;
@@ -82,13 +84,14 @@ export class HeadsetShow {
     company: Company,
   ) {
     this.space = floor;
-    this.shape = screenShape(reel.aspect, this.screenSettings);
+    this.aspect = reel.shape.aspect;
+    this.shape = screenShape(this.aspect, this.screenSettings);
     this.screen.setShape(this.shape);
     this.hole.setShape(this.shape);
     this.scene.add(this.screen.group, this.hole.mesh);
     this.people = new HeadsetCompany(this.scene, this.screenLight.texture, company);
     this.nextSeat = this.people.seat;
-    this.layer = FilmLayer.open(renderer, session, floor, reel.aspect, this.shape);
+    this.layer = FilmLayer.open(renderer, session, floor, Math.min(reel.shape.aspect, reel.shape.fullAspect), this.shape);
     this.sound = reel instanceof FilmReel ? reel.audio.enterHall() : null;
     this.sound?.setScreen(this.shape);
     this.snacks = new HeadsetSnacks(this.scene, session, this.screenLight.texture, this.sound && new SnackSound(this.sound.context, this.sound.context.destination));
@@ -131,6 +134,7 @@ export class HeadsetShow {
     const seconds = Math.min(0.1, (now - this.drawnAt) / 1000);
     this.drawnAt = now;
     this.picture = picture;
+    if (this.reel.shape.aspect !== this.aspect) this.fitScreen();
     // A film that only waits for the network for a moment stays in the dark.
     this.keepLight(seconds, state.phase === 'playing' || (state.phase === 'waiting' && state.wantsPlay && !state.preparation));
     this.pace();
@@ -261,12 +265,20 @@ export class HeadsetShow {
   private setScreen({ size, nearer }: ScreenSettings): void {
     const within = (value: number, [least, most]: readonly [number, number]): number => Math.min(most, Math.max(least, value));
     Object.assign(this.screenSettings, { size: within(size, SCREEN_LIMITS.size), nearer: within(nearer, SCREEN_LIMITS.nearer) });
-    this.shape = screenShape(this.reel.aspect, this.screenSettings);
+    this.fitScreen();
+  }
+
+  /** The screen takes the shape of the picture. */
+  private fitScreen(): void {
+    this.aspect = this.reel.shape.aspect;
+    this.shape = screenShape(this.aspect, this.screenSettings);
     this.screen.setShape(this.shape);
     this.hole.setShape(this.shape);
     this.layer?.setShape(this.shape);
     this.hall?.setScreen(this.shape);
     this.sound?.setScreen(this.shape);
+    // What is on the layer was drawn for another shape.
+    this.drawn.version = -1;
   }
 
   /** The lamps go down when the film starts and come back when it stops, and everything goes dark to change seats. */
