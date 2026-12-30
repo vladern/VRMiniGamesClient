@@ -18,10 +18,12 @@
       "permanent": true
     },
     { "source": "/play/tetris", "destination": "/play/blocks", "permanent": true },
-    { "source": "/play/pong", "destination": "/play/volley", "permanent": true }
+    { "source": "/play/pong", "destination": "/play/volley", "permanent": true },
+    { "source": "/play/a-blast", "destination": "/play/volt-akimbo", "permanent": true },
+    { "source": "/games/a-blast", "destination": "/games/volt-akimbo", "permanent": true }
   ],
   "rewrites": [
-    { "source": "/play/(blocks|volley|a-blast|pocket-ace|volt-bow|volt-cinema)", "destination": "/index.csr.html" }
+    { "source": "/play/(blocks|volley|volt-akimbo|pocket-ace|volt-bow|volt-cinema)", "destination": "/index.csr.html" }
   ],
   "headers": [
     { "source": "/play/(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] },

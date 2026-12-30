@@ -25,14 +25,14 @@ or from its package for Chakra Petch.
 
 `<a-text>` labels inside the 3D scenes use Roboto (Apache-2.0, https://github.com/googlefonts/roboto-2), which A-Frame downloads from its own CDN.
 
-## A-Blast
+## Volt Akimbo (based on A-Blast)
 
 - Source: https://github.com/aframevr/a-blast
 - License: MIT, Copyright © 2015-2016 A-Frame authors. Full text: [`public/ablast/LICENSE`](public/ablast/LICENSE)
 - Soundtrack by José Manuel Pérez Paredes AKA [JosSs](https://soundcloud.com/josss-1/tracks)
 
-The game in `src/components/pages/play/a-blast/` is based on A-Blast. These files come from it (models converted to `.glb`
-with `scripts/convert_ablast_assets.py`):
+The game in `src/components/pages/play/a-blast/`, Volt Akimbo (called A-Blast until 2026-12-30), is based on A-Blast.
+These files come from it (models converted to `.glb` with `scripts/convert_ablast_assets.py`):
 
 - `public/ablast/sky.jpg`
 - `public/ablast/sounds/*.ogg`
@@ -44,7 +44,7 @@ with `scripts/convert_ablast_assets.py`):
   with `scripts/blender/build_relieve_room.py`, without third-party models or textures. The materials are drawn by a shader when the room opens,
   and the echo of the hall is made in the browser (`hall-echo.ts`).
 - `public/relieve-demo/nekovolt-trailer-sbs.mp4`: the 3D demo, a trailer of all the games. Made for this project by recording its own games
-  and the cinema with one camera for each eye. The music is the A-Blast one and the sounds are those of Pocket Ace and Volt Bow, all listed in
+  and the cinema with one camera for each eye. The music is the Volt Akimbo one and the sounds are those of Pocket Ace and Volt Bow, all listed in
   this file. No third-party footage, music or samples.
 - `public/relieve/icon-*.png`: the logo of Volt Cinema, drawn for this project from its own SVG.
 - `public/relieve/people/*.glb`: the six people of the cinema (cat, robot, bulldog, chameleon, wolf and alien) and their hands, 2026-12-29.
@@ -114,7 +114,7 @@ through `scripts/comfy_txt2img.py` (4 steps, 2048x1024), then finished with `scr
 
 On 2026-12-18 the two games whose names used third-party trademarks were renamed to Cyber Blocks and Cyber Volley.
 The old words remain only in internal identifiers (game ids, folders, class and asset names) and in the redirects
-from the old `/play/...` paths. This project is not affiliated with the owners of any similar game.
+from the old `/play/...` paths. The same goes for A-Blast, renamed to Volt Akimbo on 2026-12-30: its old name was the one of the project it is based on. This project is not affiliated with the owners of any similar game.
 
 ## Images made with Google tools
 

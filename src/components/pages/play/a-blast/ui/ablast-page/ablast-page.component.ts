@@ -58,7 +58,7 @@ const TOP_SCORES = 8;
 /** Enemies come from up to 69° to each side, and wander a bit further. */
 const ARENA_REACH = (82 * Math.PI) / 180;
 
-/** A-Blast page: joins the engine with input, sound and the two views. */
+/** Volt Akimbo page: joins the engine with input, sound and the two views. */
 @Component({
   selector: 'vrmg-ablast-page',
   imports: [

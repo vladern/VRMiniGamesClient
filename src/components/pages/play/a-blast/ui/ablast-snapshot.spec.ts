@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AblastEngine } from '../domain/ablast.engine';
 import { cloneState, renderKey } from './ablast-snapshot';
 
-describe('A-Blast snapshot', () => {
+describe('Volt Akimbo snapshot', () => {
   const playing = () => {
     const engine = new AblastEngine();
     engine.startGame();

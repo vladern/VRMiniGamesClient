@@ -15,7 +15,7 @@ import { updatePickups } from './engine/pickups';
 import { updateFlashes, updateWeaponTimer } from './engine/timers';
 import { advanceWave } from './engine/wave-flow';
 
-/** Rules of A-Blast. The systems in ./engine do the work; this class runs them in order. */
+/** Rules of Volt Akimbo. The systems in ./engine do the work; this class runs them in order. */
 export class AblastEngine {
   private readonly world: AblastWorld;
   private readonly arenaRadius: number;

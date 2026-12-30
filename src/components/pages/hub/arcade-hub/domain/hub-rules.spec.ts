@@ -62,7 +62,7 @@ describe('navigation targets', () => {
     expect(playTarget('neon-tetris', 'solo')).toEqual({ path: '/play/blocks', queryParams: {} });
     expect(playTarget('cyber-pong', 'solo')).toEqual({ path: '/play/volley', queryParams: {} });
     expect(playTarget('cyber-pong', 'local')).toEqual({ path: '/play/volley', queryParams: { mode: '2p' } });
-    expect(playTarget('a-blast', 'solo')).toEqual({ path: '/play/a-blast', queryParams: {} });
+    expect(playTarget('a-blast', 'solo')).toEqual({ path: '/play/volt-akimbo', queryParams: {} });
     expect(playTarget('pocket-ace', 'solo')).toEqual({ path: '/play/pocket-ace', queryParams: {} });
   });
 

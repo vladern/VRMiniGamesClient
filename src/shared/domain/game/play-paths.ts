@@ -2,7 +2,7 @@
 export const PLAY_PATHS = {
   'neon-tetris': '/play/blocks',
   'cyber-pong': '/play/volley',
-  'a-blast': '/play/a-blast',
+  'a-blast': '/play/volt-akimbo',
   'pocket-ace': '/play/pocket-ace',
   'volt-bow': '/play/volt-bow',
   relieve: '/play/volt-cinema',

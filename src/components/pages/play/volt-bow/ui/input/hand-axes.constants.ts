@@ -1,4 +1,4 @@
-/* Axes of a Quest controller in its own space, the same tilted ones that the A-Blast guns and the Pocket Ace ship use
+/* Axes of a Quest controller in its own space, the same tilted ones that the Volt Akimbo guns and the Pocket Ace ship use
    (copied, because sections don't import each other). */
 export const HAND_FORWARD = { x: 0, y: -0.8944, z: -0.4472 } as const;
 export const HAND_UP = { x: 0, y: 0.4472, z: -0.8944 } as const;

@@ -1,5 +1,5 @@
 /**
- * Direction the controller points, in its own space. Same tilted axis the A-Blast guns use on Quest
+ * Direction the controller points, in its own space. Same tilted axis the Volt Akimbo guns use on Quest
  * (copied, because sections don't import each other). Check it on the headset.
  */
 export const HAND_POINTING = { x: 0, y: -0.8944, z: -0.4472 } as const;

@@ -7,7 +7,7 @@ describe('sitePlaceOf', () => {
     ['/', 'home'],
     ['/#rankings', 'home'],
     ['/games', 'games'],
-    ['/games/a-blast', 'games'],
+    ['/games/volt-akimbo', 'games'],
     ['/friends?game=cyber-volley', 'friends'],
     ['/rankings', 'rankings'],
     ['/play/volley?room=AB12&role=guest', 'play'],

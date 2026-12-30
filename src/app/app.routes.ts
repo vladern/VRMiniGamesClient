@@ -37,7 +37,7 @@ export const routes: Routes = [
       import('../components/pages/play/volley/ui/pong-page/pong-page.component').then((m) => m.PongPageComponent),
   },
   {
-    path: 'play/a-blast',
+    path: 'play/volt-akimbo',
     loadComponent: () =>
       import('../components/pages/play/a-blast/ui/ablast-page/ablast-page.component').then((m) => m.AblastPageComponent),
   },
@@ -61,6 +61,7 @@ export const routes: Routes = [
   // Old paths: shared links and room invites keep working (query params are preserved).
   { path: 'play/tetris', redirectTo: 'play/blocks' },
   { path: 'play/pong', redirectTo: 'play/volley' },
+  { path: 'play/a-blast', redirectTo: 'play/volt-akimbo' },
   // Prerendered, then published as 404.html by scripts/finish-build.mjs.
   { path: '404', loadComponent: loadNotFound },
   { path: '**', loadComponent: loadNotFound },

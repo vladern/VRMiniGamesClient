@@ -35,7 +35,7 @@ export const DEFAULT_GAMES: GameInfo[] = [
   {
     id: 'a-blast',
     slug: 'a-blast',
-    title: 'A-Blast',
+    title: 'Volt Akimbo',
     tagline: 'Dual-wield blasters and fight through three sectors of drones.',
     description: '3D WebXR wave shooter—dual-wield blasters and dodge incoming drone fire.',
     category: 'WebXR Shooter',
@@ -43,7 +43,7 @@ export const DEFAULT_GAMES: GameInfo[] = [
     controls: 'Mouse Aim + Click · WASD dodge · Dual VR Triggers · Mobile D-Pad',
     accentColor: '#ff9f1c',
     coverImage: '/games/a-blast-vr.jpg',
-    coverAlt: 'A-Blast: two blasters firing at hovering drones',
+    coverAlt: 'Volt Akimbo: two blasters firing at hovering drones',
     modeBadge: 'WEBXR 3D · PC · GAMEBOY',
     highlights: ['5 Drone Waves', 'Bullet Intercept', 'Dual VR Blasters'],
   },
