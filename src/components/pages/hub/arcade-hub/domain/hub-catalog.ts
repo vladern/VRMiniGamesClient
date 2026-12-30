@@ -137,7 +137,7 @@ export const HUB_CATALOG: readonly HubGameMeta[] = [
     shortName: 'Relieve',
     signText: 'レリエベ',
     accent: 'var(--neon-violet)',
-    coverFocus: '50%',
+    coverFocus: '70%',
     devices: ['vr', 'pc'],
     supportsRooms: false,
     hasRanking: false,
