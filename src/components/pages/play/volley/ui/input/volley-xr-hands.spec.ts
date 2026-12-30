@@ -22,7 +22,7 @@ const right: Hand = { handedness: 'right', at: { x: 0.2, y: 1, z: -0.5 } };
 const left: Hand = { handedness: 'left', at: { x: -0.2, y: 1.1, z: -0.5 } };
 
 describe('VolleyXrHands', () => {
-  const actions = { trigger: vi.fn(), pause: vi.fn(), restart: vi.fn(), setTableTop: vi.fn() };
+  const actions = { setTableTop: vi.fn() };
   let hands: VolleyXrHands;
   beforeEach(() => {
     vi.clearAllMocks();
@@ -32,7 +32,6 @@ describe('VolleyXrHands', () => {
   it('follows the right hand until the left one pulls its trigger', () => {
     expect(hands.poll(scene([left, right]), frame)?.x).toBeCloseTo(handToTable(right.at).x);
     hands.poll(scene([{ ...left, pressed: [0] }, right]), frame);
-    expect(actions.trigger).toHaveBeenCalledTimes(1);
     expect(hands.poll(scene([left, right]), frame)?.x).toBeCloseTo(handToTable(left.at).x);
     expect(hands.handY).toBe(1.1);
   });
@@ -41,12 +40,9 @@ describe('VolleyXrHands', () => {
     expect(hands.poll(scene([left]), frame)?.x).toBeCloseTo(handToTable(left.at).x);
   });
 
-  it('presses each button once', () => {
-    for (let i = 0; i < 2; i++) hands.poll(scene([{ ...right, pressed: [1, 4] }]), frame);
-    hands.poll(scene([{ ...right, pressed: [5] }]), frame);
+  it('sets the height of the table once per press', () => {
+    for (let i = 0; i < 2; i++) hands.poll(scene([{ ...right, pressed: [1] }]), frame);
     expect(actions.setTableTop).toHaveBeenCalledTimes(1);
-    expect(actions.pause).toHaveBeenCalledTimes(1);
-    expect(actions.restart).toHaveBeenCalledTimes(1);
   });
 
   it('reads nothing without a headset', () => {

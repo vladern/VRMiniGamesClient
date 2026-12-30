@@ -5,7 +5,7 @@ import { RunResults } from './run-results';
 
 function setUp() {
   const storage: VoltBowBest = { load: (crew) => (crew === 'solo' ? { score: 1000, wave: 4 } : null), save: vi.fn() };
-  const board = { submit: vi.fn().mockResolvedValue(3), startRun: vi.fn() };
+  const board = { save: vi.fn().mockResolvedValue(3), startRun: vi.fn() };
   return { storage, board, results: new RunResults(storage, board as unknown as GameLeaderboard) };
 }
 
@@ -22,7 +22,7 @@ describe('RunResults', () => {
   it('shares the run with the name of the friend and learns its place', async () => {
     const { results, board } = setUp();
     await results.share({ score: 900, wave: 6 }, 'Leo');
-    expect(board.submit).toHaveBeenCalledWith(900, 6, 'Leo');
+    expect(board.save).toHaveBeenCalledWith(900, 6, 'Leo');
     expect(results.place).toBe(3);
   });
 

@@ -15,7 +15,7 @@ import { SOUND_PLAYER } from '../../../../../../shared/di/sound-player.token';
 import { isTyping } from '../../../../../../shared/utils/dom-events';
 import { clearAframeFullscreen } from '../../../../../shared/aframe/clear-fullscreen';
 import { XrFrameLoop } from '../../../../../shared/aframe/xr-frame-loop';
-import { GamePortals } from '../../../../../shared/portals/game-portals';
+import { GameMenus } from '../../../../../shared/vr-menu/game-menus';
 import { DirectionPadComponent } from '../../../../../shared/direction-pad/direction-pad.component';
 import { directionKey } from '../../../../../shared/steering/direction-keys';
 import type { GameboyDpadEvent } from '../../../../../shared/direction-pad/dpad-tracker.types';
@@ -24,6 +24,7 @@ import { GameLeaderboard } from '../../../../../shared/leaderboard/game-leaderbo
 import { PocketAceEngine } from '../../domain/pocket-ace.engine';
 import type { PocketAceEvent, PocketAceState, RunMode } from '../../domain/pocket-ace.types';
 import { POCKET_ACE_MUSIC, POCKET_ACE_SAMPLES, providePocketAce } from '../composition-root';
+import { aceStrip } from '../feedback/ace-strip';
 import { hudCells, wallLine, wallTitle } from '../feedback/pocket-ace-hud';
 import { PocketAceMusicDirector } from '../feedback/pocket-ace-music-director';
 import { PocketAceSounds } from '../feedback/pocket-ace-sounds';
@@ -32,6 +33,10 @@ import { menuFor } from '../menu/menu-for';
 import type { Menu, MenuAction } from '../menu/menu.types';
 import { PocketAceSceneComponent } from '../pocket-ace-scene/pocket-ace-scene.component';
 import { BAR_COUNT } from '../scene/dome/dome-shader.constants';
+import { ACE_CONTROLS, STRIP_PLACE } from '../input/ace-controls.constants';
+import { momentOf, runEnd } from '../run-end';
+import { runChoices } from '../run-choices';
+import type { RunChoice } from '../run-choices.types';
 import { SHIP_SMOOTHING_S } from '../scene/ship-hold.constants';
 
 /** Seconds after a run ends before the trigger can start another, so a held trigger can't skip the result. */
@@ -55,16 +60,31 @@ export class PocketAcePageComponent implements AfterViewInit, OnDestroy {
   private readonly sounds = new PocketAceSounds(this.sound, this.samples);
   private readonly music = new PocketAceMusicDirector(this.sound, inject(POCKET_ACE_MUSIC));
   private readonly haptics = new ShipHaptics();
-  private readonly portals = inject(GamePortals);
+  private readonly menus = inject(GameMenus);
   private readonly frames = new XrFrameLoop(
     () => this.scene()?.scene,
     (time) => this.onFrame(time),
-    this.portals.gate({ gameId: 'pocket-ace', isPaused: () => this.isPaused(), setPaused: (isPaused) => this.setPaused(isPaused) })
+    this.menus.gate({
+      gameId: 'pocket-ace',
+      controls: ACE_CONTROLS,
+      strip: { place: STRIP_PLACE, data: () => aceStrip(this.engine.getState()) },
+      moment: () => momentOf(this.engine.getState().status),
+      isPaused: () => this.isPaused(),
+      setPaused: (isPaused) => this.setPaused(isPaused),
+      play: () => this.playChosen(),
+      end: () => runEnd(this.engine.getState()),
+      option: { label: () => this.chosen().label, next: () => (this.choice += 1) },
+      canSave: () => !this.isRunSaved && this.engine.getState().score > 0,
+      save: () => this.saveRun(),
+    })
   );
   private readonly isTouch = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
   private lastTime = 0;
   private restartLockS = 0;
   private menuKey = '';
+  /** Number of the mode picked on the menu of the headset, see runChoices. */
+  private choice = 0;
+  private isRunSaved = false;
 
   readonly modes: readonly RunMode[] = ['campaign', 'arcade'];
   /** One board for each mode, because their scores can't be compared. */
@@ -117,8 +137,6 @@ export class PocketAcePageComponent implements AfterViewInit, OnDestroy {
         return this.sound.toggleMusic();
       case 'sound':
         return this.sound.toggleSfx();
-      case 'leave-vr':
-        return this.scene()?.leaveVr();
       case 'menu':
         this.isPaused.set(false);
         return this.engine.quit();
@@ -130,13 +148,10 @@ export class PocketAcePageComponent implements AfterViewInit, OnDestroy {
     if (!this.menu()) this.onTrigger();
   }
 
-  /** Trigger, click or Space: picks an option of the headset menu, or fires the special attack during a run. */
+  /** Trigger, click or Space: fires the special attack. */
   onTrigger(): void {
     this.wakeAudio();
-    const menu = this.menu();
-    if (!menu) return this.react(this.engine.special());
-    const option = menu.options[this.scene()?.hoveredOption() ?? -1];
-    if (option && this.restartLockS <= 0) this.choose(option.action);
+    if (!this.menu()) this.react(this.engine.special());
   }
 
   onPause(): void {
@@ -197,6 +212,7 @@ export class PocketAcePageComponent implements AfterViewInit, OnDestroy {
 
   private start(mode: RunMode, sector = 0): void {
     this.restartLockS = 0;
+    this.isRunSaved = false;
     this.isPaused.set(false);
     this.boards[mode].startRun();
     this.react(this.engine.startGame(mode, sector));
@@ -232,10 +248,9 @@ export class PocketAcePageComponent implements AfterViewInit, OnDestroy {
         nowS: time / 1000,
         dt: this.isPaused() ? 0 : dt * this.engine.timeScale(),
         levels: this.music.levels(BAR_COUNT),
-        hud: wallLine(state),
+        hud: this.scene()?.inVr() ? '' : wallLine(state),
         title: wallTitle(state, this.isPaused(), this.specialKey()),
-      },
-      this.menu()
+      }
     );
   }
 
@@ -269,7 +284,6 @@ export class PocketAcePageComponent implements AfterViewInit, OnDestroy {
       isPaused: this.isPaused(),
       isMusicOn: this.sound.musicEnabled(),
       isSoundOn: this.sound.sfxEnabled(),
-      isInVr: this.scene()?.inVr() ?? false,
     });
     const key = JSON.stringify(menu);
     if (key === this.menuKey) return;
@@ -286,7 +300,27 @@ export class PocketAcePageComponent implements AfterViewInit, OnDestroy {
       this.haptics.hit(event.type);
       if (event.type !== 'gameover' && event.type !== 'victory') continue;
       this.restartLockS = RESTART_LOCK_S;
-      void this.boards[state.mode].submit(state.score, state.wave + 1);
+      // A new run starts where the last one got to.
+      this.choice = 0;
+      // With the headset on, the player saves it from the menu.
+      if (!this.scene()?.inVr()) void this.saveRun();
     }
+  }
+
+  private saveRun(): Promise<number | null | false> {
+    const { mode, score, wave } = this.engine.getState();
+    this.isRunSaved = true;
+    return this.boards[mode].save(score, wave + 1);
+  }
+
+  private chosen(): RunChoice {
+    const choices = runChoices(this.engine.getState());
+    return choices[this.choice % choices.length];
+  }
+
+  private playChosen(): void {
+    const { mode, sector } = this.chosen();
+    this.choice = 0;
+    this.start(mode, sector);
   }
 }

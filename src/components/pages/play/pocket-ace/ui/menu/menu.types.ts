@@ -1,13 +1,13 @@
 import type { PocketAceState } from '../../domain/pocket-ace.types';
 
-export type MenuAction = 'campaign' | 'retry' | 'arcade' | 'resume' | 'music' | 'sound' | 'leave-vr' | 'menu';
+export type MenuAction = 'campaign' | 'retry' | 'arcade' | 'resume' | 'music' | 'sound' | 'menu';
 
 export interface MenuOption {
   readonly action: MenuAction;
   readonly label: string;
 }
 
-/** What the menu shows now: the same one on the flat page and in the headset. */
+/** What the menu of the flat page shows now. The headset has the menu that all the games share. */
 export interface Menu {
   readonly title: string;
   readonly note: string;
@@ -19,5 +19,4 @@ export interface MenuContext {
   readonly isPaused: boolean;
   readonly isMusicOn: boolean;
   readonly isSoundOn: boolean;
-  readonly isInVr: boolean;
 }

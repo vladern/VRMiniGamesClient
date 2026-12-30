@@ -27,8 +27,6 @@
       (triggerdown)="press.emit('left')"
       (triggerup)="release.emit('left')"
       (gripdown)="swap.emit('left')"
-      (xbuttondown)="pause.emit()"
-      (ybuttondown)="pause.emit()"
     ></a-entity>
     <a-entity
       #right
@@ -36,7 +34,6 @@
       (triggerdown)="press.emit('right')"
       (triggerup)="release.emit('right')"
       (gripdown)="swap.emit('right')"
-      (bbuttondown)="pause.emit()"
     ></a-entity>
   </a-entity>
 </a-scene>

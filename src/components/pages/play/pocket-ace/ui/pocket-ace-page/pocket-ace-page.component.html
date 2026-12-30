@@ -36,7 +36,7 @@
     (pressStart)="onStart()"
   >
   <section gbScreen class="card stage-card">
-    <vrmg-pocket-ace-scene (trigger)="onTrigger()" (special)="onSpecial()" (pause)="onPause()" (vrChange)="onVrChange()" />
+    <vrmg-pocket-ace-scene (trigger)="onTrigger()" (special)="onSpecial()" (vrChange)="onVrChange()" />
     @if (menu(); as open) {
       <div class="overlay">
         <h2 class="mono">{{ open.title }}</h2>
@@ -51,7 +51,7 @@
         @if (!isPlaying()) {
           <p class="muted how-to">
             Only the red core can be hit. Mouse, WASD, the pad or a finger moves the ship; click, Space, A or a second finger for
-            the special attack; P to pause. Headset: enter VR with the button, X on the left controller to pause.
+            the special attack; P to pause. Headset: enter VR with the button, X on the left controller for the menu.
           </p>
         }
       </div>

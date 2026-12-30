@@ -105,6 +105,13 @@ export class VoltBowEngine {
     if (this.state.status === 'wave') this.checkWaveEnd();
   }
 
+  /** Starts a run without shooting the gong, also over the one that is on. */
+  begin(): VoltBowEvent[] {
+    this.events = [];
+    this.ringGong(rules.GONG);
+    return this.events;
+  }
+
   private ringGong(at: Vec3): void {
     const { arrows, stuck, loose } = this.state;
     this.state = { ...this.fresh(), arrows, stuck, loose };

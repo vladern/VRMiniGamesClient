@@ -17,7 +17,7 @@ import { prefersReducedMotion } from '../../../../../../shared/utils/prefers-red
 import { clearAframeFullscreen } from '../../../../../shared/aframe/clear-fullscreen';
 import { ViewTurn } from '../../../../../shared/aframe/view-turn';
 import { XrFrameLoop } from '../../../../../shared/aframe/xr-frame-loop';
-import { GamePortals } from '../../../../../shared/portals/game-portals';
+import { GameMenus } from '../../../../../shared/vr-menu/game-menus';
 import { DirectionPadComponent } from '../../../../../shared/direction-pad/direction-pad.component';
 import type { GameboyDpadEvent } from '../../../../../shared/direction-pad/dpad-tracker.types';
 import { GameboyShellComponent } from '../../../../../shared/gameboy-shell/gameboy-shell.component';
@@ -36,6 +36,7 @@ import { AblastAnnouncer } from '../feedback/ablast-announcer';
 import { EVENT_HAPTICS } from '../feedback/ablast-haptics';
 import { AblastMusicDirector } from '../feedback/ablast-music-director';
 import { AblastSounds } from '../feedback/ablast-sounds';
+import { ABLAST_CONTROLS } from '../input/ablast-controls.constants';
 import { AblastControls } from '../input/ablast-controls';
 import { assistAim, isOnTarget } from '../input/aim-assist';
 import type { AimRay, ScreenPoint } from '../input/aim.types';
@@ -49,14 +50,13 @@ import { courtView } from '../scene/court-view';
 import { AblastWeaponAnimator } from '../scene/ablast-weapon-anim.helper';
 import type { BlasterSlot } from '../scene/ablast-weapon-anim.types';
 import { TelemetryPanelComponent } from '../telemetry-panel/telemetry-panel.component';
+import { momentOf, runEnd } from '../run-end';
 import { isFireKey } from '../input/is-fire-key';
 
 const GAME_ID = 'a-blast';
 const TOP_SCORES = 8;
 /** Enemies come from up to 69° to each side, and wander a bit further. */
 const ARENA_REACH = (82 * Math.PI) / 180;
-/** Seconds without restarting after a run, so shots still being fired can't skip the result. */
-const RESTART_LOCK_S = { victory: 6, gameover: 1.5 };
 
 /** A-Blast page: joins the engine with input, sound and the two views. */
 @Component({
@@ -90,16 +90,25 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
   private readonly announcer = new AblastAnnouncer();
   private readonly music = new AblastMusicDirector(this.sound, inject(ABLAST_MUSIC));
   private readonly scorePop = new ScorePop(prefersReducedMotion());
-  private readonly portals = inject(GamePortals);
+  private readonly menus = inject(GameMenus);
   private readonly frames = new XrFrameLoop(
     () => this.scene()?.scene,
     (time) => this.onFrame(time),
-    this.portals.gate({ gameId: GAME_ID, isPaused: () => this.isPaused(), setPaused: (isPaused) => this.setPaused(isPaused) })
+    this.menus.gate({
+      gameId: GAME_ID,
+      controls: ABLAST_CONTROLS,
+      moment: () => momentOf(this.engine.getState().status),
+      isPaused: () => this.isPaused(),
+      setPaused: (isPaused) => this.setPaused(isPaused),
+      play: () => this.startOrRestart(),
+      end: () => runEnd(this.engine.getState()),
+      canSave: () => !this.isRunSaved && this.engine.getState().score > 0,
+      save: () => this.saveRun(),
+    })
   );
   private lastTime = 0;
   private fireCooldown = 0;
   private runSeconds = 0;
-  private restartLockS = 0;
   private isRunSaved = false;
   private lastRenderKey = '';
   private lastHit: AblastFrame['lastHit'] = null;
@@ -154,7 +163,6 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
     this.isPaused.set(false);
     this.isRunSaved = false;
     this.fireCooldown = 0;
-    this.restartLockS = 0;
     this.runSeconds = 0;
     this.guns.reset();
     this.engine.startGame();
@@ -248,7 +256,6 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
   onHandPress(side: HandSide): void {
     this.controls.setTrigger(side, true);
     if (this.engine.getState().status === 'playing') this.fireHand(side);
-    else if (this.restartLockS <= 0) this.startOrRestart();
     this.fireCooldown = this.engine.fireCooldown();
   }
 
@@ -317,16 +324,18 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
     this.react(this.engine.step(dt));
 
     this.runSeconds += dt;
-    this.restartLockS = Math.max(0, this.restartLockS - dt);
     this.announcer.step(dt);
     this.music.sync(state);
     this.draw(state, dt);
     this.updateSnapshot(state);
-    if ((state.status === 'gameover' || state.status === 'victory') && !this.isRunSaved) {
-      this.isRunSaved = true;
-      this.restartLockS = RESTART_LOCK_S[state.status];
-      void this.leaderboard.submit(state.score, state.wave);
-    }
+    // With the headset on, the player saves it from the menu.
+    if (momentOf(state.status) === 'over' && !this.isRunSaved && !this.scene()?.inVr()) void this.saveRun();
+  }
+
+  private saveRun(): Promise<number | null | false> {
+    const { score, wave } = this.engine.getState();
+    this.isRunSaved = true;
+    return this.leaderboard.save(score, wave);
   }
 
   private turnView(dt: number): void {
@@ -371,7 +380,6 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
       lastHit: this.lastHit,
       visor: {
         onForS: this.runSeconds,
-        canRestart: this.restartLockS <= 0,
         message: this.announcer.message,
         hint: this.announcer.hint,
       },

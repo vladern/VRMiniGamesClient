@@ -56,6 +56,14 @@ export class CoopRun {
     return events;
   }
 
+  /** A new run from the menu. The guest can't: in a room the run is of the host. */
+  begin(): VoltBowEvent[] {
+    if (this.mirror) return [];
+    const events = this.engine.begin();
+    this.link?.tell(events, this.nowS);
+    return events;
+  }
+
   takeCharge(): boolean {
     return (this.mirror ?? this.engine).takeCharge();
   }

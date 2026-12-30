@@ -8,8 +8,6 @@ export interface VisorContext {
   accent: string;
   /** Seconds since the run started. */
   onForS: number;
-  /** False right after a run ends, while the trigger is ignored. */
-  canRestart: boolean;
   message: Announcement | null;
   hint: string | null;
 }

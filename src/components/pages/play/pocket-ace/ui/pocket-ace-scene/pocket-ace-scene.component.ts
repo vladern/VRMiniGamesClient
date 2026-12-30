@@ -18,8 +18,6 @@ import { ViewTurn } from '../../../../../shared/aframe/view-turn';
 import { isXrPresenting } from '../../../../../shared/aframe/xr-presenting';
 import type { PocketAceEvent, PocketAceShip, Vec3 } from '../../domain/pocket-ace.types';
 import { ShipPointerDirective } from '../input/ship-pointer.directive';
-import { MenuPanel } from '../menu/menu-panel';
-import type { Menu } from '../menu/menu.types';
 import { PocketAceRenderer } from '../scene/pocket-ace-renderer';
 import type { PocketAceFrame } from '../scene/pocket-ace-renderer.types';
 import { DESKTOP_REACH_M, HAND_POINTING, HAND_UP, SHIP_REACH_M } from '../scene/ship-hold.constants';
@@ -38,7 +36,6 @@ const DOME_REACH = (72 * Math.PI) / 180;
 })
 export class PocketAceSceneComponent implements OnDestroy {
   readonly trigger = output<void>();
-  readonly pause = output<void>();
   readonly vrChange = output<void>();
 
   /** Only while a headset is presenting. */
@@ -50,7 +47,6 @@ export class PocketAceSceneComponent implements OnDestroy {
   private readonly rightRef = viewChild.required<ElementRef<AframeEntity>>('right');
   private readonly leftRef = viewChild.required<ElementRef<AframeEntity>>('left');
   private renderer: PocketAceRenderer | null = null;
-  private panel: MenuPanel | null = null;
   private readonly rigRef = viewChild.required<ElementRef<AframeEntity>>('rig');
   private readonly turn = new ViewTurn(DOME_REACH);
   /** Where the ship flies on a flat screen. */
@@ -62,26 +58,10 @@ export class PocketAceSceneComponent implements OnDestroy {
 
   ngOnDestroy(): void {
     this.renderer?.dispose();
-    this.panel?.dispose();
   }
 
-  /** `menu` is only drawn in the headset; the flat page has its own. */
-  draw(frame: Omit<PocketAceFrame, 'gaze'>, menu: Menu | null): void {
+  draw(frame: Omit<PocketAceFrame, 'gaze'>): void {
     this.ensureRenderer()?.draw({ ...frame, gaze: this.gaze() });
-    if (!this.panel) return;
-    const { ship, head, status } = frame.state;
-    const isInVr = this.inVr();
-    this.panel.group.visible = isInVr;
-    this.panel.draw(isInVr ? menu : null, ship, head, isInVr && status === 'playing' ? this.handPosition() : null);
-  }
-
-  /** Option of the headset menu the ship points at, or -1. */
-  hoveredOption(): number {
-    return this.panel?.hoveredOption() ?? -1;
-  }
-
-  leaveVr(): void {
-    void (this.scene as AframeEntity & { exitVR?: () => unknown }).exitVR?.();
   }
 
   react(events: PocketAceEvent[]): void {
@@ -134,15 +114,6 @@ export class PocketAceSceneComponent implements OnDestroy {
     this.vrChange.emit();
   }
 
-  /** Where the left controller is, or null when it is not on. */
-  private handPosition(): Vec3 | null {
-    const three = getThree();
-    const hand = this.leftRef().nativeElement.object3D;
-    if (!three || !hand?.visible) return null;
-    const { x, y, z } = hand.getWorldPosition(new three.Vector3());
-    return { x, y, z };
-  }
-
   private gaze(): Vec3 {
     const three = getThree();
     const camera: ThreeObject = this.cameraRef().nativeElement.object3D;
@@ -186,9 +157,7 @@ export class PocketAceSceneComponent implements OnDestroy {
     const webgl = this.scene.renderer;
     if (!this.renderer && three && world && webgl) {
       this.renderer = new PocketAceRenderer(three, world, webgl);
-      this.panel = new MenuPanel(three);
       fullscreenStage(this.scene, this.scene.closest<HTMLElement>('.stage-card'));
-      world.add(this.panel.group);
     }
     return this.renderer;
   }

@@ -20,17 +20,11 @@ export function winnerHeading(
   return mode === 'ai' ? 'AI Wins!' : 'Player 2 Wins!';
 }
 
-/** Title of the panel inside the scene, where the page overlays can't be seen. */
-export function panelHeading(room: RoomStatus, winnerText: string): string {
-  if (room.roomExpired()) return 'ROOM EXPIRED';
-  if (room.status() === 'waiting') return 'WAITING FOR OPPONENT';
-  return winnerText ? winnerText.toUpperCase() : 'PAUSED';
+/** Title of the panel inside the scene while the room waits. */
+export function roomHeading(room: RoomStatus): string {
+  return room.roomExpired() ? 'ROOM EXPIRED' : 'WAITING FOR OPPONENT';
 }
 
-/** What the player can do from that panel, with controllers or with the keyboard. */
-export function panelHint(room: RoomStatus, finalScore: string | null, headset: boolean): string {
-  if (room.roomExpired()) return headset ? 'Exit VR to create a new room' : 'Press Esc to create a new room';
-  if (room.status() === 'waiting') return `Room ${room.roomId() ?? ''} · share the code to play`;
-  if (finalScore !== null) return `${finalScore}  ·  ${headset ? 'Trigger or A / X: play again' : 'R: play again'}`;
-  return headset ? 'A / X: resume  ·  B / Y: reset  ·  Grip: table height' : 'Space: resume  ·  R: reset';
+export function roomHint(room: RoomStatus): string {
+  return room.roomExpired() ? 'Exit VR to create a new room' : `Room ${room.roomId() ?? ''} · share the code to play`;
 }

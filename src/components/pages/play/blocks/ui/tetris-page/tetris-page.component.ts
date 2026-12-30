@@ -20,7 +20,7 @@ import { SOUND_PLAYER } from '../../../../../../shared/di/sound-player.token';
 import { isTyping, notifyResize, releaseFocus } from '../../../../../../shared/utils/dom-events';
 import { ensureResponsiveViewportMeta } from '../../../../../../shared/utils/viewport-meta';
 import { XrFrameLoop } from '../../../../../shared/aframe/xr-frame-loop';
-import { GamePortals } from '../../../../../shared/portals/game-portals';
+import { GameMenus } from '../../../../../shared/vr-menu/game-menus';
 import type { GameboyDirection } from '../../../../../shared/direction-pad/dpad-tracker.types';
 import { RepeatPressDirective } from '../../../../../shared/direction-pad/repeat-press.directive';
 import { GameboyShellComponent } from '../../../../../shared/gameboy-shell/gameboy-shell.component';
@@ -38,6 +38,7 @@ import { TetrisEngine } from '../../domain/tetris.engine';
 import { crystalsFor } from '../../domain/tetris-board';
 import { BlocksRhythm } from '../blocks-rhythm';
 import { BLOCKS_MUSIC, provideBlocksMusic } from '../composition-root';
+import { BLOCKS_CONTROLS, STRIP_PLACE } from '../input/blocks-controls.constants';
 import { BeamCoach } from '../input/beam-coach';
 import { BeamGrab } from '../input/beam-grab';
 import { isCapturedKey, tetrisActionFor } from '../input/tetris-keymap';
@@ -46,6 +47,7 @@ import { TetrisOpponent } from '../online/tetris-opponent';
 import { hardDropBeam, pieceMiddle } from '../scene/tetris-beams';
 import { TetrisSceneView } from '../scene/tetris-scene.view';
 import { TetrisSceneComponent } from '../tetris-scene/tetris-scene.component';
+import { blocksStrip } from '../blocks-strip';
 import { TetrisStats } from '../tetris-stats';
 
 const GAME_ID = 'neon-tetris';
@@ -89,17 +91,28 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
     hardDrop: () => this.hardDrop(),
     rotate: () => this.rotate(),
     rotateBack: () => this.rotateBack(),
-    togglePause: () => this.togglePause(),
-    restart: () => this.restart(),
   });
-  private readonly portals = inject(GamePortals);
+  private readonly menus = inject(GameMenus);
   private readonly frames = new XrFrameLoop(
     () => this.vrScene()?.scene,
     (now) => this.onFrame(now),
-    this.portals.gate({
+    this.menus.gate({
       gameId: GAME_ID,
+      controls: BLOCKS_CONTROLS,
+      strip: { place: STRIP_PLACE, data: () => blocksStrip(this.engine.getState()) },
+      moment: () => (this.stats.gameOver() || this.vsResult() ? 'over' : 'playing'),
+      isUntouched: () => this.stats.score() === 0,
       isPaused: () => this.stats.paused(),
-      setPaused: (isPaused) => this.stats.paused() !== isPaused && this.togglePause(),
+      setPaused: (isPaused) => !this.stats.gameOver() && !this.vsResult() && this.stats.paused() !== isPaused && this.togglePause(),
+      play: () => this.restart(),
+      end: () => ({
+        title: this.resultHeading(),
+        note: this.resultNote() || `Level ${this.stats.level()} · ${this.stats.lines()} lines`,
+        score: String(this.stats.score()),
+      }),
+      canSave: () => this.stats.score() > 0 && !this.leaderboard.submitted(),
+      save: () => this.leaderboard.save(this.stats.score(), this.stats.level()),
+      room: { leave: () => this.leaveRoom(), again: () => this.menus.rematchLabel(), onAgain: () => this.menus.askRematch() },
     })
   );
   private readonly rhythm = new BlocksRhythm(this.sound, this.music);
@@ -351,7 +364,7 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
     const isWaiting = this.mp.status() === 'waiting' || this.vsResult() !== null;
     const falls = this.rhythm.frame(now, this.engine.getState(), isWaiting);
     const vr = this.vrScene();
-    if (vr && !isWaiting) this.xrControls.poll(now, vr.scene, this.grab.holding !== null, this.stats.gameOver());
+    if (vr && !isWaiting) this.xrControls.poll(now, vr.scene, this.grab.holding !== null);
     if (vr) this.followBeam(now, vr, isWaiting);
     for (let i = 0; i < falls; i++) this.engine.tick();
     if (falls > 0) {

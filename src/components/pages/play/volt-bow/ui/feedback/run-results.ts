@@ -52,9 +52,11 @@ export class RunResults {
     return true;
   }
 
-  /** Sends it to the shared list, with the name of the friend when there is one. */
-  async share({ score, wave }: BestRun, partnerName?: string): Promise<void> {
-    this.place = await this.board.submit(score, wave, partnerName);
+  /** Sends it to the shared list and tells its place there, with the name of the friend when there is one. */
+  async share({ score, wave }: BestRun, partnerName?: string): Promise<number | null | false> {
+    const place = await this.board.save(score, wave, partnerName);
+    this.place = place || null;
+    return place;
   }
 
   celebrate({ score, wave }: BestRun): void {

@@ -8,9 +8,9 @@ const MOVE_REPEAT_MS = 140;
 const SOFT_DROP_REPEAT_MS = 85;
 
 /**
- * Buttons and sticks of the headset controllers: the stick moves, drops and rotates, A/X rotate, B/Y hard drop and
- * pressing the stick pauses. The triggers belong to the beam, except to start again. The grip does nothing: it
- * closes by accident.
+ * Buttons and sticks of the headset controllers: the stick moves, drops and rotates, A rotates and B drops at once.
+ * X and Y open the menu that all the games share. The triggers belong to the beam. The grip does nothing: it closes
+ * by accident.
  */
 export class TetrisXrControls {
   private readonly buttons = new XrButtonTracker();
@@ -19,7 +19,7 @@ export class TetrisXrControls {
   private rotateHeld = false;
   private turnHeld = false;
 
-  constructor(private readonly actions: TetrisActions) {}
+  constructor(private readonly actions: Omit<TetrisActions, 'togglePause' | 'restart'>) {}
 
   reset(): void {
     this.buttons.clear();
@@ -28,7 +28,7 @@ export class TetrisXrControls {
   }
 
   /** `isHolding`: the beam carries the piece, so the stick only turns it, to the side it is pushed. */
-  poll(now: number, scene: AframeScene | undefined, isHolding: boolean, gameOver: boolean): void {
+  poll(now: number, scene: AframeScene | undefined, isHolding: boolean): void {
     if (!scene || !isImmersive(scene)) {
       this.reset();
       return;
@@ -43,23 +43,16 @@ export class TetrisXrControls {
       const stick = readXrThumbstick(source.gamepad.axes);
       if (Math.abs(stick.x) > Math.abs(stickX)) stickX = stick.x;
       if (Math.abs(stick.y) > Math.abs(stickY)) stickY = stick.y;
-      this.pressButtons(this.buttons.read(source), gameOver);
+      const pressed = this.buttons.read(source);
+      if (source.handedness === 'right') this.pressButtons(pressed);
     }
     if (isHolding) this.turnWithStick(stickX);
     else this.moveWithStick(now, stickX, stickY);
   }
 
-  private pressButtons(pressed: (button: number) => boolean, gameOver: boolean): void {
-    if (pressed(3)) {
-      if (gameOver) this.actions.restart();
-      else this.actions.togglePause();
-    } else if (gameOver && (pressed(0) || pressed(4))) {
-      this.actions.restart();
-    } else if (pressed(4)) {
-      this.actions.rotate();
-    } else if (pressed(5)) {
-      this.actions.hardDrop();
-    }
+  private pressButtons(pressed: (button: number) => boolean): void {
+    if (pressed(4)) this.actions.rotate();
+    else if (pressed(5)) this.actions.hardDrop();
   }
 
   private turnWithStick(x: number): void {

@@ -52,7 +52,8 @@ export class VolleyXrHands {
     let other: { position: HandPosition; source: XrInputSource } | null = null;
     for (const source of sources) {
       const pressed = this.buttons.read(source);
-      this.pressButtons(source, pressed);
+      // The last hand to pull its trigger holds the paddle.
+      if ((source.handedness === 'left' || source.handedness === 'right') && pressed(0)) this.activeHand = source.handedness;
       const pose = source.gripSpace && space ? frame?.getPose?.(source.gripSpace, space) : null;
       const position = pose?.transform.position;
       if (!position) continue;
@@ -67,15 +68,6 @@ export class VolleyXrHands {
     if (active) return active;
     if (other) this.source = other.source;
     return other?.position ?? null;
-  }
-
-  private pressButtons(source: XrInputSource, pressed: (button: number) => boolean): void {
-    if ((source.handedness === 'left' || source.handedness === 'right') && pressed(0)) {
-      this.activeHand = source.handedness;
-      this.actions.trigger();
-    }
-    if (pressed(4)) this.actions.pause();
-    else if (pressed(5)) this.actions.restart();
   }
 
   private toPaddle(hand: HandPosition): { x: number; z: number } {

@@ -16,6 +16,4 @@ export interface VisorModel {
   boss: { name: string; pct: number; marks: number[]; shielded: boolean } | null;
   message: { title: string; sub: string; color: string } | null;
   hint: string | null;
-  /** Full panel for menu, game over and victory. */
-  panel: { title: string; color: string; rank: string | null; rows: [string, string][]; prompt: string } | null;
 }

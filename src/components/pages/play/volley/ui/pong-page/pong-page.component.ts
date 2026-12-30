@@ -21,7 +21,7 @@ import { ensureResponsiveViewportMeta } from '../../../../../../shared/utils/vie
 import type { XrFrame } from '../../../../../shared/aframe/aframe.types';
 import { isXrPresenting } from '../../../../../shared/aframe/xr-presenting';
 import { XrFrameLoop } from '../../../../../shared/aframe/xr-frame-loop';
-import { GamePortals } from '../../../../../shared/portals/game-portals';
+import { GameMenus } from '../../../../../shared/vr-menu/game-menus';
 import { GameboyShellComponent } from '../../../../../shared/gameboy-shell/gameboy-shell.component';
 import type { GameboyDpadEvent } from '../../../../../shared/direction-pad/dpad-tracker.types';
 import { prefersHandheldLayout } from '../../../../../shared/gameboy-shell/prefers-handheld-layout';
@@ -41,6 +41,7 @@ import type { TablePongInput } from '../../domain/table-pong.types';
 import { ScoreSounds } from '../feedback/score-sounds';
 import { VolleyFeedback } from '../feedback/volley-feedback';
 import { isCapturedKey, pressKey, releaseAllKeys, releaseKey } from '../input/volley-keymap';
+import { STRIP_PLACE, VOLLEY_CONTROLS } from '../input/volley-controls.constants';
 import { VolleyXrHands } from '../input/volley-xr-hands';
 import { MatchHeaderComponent } from '../match-header/match-header.component';
 import { applyGuestPacket, applyHostPacket, guestPacket, hostPacket, viewAfter } from '../online/volley-packets';
@@ -48,6 +49,8 @@ import type { VolleyView } from '../online/volley-view.types';
 import { PongCourtComponent } from '../pong-court/pong-court.component';
 import { DEFAULT_TABLE_TOP_Y } from '../scene/pong-vr-model.constants';
 import { VolleySceneComponent } from '../volley-scene/volley-scene.component';
+import { DIFFICULTIES } from '../volley-difficulties.constants';
+import { difficultyAfter, difficultyLabel, volleyEnd, volleyResult, volleyStrip } from '../volley-menu';
 import { VolleyStats } from '../volley-stats';
 import { winnerHeading } from '../volley-texts';
 
@@ -88,20 +91,25 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
   private readonly engine2d = new PongEngine('ai');
   private readonly engine3d = new TablePongEngine('ai');
   private readonly input: TablePongInput = {};
-  private readonly hands = new VolleyXrHands({
-    trigger: () => this.stats.winner() && this.restart(),
-    pause: () => (this.stats.winner() ? this.restart() : this.togglePause()),
-    restart: () => this.restart(),
-    setTableTop: (y) => this.tableTopY.set(y),
-  });
-  private readonly portals = inject(GamePortals);
+  private readonly hands = new VolleyXrHands({ setTableTop: (y) => this.tableTopY.set(y) });
+  private readonly menus = inject(GameMenus);
   private readonly frames = new XrFrameLoop(
     () => this.vrScene()?.scene,
     (time, frame) => this.onFrame(time, frame),
-    this.portals.gate({
+    this.menus.gate({
       gameId: GAME_ID,
+      controls: VOLLEY_CONTROLS,
+      strip: { place: STRIP_PLACE, data: () => volleyStrip(this.stats, this.mp, this.aiDifficulty()) },
+      moment: () => (this.stats.winner() ? 'over' : 'playing'),
+      isUntouched: () => this.stats.p1Score() + this.stats.p2Score() === 0,
       isPaused: () => this.stats.paused(),
-      setPaused: (isPaused) => this.stats.paused() !== isPaused && this.togglePause(),
+      setPaused: (isPaused) => !this.stats.winner() && this.stats.paused() !== isPaused && this.togglePause(),
+      play: () => this.restart(),
+      end: () => volleyEnd(this.stats, this.mp.role() ? this.winnerText() : null),
+      option: { label: () => `Difficulty: ${difficultyLabel(this.aiDifficulty())}`, next: () => this.nextDifficulty() },
+      canSave: () => this.stats.p1Score() > 0 && !this.leaderboard.submitted(),
+      save: () => this.leaderboard.save(this.stats.p1Score(), Math.max(1, this.stats.bestRally())),
+      room: { leave: () => this.leaveRoom(), again: () => this.menus.rematchLabel(), onAgain: () => this.menus.askRematch() },
     })
   );
   private readonly courtSounds = new ScoreSounds(this.sound);
@@ -116,15 +124,11 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
   readonly stats = new VolleyStats();
   readonly leaderboard = new GameLeaderboard(GAME_ID, 5, inject(LeaderboardFinder), inject(ScoreSubmitter));
   readonly invite = new InviteLink('/play/volley', () => this.mp.roomId(), { mode: '2p' });
-  readonly viewMode = signal<VolleyView>(prefersHandheldLayout() && !this.portals.isTravelling() ? '2d' : 'vr');
+  readonly viewMode = signal<VolleyView>(prefersHandheldLayout() && !this.menus.isTravelling() ? '2d' : 'vr');
   readonly mode = signal<PongMode>('ai');
   readonly aiDifficulty = signal<PongAiDifficulty>('arcade');
   readonly tableTopY = signal(DEFAULT_TABLE_TOP_Y);
-  readonly difficulties = [
-    { id: 'chill', label: 'Chill' },
-    { id: 'arcade', label: 'Arcade' },
-    { id: 'pro', label: 'Pro' },
-  ] as const;
+  readonly difficulties = DIFFICULTIES;
 
   constructor() {
     effect(() => {
@@ -193,9 +197,7 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
   }
 
   resultText(): string {
-    const { p1Score, p2Score, bestRally } = this.stats;
-    const series = this.mp.role() ? ` · Series ${this.mp.myWins()} - ${this.mp.opponentWins()}` : '';
-    return `${p1Score()} — ${p2Score()} · Best Rally ${bestRally()}${series}`;
+    return volleyResult(this.stats, this.mp);
   }
 
   // Controls
@@ -237,6 +239,13 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
     this.engine2d.setDifficulty(difficulty);
     this.restart();
     this.feedback.say(`AI: ${difficulty.toUpperCase()}`);
+  }
+
+  /** From the menu of the headset: the match that is on goes on, against a rival of another level. */
+  private nextDifficulty(): void {
+    this.aiDifficulty.update(difficultyAfter);
+    this.engine3d.setDifficulty(this.aiDifficulty());
+    this.engine2d.setDifficulty(this.aiDifficulty());
   }
 
   togglePause(event?: Event): void {

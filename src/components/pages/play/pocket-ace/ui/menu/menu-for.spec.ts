@@ -5,7 +5,7 @@ import type { MenuContext } from './menu.types';
 
 const engine = new PocketAceEngine();
 const menu = (over: Partial<MenuContext> = {}) =>
-  menuFor({ state: engine.getState(), isPaused: false, isMusicOn: true, isSoundOn: false, isInVr: false, ...over });
+  menuFor({ state: engine.getState(), isPaused: false, isMusicOn: true, isSoundOn: false, ...over });
 const actions = (over?: Partial<MenuContext>) => menu(over)?.options.map(({ action }) => action);
 
 describe('menuFor', () => {
@@ -17,8 +17,7 @@ describe('menuFor', () => {
   it('only shows up during a run when it is paused', () => {
     engine.startGame('campaign', 1);
     expect(menu()).toBeNull();
-    expect(actions({ isPaused: true })).not.toContain('leave-vr');
-    expect(actions({ isPaused: true, isInVr: true })).toContain('leave-vr');
+    expect(actions({ isPaused: true })?.[0]).toBe('resume');
   });
 
   it('offers the sector again after losing the campaign', () => {

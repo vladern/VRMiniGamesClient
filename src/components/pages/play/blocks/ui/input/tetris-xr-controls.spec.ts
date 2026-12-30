@@ -29,36 +29,39 @@ describe('TetrisXrControls', () => {
   });
 
   it('repeats sideways moves at a fixed pace', () => {
-    for (const now of [1000, 1100, 1140]) controls.poll(now, scene(pad([0, 0, -1, 0])), false, false);
+    for (const now of [1000, 1100, 1140]) controls.poll(now, scene(pad([0, 0, -1, 0])), false);
     expect(actions.moveLeft).toHaveBeenCalledTimes(2);
   });
 
   it('rotates once per push of the stick', () => {
-    for (const y of [-1, -1, 0, -1]) controls.poll(1000, scene(pad([0, 0, 0, y])), false, false);
+    for (const y of [-1, -1, 0, -1]) controls.poll(1000, scene(pad([0, 0, 0, y])), false);
     expect(actions.rotate).toHaveBeenCalledTimes(2);
   });
 
   it('leaves the trigger to the beam and ignores the grip', () => {
-    controls.poll(1000, scene(pad([0, 0, 0, 0], 0, 1)), false, false);
+    controls.poll(1000, scene(pad([0, 0, 0, 0], 0, 1)), false);
     for (const action of Object.values(actions)) expect(action).not.toHaveBeenCalled();
   });
 
   it('turns to each side, once per push, while the beam holds the piece', () => {
-    for (const x of [1, 1, 0, -1]) controls.poll(1000, scene(pad([0, 0, x, 0])), true, false);
+    for (const x of [1, 1, 0, -1]) controls.poll(1000, scene(pad([0, 0, x, 0])), true);
     expect(actions.rotate).toHaveBeenCalledTimes(1);
     expect(actions.rotateBack).toHaveBeenCalledTimes(1);
     expect(actions.moveLeft).not.toHaveBeenCalled();
   });
 
-  it('restarts with the same buttons after the game is over', () => {
-    controls.poll(1000, scene(pad([0, 0, 0, 0], 4)), false, true);
-    expect(actions.restart).toHaveBeenCalledTimes(1);
-    expect(actions.rotate).not.toHaveBeenCalled();
+  it('turns with A and drops with B, and leaves X, Y and the press of the stick to the menus', () => {
+    controls.poll(1000, scene(pad([0, 0, 0, 0], 4)), false);
+    controls.poll(1010, scene(pad([0, 0, 0, 0], 5)), false);
+    controls.poll(1020, scene({ ...pad([0, 0, 0, 0], 3, 4, 5), handedness: 'left' }), false);
+    expect(actions.rotate).toHaveBeenCalledTimes(1);
+    expect(actions.hardDrop).toHaveBeenCalledTimes(1);
+    expect(actions.togglePause).not.toHaveBeenCalled();
   });
 
   it('does nothing outside VR', () => {
-    controls.poll(1000, { renderer: {} } as unknown as AframeScene, false, false);
-    controls.poll(1000, undefined, false, false);
+    controls.poll(1000, { renderer: {} } as unknown as AframeScene, false);
+    controls.poll(1000, undefined, false);
     for (const action of Object.values(actions)) expect(action).not.toHaveBeenCalled();
   });
 });

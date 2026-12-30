@@ -7,7 +7,7 @@ import { SOUND_PLAYER } from '../../../../../../shared/di/sound-player.token';
 import { isTyping } from '../../../../../../shared/utils/dom-events';
 import { clearAframeFullscreen } from '../../../../../shared/aframe/clear-fullscreen';
 import { XrFrameLoop } from '../../../../../shared/aframe/xr-frame-loop';
-import { GamePortals } from '../../../../../shared/portals/game-portals';
+import { GameMenus } from '../../../../../shared/vr-menu/game-menus';
 import type { GameboyDpadEvent } from '../../../../../shared/direction-pad/dpad-tracker.types';
 import { GameboyShellComponent } from '../../../../../shared/gameboy-shell/gameboy-shell.component';
 import { directionKey } from '../../../../../shared/steering/direction-keys';
@@ -29,10 +29,12 @@ import { boardText } from '../feedback/board-text';
 import { BowFeel } from '../feedback/bow-feel';
 import { hintFor } from '../feedback/hint-for';
 import { RECORDED, STEP_OF } from '../feedback/samples.constants';
+import { bowStrip, momentOf, runEnd } from '../feedback/run-end';
 import { RunResults } from '../feedback/run-results';
 import { soundFor } from '../feedback/sound-for';
 import { VoltBowMusicDirector } from '../feedback/volt-bow-music-director';
 import { WarCries } from '../feedback/war-cries';
+import { BOW_CONTROLS, STRIP_PLACE } from '../input/bow-controls.constants';
 import { BowHands } from '../input/bow-hands';
 import type { BowHold, Side } from '../input/bow-hold.types';
 import { FlatBow } from '../input/flat-bow';
@@ -79,15 +81,29 @@ export class VoltBowPageComponent implements AfterViewInit, OnDestroy {
   private readonly scene = viewChild(VoltBowSceneComponent);
   private readonly run = new CoopRun(this.mp);
   private readonly feel = new BowFeel();
-  private readonly portals = inject(GamePortals);
+  private readonly menus = inject(GameMenus);
   private readonly frames = new XrFrameLoop(
     () => this.scene()?.scene,
     (time) => this.onFrame(time),
-    this.portals.gate({ gameId: GAME_ID, isPaused: () => this.isPaused(), setPaused: (isPaused) => this.setPaused(isPaused) })
+    this.menus.gate({
+      gameId: GAME_ID,
+      controls: BOW_CONTROLS,
+      strip: { place: STRIP_PLACE, data: () => bowStrip(this.run.getState(), this.run.seat) },
+      moment: () => momentOf(this.run.getState()),
+      isPaused: () => this.isPaused(),
+      setPaused: (isPaused) => this.setPaused(isPaused),
+      play: () => this.playFromMenu(),
+      end: () => runEnd(this.run.getState(), this.run.seat, this.results.best(this.run.partner ? 'duo' : 'solo')),
+      option: { label: () => `Bow in the ${this.hands.bowHand} hand`, next: () => this.hands.swap(this.hands.freeHand) },
+      canSave: () => !this.isRunShared && this.mp.status() === 'idle' && this.run.getState().score > 0,
+      save: () => this.shareRun(),
+      room: { leave: () => this.leaveRoom(), again: () => (this.run.seat === 0 ? 'Play again' : 'Wait for the host'), onAgain: () => this.playFromMenu() },
+    })
   );
   private hold: BowHold | null = null;
   private lastTime = 0;
   private hasShot = false;
+  private isRunShared = false;
   private hasLit = false;
   private readonly isTouch = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
   /** Browsers keep the sound off until the player presses something. */
@@ -157,9 +173,9 @@ export class VoltBowPageComponent implements AfterViewInit, OnDestroy {
     this.sound.unlockAudio();
     this.samples.wake();
     this.hasPressed = true;
+    if (this.scene()?.inVr()) return this.hands.press(side);
     if (this.isPaused()) return this.setPaused(false);
-    if (this.scene()?.inVr()) this.hands.press(side);
-    else this.flat.press();
+    this.flat.press();
   }
 
   onRelease(side: Side): void {
@@ -329,10 +345,24 @@ export class VoltBowPageComponent implements AfterViewInit, OnDestroy {
   private finish(): boolean {
     const { score, wave } = this.run.getState();
     const friend = this.run.crewMate();
-    void this.results.share({ score, wave }, friend);
+    // With the headset on, the player saves it from the menu. In a room it is of both, so it is saved at once.
+    this.isRunShared = false;
+    if (this.mp.status() !== 'idle' || !this.scene()?.inVr()) void this.shareRun();
     const isRecord = this.results.keep({ score, wave }, friend ? 'duo' : 'solo');
     if (isRecord) this.run.tell({ type: 'record' });
     return isRecord;
+  }
+
+  private shareRun(): Promise<number | null | false> {
+    const { score, wave } = this.run.getState();
+    this.isRunShared = true;
+    return this.results.share({ score, wave }, this.run.crewMate());
+  }
+
+  /** The first time the gong starts the run, because it teaches the bow. */
+  private playFromMenu(): void {
+    this.isPaused.set(false);
+    if (this.run.getState().status !== 'ready') this.react(this.run.begin());
   }
 
   /** The guest hears from the host if it was a record. */
@@ -344,7 +374,7 @@ export class VoltBowPageComponent implements AfterViewInit, OnDestroy {
   }
 
   private whyStopped(): readonly string[] | null {
-    if (this.isPaused()) return ['PAUSED', this.scene()?.inVr() ? 'TRIGGER TO GO ON' : 'PRESS TO GO ON'];
+    if (this.isPaused()) return ['PAUSED', this.scene()?.inVr() ? 'X OR Y: MENU' : 'PRESS TO GO ON'];
     if (this.run.isWaiting) return ['WAITING FOR', this.mp.opponentName().toUpperCase()];
     return this.run.isPartnerPaused ? ['PAUSED BY', this.mp.opponentName().toUpperCase()] : null;
   }

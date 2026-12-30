@@ -17,13 +17,13 @@ export class ArcadeState {
   readonly playerName: Cell<string>;
   sessionToken: string | null;
 
-  constructor(reactivity: Reactivity, stored: StoredSession | null) {
+  constructor(reactivity: Reactivity, stored: StoredSession | null, guestName: string | null = null) {
     this.games = reactivity.cell(DEFAULT_GAMES);
     this.rooms = reactivity.cell<MatchRoom[]>([]);
     this.lastRoomError = reactivity.cell<string | null>(null);
     this.serverStatus = reactivity.cell<ServerStatus>('connecting');
     this.currentUser = reactivity.cell(stored && withoutToken(stored));
-    this.playerName = reactivity.cell(stored?.username ?? GUEST_HANDLE);
+    this.playerName = reactivity.cell(stored?.username ?? guestName ?? GUEST_HANDLE);
     this.sessionToken = stored?.token ?? null;
   }
 

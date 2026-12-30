@@ -1,7 +1,7 @@
 import type { Menu, MenuContext, MenuOption } from './menu.types';
 
 /** The menu for this moment, or null while the player flies. */
-export function menuFor({ state, isPaused, isMusicOn, isSoundOn, isInVr }: MenuContext): Menu | null {
+export function menuFor({ state, isPaused, isMusicOn, isSoundOn }: MenuContext): Menu | null {
   const audio: MenuOption[] = [
     { action: 'music', label: `Music: ${isMusicOn ? 'on' : 'off'}` },
     { action: 'sound', label: `Sounds: ${isSoundOn ? 'on' : 'off'}` },
@@ -43,7 +43,6 @@ export function menuFor({ state, isPaused, isMusicOn, isSoundOn, isInVr }: MenuC
           { action: 'resume', label: 'Resume' },
           ...audio,
           { action: 'menu', label: 'Main menu' },
-          ...(isInVr ? [{ action: 'leave-vr', label: 'Leave VR' } as const] : []),
         ],
       };
   }

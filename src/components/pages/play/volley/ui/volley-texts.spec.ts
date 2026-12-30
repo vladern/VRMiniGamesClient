@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { panelHeading, panelHint, winnerHeading } from './volley-texts';
+import { roomHeading, roomHint, winnerHeading } from './volley-texts';
 import type { MatchNames, RoomStatus } from './volley-texts.types';
 
 const names = (role: 'host' | 'guest' | null) =>
@@ -26,10 +26,7 @@ describe('volley texts', () => {
   });
 
   it('explains the state inside the scene', () => {
-    expect(panelHeading(room('waiting', true), '')).toBe('ROOM EXPIRED');
-    expect(panelHeading(room('idle'), 'AI Wins!')).toBe('AI WINS!');
-    expect(panelHint(room('waiting'), null, true)).toBe('Room ROOM-1 · share the code to play');
-    expect(panelHint(room('idle'), '7 - 3', false)).toBe('7 - 3  ·  R: play again');
-    expect(panelHint(room('idle'), null, false)).toBe('Space: resume  ·  R: reset');
+    expect(roomHeading(room('waiting', true))).toBe('ROOM EXPIRED');
+    expect(roomHint(room('waiting'))).toBe('Room ROOM-1 · share the code to play');
   });
 });

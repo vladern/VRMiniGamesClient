@@ -35,6 +35,12 @@ export class GameLeaderboard {
     }
   }
 
+  /** For the menu of the headset: the place on the list, null when it is further down, or false when it was not saved. */
+  async save(score: number, level: number, partnerName?: string): Promise<number | null | false> {
+    const place = await this.submit(score, level, partnerName);
+    return this.submitted() ? place : false;
+  }
+
   /** A new run can be submitted again. */
   startRun(): void {
     this.submitted.set(false);

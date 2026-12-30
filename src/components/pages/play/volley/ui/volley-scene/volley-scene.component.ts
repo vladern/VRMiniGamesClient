@@ -31,7 +31,7 @@ import { projectPointerToTable } from '../scene/pong-vr-model.helper';
 import { tableCameraPose } from '../scene/table-camera-pose';
 import { OPPONENT_Z, PADDLE_GRIP_TOP } from '../scene/volley-scene.constants';
 import type { VolleyStats } from '../volley-stats';
-import { panelHeading, panelHint, winnerHeading } from '../volley-texts';
+import { roomHeading, roomHint } from '../volley-texts';
 import { VolleyArenaComponent } from './volley-arena/volley-arena.component';
 import { VolleyBallComponent } from './volley-ball/volley-ball.component';
 import { VolleyOpponentComponent } from './volley-opponent/volley-opponent.component';
@@ -85,18 +85,11 @@ export class VolleySceneComponent implements AfterViewInit, VolleyStage {
   protected readonly showPanel = computed(
     () =>
       this.headset() &&
-      (this.stats().paused() ||
-        this.stats().winner() !== null ||
-        this.mp.status() === 'waiting' ||
-        this.mp.roomExpired())
+      // The rest is on the common menu of the headset.
+      (this.mp.status() === 'waiting' || this.mp.roomExpired())
   );
-  protected readonly panelHeading = computed(() =>
-    panelHeading(this.mp, winnerHeading(this.stats().winner(), this.mode(), 'vr', this.mp))
-  );
-  protected readonly panelHint = computed(() => {
-    const { winner, p1Score, p2Score } = this.stats();
-    return panelHint(this.mp, winner() ? `${p1Score()} - ${p2Score()}` : null, this.headset());
-  });
+  protected readonly panelHeading = computed(() => roomHeading(this.mp));
+  protected readonly panelHint = computed(() => roomHint(this.mp));
 
   private readonly stageRef = viewChild.required<ElementRef<HTMLElement>>('stage');
   private readonly sceneRef = viewChild.required<ElementRef<AframeScene>>('vrScene');

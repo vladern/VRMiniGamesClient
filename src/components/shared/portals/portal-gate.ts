@@ -7,21 +7,20 @@ import { isXrPresenting } from '../aframe/xr-presenting';
 import { handRays } from './hand-rays';
 import { isDown } from './is-down';
 import { LongPress } from './long-press';
-import { PortalHint } from './portal-hint';
 import { PortalRing } from './portal-ring';
 import type { PortalSpot } from './portals.types';
 import type { PortalGateOptions } from './portal-gate.types';
 import { PressShield } from './press-shield';
 import { ringLayout } from './ring-layout';
 
-const HOLD_MS = 800;
+export const HOLD_MS = 800;
 /** The game still gets these frames, to draw its pause and to tell the others in the room. */
 const LAST_FRAMES_MS = 200;
 const TRIGGER = 0;
 const STICK = 3;
 
 /**
- * Opens the ring of portals over a game when the left stick is held down, and holds the game still until the player
+ * Opens the ring of portals over a game when the left stick is held down, or from the menu, and holds the game still until the player
  * chooses. It lives as long as the page of the game.
  */
 export class PortalGate implements FrameGate {
@@ -29,8 +28,6 @@ export class PortalGate implements FrameGate {
   private readonly shield = new PressShield();
   private readonly held = new Set<XrInputSource>();
   private ring: PortalRing | null = null;
-  private hint: PortalHint | null = null;
-  private hasHinted = false;
   private spots: PortalSpot[] = [];
   private wasPaused = false;
   private openedAt = 0;
@@ -47,7 +44,6 @@ export class PortalGate implements FrameGate {
     if (this.isGone) return true;
     if (!scene || !isXrPresenting(scene)) {
       if (this.ring || this.isLettingGo) this.close();
-      this.dropHint();
       return false;
     }
     const sources = [...(scene.renderer?.xr?.getSession?.()?.inputSources ?? [])];
@@ -57,7 +53,6 @@ export class PortalGate implements FrameGate {
       this.shield.lower();
     }
     this.listen(time, scene, sources);
-    this.teach(time, scene);
     if (!this.ring) return false;
     this.step(time, scene, frame, sources);
     return time - this.openedAt > LAST_FRAMES_MS;
@@ -66,27 +61,19 @@ export class PortalGate implements FrameGate {
   dispose(): void {
     this.isGone = true;
     this.shield.lower();
-    this.dropHint();
     this.ring?.dispose();
     this.ring = null;
   }
 
-  /** Once for each game, when the player puts the headset on. */
-  private teach(time: number, scene: AframeScene): void {
-    const three = getThree();
-    if (this.hint) {
-      if (this.ring || !this.hint.step(Math.min(0.05, Math.max(0, (time - this.lastAt) / 1000)))) this.dropHint();
-    } else if (!this.hasHinted && three && scene.camera && !this.ring) {
-      this.hasHinted = true;
-      const eye = scene.camera.getWorldPosition(new three.Vector3());
-      this.hint = new PortalHint(three, (scene as AframeEntity).object3D, eye, scene.camera.getWorldDirection(new three.Vector3()));
-    }
-    if (!this.ring) this.lastAt = time;
+  get isOpen(): boolean {
+    return this.ring !== null;
   }
 
-  private dropHint(): void {
-    this.hint?.dispose();
-    this.hint = null;
+  /** From a menu: the game is standing still already, and closing the ring goes back to that. */
+  openRing(time: number, scene: AframeScene): void {
+    if (this.ring || this.isGone) return;
+    this.wasPaused = this.options.host.isPaused();
+    this.open(time, scene, [...(scene.renderer?.xr?.getSession?.()?.inputSources ?? [])]);
   }
 
   private listen(time: number, scene: AframeScene, sources: readonly XrInputSource[]): void {

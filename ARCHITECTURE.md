@@ -98,3 +98,13 @@ The template only has `domain` and `utils` in `src/shared`. This app also has `a
 - **A game:** a new section in `src/components/pages/play/<game>`, a route in `src/app/app.routes.ts`, its entry in
   `src/shared/domain/game/game-catalog.ts`, its entry in the hub (`hub-catalog.ts`), the text of its page
   (`game-pages.ts`) and its path in the `rewrites` of `vercel.json`. A test fails if one of the last three is missing.
+
+## The menu of the headset
+
+Every game that is played in a headset has the same menu, tutorial, end card and strip of data, all from
+`src/components/shared/vr-menu`. A page asks `GameMenus.gate(host)` for a `MenuGate` and passes it to its `XrFrameLoop`;
+the `MenuHost` says how to pause, restart and save that game. The gate also opens the ring of portals.
+
+The buttons mean the same everywhere, so a game must not use them for anything else: the trigger is the main action and
+chooses, X or Y opens the menu, holding the left stick opens the portals, and the grip fits the game to the body. Only
+A and B of the right hand are free for extras of a game.

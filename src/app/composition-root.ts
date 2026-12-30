@@ -14,6 +14,7 @@ import { RoomSynchronizer } from '../shared/application/rooms/room-synchronizer'
 import { BestScoreFinder } from '../shared/application/scores/best-score-finder';
 import { LeaderboardFinder } from '../shared/application/scores/leaderboard-finder';
 import { ScoreSubmitter } from '../shared/application/scores/score-submitter';
+import { PLAYER_MEMORY } from '../shared/di/player-memory.token';
 import { ROOM_REPOSITORY } from '../shared/di/room-repository.token';
 import { SITE_URL } from '../shared/di/site-url.token';
 import { SOUND_PLAYER } from '../shared/di/sound-player.token';
@@ -27,6 +28,7 @@ import { GraphqlScoreRepository } from '../shared/infrastructure/graphql/graphql
 import { angularReactivity } from '../shared/infrastructure/reactivity/angular-reactivity';
 import { BroadcastTabChannels } from '../shared/infrastructure/realtime/broadcast-tab-channels';
 import { WebRtcPeerLinks } from '../shared/infrastructure/realtime/webrtc-peer-links';
+import { LocalPlayerMemory } from '../shared/infrastructure/storage/local-player-memory.storage';
 import { LocalScoresStorage } from '../shared/infrastructure/storage/local-scores.storage';
 import { LocalSessionStorage } from '../shared/infrastructure/storage/local-session.storage';
 import type { ArcadeContainer } from './arcade-container.types';
@@ -39,7 +41,8 @@ function graphqlEndpoints(): string[] {
 /** Wires every shared use case to its adapters. The only place that knows both sides. */
 export function createArcadeContainer(reactivity: Reactivity = angularReactivity) {
   const sessionStorage = new LocalSessionStorage();
-  const state = new ArcadeState(reactivity, sessionStorage.load());
+  const playerMemory = new LocalPlayerMemory();
+  const state = new ArcadeState(reactivity, sessionStorage.load(), playerMemory.name());
   const client = new GraphqlClient(graphqlEndpoints, () => state.serverStatus.set('online'));
 
   const accounts = new GraphqlAccountRepository(client);
@@ -56,6 +59,7 @@ export function createArcadeContainer(reactivity: Reactivity = angularReactivity
 
   return {
     state,
+    playerMemory,
     playerSession,
     playerAuthenticator,
     playerRegistrar: new PlayerRegistrar(accounts, playerAuthenticator, playerSession, state),
@@ -93,6 +97,7 @@ export function provideArcade(): Provider[] {
   return [
     { provide: ARCADE_CONTAINER, useFactory: () => createArcadeContainer() },
     { provide: ROOM_REPOSITORY, useFactory: ({ roomRepository }: ArcadeContainer) => roomRepository, deps: [ARCADE_CONTAINER] },
+    { provide: PLAYER_MEMORY, useFactory: ({ playerMemory }: ArcadeContainer) => playerMemory, deps: [ARCADE_CONTAINER] },
     { provide: SITE_URL, useValue: environment.siteUrl },
     { provide: SOUND_PLAYER, useFactory: () => new WebAudioSoundPlayer(angularReactivity) },
     expose(ArcadeState, 'state'),
