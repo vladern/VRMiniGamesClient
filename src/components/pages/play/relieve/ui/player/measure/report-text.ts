@@ -20,7 +20,7 @@ export function reportText({ seconds, settings, device, checks, windows, tuning 
   const compared = tuning ?? [];
   const facts = { ...settings, ...device, ...times };
   return [
-    `Relieve test: ${(seconds / 60).toFixed(1)} minutes`,
+    `Volt Cinema test: ${(seconds / 60).toFixed(1)} minutes`,
     ...compared,
     ...checks.map((check) => `${check.passed ? 'OK' : 'FAIL'} ${check.name}: ${check.value} (goal ${check.target})`),
     ...Object.entries(facts).map(([name, value]) => `${name}: ${value}`),

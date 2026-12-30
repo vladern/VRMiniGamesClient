@@ -15,7 +15,7 @@ import { RelieveSession } from './session/relieve-session';
 import { WatchParty } from './session/watch-party';
 import { BENCH_REPORTS, FILM_ROOMS, MEDIA_SERVER, MICROPHONE, NEW_DEPTH_ESTIMATOR, PREFERENCES, WATCHED_FILMS } from './tokens';
 
-/** What the Relieve page needs from outside its section. */
+/** What the page of the cinema needs from outside its section. */
 export function provideRelieve(): Provider[] {
   return [
     { provide: NEW_DEPTH_ESTIMATOR, useValue: () => new DepthWorkerClient() },

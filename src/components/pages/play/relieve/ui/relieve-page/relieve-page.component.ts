@@ -13,7 +13,7 @@ import { RelieveSession } from '../session/relieve-session';
 import { WatchParty } from '../session/watch-party';
 import type { Screen } from '../session/relieve-session.types';
 
-/** Relieve: one screen at a time. The address tells which, so the back button works as anywhere else. */
+/** Volt Cinema: one screen at a time. The address tells which, so the back button works as anywhere else. */
 @Component({
   selector: 'vrmg-relieve-page',
   imports: [HomeScreenComponent, JellyfinScreenComponent, PlayerScreenComponent, RoomBarComponent],

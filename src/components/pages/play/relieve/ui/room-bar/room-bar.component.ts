@@ -20,7 +20,7 @@ export class RoomBarComponent {
   protected readonly hats = HATS;
   /** Why the microphone doesn't work. */
   private readonly problem = signal('');
-  protected readonly invite = new InviteLink('/play/relieve', () => this.party.code() || null);
+  protected readonly invite = new InviteLink('/play/volt-cinema', () => this.party.code() || null);
   protected readonly people = computed(() => {
     if (this.party.role() === 'guest') return `In the room: ${this.party.names().join(', ')}`;
     const people = this.party.people().map(({ name, isReady, share }) => `${name}${isReady ? '' : share < 1 ? ` (${Math.floor(share * 100)} %)` : ' (getting ready)'}`);

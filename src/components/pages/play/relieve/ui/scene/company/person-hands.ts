@@ -47,7 +47,7 @@ export class PersonHands {
           return { mesh, material, moves };
         });
       },
-      (error: unknown) => console.warn(`Relieve: could not load ${handUrl}`, error),
+      (error: unknown) => console.warn(`Volt Cinema: could not load ${handUrl}`, error),
     );
   }
 

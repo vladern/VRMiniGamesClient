@@ -54,7 +54,7 @@ export const routes: Routes = [
       import('../components/pages/play/volt-bow/ui/volt-bow-page/volt-bow-page.component').then((m) => m.VoltBowPageComponent),
   },
   {
-    path: 'play/relieve',
+    path: 'play/volt-cinema',
     loadComponent: () =>
       import('../components/pages/play/relieve/ui/relieve-page/relieve-page.component').then((m) => m.RelievePageComponent),
   },

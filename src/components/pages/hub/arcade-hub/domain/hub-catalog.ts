@@ -132,10 +132,10 @@ export const HUB_CATALOG: readonly HubGameMeta[] = [
   },
   {
     id: 'relieve',
-    path: '/play/relieve',
+    path: '/play/volt-cinema',
     pagePath: GAME_PAGE_PATHS.relieve,
-    shortName: 'Relieve',
-    signText: 'レリエベ',
+    shortName: 'Volt Cinema',
+    signText: 'ボルトシネマ',
     accent: 'var(--neon-violet)',
     coverFocus: '70%',
     devices: ['vr', 'pc'],

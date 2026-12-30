@@ -22,7 +22,7 @@ import type { CaptionTrack } from './relieve-session.types';
 
 const CAPTIONS = /\.(srt|vtt)$/i;
 
-/** What the screens of Relieve share: the film that is open and how the viewer likes to see it. */
+/** What the screens of the cinema share: the film that is open and how the viewer likes to see it. */
 @Injectable()
 export class RelieveSession {
   private readonly preferences = inject(PREFERENCES);

@@ -21,5 +21,5 @@ it('puts the comparison first, one line per test', () => {
 
 it('reads reports saved before the comparison existed', () => {
   const { tuning: _, ...old } = report;
-  expect(reportText(old as BenchReport)).toContain('Relieve test: 0.2 minutes');
+  expect(reportText(old as BenchReport)).toContain('Volt Cinema test: 0.2 minutes');
 });

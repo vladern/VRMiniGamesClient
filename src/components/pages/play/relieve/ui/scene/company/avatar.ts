@@ -65,7 +65,7 @@ export class Avatar {
         this.torso.add(new THREE.Mesh(body, paint.with(picture, shining)));
         this.group.visible = true;
       },
-      (error: unknown) => console.warn(`Relieve: could not load ${url}`, error),
+      (error: unknown) => console.warn(`Volt Cinema: could not load ${url}`, error),
     );
   }
 

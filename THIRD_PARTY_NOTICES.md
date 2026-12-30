@@ -20,7 +20,7 @@ or from its package for Chakra Petch.
 | Inter | 400, 600, 700 | SIL OFL 1.1 | `@fontsource/inter` 5.3.2 | https://github.com/rsms/inter |
 | Lilita One | 400 | SIL OFL 1.1 | `@fontsource/lilita-one` 5.3.1 | https://github.com/google/fonts/tree/main/ofl/lilitaone |
 | Dela Gothic One | 400 | SIL OFL 1.1 | `@fontsource/dela-gothic-one` 5.3.1 | https://github.com/syakuzen/DelaGothic |
-| Chakra Petch (only in Relieve) | 600, 700 | SIL OFL 1.1 | `@fontsource/chakra-petch` 6.0.1 | https://github.com/m4rc1e/Chakra-Petch |
+| Chakra Petch (only in Volt Cinema) | 600, 700 | SIL OFL 1.1 | `@fontsource/chakra-petch` 6.0.1 | https://github.com/m4rc1e/Chakra-Petch |
 | JetBrains Mono | 600, 700 | SIL OFL 1.1 | `@fontsource/jetbrains-mono` 5.3.1 | https://github.com/JetBrains/JetBrainsMono |
 
 `<a-text>` labels inside the 3D scenes use Roboto (Apache-2.0, https://github.com/googlefonts/roboto-2), which A-Frame downloads from its own CDN.
@@ -38,7 +38,7 @@ with `scripts/convert_ablast_assets.py`):
 - `public/ablast/sounds/*.ogg`
 - `public/models/ablast/`: `enemy0.glb`, `enemy1.glb`, `enemy2.glb`, `enemy3.glb`, `border.glb`, `ring.glb`, `player-bullet.glb`, `enemy-bullet.glb`
 
-## Relieve
+## Volt Cinema
 
 - `public/relieve/room.bin` and `public/relieve/room-light.webp`: the cinema, its armchairs and its light. Modelled and baked for this project
   with `scripts/blender/build_relieve_room.py`, without third-party models or textures. The materials are drawn by a shader when the room opens,
@@ -46,7 +46,7 @@ with `scripts/convert_ablast_assets.py`):
 - `public/relieve-demo/nekovolt-trailer-sbs.mp4`: the 3D demo, a trailer of all the games. Made for this project by recording its own games
   and the cinema with one camera for each eye. The music is the A-Blast one and the sounds are those of Pocket Ace and Volt Bow, all listed in
   this file. No third-party footage, music or samples.
-- `public/relieve/icon-*.png`: the logo of Relieve, drawn for this project from its own SVG.
+- `public/relieve/icon-*.png`: the logo of Volt Cinema, drawn for this project from its own SVG.
 - `public/relieve/people/*.glb`: the six people of the cinema (cat, robot, bulldog, chameleon, wolf and alien) and their hands, 2026-12-29.
   Original characters drawn for this project with Nano Banana 3 in the Gemini app, under the Google terms below. TRELLIS (MIT, see
   "AI-generated models") turned their front, side and back views into the heads and bodies. The hands were shaped from their drawings
@@ -61,8 +61,8 @@ Loaded at runtime from a CDN:
 | Library | Version | License | Source |
 | --- | --- | --- | --- |
 | A-Frame (bundles three.js, also MIT) | 1.8.0 | MIT, Copyright © 2015-2024 A-Frame authors | https://github.com/aframevr/aframe |
-| ONNX Runtime Web (its WebAssembly file, for Relieve) | 1.31.1 | MIT, Copyright © Microsoft Corporation | https://github.com/microsoft/onnxruntime |
-| Depth Anything V2 Small, ONNX version (AI model for Relieve, from Hugging Face) | `4472b73` | Apache-2.0 | https://huggingface.co/onnx-community/depth-anything-v2-small |
+| ONNX Runtime Web (its WebAssembly file, for Volt Cinema) | 1.31.1 | MIT, Copyright © Microsoft Corporation | https://github.com/microsoft/onnxruntime |
+| Depth Anything V2 Small, ONNX version (AI model for Volt Cinema, from Hugging Face) | `4472b73` | Apache-2.0 | https://huggingface.co/onnx-community/depth-anything-v2-small |
 
 Bundled in the build (the build writes their full license texts to `dist/vr-mini-games-client/3rdpartylicenses.txt`):
 
@@ -73,8 +73,8 @@ Bundled in the build (the build writes their full license texts to `dist/vr-mini
 | tslib | 2.9 | 0BSD | https://github.com/microsoft/tslib |
 | zone.js | 0.15 | MIT | https://github.com/angular/angular |
 | meshoptimizer (only its decoder) | 1.2 | MIT, Copyright © 2016-2026 Arseny Kapoulkine | https://github.com/zeux/meshoptimizer |
-| ONNX Runtime Web (only in Relieve) | 1.31.1 | MIT, Copyright © Microsoft Corporation | https://github.com/microsoft/onnxruntime |
-| hls.js (only in Relieve, for films that Jellyfin converts) | 1.7.5 | Apache-2.0, Copyright © 2017 Dailymotion | https://github.com/video-dev/hls.js |
+| ONNX Runtime Web (only in Volt Cinema) | 1.31.1 | MIT, Copyright © Microsoft Corporation | https://github.com/microsoft/onnxruntime |
+| hls.js (only in Volt Cinema, for films that Jellyfin converts) | 1.7.5 | Apache-2.0, Copyright © 2017 Dailymotion | https://github.com/video-dev/hls.js |
 
 Development only, not shipped: glTF-Transform (MIT, https://github.com/donmccurdy/glTF-Transform, in `scripts/models`), Angular CLI and `@angular/build` (MIT), TypeScript (Apache-2.0), Vitest (MIT), `@types/node` (MIT), `@types/three` (MIT), `@webgpu/types` (BSD-3-Clause).
 
@@ -129,7 +129,7 @@ commercial use of it. As with any image, the project stays responsible for respe
 | `public/games/cyber-volley.jpg` | Nano Banana 3 in Google AI Studio, 2026-12-19; prompts kept in `D:\AI\concepts\volley-cover\volley-cover-prompts.md` on the author's PC |
 | `public/games/pocket-ace.jpg` | Nano Banana 3 in Google AI Studio, 2026-12-23, from a capture of the game itself; prompts kept by the author in `pocket-ace-cover/portada-prompts.md` |
 | `public/games/volt-bow.jpg` | Nano Banana 3 in Google AI Studio, 2026-12-23; prompts kept by the author in `volt-bow/portada/portada-prompts.md` |
-| `public/games/relieve.jpg` | Nano Banana 3 in the Gemini app, 2026-12-30, from the own characters and a capture of the cinema itself; prompts kept by the author in `relieve-cover/relieve-cover-prompts.md` |
+| `public/games/volt-cinema.jpg` | Nano Banana 3 in the Gemini app, 2026-12-30, from the own characters and a capture of the cinema itself; prompts kept by the author in `relieve-cover/relieve-cover-prompts.md` |
 | `public/ablast/sky-orbit.jpg` | Nano Banana in Google AI Studio |
 
 ## AI-generated models

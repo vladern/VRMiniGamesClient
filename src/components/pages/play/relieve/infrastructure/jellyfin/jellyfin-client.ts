@@ -2,7 +2,7 @@ import type { JellyfinAccount } from './jellyfin.types';
 import { ServerError } from './server-error';
 
 const KEY = 'relieve-jellyfin';
-const APP = { name: 'Relieve', version: '1.0' };
+const APP = { name: 'Volt Cinema', version: '1.0' };
 const PATIENCE_MS = 12_000;
 
 /** Talks to the server as one device, and keeps who it is. Nothing goes anywhere else. */

@@ -10,7 +10,7 @@ export function deviceProfile(canPlay: (type: string) => boolean, isLightDevice:
   const known = (codecs: Record<string, string>, container: string, names: string[]): string => names.filter((name) => canPlay(`video/${container}; codecs="${codecs[name]}"`)).join(',');
   const width = String(MAX_WIDTH[device]);
   return {
-    Name: 'Relieve',
+    Name: 'Volt Cinema',
     MaxStreamingBitrate: MAX_BITRATE[device],
     MaxStaticBitrate: MAX_BITRATE[device],
     DirectPlayProfiles: [

@@ -1,7 +1,7 @@
-// Lets Relieve open without a connection once it has been used. It only looks after its own page:
+// Lets Volt Cinema open without a connection once it has been used. It only looks after its own page:
 // the films, and everything that goes to a Jellyfin server, never pass through its caches.
-const PAGE = '/play/relieve';
-const CACHES = { page: 'relieve-page-v1', build: 'relieve-build-v1', files: 'relieve-files-v1' };
+const PAGE = '/play/volt-cinema';
+const CACHES = { page: 'relieve-page-v2', build: 'relieve-build-v1', files: 'relieve-files-v1' };
 /** Files with their version in the address: they never change. */
 const PINNED = ['https://aframe.io/releases/', 'https://cdn.jsdelivr.net/npm/onnxruntime-web@'];
 const isBuilt = ({ origin, pathname }) => origin === location.origin && /-[\w-]{8}\.(js|css)$/.test(pathname);

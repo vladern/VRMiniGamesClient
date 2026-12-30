@@ -13,7 +13,7 @@ export interface RoomFilm {
   id: string;
   title: string;
   layout: FrameLayout;
-  /** The demo comes with Relieve, so everybody has it already. */
+  /** The demo comes with Volt Cinema, so everybody has it already. */
   from: 'file' | 'demo';
   /** Bytes of the file, and its kind. */
   size: number;
