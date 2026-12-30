@@ -7,6 +7,7 @@ import { SOUND_PLAYER } from '../../../../../../shared/di/sound-player.token';
 import { isTyping } from '../../../../../../shared/utils/dom-events';
 import { clearAframeFullscreen } from '../../../../../shared/aframe/clear-fullscreen';
 import { XrFrameLoop } from '../../../../../shared/aframe/xr-frame-loop';
+import { GamePortals } from '../../../../../shared/portals/game-portals';
 import type { GameboyDpadEvent } from '../../../../../shared/direction-pad/dpad-tracker.types';
 import { GameboyShellComponent } from '../../../../../shared/gameboy-shell/gameboy-shell.component';
 import { directionKey } from '../../../../../shared/steering/direction-keys';
@@ -78,9 +79,11 @@ export class VoltBowPageComponent implements AfterViewInit, OnDestroy {
   private readonly scene = viewChild(VoltBowSceneComponent);
   private readonly run = new CoopRun(this.mp);
   private readonly feel = new BowFeel();
+  private readonly portals = inject(GamePortals);
   private readonly frames = new XrFrameLoop(
     () => this.scene()?.scene,
-    (time) => this.onFrame(time)
+    (time) => this.onFrame(time),
+    this.portals.gate({ gameId: GAME_ID, isPaused: () => this.isPaused(), setPaused: (isPaused) => this.setPaused(isPaused) })
   );
   private hold: BowHold | null = null;
   private lastTime = 0;

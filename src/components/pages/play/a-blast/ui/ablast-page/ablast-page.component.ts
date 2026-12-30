@@ -17,6 +17,7 @@ import { prefersReducedMotion } from '../../../../../../shared/utils/prefers-red
 import { clearAframeFullscreen } from '../../../../../shared/aframe/clear-fullscreen';
 import { ViewTurn } from '../../../../../shared/aframe/view-turn';
 import { XrFrameLoop } from '../../../../../shared/aframe/xr-frame-loop';
+import { GamePortals } from '../../../../../shared/portals/game-portals';
 import { DirectionPadComponent } from '../../../../../shared/direction-pad/direction-pad.component';
 import type { GameboyDpadEvent } from '../../../../../shared/direction-pad/dpad-tracker.types';
 import { GameboyShellComponent } from '../../../../../shared/gameboy-shell/gameboy-shell.component';
@@ -89,9 +90,11 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
   private readonly announcer = new AblastAnnouncer();
   private readonly music = new AblastMusicDirector(this.sound, inject(ABLAST_MUSIC));
   private readonly scorePop = new ScorePop(prefersReducedMotion());
+  private readonly portals = inject(GamePortals);
   private readonly frames = new XrFrameLoop(
     () => this.scene()?.scene,
-    (time) => this.onFrame(time)
+    (time) => this.onFrame(time),
+    this.portals.gate({ gameId: GAME_ID, isPaused: () => this.isPaused(), setPaused: (isPaused) => this.setPaused(isPaused) })
   );
   private lastTime = 0;
   private fireCooldown = 0;

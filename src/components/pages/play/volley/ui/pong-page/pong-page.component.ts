@@ -21,6 +21,7 @@ import { ensureResponsiveViewportMeta } from '../../../../../../shared/utils/vie
 import type { XrFrame } from '../../../../../shared/aframe/aframe.types';
 import { isXrPresenting } from '../../../../../shared/aframe/xr-presenting';
 import { XrFrameLoop } from '../../../../../shared/aframe/xr-frame-loop';
+import { GamePortals } from '../../../../../shared/portals/game-portals';
 import { GameboyShellComponent } from '../../../../../shared/gameboy-shell/gameboy-shell.component';
 import type { GameboyDpadEvent } from '../../../../../shared/direction-pad/dpad-tracker.types';
 import { prefersHandheldLayout } from '../../../../../shared/gameboy-shell/prefers-handheld-layout';
@@ -93,9 +94,15 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
     restart: () => this.restart(),
     setTableTop: (y) => this.tableTopY.set(y),
   });
+  private readonly portals = inject(GamePortals);
   private readonly frames = new XrFrameLoop(
     () => this.vrScene()?.scene,
-    (time, frame) => this.onFrame(time, frame)
+    (time, frame) => this.onFrame(time, frame),
+    this.portals.gate({
+      gameId: GAME_ID,
+      isPaused: () => this.stats.paused(),
+      setPaused: (isPaused) => this.stats.paused() !== isPaused && this.togglePause(),
+    })
   );
   private readonly courtSounds = new ScoreSounds(this.sound);
   /** The guest gets the 3D match as totals, without events. */
@@ -109,7 +116,7 @@ export class PongPageComponent implements AfterViewInit, OnDestroy {
   readonly stats = new VolleyStats();
   readonly leaderboard = new GameLeaderboard(GAME_ID, 5, inject(LeaderboardFinder), inject(ScoreSubmitter));
   readonly invite = new InviteLink('/play/volley', () => this.mp.roomId(), { mode: '2p' });
-  readonly viewMode = signal<VolleyView>(prefersHandheldLayout() ? '2d' : 'vr');
+  readonly viewMode = signal<VolleyView>(prefersHandheldLayout() && !this.portals.isTravelling() ? '2d' : 'vr');
   readonly mode = signal<PongMode>('ai');
   readonly aiDifficulty = signal<PongAiDifficulty>('arcade');
   readonly tableTopY = signal(DEFAULT_TABLE_TOP_Y);

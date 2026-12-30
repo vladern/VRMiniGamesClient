@@ -20,6 +20,7 @@ import { SOUND_PLAYER } from '../../../../../../shared/di/sound-player.token';
 import { isTyping, notifyResize, releaseFocus } from '../../../../../../shared/utils/dom-events';
 import { ensureResponsiveViewportMeta } from '../../../../../../shared/utils/viewport-meta';
 import { XrFrameLoop } from '../../../../../shared/aframe/xr-frame-loop';
+import { GamePortals } from '../../../../../shared/portals/game-portals';
 import type { GameboyDirection } from '../../../../../shared/direction-pad/dpad-tracker.types';
 import { RepeatPressDirective } from '../../../../../shared/direction-pad/repeat-press.directive';
 import { GameboyShellComponent } from '../../../../../shared/gameboy-shell/gameboy-shell.component';
@@ -91,9 +92,15 @@ export class TetrisPageComponent implements AfterViewInit, OnDestroy {
     togglePause: () => this.togglePause(),
     restart: () => this.restart(),
   });
+  private readonly portals = inject(GamePortals);
   private readonly frames = new XrFrameLoop(
     () => this.vrScene()?.scene,
-    (now) => this.onFrame(now)
+    (now) => this.onFrame(now),
+    this.portals.gate({
+      gameId: GAME_ID,
+      isPaused: () => this.stats.paused(),
+      setPaused: (isPaused) => this.stats.paused() !== isPaused && this.togglePause(),
+    })
   );
   private readonly rhythm = new BlocksRhythm(this.sound, this.music);
   private readonly grab = new BeamGrab();

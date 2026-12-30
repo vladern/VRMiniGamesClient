@@ -12,13 +12,14 @@ export interface XrInputSource {
   handedness?: string;
   gamepad?: XrGamepad;
   gripSpace?: unknown;
+  targetRaySpace?: unknown;
 }
 
 export interface XrFrame {
   getPose?: (
     space: unknown,
     baseSpace: unknown
-  ) => { transform: { position: { x: number; y: number; z: number } } } | null | undefined;
+  ) => { transform: { position: { x: number; y: number; z: number }; matrix?: Float32Array } } | null | undefined;
 }
 
 export interface XrSession {
@@ -56,9 +57,13 @@ export interface AframeEntity extends HTMLElement {
 export interface AframeScene extends HTMLElement {
   is?: (state: string) => boolean;
   canvas?: HTMLCanvasElement;
+  hasLoaded?: boolean;
+  enterVR?: () => Promise<unknown>;
+  exitVR?: () => Promise<unknown>;
   /** The three.js camera that draws the scene. */
   camera?: ThreeObject;
   renderer?: {
+    forceContextLoss?: () => void;
     xr?: {
       isPresenting?: boolean;
       getSession?: () => XrSession | null;

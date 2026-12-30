@@ -1,4 +1,5 @@
 import { GAME_PAGE_PATHS } from '../../../../../shared/domain/game/game-page-paths';
+import { PLAY_PATHS } from '../../../../../shared/domain/game/play-paths';
 import type { HubGameMeta, PlayMode } from './hub-catalog.types';
 
 const ONLINE_MODE: PlayMode = {
@@ -12,7 +13,7 @@ const ONLINE_MODE: PlayMode = {
 export const HUB_CATALOG: readonly HubGameMeta[] = [
   {
     id: 'neon-tetris',
-    path: '/play/blocks',
+    path: PLAY_PATHS['neon-tetris'],
     pagePath: GAME_PAGE_PATHS['neon-tetris'],
     shortName: 'Blocks',
     signText: 'サイバーブロックス',
@@ -36,7 +37,7 @@ export const HUB_CATALOG: readonly HubGameMeta[] = [
   },
   {
     id: 'cyber-pong',
-    path: '/play/volley',
+    path: PLAY_PATHS['cyber-pong'],
     pagePath: GAME_PAGE_PATHS['cyber-pong'],
     shortName: 'Volley',
     signText: 'サイバーバレー',
@@ -66,7 +67,7 @@ export const HUB_CATALOG: readonly HubGameMeta[] = [
   },
   {
     id: 'a-blast',
-    path: '/play/a-blast',
+    path: PLAY_PATHS['a-blast'],
     pagePath: GAME_PAGE_PATHS['a-blast'],
     shortName: 'A-Blast',
     signText: 'エーブラスト',
@@ -87,7 +88,7 @@ export const HUB_CATALOG: readonly HubGameMeta[] = [
   },
   {
     id: 'pocket-ace',
-    path: '/play/pocket-ace',
+    path: PLAY_PATHS['pocket-ace'],
     pagePath: GAME_PAGE_PATHS['pocket-ace'],
     shortName: 'Pocket Ace',
     signText: 'ポケットエース',
@@ -108,7 +109,7 @@ export const HUB_CATALOG: readonly HubGameMeta[] = [
   },
   {
     id: 'volt-bow',
-    path: '/play/volt-bow',
+    path: PLAY_PATHS['volt-bow'],
     pagePath: GAME_PAGE_PATHS['volt-bow'],
     shortName: 'Volt Bow',
     signText: 'ボルトボウ',
@@ -132,7 +133,7 @@ export const HUB_CATALOG: readonly HubGameMeta[] = [
   },
   {
     id: 'relieve',
-    path: '/play/volt-cinema',
+    path: PLAY_PATHS.relieve,
     pagePath: GAME_PAGE_PATHS.relieve,
     shortName: 'Volt Cinema',
     signText: 'ボルトシネマ',

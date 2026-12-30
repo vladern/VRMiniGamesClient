@@ -1,4 +1,5 @@
 import type { AframeScene, XrFrame, XrSession } from './aframe.types';
+import type { FrameGate } from './frame-gate.types';
 import { isImmersive } from './xr-presenting';
 
 /**
@@ -13,7 +14,9 @@ export class XrFrameLoop {
   constructor(
     /** The scene on screen, or undefined while the page shows its flat view. */
     private readonly scene: () => AframeScene | undefined,
-    private readonly onFrame: (time: number, frame?: XrFrame) => void
+    private readonly onFrame: (time: number, frame?: XrFrame) => void,
+    /** While it holds, the game stands still. */
+    private readonly gate?: FrameGate
   ) {}
 
   /** Schedules the next frame from the right source; call it again when the XR session starts or ends. */
@@ -46,6 +49,6 @@ export class XrFrameLoop {
     this.rafId = null;
     this.xrRafId = null;
     this.schedule();
-    this.onFrame(time, frame);
+    if (!this.gate?.holds(time, this.scene(), frame)) this.onFrame(time, frame);
   };
 }

@@ -15,6 +15,7 @@ import { SOUND_PLAYER } from '../../../../../../shared/di/sound-player.token';
 import { isTyping } from '../../../../../../shared/utils/dom-events';
 import { clearAframeFullscreen } from '../../../../../shared/aframe/clear-fullscreen';
 import { XrFrameLoop } from '../../../../../shared/aframe/xr-frame-loop';
+import { GamePortals } from '../../../../../shared/portals/game-portals';
 import { DirectionPadComponent } from '../../../../../shared/direction-pad/direction-pad.component';
 import { directionKey } from '../../../../../shared/steering/direction-keys';
 import type { GameboyDpadEvent } from '../../../../../shared/direction-pad/dpad-tracker.types';
@@ -54,9 +55,11 @@ export class PocketAcePageComponent implements AfterViewInit, OnDestroy {
   private readonly sounds = new PocketAceSounds(this.sound, this.samples);
   private readonly music = new PocketAceMusicDirector(this.sound, inject(POCKET_ACE_MUSIC));
   private readonly haptics = new ShipHaptics();
+  private readonly portals = inject(GamePortals);
   private readonly frames = new XrFrameLoop(
     () => this.scene()?.scene,
-    (time) => this.onFrame(time)
+    (time) => this.onFrame(time),
+    this.portals.gate({ gameId: 'pocket-ace', isPaused: () => this.isPaused(), setPaused: (isPaused) => this.setPaused(isPaused) })
   );
   private readonly isTouch = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
   private lastTime = 0;
