@@ -25,6 +25,11 @@
                 "glob": "**/*",
                 "input": "public",
                 "output": "/"
+              },
+              {
+                "glob": "hls.worker.js",
+                "input": "node_modules/hls.js/dist",
+                "output": "/"
               }
             ],
             "styles": ["src/styles.scss"]

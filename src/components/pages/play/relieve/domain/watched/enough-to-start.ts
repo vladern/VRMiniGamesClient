@@ -1,5 +1,5 @@
-/** With less, any stretch with many shots would stop the film. */
-const LEAST_SECONDS = 60;
+/** With less, a slower stretch would stop the film. */
+const LEAST_SECONDS = 180;
 /** The speed is never quite the same. */
 const SPARE = 1.15;
 

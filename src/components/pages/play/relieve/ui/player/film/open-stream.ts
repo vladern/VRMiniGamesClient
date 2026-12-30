@@ -5,12 +5,14 @@ import { openVideo } from './open-video';
 const KEPT_BEHIND = 20;
 const KEPT_AHEAD = 45;
 const MOST_REPAIRS = 3;
+/** Copied from the package by angular.json. Without it, each piece would be taken apart where the picture is drawn, and stop it. */
+const WORKER_PATH = '/hls.worker.js';
 
 /** Opens a film that a server converts while it is watched, and that comes in pieces. */
 export async function openStream(url: string, settings: Partial<HTMLVideoElement> = {}): Promise<OpenVideo> {
   const { default: Hls } = await import('hls.js');
   if (!Hls.isSupported()) return openVideo(url, settings);
-  const hls = new Hls({ backBufferLength: KEPT_BEHIND, maxBufferLength: KEPT_AHEAD, maxMaxBufferLength: KEPT_AHEAD });
+  const hls = new Hls({ backBufferLength: KEPT_BEHIND, maxBufferLength: KEPT_AHEAD, maxMaxBufferLength: KEPT_AHEAD, workerPath: WORKER_PATH });
   let film: OpenVideo | null = null;
   let repairs = 0;
   const broken = new Promise<never>((_, reject) => {
