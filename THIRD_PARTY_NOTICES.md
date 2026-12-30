@@ -129,7 +129,7 @@ commercial use of it. As with any image, the project stays responsible for respe
 | `public/games/cyber-volley.jpg` | Nano Banana 3 in Google AI Studio, 2026-12-19; prompts kept in `D:\AI\concepts\volley-cover\volley-cover-prompts.md` on the author's PC |
 | `public/games/pocket-ace.jpg` | Nano Banana 3 in Google AI Studio, 2026-12-23, from a capture of the game itself; prompts kept by the author in `pocket-ace-cover/portada-prompts.md` |
 | `public/games/volt-bow.jpg` | Nano Banana 3 in Google AI Studio, 2026-12-23; prompts kept by the author in `volt-bow/portada/portada-prompts.md` |
-| `public/games/relieve.jpg` | Capture of Relieve itself, 2026-12-29, with the Volt Bow backdrop (`ruins-view.webp`) on the screen. Provisional |
+| `public/games/relieve.jpg` | Nano Banana 3 in the Gemini app, 2026-12-30, from the own characters and a capture of the cinema itself; prompts kept by the author in `relieve-cover/relieve-cover-prompts.md` |
 | `public/ablast/sky-orbit.jpg` | Nano Banana in Google AI Studio |
 
 ## AI-generated models
