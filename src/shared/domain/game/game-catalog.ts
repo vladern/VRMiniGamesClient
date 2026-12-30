@@ -88,7 +88,7 @@ export const DEFAULT_GAMES: GameInfo[] = [
     controls: 'Trigger or pinch: show the controls · Stick: jump 10 seconds',
     accentColor: '#9b5de5',
     coverImage: '/games/volt-cinema.jpg',
-    coverAlt: 'Volt Cinema: a cat, a robot, a wolf and their friends watch a spaceship fly out of the cinema screen',
+    coverAlt: 'Volt Cinema: a cat, a robot, a wolf and their friends watch a spaceship fly out of the screen, under a neon sign',
     modeBadge: 'WEBXR 3D · PC',
     highlights: ['Your Own Videos', '2D to 3D Live', 'Nothing Uploaded'],
   },
