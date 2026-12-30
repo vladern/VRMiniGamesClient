@@ -14,7 +14,7 @@ export interface VideoSource {
   id: string;
   title: string;
   layout: FrameLayout;
-  /** Nobody has looked at its pictures yet, so it may turn out to be 3D already. */
+  /** Nobody has said for sure what it holds, so it may turn out to be 3D already. */
   isUnseen?: boolean;
   /** Its black bars, if they are known before it starts. */
   bars?: Bars;

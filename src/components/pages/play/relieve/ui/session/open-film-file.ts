@@ -20,7 +20,7 @@ export async function openFilmFile(file: File, start: number): Promise<OpenedFil
   const url = URL.createObjectURL(file);
   try {
     const { layout, bars, silentAudio } = await inspectVideo(file, url);
-    const source: FilmSource = { kind: 'video', id, title, layout, bars, start, shared: file, open: (settings) => openVideo(url, settings) };
+    const source: FilmSource = { kind: 'video', id, title, layout, bars, isUnseen: true, start, shared: file, open: (settings) => openVideo(url, settings) };
     return { source, silentAudio, close: () => URL.revokeObjectURL(url) };
   } catch (error) {
     URL.revokeObjectURL(url);

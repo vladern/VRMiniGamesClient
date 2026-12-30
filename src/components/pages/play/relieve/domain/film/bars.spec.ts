@@ -105,21 +105,29 @@ describe('shrinkGrey', () => {
 });
 
 describe('LayoutGuesser', () => {
-  /** Each `shot` is another picture, always with something new. */
-  const scene = (x: number, y: number, shot: number): number => 128 + 60 * Math.sin(x * (0.1 + shot * 0.07) + y * 0.13 + shot * 2) + 50 * Math.cos(y * (0.08 + shot * 0.05) - x * 0.11 + shot);
+  /** Soft spots without a pattern: waves look like themselves anywhere. */
+  const spot = (x: number, y: number): number => Math.abs(Math.sin(x * 127.1 + y * 311.7) * 43758.5) % 1;
+  const scene = (x: number, y: number, shot: number): number => {
+    const [column, row] = [Math.floor(x / 5), Math.floor(y / 5) + shot * 100];
+    const [a, b] = [(x / 5) % 1, (y / 5) % 1];
+    const across = (line: number): number => spot(column, line) * (1 - a) + spot(column + 1, line) * a;
+    return 20 + 210 * (across(row) * (1 - b) + across(row + 1) * b);
+  };
   const guess = (value: (x: number, y: number, shot: number) => number, shots: number): unknown[] => {
     const guesser = new LayoutGuesser();
     return Array.from({ length: shots }, (_, shot) => guesser.look(draw((x, y) => value(x, y, shot)), { across: 0, down: 0 }));
   };
 
   it('knows a film with both views after a few different pictures', () => {
-    const answers = guess((x, y, shot) => scene(x % 60, y, shot), 8);
-    expect(answers.slice(0, 7).every((answer) => answer === null)).toBe(true);
-    expect(answers[7]).toBe('side-by-side');
+    const answers = guess((x, y, shot) => scene(x % 60, y, shot), 5);
+    expect(answers.slice(0, 4).every((answer) => answer === null)).toBe(true);
+    expect(answers[4]).toBe('side-by-side');
   });
 
   it('leaves a normal film alone', () => {
-    expect(guess(scene, 8)[7]).toBe('mono');
+    const answers = guess(scene, 60);
+    expect(answers.slice(0, 59).every((answer) => answer === null)).toBe(true);
+    expect(answers[59]).toBe('mono');
   });
 
   it('learns nothing from a picture that stays', () => {

@@ -40,7 +40,9 @@ describe('detectLayout', () => {
     expect(detectLayout({ ...film, likeness: { across: apart, down: alike } })).toBe('over-under');
     expect(detectLayout({ ...film, likeness: { across: [0.99, 0.99], down: apart } })).toBe('mono');
     expect(detectLayout({ ...film, likeness: { across: [0.99, 0.98, 0.5], down: apart } })).toBe('mono');
-    expect(detectLayout({ ...film, likeness: { across: [0.85, 0.83, 0.86], down: apart } })).toBe('mono');
+    expect(detectLayout({ ...film, likeness: { across: [0.7, 0.72, 0.68], down: apart } })).toBe('mono');
+    // One odd moment in a longer look, such as a title.
+    expect(detectLayout({ ...film, likeness: { across: [0.9, 0.3, 0.88, 0.95, 0.91, 0.86], down: apart } })).toBe('side-by-side');
   });
 
   it('knows a frame twice as wide as a film', () => {
@@ -82,17 +84,24 @@ describe('views of a 3D file', () => {
 });
 
 describe('halvesLikeness', () => {
-  const picture = (value: (x: number, y: number) => number) => ({ grey: Uint8Array.from({ length: 48 * 24 }, (_, i) => value(i % 48, Math.floor(i / 48))), width: 48, height: 24 });
-  const scene = (x: number, y: number): number => 128 + 60 * Math.sin(x * 0.9 + y * 0.4) + 50 * Math.cos(y * 0.7 - x * 0.2);
+  const picture = (value: (x: number, y: number) => number) => ({ grey: Uint8Array.from({ length: 192 * 108 }, (_, i) => value(i % 192, Math.floor(i / 192))), width: 192, height: 108 });
+  /** Soft spots without a pattern: waves look like themselves anywhere. */
+  const spot = (x: number, y: number): number => Math.abs(Math.sin(x * 127.1 + y * 311.7) * 43758.5) % 1;
+  const scene = (x: number, y: number): number => {
+    const [column, row] = [Math.floor(x / 5), Math.floor(y / 5)];
+    const [a, b] = [(x / 5) % 1, (y / 5) % 1];
+    const across = (line: number): number => spot(column, line) * (1 - a) + spot(column + 1, line) * a;
+    return 20 + 210 * (across(row) * (1 - b) + across(row + 1) * b);
+  };
 
   it('compares both halves', () => {
-    const pair = picture((x, y) => scene(x % 24, y));
+    const pair = picture((x, y) => scene(x % 96, y));
     expect(halvesLikeness(pair, 'across')).toBeCloseTo(1);
     expect(halvesLikeness(pair, 'down')).toBeLessThan(0.8);
   });
 
   it('allows for what is not in the same place in both views', () => {
-    expect(halvesLikeness(picture((x, y) => (x < 24 ? scene(x, y) : scene(x - 24 + 2, y))), 'across')).toBeCloseTo(1);
+    expect(halvesLikeness(picture((x, y) => (x < 96 ? scene(x, y) : scene(x - 96 + (y < 48 ? 6 : -6), y))), 'across')).toBeCloseTo(1);
   });
 
   it('says nothing of a black picture', () => {
