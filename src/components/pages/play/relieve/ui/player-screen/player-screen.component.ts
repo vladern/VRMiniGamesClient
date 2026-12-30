@@ -13,6 +13,8 @@ import { BENCH_REPORTS, NEW_DEPTH_ESTIMATOR } from '../tokens';
 import { WaitingGameComponent } from '../waiting-game/waiting-game.component';
 import { ViewingPanelComponent } from './viewing-panel.component';
 
+/** Seconds from where it starts within which nobody has watched it yet. */
+const JUST_OPEN = 0.5;
 const NOTHING: CinemaState = { phase: 'preparing', wantsPlay: false, position: 0, duration: 0, isInHeadset: false, waited: 0, preparation: null, others: '' };
 const JUMP_SECONDS = 10;
 const IDLE_MS = 3000;
@@ -248,7 +250,10 @@ export class PlayerScreenComponent implements OnDestroy {
             console.warn('The 3D stopped', message);
             this.problem.set("The 3D couldn't go on, so you're seeing the original picture. Open the film again to try once more.");
           },
-          onLayout: (layout) => this.zone.run(() => this.session.findLayout(layout)),
+          onLayout: (layout) => {
+            this.zone.run(() => this.session.findLayout(layout));
+            this.startAtOnce();
+          },
           onReport: (report) => this.reports.save(report),
         }),
       );
@@ -265,11 +270,21 @@ export class PlayerScreenComponent implements OnDestroy {
       cinema.dress(this.session.person(), this.session.hat());
       this.accompany();
       if (this.isAsked()) this.run(() => cinema.play());
+      else if (source.layout !== 'mono') this.startAtOnce();
       this.isAsked.set(false);
       await this.zone.runOutsideAngular(() => cinema.prepare());
     } catch (error) {
       this.problem.set(error instanceof Error ? error.message : String(error));
     }
+  }
+
+  /** A film that is 3D already has nothing to get ready, so it just starts. Not with others, nor if it was stopped halfway. */
+  private startAtOnce(): void {
+    const { cinema, playing } = this;
+    if (!cinema || playing?.kind !== 'video' || this.party.companion()) return;
+    if (cinema.state.wantsPlay || Math.abs(cinema.state.position - playing.start) > JUST_OPEN) return;
+    // Some browsers want a click first, and then the button is there.
+    this.zone.runOutsideAngular(() => cinema.play()).catch(() => cinema.pause());
   }
 
   /** Watches what is on with the room, if there is one. */

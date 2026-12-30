@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { detectLayout } from './detect-layout';
 import { fitPicture } from './fit-picture';
 import { halvesLikeness } from './halves-likeness';
+import { isDoubtful } from './is-doubtful';
 import { unplayableAudio } from './unplayable-audio';
 import { viewAspect } from './view-aspect';
 import { viewParts } from './view-parts';
@@ -47,6 +48,14 @@ describe('detectLayout', () => {
 
   it('knows a frame twice as wide as a film', () => {
     expect(detectLayout({ ...film, width: 3840, likeness: { across: [0.8], down: [0.1] } })).toBe('side-by-side');
+  });
+});
+
+describe('isDoubtful', () => {
+  it('asks for more moments only when they could change the answer', () => {
+    expect(isDoubtful({ across: [0.4, 0.3, 0.5], down: [0.2, 0.4, 0.3] })).toBe(false);
+    expect(isDoubtful({ across: [0.7, 0.9, 0.5], down: [0.2, 0.4, 0.3] })).toBe(true);
+    expect(isDoubtful({ across: [0.4], down: [0.2] })).toBe(true);
   });
 });
 
