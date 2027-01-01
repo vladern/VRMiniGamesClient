@@ -134,7 +134,7 @@ export class HeadsetShow {
     return this.layer?.size ?? null;
   }
 
-  draw({ now, frame, film, version, picture, captions, message, card, state }: HeadsetFrame): void {
+  draw({ now, frame, film, version, picture, captions, hasCaptionsOn, message, card, state }: HeadsetFrame): void {
     if (this.isReleased) return;
     const seconds = Math.min(0.1, (now - this.drawnAt) / 1000);
     this.drawnAt = now;
@@ -154,7 +154,7 @@ export class HeadsetShow {
       const { me, others, id } = this.people.company;
       const neighbours = [...others.values()].map(({ name, here }) => ({ name, seat: here.seat }));
       const panel = {
-        view: this.view, title: this.title, message: (now < this.notice.until && this.notice.text) || this.message || message, position, duration, wantsPlay, isRelief, intensity, swapEyes, captions,
+        view: this.view, title: this.title, message: (now < this.notice.until && this.notice.text) || this.message || message, position, duration, wantsPlay, isRelief, intensity, swapEyes, captions, hasCaptionsOn,
         canStart: state.preparation !== null || state.others !== '', seat: this.seat, hasSnacks: this.snacks.isOn, person: personFor(me.person, id), hat: me.hat, hasMic: neighbours.length > 0 ? me.hasMic : null, others: neighbours,
       };
       if (this.nextSeat === null) this.people.update(frame, this.space, this.session.inputSources, seconds, this.controls.isVisible && this.view === 'look');
@@ -237,6 +237,8 @@ export class HeadsetShow {
         return this.events.onPicture({ ...picture, swapEyes: !picture.swapEyes });
       case 'captions':
         return this.events.onNextCaptions();
+      case 'captions-on':
+        return this.events.onToggleCaptions();
       case 'smaller':
       case 'larger':
         return this.setScreen({ ...screenSettings, size: screenSettings.size + (action.id === 'larger' ? 1 : -1) });

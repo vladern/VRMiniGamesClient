@@ -7,8 +7,10 @@ import type { PictureShape } from '../../../domain/film/picture-shape.types';
 import { LayoutGuesser } from '../../../domain/film/layout-guesser';
 import { seeBars } from '../../../domain/film/see-bars';
 import { NO_BARS } from '../../../domain/film/no-bars';
+import type { PictureSize } from '../../../domain/film/true-size.types';
 import { PictureLook } from '../../scene/picture-look';
 import type { VideoSource } from './film.types';
+import { sizeOfVideo } from './size-of-video';
 
 /** Seconds of film between looks. */
 const LOOK_EVERY = 1;
@@ -17,6 +19,7 @@ const LOOK_EVERY = 1;
 export class PictureFollower {
   shape: PictureShape;
   private readonly sight = new PictureLook();
+  private readonly size: PictureSize;
   private across: BarFollower;
   private down: BarFollower;
   private guesser: LayoutGuesser | null;
@@ -27,14 +30,15 @@ export class PictureFollower {
 
   constructor(
     private readonly renderer: WebGLRenderer,
-    private readonly video: HTMLVideoElement,
+    video: HTMLVideoElement,
     { layout, bars = NO_BARS, isUnseen }: VideoSource,
     /** The file holds both views, and nobody had said so. */
     private readonly onLayout: (layout: FrameLayout) => void,
   ) {
     this.across = new BarFollower(bars.across);
     this.down = new BarFollower(bars.down);
-    this.shape = pictureShape(layout, video.videoWidth, video.videoHeight, bars);
+    this.size = sizeOfVideo(video);
+    this.shape = pictureShape(layout, this.size.width, this.size.height, bars);
     this.guesser = isUnseen && layout === 'mono' ? new LayoutGuesser() : null;
   }
 
@@ -81,7 +85,6 @@ export class PictureFollower {
   }
 
   private reshape(layout: FrameLayout): void {
-    const { videoWidth, videoHeight } = this.video;
-    this.shape = pictureShape(layout, videoWidth, videoHeight, { across: this.across.size, down: this.down.size });
+    this.shape = pictureShape(layout, this.size.width, this.size.height, { across: this.across.size, down: this.down.size });
   }
 }

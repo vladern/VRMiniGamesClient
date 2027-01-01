@@ -8,6 +8,8 @@ export interface HeadsetEvents {
   onPicture(picture: PictureSettings): void;
   /** Puts on the next subtitles, or none after the last. */
   onNextCaptions(): void;
+  /** Takes the subtitles off, or puts them on again. */
+  onToggleCaptions(): void;
   onPerson(person: PersonName): void;
   onHat(hat: HatName): void;
   /** Turns the microphone on or off. Rejects with words for the viewer. */
@@ -22,8 +24,9 @@ export interface HeadsetFrame {
   /** Goes up when the film or its subtitles change. */
   version: number;
   picture: PictureSettings;
-  /** The subtitles that are on, or empty if the film has none. */
+  /** What the panel calls the subtitles, or empty if the film has none. */
   captions: string;
+  hasCaptionsOn: boolean;
   message: string;
   /** For the screen, while the film can't start. */
   card: LoadingCard | null;

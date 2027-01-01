@@ -21,8 +21,9 @@ export interface PanelState {
   swapEyes: boolean;
   /** Whether the film is waiting for its depth and could start without the rest. */
   canStart: boolean;
-  /** The subtitles that are on, or empty if the film has none. */
+  /** What the button that changes the subtitles says, or empty if the film has none. */
   captions: string;
+  hasCaptionsOn: boolean;
   seat: Seat;
   /** Whether there is popcorn and a drink at the seat. */
   hasSnacks: boolean;
@@ -36,7 +37,7 @@ export interface PanelState {
 
 /** What can be pressed. A slider and a seat come with their value. */
 export type PanelAction =
-  | { id: 'play' | 'start' | 'back' | 'forward' | 'relief' | 'swap' | 'captions' | 'leave' | 'snacks' | 'mic' | 'recentre' | 'smaller' | 'larger' | 'farther' | 'nearer' }
+  | { id: 'play' | 'start' | 'back' | 'forward' | 'relief' | 'swap' | 'captions' | 'captions-on' | 'leave' | 'snacks' | 'mic' | 'recentre' | 'smaller' | 'larger' | 'farther' | 'nearer' }
   | { id: 'view'; view: PanelView }
   | { id: 'seek' | 'intensity'; value: number }
   | { id: 'person'; person: PersonName }

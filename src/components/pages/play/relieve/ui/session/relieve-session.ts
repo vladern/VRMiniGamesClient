@@ -20,6 +20,8 @@ import { openFilmFile } from './open-film-file';
 import { roomFilm } from './room-film';
 import type { CaptionTrack } from './relieve-session.types';
 
+/** What fits on the button of the headset. */
+const NAME_LENGTH = 16;
 const CAPTIONS = /\.(srt|vtt)$/i;
 
 /** What the screens of the cinema share: the film that is open and how the viewer likes to see it. */
@@ -49,7 +51,9 @@ export class RelieveSession {
   readonly layout = computed(() => this.foundLayout() ?? this.source()?.layout ?? 'mono');
   readonly captions = computed(() => this.tracks()[this.track()]?.captions ?? []);
   /** For the panel of the headset: empty if there is nothing to choose. */
-  readonly captionsName = computed(() => (this.tracks().length === 0 ? '' : this.track() < 0 ? 'Subtitles off' : 'Subtitles on'));
+  readonly captionsName = computed(() => (this.tracks().length === 0 ? '' : (this.tracks()[this.track()]?.name.slice(0, NAME_LENGTH).trimEnd() ?? 'Subtitles off')));
+  /** The ones to put on again after taking them off. */
+  private lastTrack = 0;
   private handle: FileSystemFileHandle | null = null;
   private closeFile: () => void = () => undefined;
 
@@ -126,6 +130,13 @@ export class RelieveSession {
     this.track.update((track) => (track + 1 < this.tracks().length ? track + 1 : -1));
   }
 
+  /** Without them, or with the last ones again. */
+  toggleCaptions(): void {
+    const track = this.track();
+    if (track >= 0) this.lastTrack = track;
+    this.track.set(track >= 0 ? -1 : Math.min(this.lastTrack, this.tracks().length - 1));
+  }
+
   setPicture(change: Partial<PictureSettings>): void {
     this.picture.update((picture) => ({ ...picture, ...change }));
     this.keepPreferences();
@@ -191,6 +202,7 @@ export class RelieveSession {
     this.foundLayout.set(null);
     this.tracks.set([]);
     this.track.set(-1);
+    this.lastTrack = 0;
     this.notice.set('');
     this.handle = null;
     this.closeFile();

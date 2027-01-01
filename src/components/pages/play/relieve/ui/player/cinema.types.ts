@@ -40,6 +40,8 @@ export interface CinemaEvents {
   /** Changed from inside the headset. */
   onPicture(picture: PictureSettings): void;
   onNextCaptions(): void;
+  /** Takes the subtitles off, or puts them on again. */
+  onToggleCaptions(): void;
   onPerson(person: PersonName): void;
   onHat(hat: HatName): void;
   /** Turns the microphone on or off. Rejects with words for the viewer. */

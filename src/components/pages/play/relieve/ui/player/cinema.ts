@@ -176,6 +176,7 @@ export class Cinema {
         this.events.onPicture(picture);
       },
       onNextCaptions: () => this.events.onNextCaptions(),
+      onToggleCaptions: () => this.events.onToggleCaptions(),
       onPerson: (person) => this.events.onPerson(person),
       onHat: (hat) => this.events.onHat(hat),
       onMic: () => this.events.onMic(),
@@ -222,7 +223,7 @@ export class Cinema {
     this.captionPicture.write(captionAt(this.captions, reel.position), reel.shape.aspect);
     const session = renderer.xr.getSession();
     if (session && this.headset) {
-      this.headset.draw({ now, frame, film: picture && this.view(picture, this.picture.isRelief, this.headset.viewing), version: picture ? picture.version + this.captionPicture.version : 0, picture: this.picture, captions: this.captionsName, message: this.words, card: this.isBroken || this.hasLostDepth ? null : loadingCard(this.state), state: this.state });
+      this.headset.draw({ now, frame, film: picture && this.view(picture, this.picture.isRelief, this.headset.viewing), version: picture ? picture.version + this.captionPicture.version : 0, picture: this.picture, captions: this.captionsName, hasCaptionsOn: this.captions.length > 0, message: this.words, card: this.isBroken || this.hasLostDepth ? null : loadingCard(this.state), state: this.state });
     } else if (picture && !session) {
       this.flat.draw(renderer, this.view(picture, this.picture.mode !== 'flat', null), reel.shape.aspect, this.picture);
     }

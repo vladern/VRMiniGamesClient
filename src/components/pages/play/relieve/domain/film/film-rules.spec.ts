@@ -3,6 +3,7 @@ import { detectLayout } from './detect-layout';
 import { fitPicture } from './fit-picture';
 import { halvesLikeness } from './halves-likeness';
 import { isDoubtful } from './is-doubtful';
+import { trueSize } from './true-size';
 import { unplayableAudio } from './unplayable-audio';
 import { viewAspect } from './view-aspect';
 import { viewParts } from './view-parts';
@@ -89,6 +90,22 @@ describe('views of a 3D file', () => {
     const [left, right] = viewParts('side-by-side', { across: 0.1, down: 0.2 });
     expect(left).toEqual({ width: 0.4, height: expect.closeTo(0.6), x: 0.05, y: 0.2 });
     expect(right.x).toBeCloseTo(0.55);
+  });
+});
+
+describe('trueSize', () => {
+  const size = (width: number, height: number) => ({ width, height });
+
+  it('pays no attention to a label that would stretch a wide film', () => {
+    expect(trueSize(size(1920, 800), size(1920, 1080))).toEqual(size(1920, 800));
+    expect(trueSize(size(3840, 1600), size(2844, 1600))).toEqual(size(3840, 1600));
+  });
+
+  it('believes the label of everything else', () => {
+    // A DVD, old cameras, a film as it should be, and two whole views in one frame.
+    for (const [pixels, labelled] of [[size(720, 576), size(1024, 576)], [size(1440, 1080), size(1920, 1080)], [size(1920, 800), size(1920, 804)], [size(3840, 1080), size(1920, 1080)]]) {
+      expect(trueSize(pixels, labelled)).toEqual(labelled);
+    }
   });
 });
 

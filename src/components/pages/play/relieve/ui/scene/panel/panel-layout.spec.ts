@@ -3,7 +3,7 @@ import { PANEL_WIDTH, TARGET, panelLayout } from './panel-layout';
 import type { PanelState } from './panel.types';
 
 const state: PanelState = {
-  view: 'main', title: 'A film', message: '', position: 30, duration: 120, wantsPlay: true, isRelief: true, intensity: 0.4, swapEyes: false, captions: 'English', canStart: false,
+  view: 'main', title: 'A film', message: '', position: 30, duration: 120, wantsPlay: true, isRelief: true, intensity: 0.4, swapEyes: false, captions: 'English', hasCaptionsOn: true, canStart: false,
   seat: { row: 3, column: 5 }, hasSnacks: true, person: 'cat', hat: 'none', hasMic: null, others: [],
 };
 
@@ -31,6 +31,13 @@ describe('panelLayout', () => {
 
   it('lets the film start without the rest of its depth', () => {
     expect(panelLayout({ ...state, canStart: true }).controls.map((control) => control.act(0))).toContainEqual({ id: 'start' });
+  });
+
+  it('takes the subtitles off from the main view, if the film has any', () => {
+    const captions = (shown: PanelState) => panelLayout(shown).controls.find((control) => control.act(0).id === 'captions-on');
+    expect(captions(state)!.isOn).toBe(true);
+    expect(captions({ ...state, hasCaptionsOn: false })!.isOn).toBe(false);
+    expect(captions({ ...state, captions: '' })).toBeUndefined();
   });
 
   it('doesn’t let anybody sit on somebody else', () => {

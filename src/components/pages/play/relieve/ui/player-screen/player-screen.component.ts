@@ -245,6 +245,7 @@ export class PlayerScreenComponent implements OnDestroy {
           onState: (state) => this.follow(state),
           onPicture: (picture) => this.session.setPicture(picture),
           onNextCaptions: () => this.session.nextTrack(),
+          onToggleCaptions: () => this.session.toggleCaptions(),
           onPerson: (person) => this.session.setPerson(person),
           onHat: (hat) => this.session.setHat(hat),
           onMic: () => this.party.toggleMic(),
