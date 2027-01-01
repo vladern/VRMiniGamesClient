@@ -51,6 +51,8 @@ export class PlayerScreenComponent implements OnDestroy {
   private readonly isBroken = signal(false);
   /** Its 3D got ready before anybody pressed play. */
   private readonly hasWaited = signal(false);
+  /** The film has played since it was opened, here or in the headset. */
+  private readonly hasPlayed = signal(false);
   /** Play was pressed before the film was open. */
   private readonly isAsked = signal(false);
   protected readonly position = computed(() => this.dragged() ?? this.state().position);
@@ -61,6 +63,8 @@ export class PlayerScreenComponent implements OnDestroy {
     return phase === 'waiting' && !this.card() && !this.isBroken() ? waitingWords(waited) : '';
   });
   protected readonly isFresh = computed(() => this.hasWaited() && this.state().phase === 'paused' && !this.wantsPlay() && !this.isBroken());
+  /** In a headset, a film that is ready waits for the viewer to go into the cinema. */
+  protected readonly isAtDoor = computed(() => this.hasHeadset() && this.session.source()?.kind === 'video' && this.state().phase === 'paused' && !this.hasPlayed() && !this.card() && !this.wantsPlay() && !this.isBroken());
   /** Only on the page: in the headset the AI makes the view jerk, and following something with the eyes would be unpleasant. */
   protected readonly showsGame = computed(() => this.state().preparation !== null && !this.state().isInHeadset);
   private cinema: Cinema | null = null;
@@ -233,6 +237,7 @@ export class PlayerScreenComponent implements OnDestroy {
     this.problem.set('');
     this.isBroken.set(false);
     this.hasWaited.set(false);
+    this.hasPlayed.set(false);
     // A canvas keeps its graphics context for good, so every film gets a new one.
     const canvas = document.createElement('canvas');
     stage.replaceChildren(canvas);
@@ -287,10 +292,10 @@ export class PlayerScreenComponent implements OnDestroy {
     this.isBroken.set(true);
   }
 
-  /** A film that is 3D already has nothing to get ready, so it just starts. Not with others, nor if it was stopped halfway. */
+  /** A film that is 3D already has nothing to get ready, so it just starts. Not with others, nor if it was stopped halfway, nor in a headset, where the cinema comes first. */
   private startAtOnce(): void {
     const { cinema, playing } = this;
-    if (!cinema || playing?.kind !== 'video' || this.party.companion()) return;
+    if (!cinema || playing?.kind !== 'video' || this.party.companion() || this.hasHeadset()) return;
     if (cinema.state.wantsPlay || Math.abs(cinema.state.position - playing.start) > JUST_OPEN) return;
     // Some browsers want a click first, and then the button is there.
     this.zone.runOutsideAngular(() => cinema.play()).catch(() => cinema.pause());
@@ -307,6 +312,7 @@ export class PlayerScreenComponent implements OnDestroy {
 
   private follow(state: CinemaState): void {
     this.state.set(state);
+    if (state.phase === 'playing') this.hasPlayed.set(true);
     if (state.preparation) this.hasWaited.set(true);
     else if (state.phase === 'playing') this.hasWaited.set(false);
     if (state.phase === 'ended' || (state.phase === 'playing' && performance.now() - this.rememberedAt > REMEMBER_MS)) this.remember();

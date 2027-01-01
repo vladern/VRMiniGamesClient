@@ -17,6 +17,15 @@
       <div #stage class="stage" (click)="onStage()"></div>
       @if (card(); as card) {
         <vrmg-relieve-loading class="loading" [card]="card" [wantsPlay]="wantsPlay()" [hasGame]="showsGame()" [record]="session.bestScore()" (played)="togglePlay()" (started)="startNow()" (beaten)="session.keepScore($event)" />
+      } @else if (isAtDoor()) {
+        <div class="door">
+          <p role="status">Your film is ready</p>
+          <button id="enter" type="button" class="enter" (click)="enterVr(false)">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-4l-2.4-3h-3.2L8 18H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/></svg>
+            Enter the cinema
+          </button>
+          <button id="play-here" type="button" class="here" (click)="togglePlay()">Play it here, without VR</button>
+        </div>
       } @else if (isFresh()) {
         <button id="ready" type="button" class="ready" (click)="togglePlay()">
           <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" /></svg>
@@ -24,6 +33,12 @@
         </button>
       }
       <p id="message" class="message" role="status">{{ message() }}</p>
+      @if (hasHeadset() && !isAtDoor()) {
+        <button id="enter-bar" type="button" class="enter bar" (click)="enterVr(false)">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-4l-2.4-3h-3.2L8 18H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/></svg>
+          Enter the cinema
+        </button>
+      }
       @if (session.source()?.kind === 'video') {
         <div class="transport">
           <button id="play" type="button" class="play" [attr.aria-label]="wantsPlay() ? 'Pause' : 'Play'" (click)="togglePlay()">
@@ -41,6 +56,6 @@
       }
     </div>
 
-    <vrmg-relieve-viewing-panel [canEnter]="hasHeadset()" [canCompare]="!party.companion() && hasHeadset() && session.source()?.kind === 'video'" (entered)="enterVr(false)" (compared)="enterVr(true)" (filled)="toggleFill()" (layoutChosen)="session.setLayout($event, state().position)" />
+    <vrmg-relieve-viewing-panel [canCompare]="!party.companion() && hasHeadset() && session.source()?.kind === 'video'" (compared)="enterVr(true)" (filled)="toggleFill()" (layoutChosen)="session.setLayout($event, state().position)" />
   </div>
 </div>

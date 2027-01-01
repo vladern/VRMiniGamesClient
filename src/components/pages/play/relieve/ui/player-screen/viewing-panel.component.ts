@@ -12,9 +12,7 @@ import { LAYOUTS, MODES, QUALITIES } from './viewing-panel.constants';
 })
 export class ViewingPanelComponent {
   protected readonly session = inject(RelieveSession);
-  readonly canEnter = input(false);
   readonly canCompare = input(false);
-  readonly entered = output<void>();
   readonly compared = output<void>();
   readonly filled = output<void>();
   readonly layoutChosen = output<FrameLayout>();

@@ -1,6 +1,3 @@
-@if (canEnter()) {
-  <button id="enter" type="button" class="primary" (click)="entered.emit()">Enter the cinema</button>
-}
 <h2 id="how">How are you watching?</h2>
 <div class="modes" role="group" aria-labelledby="how">
   @for (mode of modes; track mode.id) {
