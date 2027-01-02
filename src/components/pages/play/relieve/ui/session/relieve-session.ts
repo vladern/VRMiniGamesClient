@@ -11,7 +11,7 @@ import type { WatchedEntry } from '../../domain/ports/watched-films.port';
 import type { QualityChoice } from '../../domain/quality/quality.types';
 import { deviceFilmId } from '../../domain/watched/device-film-id';
 import { resumePoint } from '../../domain/watched/resume-point';
-import { PREFERENCES, WATCHED_FILMS } from '../tokens';
+import { KEPT_DEPTH, PREFERENCES, WATCHED_FILMS } from '../tokens';
 import type { FilmSource } from '../player/film/film.types';
 import { DEFAULT_PREFERENCES } from './default-preferences';
 import type { FilmFile } from './film-file.types';
@@ -29,6 +29,7 @@ const CAPTIONS = /\.(srt|vtt)$/i;
 export class RelieveSession {
   private readonly preferences = inject(PREFERENCES);
   private readonly watchedFilms = inject(WATCHED_FILMS);
+  private readonly keptDepth = inject(KEPT_DEPTH);
   private readonly saved = this.preferences.load();
 
   readonly source = signal<FilmSource | null>(null);
@@ -193,7 +194,7 @@ export class RelieveSession {
   }
 
   async forget(id: string): Promise<void> {
-    await this.watchedFilms.remove(id);
+    await Promise.all([this.watchedFilms.remove(id), this.keptDepth.forget(id)]);
     await this.refreshWatched();
   }
 

@@ -12,7 +12,8 @@ export interface AheadParts {
   lead: LeadVideo;
   /** Media time of a new frame of `lead`, or null. */
   take: () => number | null;
-  grab: () => VideoFrame;
+  /** That frame, or null if it is gone: a film that comes from a server may jump or run out at that very moment. */
+  grab: () => VideoFrame | null;
   /** Tells if a frame is the first of a new shot, compared with the one before. */
   isCut: (frame: VideoFrame) => Promise<boolean>;
   /** Remembers what the frame looks like and gives back where. */

@@ -12,9 +12,15 @@ export interface DepthOptions {
   batch: number;
 }
 
+/** Where the model came from. `unkept` is the network too, but this device couldn't keep it for the next time. */
+export type ModelOrigin = 'device' | 'network' | 'unkept';
+
 export interface DepthReady {
   gpu: string;
   loadMs: number;
+  origin: ModelOrigin;
+  /** What happened on the way to the model, to find out why it wasn't on the device. */
+  steps: string[];
 }
 
 export interface DepthMap {
@@ -28,6 +34,13 @@ export interface DepthMap {
   inferenceMs: number;
   /** Changes of shot seen so far. */
   cuts: number;
+}
+
+/** Where the estimators come from. */
+export interface DepthEstimators {
+  warm(): Promise<void>;
+  take(): DepthEstimator;
+  cool(): void;
 }
 
 /** Works out how far each part of a video frame is. Takes one frame at a time. */

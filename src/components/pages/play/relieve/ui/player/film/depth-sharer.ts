@@ -7,9 +7,8 @@ import type { StoredDepth } from '../../scene/depth-store.types';
 /** At once, so that a room opened halfway doesn't stop the picture. */
 const MOST_BUSY = 2;
 
-/** Gives the room every map of the film, in order, also those made before anybody came. */
+/** Gives every map of the film, in order, to the room or to who keeps them, also those made before. */
 export class DepthSharer {
-  private readonly shared = new WeakSet<StoredDepth>();
   private clears: number;
   private busy = 0;
   private inOrder = Promise.resolve();
@@ -17,7 +16,9 @@ export class DepthSharer {
   constructor(
     private readonly depths: DepthStore,
     private readonly renderer: WebGLRenderer,
-    private readonly host: PartyHost,
+    private readonly host: Pick<PartyHost, 'addDepth' | 'forgetDepth'>,
+    /** The ones that don't have to be given. */
+    private readonly shared = new WeakSet<StoredDepth>(),
   ) {
     this.clears = depths.clears;
   }

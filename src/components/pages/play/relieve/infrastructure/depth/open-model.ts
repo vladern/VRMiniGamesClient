@@ -9,8 +9,10 @@ import { Glance } from './glance';
 const numberType = (metadata: ort.InferenceSession.ValueMetadata): 'float16' | 'float32' =>
   metadata.isTensor && metadata.type === 'float16' ? 'float16' : 'float32';
 
-export const openModel = async (weights: Uint8Array, width: number, height: number, batch: number): Promise<DepthModel> => {
+export const openModel = async (weights: Uint8Array, width: number, height: number, batch: number, steps: string[]): Promise<DepthModel> => {
+  const began = performance.now();
   const session = await createSession(weights, width, height, batch);
+  const opened = performance.now();
   // The runtime creates the device, so the frames have to be prepared on that same one.
   const device = await ort.env.webgpu.device;
   const type = numberType(session.inputMetadata[0]);
@@ -19,5 +21,6 @@ export const openModel = async (weights: Uint8Array, width: number, height: numb
   const output = new DepthOutput(device, width, height, numberType(session.outputMetadata[0]));
   const model = { session, preprocessor, input, output, glance: new Glance(device) };
   await checkModel(device, model);
+  steps.push(`open: ${Math.round(opened - began)} ms`, `first runs: ${Math.round(performance.now() - opened)} ms`);
   return model;
 };

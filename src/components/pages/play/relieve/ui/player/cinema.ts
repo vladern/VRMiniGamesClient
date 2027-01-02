@@ -81,13 +81,14 @@ export class Cinema {
     renderer.xr.enabled = true;
     renderer.xr.setReferenceSpaceType('local-floor');
     const cinema = new Cinema(renderer, source, options, events);
-    const { newDepth, isLightDevice } = options;
+    const { newDepth, keptDepth, isLightDevice } = options;
     const parts = {
       renderer,
       newDepth: newDepth && (() => {
         cinema.loading = { share: null };
         return newDepth();
       }),
+      keptDepth,
       onLoading: (loading: Loading) => (cinema.loading = loading),
       onBroken: (message: string) => {
         cinema.message = message;
@@ -107,7 +108,14 @@ export class Cinema {
       throw error;
     }
     canvas.addEventListener('webglcontextlost', () => !cinema.isDisposed && parts.onBroken('The graphics chip restarted. Open the film again: it goes on from here.'));
-    renderer.setAnimationLoop((time, frame) => cinema.draw(time, frame));
+    renderer.setAnimationLoop((time, frame) => {
+      // An error here would stop the loop, and the film would hang for good.
+      try {
+        cinema.draw(time, frame);
+      } catch (error) {
+        console.error('A picture was lost', error);
+      }
+    });
     return cinema;
   }
 

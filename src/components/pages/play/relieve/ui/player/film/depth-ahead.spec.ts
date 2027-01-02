@@ -25,7 +25,9 @@ function setUp(length: number, aiMs: number, settings = { seconds: 20, enoughSec
     return frame / FPS;
   };
   const cutsAt: number[] = [];
-  const grab = () => ({ time: shownFrame / FPS, close: () => undefined }) as unknown as VideoFrame;
+  /** Like a film that comes from a server and has no picture at times. */
+  const lost = { every: 0, count: 0 };
+  const grab = () => (lost.every && ++lost.count % lost.every === 0 ? null : ({ time: shownFrame / FPS, close: () => undefined }) as unknown as VideoFrame);
   let seen = 0;
   const isCut = (frame: VideoFrame) => {
     const { time } = frame as unknown as { time: number };
@@ -50,7 +52,7 @@ function setUp(length: number, aiMs: number, settings = { seconds: 20, enoughSec
       onStep();
     }
   };
-  return { ahead, lead, maps, film, run, cutsAt, depth };
+  return { ahead, lead, maps, film, run, cutsAt, depth, lost };
 }
 const gaps = (maps: { time: number }[]): number[] => maps.slice(1).map(({ time }, i) => time - maps[i].time);
 
@@ -236,4 +238,33 @@ it('goes on while a headset plays the film, evenly spaced, at the speed the AI c
     expect(Math.max(...gaps(maps).slice(from + 2))).toBeLessThan(1.5);
     expect(keep.mock.lastCall![0]).toBeCloseTo(speed, 0);
   }
+});
+
+it('goes on from the depth kept on another day, and starts a shot there', async () => {
+  const { ahead, maps, depth, run } = setUp(300, 100, still);
+  maps.push({ time: 0 }, { time: 1 }, { time: 200 });
+  ahead.resume(200);
+  expect(ahead.margin(0)).toBe(200);
+  expect(ahead.isReady(0)).toBe(true);
+  expect(depth.send).not.toHaveBeenCalled();
+  await run(5);
+  expect(maps[3].time).toBeCloseTo(201, 0);
+  expect(maps[3].shot).toEqual({ after: 200, from: maps[3].time });
+});
+
+it('has nothing to do for a film that was kept whole', async () => {
+  const { ahead, maps, depth, run } = setUp(60, 100, still);
+  maps.push({ time: 0 }, { time: 59.9 });
+  ahead.resume(59.9);
+  await run(5);
+  expect(ahead.margin(0)).toBe(Infinity);
+  expect(depth.send).not.toHaveBeenCalled();
+});
+
+it('goes on when a picture is gone before it can be read', async () => {
+  const { ahead, maps, run, lost } = setUp(300, 97);
+  lost.every = 3;
+  await run(20);
+  expect(ahead.isReady(0)).toBe(true);
+  expect(Math.max(...gaps(maps))).toBeLessThan(0.6);
 });
