@@ -1,4 +1,5 @@
 import type { AblastWeaponId } from '../../domain/ablast-weapons.types';
+import { FLASH_LOOKS } from './flash/flash-tongues.constants';
 import { GunMotion } from './guns/gun-motion';
 import type { BlasterPose, BlasterSlot } from './ablast-weapon-anim.types';
 
@@ -6,6 +7,7 @@ const SLOTS: readonly BlasterSlot[] = ['desktop', 'left', 'right'];
 
 /** The recoil and the flash of each gun, and the motion of its pieces. */
 export class AblastWeaponAnimator {
+  private weapon: AblastWeaponId = 'pulse';
   private readonly motions: Record<BlasterSlot, GunMotion> = {
     desktop: new GunMotion(),
     left: new GunMotion(),
@@ -15,33 +17,24 @@ export class AblastWeaponAnimator {
   private slots: Record<BlasterSlot, {
     recoil: number;
     recoilVel: number;
-    flashTimer: number;
-    flashDuration: number;
-    flashSpinRad: number;
-    lightIntensity: number;
+    sinceShotS: number;
     phase: number;
-    shotsCount: number;
+    shots: number;
   }> = {} as Record<BlasterSlot, {
     recoil: number;
     recoilVel: number;
-    flashTimer: number;
-    flashDuration: number;
-    flashSpinRad: number;
-    lightIntensity: number;
+    sinceShotS: number;
     phase: number;
-    shotsCount: number;
+    shots: number;
   }>;
 
   private initSlot(slot: BlasterSlot): void {
     this.slots[slot] = {
       recoil: 0,
       recoilVel: 0,
-      flashTimer: 0,
-      flashDuration: 0.095,
-      flashSpinRad: 0,
-      lightIntensity: 0,
+      sinceShotS: Infinity,
       phase: slot === 'desktop' ? 0 : slot === 'left' ? 0.8 : 2.4,
-      shotsCount: 0,
+      shots: 0,
     };
   }
 
@@ -53,6 +46,8 @@ export class AblastWeaponAnimator {
 
   /** Both hands always carry the same weapon. */
   equip(weapon: AblastWeaponId, isCalm = false): void {
+    if (weapon !== this.weapon) for (const slot of SLOTS) this.slots[slot].sinceShotS = Infinity;
+    this.weapon = weapon;
     for (const slot of SLOTS) this.motions[slot].equip(weapon, isCalm);
   }
 
@@ -64,12 +59,10 @@ export class AblastWeaponAnimator {
   triggerFire(slot: BlasterSlot): void {
     this.motions[slot].fire();
     const s = this.slots[slot];
-    s.shotsCount++;
+    s.shots++;
+    s.sinceShotS = 0;
     s.recoil = Math.min(1, s.recoil + 0.85);
     s.recoilVel = 4.2;
-    s.flashTimer = 0.095;
-    s.flashSpinRad = (s.flashSpinRad + 1.95 + (s.shotsCount % 3) * 0.65) % (Math.PI * 2);
-    s.lightIntensity = 2.8;
   }
 
   step(dt: number): void {
@@ -88,8 +81,7 @@ export class AblastWeaponAnimator {
       }
 
       s.recoil = Math.max(-0.12, Math.min(1.0, s.recoil));
-      s.flashTimer = Math.max(0, s.flashTimer - clampedDt);
-      s.lightIntensity = Math.max(0, s.lightIntensity - clampedDt * 24);
+      s.sinceShotS += clampedDt;
     }
   }
 
@@ -105,20 +97,14 @@ export class AblastWeaponAnimator {
     const pitchDeg = s.recoil * 15;
     const rollDeg = idleRoll + (slot === 'left' ? -kick * 3 : kick * 3);
 
-    const flashVisible = s.flashTimer > 0;
-    const flashFrac = s.flashTimer / 0.095;
-    const flashScale = flashVisible ? 0.65 + flashFrac * 0.55 : 0.001;
-
     return {
       offsetX,
       offsetY,
       offsetZ,
       pitchDeg,
       rollDeg,
-      flashVisible,
-      flashScale,
-      flashSpinRad: s.flashSpinRad,
-      lightIntensity: s.lightIntensity,
+      flashAge: Math.min(1, s.sinceShotS / FLASH_LOOKS[this.weapon].lastsS),
+      shots: s.shots,
       gun: this.motions[slot].pose(),
     };
   }
@@ -128,8 +114,7 @@ export class AblastWeaponAnimator {
       const s = this.slots[slot];
       s.recoil = 0;
       s.recoilVel = 0;
-      s.flashTimer = 0;
-      s.lightIntensity = 0;
+      s.sinceShotS = Infinity;
       this.motions[slot].reset();
     }
   }

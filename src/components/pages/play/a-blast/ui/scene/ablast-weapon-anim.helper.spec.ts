@@ -9,10 +9,9 @@ describe('AblastWeaponAnimator', () => {
   });
 
   describe('At rest', () => {
-    it('should have flashVisible false, lightIntensity 0, and pitchDeg 0', () => {
+    it('should have no flash and pitchDeg 0', () => {
       const pose = animator.getPose('right');
-      expect(pose.flashVisible).toBe(false);
-      expect(pose.lightIntensity).toBe(0);
+      expect(pose.flashAge).toBe(1);
       expect(pose.pitchDeg).toBe(0);
     });
   });
@@ -23,22 +22,20 @@ describe('AblastWeaponAnimator', () => {
       const rightPose = animator.getPose('right');
       const leftPose = animator.getPose('left');
 
-      expect(rightPose.flashVisible).toBe(true);
-      expect(rightPose.lightIntensity).toBeGreaterThan(2);
+      expect(rightPose.flashAge).toBe(0);
       expect(rightPose.offsetZ).toBeGreaterThan(0.04);
       expect(rightPose.pitchDeg).toBeGreaterThan(10);
 
-      expect(leftPose.flashVisible).toBe(false);
+      expect(leftPose.flashAge).toBe(1);
     });
   });
 
   describe('step', () => {
-    it('should hide flash and decay lightIntensity after ~0.14s of frames', () => {
+    it('should hide the flash after ~0.14s of frames', () => {
       animator.triggerFire('right');
       for (let i = 0; i < 4; i++) animator.step(0.035);
       const pose = animator.getPose('right');
-      expect(pose.flashVisible).toBe(false);
-      expect(pose.lightIntensity).toBe(0);
+      expect(pose.flashAge).toBe(1);
     });
 
     it('should settle pitchDeg and offsetZ near 0 after ~0.6s of frames', () => {
@@ -50,15 +47,23 @@ describe('AblastWeaponAnimator', () => {
     });
   });
 
-  describe('flashSpinRad', () => {
-    it('should rotate flashSpinRad to distinct angles on consecutive fires', () => {
+  describe('equip', () => {
+    it('should drop the flash of the old weapon', () => {
+      animator.triggerFire('right');
+      animator.equip('rail');
+      expect(animator.getPose('right').flashAge).toBe(1);
+    });
+  });
+
+  describe('shots', () => {
+    it('should count each shot, so that every flash is different', () => {
       animator.triggerFire('left');
       const firstPose = animator.getPose('left');
       animator.step(0.01);
       animator.triggerFire('left');
       const secondPose = animator.getPose('left');
 
-      expect(firstPose.flashSpinRad).not.toBe(secondPose.flashSpinRad);
+      expect(secondPose.shots).toBe(firstPose.shots + 1);
     });
   });
 
@@ -85,9 +90,9 @@ describe('AblastWeaponAnimator', () => {
       expect(leftPose.pitchDeg).toBe(0);
       expect(desktopPose.pitchDeg).toBe(0);
 
-      expect(rightPose.flashVisible).toBe(false);
-      expect(leftPose.flashVisible).toBe(false);
-      expect(desktopPose.flashVisible).toBe(false);
+      expect(rightPose.flashAge).toBe(1);
+      expect(leftPose.flashAge).toBe(1);
+      expect(desktopPose.flashAge).toBe(1);
     });
   });
 });
