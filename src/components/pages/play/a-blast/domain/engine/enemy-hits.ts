@@ -1,10 +1,12 @@
 import { bossPhase, bossSpec, isBossType } from '../ablast-bosses';
-import { FINALE_S } from '../ablast.constants';
+import type { AblastBossSpec } from '../ablast-bosses.types';
+import { BOMB_BOSS_DAMAGE, BOMB_REACH, FINALE_S } from '../ablast.constants';
 import type { AblastBullet, AblastEnemy, AblastEvent } from '../ablast.types';
 import type { AblastWorld } from './ablast-world';
 import { endBossFight } from './boss-fight';
 import { spawnShieldNodes } from './enemy-spawner';
 import { maybeDropPickup } from './pickups';
+import { isSpider } from './spiders';
 import { sweptDistance } from './swept-distance';
 
 /** Player bullets against enemies. Returns true when the last boss died and the finale starts. */
@@ -15,6 +17,8 @@ export function hitEnemies(world: AblastWorld, dt: number, events: AblastEvent[]
     if (!bullet || !bullet.fromPlayer) continue;
     for (let k = enemies.length - 1; k >= 0; k--) {
       const enemy = enemies[k];
+      // A bomb may have taken several at once.
+      if (!enemy) continue;
       if (sweptDistance(bullet, enemy, dt) > bullet.radius + enemy.radius) continue;
       if (bullet.pierce) {
         if (bullet.pierced?.includes(enemy.id)) continue;
@@ -26,12 +30,9 @@ export function hitEnemies(world: AblastWorld, dt: number, events: AblastEvent[]
         deflect(world, bullet, enemy, events);
         break;
       }
-      damage(world, bullet, enemy, events);
-      if (enemy.hp > 0) {
-        events.push({ type: 'enemy-hit' });
-      } else if (kill(world, enemy, k, events)) {
-        return true;
-      }
+      world.state.shotsHit++;
+      if (damage(world, enemy, bullet.damage ?? 1, events)) return true;
+      if (enemy.hp > 0) events.push({ type: 'enemy-hit' });
       if (!bullet.pierce || isBossType(enemy.type)) break;
     }
   }
@@ -46,12 +47,18 @@ function deflect(world: AblastWorld, bullet: AblastBullet, enemy: AblastEnemy, e
   events.push({ type: 'boss-deflect', enemyType: enemy.type });
 }
 
-function damage(world: AblastWorld, bullet: AblastBullet, enemy: AblastEnemy, events: AblastEvent[]): void {
-  world.state.shotsHit++;
-  enemy.hp -= bullet.damage ?? 1;
+/** Takes life away, and the enemy out of the game when none is left. Returns true when it was the last boss of the run. */
+export function damage(world: AblastWorld, enemy: AblastEnemy, amount: number, events: AblastEvent[]): boolean {
+  enemy.hp -= amount;
   enemy.hitFlash = 0.15;
+  if (enemy.hp <= 0) return kill(world, enemy, events);
   const boss = bossSpec(enemy.type);
-  if (!boss || enemy.hp <= 0) return;
+  if (boss) angerBoss(world, enemy, boss, events);
+  return false;
+}
+
+/** A boss that lost enough life starts its next phase. */
+function angerBoss(world: AblastWorld, enemy: AblastEnemy, boss: AblastBossSpec, events: AblastEvent[]): void {
   const phase = bossPhase(boss, enemy.hp / enemy.maxHp);
   if (phase <= (enemy.bossPhase ?? 0)) return;
   enemy.bossPhase = phase;
@@ -62,11 +69,23 @@ function damage(world: AblastWorld, bullet: AblastBullet, enemy: AblastEnemy, ev
   events.push({ type: 'boss-phase', enemyType: enemy.type });
 }
 
+/** Takes the spiders around it along, and some life from their mother. Other bombs go off too. */
+function burstBomb(world: AblastWorld, bomb: AblastEnemy, events: AblastEvent[]): boolean {
+  world.explode(bomb, '#ffb703', 0.6, BOMB_REACH * 0.8);
+  events.push({ type: 'bomb-blast', enemyType: bomb.type });
+  for (const near of [...world.state.enemies]) {
+    if (!world.state.enemies.includes(near)) continue;
+    if (Math.hypot(near.x - bomb.x, near.y - bomb.y, near.z - bomb.z) > BOMB_REACH + near.radius) continue;
+    if (damage(world, near, isBossType(near.type) ? BOMB_BOSS_DAMAGE : near.hp, events)) return true;
+  }
+  return false;
+}
+
 /** Removes the enemy and scores it. Returns true when it was the last boss of the run. */
-function kill(world: AblastWorld, enemy: AblastEnemy, index: number, events: AblastEvent[]): boolean {
+function kill(world: AblastWorld, enemy: AblastEnemy, events: AblastEvent[]): boolean {
   const { state } = world;
   const isBoss = isBossType(enemy.type);
-  state.enemies.splice(index, 1);
+  state.enemies.splice(state.enemies.indexOf(enemy), 1);
   state.enemiesKilled++;
   state.waveEnemiesLeft = Math.max(0, state.waveEnemiesLeft - 1);
   world.waveKills++;
@@ -74,8 +93,10 @@ function kill(world: AblastWorld, enemy: AblastEnemy, index: number, events: Abl
   state.combo++;
   const mult = 1 + Math.min(state.combo - 1, 4) * 0.25;
   state.score += Math.round(enemy.points * mult);
-  world.explode(enemy, enemy.color, 0.55, isBoss ? 2.6 : enemy.type === 'node' ? 0.7 : 1.15);
+  const isSmall = enemy.type === 'node' || enemy.type === 'web' || isSpider(enemy.type);
+  world.explode(enemy, enemy.color, 0.55, isBoss ? 2.6 : isSmall ? 0.7 : 1.15);
   events.push({ type: 'enemy-kill', enemyType: enemy.type });
+  if (enemy.type === 'bomb') return burstBomb(world, enemy, events);
   if (!isBoss) return false;
   endBossFight(world, enemy);
   events.push({ type: 'boss-kill', enemyType: enemy.type });

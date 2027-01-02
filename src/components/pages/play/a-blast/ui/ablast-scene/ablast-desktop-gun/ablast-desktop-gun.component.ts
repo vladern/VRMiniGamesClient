@@ -36,6 +36,10 @@ export class AblastDesktopGunComponent {
   private readonly model = viewChild.required(AblastGunModelComponent);
   private readonly flash = viewChild.required(AblastMuzzleFlashComponent);
 
+  glue(secondsLeft: number, nowS: number): void {
+    this.model().glue(secondsLeft, nowS);
+  }
+
   apply(pose: BlasterPose, stock: GunStock): void {
     const gun = this.element.nativeElement.object3D;
     gun?.position.set(HOME.x + pose.offsetX, HOME.y + pose.offsetY, HOME.z + pose.offsetZ);

@@ -7,6 +7,7 @@ import { SECTORS } from '../scene/ablast-sectors.constants';
 import type { Announcement } from './ablast-announcer.types';
 
 const DANGER = '#ff4d6d';
+const DIVE_HINT: Partial<Record<AblastEnemyType, string>> = { hopper: 'IT LEAPS!', weaver: 'IT LEAPS!', spitter: 'IT LEAPS!', nurse: 'IT LEAPS!', bomb: 'BOMB COMING!' };
 
 /** Titles and short hints of the visor, each on screen for a while. */
 export class AblastAnnouncer {
@@ -46,7 +47,9 @@ export class AblastAnnouncer {
         const { label, color } = weaponSpec(event.weapon);
         this.announce(label, 'WEAPON ONLINE', color, 1.1);
       } else if (event.type === 'dive') {
-        this.tip ??= { text: 'DIVER!', left: 0.8 };
+        this.tip ??= { text: DIVE_HINT[event.enemyType ?? 'diver'] ?? 'DIVER!', left: 0.8 };
+      } else if (event.type === 'gun-webbed') {
+        this.tip = event.gun === 'desktop' ? { text: 'GUN STUCK', left: 1.3 } : { text: 'GUN STUCK: SHOOT THE WEB OFF IT', left: 2 };
       } else if (event.type === 'boss-attack' && event.attack) {
         const text = ATTACK_HINT[event.attack];
         if (text) this.tip = { text, left: 1.3 };

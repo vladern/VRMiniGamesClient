@@ -69,6 +69,7 @@ export function pushEnemyBullet(world: AblastWorld, enemy: AblastEnemy, dir: Vec
     color: shot.color ?? '#7b61ff',
     ttl: shot.ttl ?? 3.2,
     pattern: shot.pattern,
+    web: shot.web,
   });
 }
 

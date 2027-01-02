@@ -3,6 +3,7 @@ import { enemyLook } from './ablast-visuals';
 import type { AblastState, Vec3 } from '../../domain/ablast.types';
 import { toView } from '../input/flat-view';
 import { COURT_FOCAL, COURT_HORIZON } from './ablast-canvas.constants';
+import { drawNet, drawThreads } from './canvas-webs';
 import { courtEye } from './court-view';
 import type { CanvasStar, ProjectedPoint, ReticleState } from './ablast-canvas-renderer.types';
 import { ABLAST_NEON } from './ablast-visuals.constants';
@@ -77,8 +78,13 @@ export function drawAblastFrame(ctx: CanvasRenderingContext2D, state: AblastStat
   }
 
   // e. Enemies
+  drawThreads(ctx, state.enemies, project);
   for (const enemy of state.enemies) {
     const p = project(enemy);
+    if (enemy.type === 'web') {
+      drawNet(ctx, p, enemy.radius);
+      continue;
+    }
     const r = Math.max(8, enemy.radius * p.scale * 0.9);
     const look = enemyLook(enemy.type);
 
@@ -221,7 +227,7 @@ export function drawAblastFrame(ctx: CanvasRenderingContext2D, state: AblastStat
   ctx.globalAlpha = 1;
 
   // h. Reticle LAST
-  ctx.strokeStyle = reticle.locked ? ABLAST_NEON.danger : ABLAST_NEON.cyan;
+  ctx.strokeStyle = state.webbed?.desktop > 0 ? '#8a94a6' : reticle.locked ? ABLAST_NEON.danger : ABLAST_NEON.cyan;
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.arc(reticle.x, reticle.y, 14, 0, Math.PI * 2);

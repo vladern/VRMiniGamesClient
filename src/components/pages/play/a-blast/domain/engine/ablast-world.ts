@@ -12,6 +12,8 @@ export class AblastWorld {
   wave: AblastWaveSpec = waveSpecFor(1, ABLAST_WAVES.length);
   /** Player hit/aim point set from outside (the real headset); null uses the rig default. */
   head: Vec3 | null = null;
+  /** Where the guns are in a headset; null on a flat screen, with a single gun. */
+  hands: Record<'left' | 'right', Vec3> | null = null;
   spawnQueue: AblastEnemyType[] = [];
   spawnTimer = 0;
   spawnIndex = 0;

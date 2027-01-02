@@ -40,4 +40,12 @@ describe('AblastAnnouncer', () => {
     announcer.react([{ type: 'boss-attack', attack: 'wall' }, { type: 'dive' }], state(1));
     expect(announcer.hint).not.toBe('DIVER!');
   });
+
+  it('says how to free a gun, which only needs the other hand in a headset', () => {
+    const announcer = new AblastAnnouncer();
+    announcer.react([{ type: 'gun-webbed', gun: 'desktop' }], state(9));
+    expect(announcer.hint).toBe('GUN STUCK');
+    announcer.react([{ type: 'gun-webbed', gun: 'left' }], state(9));
+    expect(announcer.hint).toBe('GUN STUCK: SHOOT THE WEB OFF IT');
+  });
 });

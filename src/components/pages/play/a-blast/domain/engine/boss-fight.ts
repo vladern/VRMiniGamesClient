@@ -4,6 +4,7 @@ import type { AblastEnemy, AblastEnemyType, AblastEvent } from '../ablast.types'
 import type { AblastWorld } from './ablast-world';
 import { fireAimedFan, fireRing, fireWall } from './enemy-fire';
 import { spawnEnemy } from './enemy-spawner';
+import { hatch, throwNet } from './spider-brood';
 
 export function updateBoss(world: AblastWorld, boss: AblastEnemy, dt: number, events: AblastEvent[]): void {
   if ((boss.volley ?? 0) > 0) {
@@ -48,6 +49,12 @@ export function bossAttack(world: AblastWorld, boss: AblastEnemy, step: AblastBo
     case 'divers':
       summon(world, boss, 'diver', step.n);
       break;
+    case 'net':
+      throwNet(world, boss);
+      break;
+    default:
+      // No room for more spiders: she shoots instead of wasting her turn.
+      if (!hatch(world, boss, step.attack, step.n)) boss.volley = 3;
   }
 }
 
@@ -75,6 +82,7 @@ export function endBossFight(world: AblastWorld, boss: AblastEnemy): void {
   world.state.bullets.length = 0;
   world.spawnQueue.length = 0;
   world.state.waveEnemiesLeft = 0;
+  world.state.webbed = { left: 0, right: 0, desktop: 0 };
   world.slowTimer = 1.3;
   world.finaleAt = { x: boss.x, y: boss.y, z: boss.z };
   for (let k = 0; k < 5; k++) {

@@ -27,6 +27,12 @@ export class AblastSounds {
         return this.clip(`explosion${Math.floor(Math.random() * 4)}`, 0.7);
       case 'dive':
         return this.clip('enemy2shoot', 0.5, 1.6);
+      case 'bomb-blast':
+        return this.clip('explosion0', 0.9, 0.7);
+      case 'gun-webbed':
+        return this.clip('hitwall', 0.8, 0.55);
+      case 'gun-freed':
+        return this.clip('hitwall', 0.6, 1.5);
       case 'boss-intro':
         return this.clip('explosion3', 0.8, 0.5);
       case 'boss-phase':

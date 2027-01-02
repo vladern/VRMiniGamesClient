@@ -8,8 +8,10 @@ import {
   viewChild,
 } from '@angular/core';
 import type { AframeEntity } from '../../../../../../shared/aframe/aframe.types';
+import { getThree } from '../../../../../../shared/aframe/three-global';
 import type { ThreeObject } from '../../../../../../shared/aframe/three.types';
 import type { AblastWeaponId } from '../../../domain/ablast-weapons.types';
+import { GunCocoon } from '../../scene/effects/gun-cocoon';
 import { freeBones } from '../../scene/guns/bones';
 import type { GunPose } from '../../scene/guns/gun-pose.types';
 import type { GunRig } from '../../scene/guns/gun-rig';
@@ -30,6 +32,7 @@ export class AblastGunModelComponent implements OnDestroy {
   private readonly grip = viewChild.required<ElementRef<AframeEntity>>('grip');
   private readonly guns = new Map<AblastWeaponId, GunRig>();
   private hand: HandRig | null = null;
+  private cocoon: GunCocoon | null = null;
 
   apply(pose: GunPose, stock: GunStock): void {
     const grip: ThreeObject = this.grip().nativeElement.object3D;
@@ -46,8 +49,21 @@ export class AblastGunModelComponent implements OnDestroy {
     gun?.apply(pose);
   }
 
+  /** Shows the web that holds this gun, if any. */
+  glue(secondsLeft: number, nowS: number): void {
+    const grip: ThreeObject = this.grip().nativeElement.object3D;
+    const three = getThree();
+    if (!this.cocoon) {
+      if (secondsLeft <= 0 || !grip || !three) return;
+      this.cocoon = new GunCocoon(three);
+      grip.add(this.cocoon.group);
+    }
+    this.cocoon.update(secondsLeft, nowS);
+  }
+
   /** Copies share geometry and textures; the bones and the material are their own. */
   ngOnDestroy(): void {
+    this.cocoon?.dispose();
     for (const rig of [this.hand, ...this.guns.values()]) {
       if (!rig) continue;
       freeBones(rig.model);

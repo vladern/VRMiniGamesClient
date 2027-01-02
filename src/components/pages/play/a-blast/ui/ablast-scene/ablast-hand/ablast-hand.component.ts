@@ -44,6 +44,10 @@ export class AblastHandComponent {
   private readonly model = viewChild.required(AblastGunModelComponent);
   private readonly flash = viewChild.required(AblastMuzzleFlashComponent);
 
+  glue(secondsLeft: number, nowS: number): void {
+    this.model().glue(secondsLeft, nowS);
+  }
+
   apply(pose: BlasterPose, stock: GunStock): void {
     const gun = this.gun().nativeElement.object3D;
     // The recoil goes back along the barrel.

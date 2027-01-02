@@ -24,6 +24,7 @@ export function createAblastState(maxWaves: number): AblastState {
     waveEnemiesLeft: 0,
     weapon: 'pulse',
     weaponTimer: 0,
+    webbed: { left: 0, right: 0, desktop: 0 },
     pickups: [],
     enemies: [],
     bullets: [],

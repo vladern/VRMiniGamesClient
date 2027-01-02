@@ -9,7 +9,17 @@ function motionTarget(enemy: AblastEnemy, parent: AblastEnemy | undefined): Moti
     const a = (enemy.orbitAngle ?? 0) + phase * 0.9;
     return { x: parent.x + Math.cos(a) * 1.9, y: parent.y + Math.sin(a) * 1.3, z: parent.z + 0.6, follow: 7 };
   }
+  if ((enemy.type === 'bomb' || enemy.type === 'nurse') && parent) {
+    // They cling to their mother; their base is the offset from her.
+    return { x: parent.x + x, y: parent.y + y, z: parent.z + 0.9, follow: 4 };
+  }
   switch (enemy.type) {
+    case 'hopper':
+    case 'spitter':
+      // Hanging from a thread.
+      return { x: x + Math.sin(phase * 1.1) * 0.35, y, z, follow: 3 };
+    case 'weaver':
+      return { x, y, z, follow: 3 };
     case 'diver':
       return { x: x + Math.sin(phase * 3) * 0.5, y, z, follow: 3.5 };
     case 'brute':

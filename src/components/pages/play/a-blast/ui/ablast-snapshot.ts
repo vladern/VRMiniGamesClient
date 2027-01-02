@@ -28,7 +28,7 @@ export function renderKey(state: AblastState): string {
     state.pickups.map((p) => p.id).join(','),
     state.enemies
       .filter((e) => isBossType(e.type))
-      .map((e) => `${e.hp}:${e.invulnerable ? 1 : 0}`)
+      .map((e) => `${Math.ceil(e.hp)}:${e.invulnerable ? 1 : 0}`)
       .join(','),
     state.weapon,
     Math.ceil(state.weaponTimer),

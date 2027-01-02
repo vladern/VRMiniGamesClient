@@ -8,7 +8,11 @@ export interface Vec3 {
 }
 
 export type AblastStatus = 'menu' | 'playing' | 'gameover' | 'victory';
-export type AblastEnemyType = 'scout' | 'striker' | 'heavy' | 'diver' | 'brute' | 'warden' | 'hive' | 'node';
+export type AblastEnemyType = 'scout' | 'striker' | 'heavy' | 'diver' | 'brute' | 'warden' | 'hive' | 'node' | AblastSpiderType | 'web';
+/** The young of the Hive Mother. */
+export type AblastSpiderType = 'hopper' | 'weaver' | 'bomb' | 'spitter' | 'nurse';
+/** Which gun: one in each hand, or the only one of a flat screen. */
+export type AblastGun = 'left' | 'right' | 'desktop';
 
 export interface AblastEnemy {
   id: number;
@@ -37,9 +41,17 @@ export interface AblastEnemy {
   attackIndex?: number;
   volley?: number;
   volleyTimer?: number;
-  /** Diver: velocity once it has started its attack run. */
+  /** Velocity once it has started its attack run. */
   dive?: Vec3;
-  /** Shield node: id of the boss it orbits, and its slot angle. */
+  /** Hive Mother: nurses she has called in this fight. */
+  nurses?: number;
+  /** Spitter: webs it has thrown. */
+  spits?: number;
+  /** Hopper: how fast gravity bends its leap. */
+  fall?: number;
+  /** Weaver: id of the partner at the other end of its thread. */
+  linkTo?: number;
+  /** Minion: id of its boss. Shield node: also its slot angle. */
   orbitOf?: number;
   orbitAngle?: number;
 }
@@ -64,6 +76,8 @@ export interface AblastBullet {
   pierced?: number[];
   /** Boss ring shots: do not use up the wave's fire budget. */
   pattern?: boolean;
+  /** Enemy spit: glues a gun instead of hurting. */
+  web?: boolean;
 }
 
 /** Floating weapon core: shoot it to equip its weapon for a while. */
@@ -108,10 +122,15 @@ export interface AblastEvent {
     | 'finale'
     | 'boss-deflect'
     | 'boss-phase'
-    | 'boss-kill';
+    | 'boss-kill'
+    | 'bomb-blast'
+    | 'gun-webbed'
+    | 'gun-freed';
   enemyType?: AblastEnemyType;
   weapon?: AblastWeaponId;
   attack?: AblastBossAttack;
+  /** For 'gun-webbed' / 'gun-freed'. */
+  gun?: AblastGun;
   /** For 'player-hit' / 'gameover': where the shot that hit the player came from (one step back along its path). */
   from?: Vec3;
 }
@@ -141,6 +160,8 @@ export interface AblastState {
   weapon: AblastWeaponId;
   /** Seconds left on a picked-up weapon (0 for the default pulse). */
   weaponTimer: number;
+  /** Seconds each gun will stay glued by a web; 0 when it can fire. */
+  webbed: Record<AblastGun, number>;
   pickups: AblastPickup[];
   enemies: AblastEnemy[];
   bullets: AblastBullet[];

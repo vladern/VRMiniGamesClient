@@ -51,6 +51,7 @@ import { AblastWeaponAnimator } from '../scene/ablast-weapon-anim.helper';
 import type { BlasterSlot } from '../scene/ablast-weapon-anim.types';
 import { TelemetryPanelComponent } from '../telemetry-panel/telemetry-panel.component';
 import { momentOf, runEnd } from '../run-end';
+import { testWave } from '../test-wave';
 import { isFireKey } from '../input/is-fire-key';
 
 const GAME_ID = 'a-blast';
@@ -162,14 +163,16 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
   startOrRestart(): void {
     this.sound.unlockAudio();
     this.isPaused.set(false);
-    this.isRunSaved = false;
+    const wave = testWave();
+    // A run that skips waves never reaches the ranking.
+    this.isRunSaved = wave > 1;
     this.fireCooldown = 0;
     this.runSeconds = 0;
     this.guns.reset();
-    this.engine.startGame();
+    this.engine.startGame(wave);
     this.snapshot.set(cloneState(this.engine.getState()));
     this.scene()?.cancelJump();
-    this.scenery.set(0);
+    this.scenery.set(this.engine.getState().sector);
     this.announcer.startRun();
     this.music.sync(this.engine.getState());
   }
@@ -295,12 +298,12 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
   }
 
   private shoot(slot: BlasterSlot, ray: AimRay): void {
-    this.launch(slot, ray.origin, assistAim(ray, this.engine.getState()));
+    this.launch(slot, ray.origin, assistAim(ray, this.engine.getState()), ray.dir);
   }
 
-  private launch(slot: BlasterSlot, origin: AimRay['origin'], dir: AimRay['dir']): void {
+  private launch(slot: BlasterSlot, origin: AimRay['origin'], dir: AimRay['dir'], sight = dir): void {
     this.sound.unlockAudio();
-    const events = this.engine.firePlayerShot(origin, dir);
+    const events = this.engine.firePlayerShot(origin, dir, slot, sight);
     if (events.length > 0) this.guns.triggerFire(slot);
     this.react(events);
   }
@@ -322,6 +325,7 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
     this.fireHeld(dt);
     this.moveGuns(state, dt);
     this.engine.setHeadPosition(this.scene()?.headPosition() ?? null);
+    this.engine.setHands(this.scene()?.hands() ?? null);
     this.react(this.engine.step(dt));
 
     this.runSeconds += dt;
@@ -426,6 +430,7 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
         this.scene()?.pulse('left', haptic.intensity, haptic.durationMs);
         this.scene()?.pulse('right', haptic.intensity, haptic.durationMs);
       }
+      if (event.type === 'gun-webbed' && event.gun !== 'desktop') this.scene()?.pulse(event.gun!, 1, 350);
       if (event.type === 'sector-change') this.jumpToSector(this.engine.getState().sector);
       if (event.from) this.lastHit = { from: event.from, atS: performance.now() / 1000 };
     }

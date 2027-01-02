@@ -29,6 +29,8 @@ import type { ThreatCue } from '../scene/ablast-threat.types';
 import { AblastVisorScreen } from '../scene/ablast-visor.screen';
 import { AblastWarpFx } from '../scene/ablast-warp.fx';
 import { AblastBlasts } from '../scene/effects/ablast-blasts';
+import { SpiderThreads } from '../scene/effects/spider-threads';
+import { threadsOf } from '../scene/effects/threads-of';
 import { EnemyStock } from '../scene/enemies/enemy-stock';
 import { GunStock } from '../scene/guns/gun-stock';
 import { MENU_DRONE } from '../scene/enemies/menu-drone.constants';
@@ -113,6 +115,7 @@ export class AblastSceneComponent implements OnDestroy {
   private readonly reflections = new SceneReflections();
   protected readonly coat = new SceneryCoat();
   private blasts: AblastBlasts | null = null;
+  private threads: SpiderThreads | null = null;
   private visor: AblastVisorScreen | null = null;
   private warp: AblastWarpFx | null = null;
 
@@ -124,6 +127,7 @@ export class AblastSceneComponent implements OnDestroy {
     this.visor?.dispose();
     this.warp?.dispose();
     this.blasts?.dispose();
+    this.threads?.dispose();
     this.stock.dispose();
     this.gunStock.dispose();
     this.reflections.dispose();
@@ -140,6 +144,9 @@ export class AblastSceneComponent implements OnDestroy {
     this.desktopGun()?.apply(guns.getPose('desktop'), this.gunStock);
     this.leftHand().apply(guns.getPose('left'), this.gunStock);
     this.rightHand().apply(guns.getPose('right'), this.gunStock);
+    this.desktopGun()?.glue(state.webbed.desktop, nowS);
+    this.leftHand().glue(state.webbed.left, nowS);
+    this.rightHand().glue(state.webbed.right, nowS);
     if (!this.reducedMotion) this.sectorViews().at(this.scenery())?.spin(nowS);
 
     const three = getThree();
@@ -149,6 +156,7 @@ export class AblastSceneComponent implements OnDestroy {
     this.createEffects(three, camera);
     this.warp?.update(dt);
     this.blasts?.update(state.explosions, dt);
+    this.threads?.update(threadsOf(state.enemies));
     const room = sectorRoom(SECTORS[this.scenery()]);
     this.reflections.show(this.scene, room, 1.4);
     if (this.scene.renderer) this.coat.reflect(three, this.scene.renderer, room, 1.4);
@@ -183,6 +191,13 @@ export class AblastSceneComponent implements OnDestroy {
     const camera = this.cameraRef().nativeElement.object3D;
     if (!this.inVr() || !three || !camera) return null;
     return toVec3(camera.getWorldPosition(new three.Vector3()));
+  }
+
+  /** Where both guns are, to know which one a web reaches. Null on a flat screen. */
+  hands(): Record<HandSide, Vec3> | null {
+    const left = this.inVr() ? this.handRay('left') : null;
+    const right = left && this.handRay('right');
+    return left && right && { left: left.origin, right: right.origin };
   }
 
   handTrigger(side: HandSide): number {
@@ -248,6 +263,7 @@ export class AblastSceneComponent implements OnDestroy {
     this.visor = new AblastVisorScreen(three, camera, !this.reducedMotion);
     this.warp = new AblastWarpFx(three, world, this.reducedMotion);
     this.blasts = new AblastBlasts(three, world, this.reducedMotion);
+    this.threads = new SpiderThreads(three, world);
     this.stock.preload();
     this.gunStock.preload();
   }

@@ -1,5 +1,6 @@
 import type { AblastEvent } from '../ablast.types';
 import type { AblastWorld } from './ablast-world';
+import { glueGun } from './glued-guns';
 import { sweptDistance } from './swept-distance';
 
 export function moveBullets(world: AblastWorld, dt: number): void {
@@ -52,7 +53,8 @@ export function hitPlayer(world: AblastWorld, events: AblastEvent[]): void {
     if (dist > bullet.radius + 0.45) continue;
     bullets.splice(i, 1);
     const from = { x: bullet.x - bullet.vx * 0.25, y: bullet.y - bullet.vy * 0.25, z: bullet.z - bullet.vz * 0.25 };
-    world.hurtPlayer(from, events);
+    if (bullet.web) glueGun(world, bullet, events);
+    else world.hurtPlayer(from, events);
     if (world.state.health <= 0) break;
   }
 }

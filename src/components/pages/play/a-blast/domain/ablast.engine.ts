@@ -1,9 +1,9 @@
 import { firePlayerShot } from './engine/player-fire';
-import { ABLAST_WAVES } from './ablast-waves';
+import { ABLAST_WAVES, sectorOf } from './ablast-waves';
 import { weaponSpec } from './ablast-weapons';
 import type { AblastWeaponId } from './ablast-weapons.types';
 import { SLOW_MOTION } from './ablast.constants';
-import type { AblastEvent, AblastState, Vec3 } from './ablast.types';
+import type { AblastEvent, AblastGun, AblastState, Vec3 } from './ablast.types';
 import { AblastWorld } from './engine/ablast-world';
 import { hitPlayer, interceptBullets, moveBullets } from './engine/bullets';
 import { resolveDivers } from './engine/divers';
@@ -11,7 +11,9 @@ import { hitEnemies } from './engine/enemy-hits';
 import { setupWave, updateSpawns } from './engine/enemy-spawner';
 import { updateEnemies } from './engine/enemy-updates';
 import { updateFireworks } from './engine/fireworks';
+import { cutWeb, updateGluedGuns } from './engine/glued-guns';
 import { updatePickups } from './engine/pickups';
+import { resolveSpiders } from './engine/spider-contact';
 import { updateFlashes, updateWeaponTimer } from './engine/timers';
 import { advanceWave } from './engine/wave-flow';
 
@@ -34,12 +36,13 @@ export class AblastEngine {
     this.world.head = head;
   }
 
-  startGame(): void {
+  startGame(wave = 1): void {
     this.world.restart();
     this.world.state.status = 'playing';
-    this.world.state.wave = 1;
+    this.world.state.wave = wave;
+    this.world.state.sector = sectorOf(wave);
     this.world.state.waveBannerTimer = 2.0;
-    setupWave(this.world, 1, 0);
+    setupWave(this.world, wave, 0);
   }
 
   movePlayer(dx: number, dz: number, dt: number): void {
@@ -63,9 +66,15 @@ export class AblastEngine {
     this.world.equipWeapon(weapon);
   }
 
-  firePlayerShot(origin: Vec3, dir: Vec3): AblastEvent[] {
-    if (this.world.state.status !== 'playing') return [];
-    return firePlayerShot(this.world, origin, dir);
+  /** Where the guns are in a headset. Null on a flat screen, where there is only one. */
+  setHands(hands: Record<'left' | 'right', Vec3> | null): void {
+    this.world.hands = hands;
+  }
+
+  /** A glued gun does nothing. `sight` is where the player really points, before any help with the aim. */
+  firePlayerShot(origin: Vec3, dir: Vec3, gun: AblastGun = 'desktop', sight: Vec3 = dir): AblastEvent[] {
+    if (this.world.state.status !== 'playing' || this.world.state.webbed[gun] > 0) return [];
+    return [...cutWeb(this.world, origin, sight, gun), ...firePlayerShot(this.world, origin, dir)];
   }
 
   step(dt: number): AblastEvent[] {
@@ -88,10 +97,12 @@ export class AblastEngine {
     state.time += stepDt;
     world.graceTimer = Math.max(0, world.graceTimer - stepDt);
     updateWeaponTimer(world, stepDt, events);
+    updateGluedGuns(world, stepDt, events);
     updatePickups(world, stepDt, events);
     updateSpawns(world, stepDt, events);
     updateEnemies(world, stepDt, events);
     resolveDivers(world, events);
+    resolveSpiders(world, events);
     if (state.health <= 0) return events;
 
     moveBullets(world, stepDt);

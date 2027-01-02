@@ -12,4 +12,6 @@ export interface EnemyShot {
   ttl?: number;
   /** Boss ring and wall shots do not use up the wave's fire budget. */
   pattern?: boolean;
+  /** Glues a gun instead of hurting. */
+  web?: boolean;
 }
