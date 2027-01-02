@@ -174,6 +174,18 @@ export class DepthAhead implements DepthReading {
     return true;
   }
 
+  /** The depth up to `time` was made on another day, so it goes on from there. */
+  resume(time: number): void {
+    this.forget();
+    this.done = time;
+    this.next = time + this.step;
+    this.from = this.next;
+    this.lastSeen = time;
+    this.soughtFor = -1;
+    this.isAnother = true;
+    this.parts.lead.currentTime = this.next;
+  }
+
   setRate(mapsPerSecond: number): void {
     this.settings = { ...this.settings, mapsPerSecond };
     this.step = 1 / mapsPerSecond;

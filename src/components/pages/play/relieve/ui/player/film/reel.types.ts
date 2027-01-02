@@ -3,6 +3,7 @@ import type { FrameLayout } from '../../../domain/film/frame-layout.types';
 import type { PictureShape } from '../../../domain/film/picture-shape.types';
 import type { Loading } from '../../../domain/watched/loading-card.types';
 import type { DepthEstimator } from '../../../domain/ports/depth-estimator.port';
+import type { KeptDepth } from '../../../domain/ports/kept-depth.port';
 
 export interface FilmPicture {
   image: Texture;
@@ -17,6 +18,8 @@ export interface ReelParts {
   renderer: WebGLRenderer;
   /** Null when this browser can't run the AI. */
   newDepth: (() => DepthEstimator) | null;
+  /** Where the depth of a film waits for the next time. */
+  keptDepth: KeptDepth;
   /** How far the AI is from being here. */
   onLoading(loading: Loading): void;
   /** The film can't go on. */

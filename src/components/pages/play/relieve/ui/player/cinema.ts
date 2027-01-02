@@ -81,13 +81,14 @@ export class Cinema {
     renderer.xr.enabled = true;
     renderer.xr.setReferenceSpaceType('local-floor');
     const cinema = new Cinema(renderer, source, options, events);
-    const { newDepth, isLightDevice } = options;
+    const { newDepth, keptDepth, isLightDevice } = options;
     const parts = {
       renderer,
       newDepth: newDepth && (() => {
         cinema.loading = { share: null };
         return newDepth();
       }),
+      keptDepth,
       onLoading: (loading: Loading) => (cinema.loading = loading),
       onBroken: (message: string) => {
         cinema.message = message;

@@ -20,6 +20,7 @@ import type { DepthAhead } from './depth-ahead';
 import type { DepthReading } from './depth-ahead.types';
 import { DepthFeeder } from './depth-feeder';
 import { DepthLog } from './depth-log';
+import { DepthMemory } from './depth-memory';
 import type { FilmReelSettings, ReelFigures } from './film-reel.types';
 import type { OpenVideo, VideoSource } from './film.types';
 import { FrameWatcher } from './frame-watcher';
@@ -29,7 +30,6 @@ import { loadingOf } from './loading-of';
 import { mapRoom } from './map-room';
 import { PictureFollower } from './picture-follower';
 import { PicturePicker } from './picture-picker';
-import { playSpeed } from './play-speed';
 import { DepthSharer } from './depth-sharer';
 import { reelFigures } from './reel-figures';
 import { SentDepth } from './sent-depth';
@@ -71,6 +71,7 @@ export class FilmReel implements Reel {
   private companion: Companion | null = null;
   private together: Together | null = null;
   private sharer: DepthSharer | null = null;
+  private memory: DepthMemory | null = null;
   private closeAhead: () => void = () => undefined;
   private ai: DepthReady | null = null;
   private level: QualityLevel;
@@ -183,9 +184,11 @@ export class FilmReel implements Reel {
     if (this.shape.layout === 'mono' && this.companion?.role === 'guest') {
       this.receiveDepth(this.companion);
     } else if (this.shape.layout === 'mono' && this.parts.newDepth) {
+      const { parts: { keptDepth, renderer }, depths, source, settings: { aheadSeconds } } = this;
+      if (aheadSeconds > 0) this.memory = new DepthMemory({ kept: keptDepth, depths, renderer, film: source.id, aheadSeconds }, this.position);
       try {
         await this.startAi();
-        if (this.settings.aheadSeconds > 0) await this.startAhead();
+        if (this.memory) await this.startAhead();
       } catch (error) {
         if (this.needsDepth) this.loseDepth(error);
       }
@@ -358,16 +361,12 @@ export class FilmReel implements Reel {
   }
 
   private async startAhead(): Promise<void> {
-    const { aheadSeconds, enoughSeconds, startSeconds, isGentle } = this.settings;
-    const { ahead, close } = await openAhead(
-      this.source, { renderer: this.parts.renderer, depth: this.depth!, depths: this.depths, follower: this.follower },
-      { seconds: aheadSeconds, enoughSeconds, startSeconds, isGentle, playSpeed, mapsPerSecond: this.level.mapsPerSecond },
-    );
+    const { source, parts: { renderer }, depth, depths, follower, memory, settings, level } = this;
+    const { ahead, close } = await openAhead(source, { renderer, depth: depth!, depths, follower, memory: memory!, position: () => this.position }, { ...settings, level });
     if (this.isDisposed) {
       close();
       return;
     }
-    if (this.position > 0) ahead.jump(this.position);
     this.own = ahead;
     this.closeAhead = close;
     this.startWith(ahead);
@@ -410,6 +409,7 @@ export class FilmReel implements Reel {
       }
     }
     this.sharer?.update();
+    this.memory?.update();
     together?.tell(now);
   }
 

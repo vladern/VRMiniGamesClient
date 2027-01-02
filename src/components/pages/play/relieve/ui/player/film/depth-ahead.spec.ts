@@ -237,3 +237,24 @@ it('goes on while a headset plays the film, evenly spaced, at the speed the AI c
     expect(keep.mock.lastCall![0]).toBeCloseTo(speed, 0);
   }
 });
+
+it('goes on from the depth kept on another day, and starts a shot there', async () => {
+  const { ahead, maps, depth, run } = setUp(300, 100, still);
+  maps.push({ time: 0 }, { time: 1 }, { time: 200 });
+  ahead.resume(200);
+  expect(ahead.margin(0)).toBe(200);
+  expect(ahead.isReady(0)).toBe(true);
+  expect(depth.send).not.toHaveBeenCalled();
+  await run(5);
+  expect(maps[3].time).toBeCloseTo(201, 0);
+  expect(maps[3].shot).toEqual({ after: 200, from: maps[3].time });
+});
+
+it('has nothing to do for a film that was kept whole', async () => {
+  const { ahead, maps, depth, run } = setUp(60, 100, still);
+  maps.push({ time: 0 }, { time: 59.9 });
+  ahead.resume(59.9);
+  await run(5);
+  expect(ahead.margin(0)).toBe(Infinity);
+  expect(depth.send).not.toHaveBeenCalled();
+});

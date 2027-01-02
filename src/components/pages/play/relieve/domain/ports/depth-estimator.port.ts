@@ -12,9 +12,13 @@ export interface DepthOptions {
   batch: number;
 }
 
+/** Where the model came from. `unkept` is the network too, but this device couldn't keep it for the next time. */
+export type ModelOrigin = 'device' | 'network' | 'unkept';
+
 export interface DepthReady {
   gpu: string;
   loadMs: number;
+  origin: ModelOrigin;
 }
 
 export interface DepthMap {

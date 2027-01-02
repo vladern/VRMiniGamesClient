@@ -10,6 +10,8 @@ export class DepthWorkerClient implements DepthEstimator {
   private rest: number | null = null;
 
   start(options: DepthOptions, onProgress: (loaded: number, total: number) => void): Promise<DepthReady> {
+    // Without this, the browser may throw the model away when it needs room. A worker can't ask for it.
+    void navigator.storage?.persist?.().catch(() => false);
     return new Promise((resolve, reject) => {
       this.worker.onerror = (event) => {
         const message = event.message || 'The AI stopped.';

@@ -1,5 +1,5 @@
 import type * as ort from 'onnxruntime-web/webgpu';
-import type { DepthMap, DepthOptions, DepthReady } from '../../domain/ports/depth-estimator.port';
+import type { DepthMap, DepthOptions, DepthReady, ModelOrigin } from '../../domain/ports/depth-estimator.port';
 import type { PictureArea } from '../../domain/picture-area.types';
 import type { DepthOutput } from './depth-output';
 import type { FramePreprocessor } from './frame-preprocessor';
@@ -40,6 +40,11 @@ export interface Glimpse {
   area: PictureArea;
   /** How different it is from the one before. */
   change: number;
+}
+
+export interface LoadedModel {
+  weights: Uint8Array;
+  origin: ModelOrigin;
 }
 
 /** The model, ready to run on the GPU. */

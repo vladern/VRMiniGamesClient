@@ -3,6 +3,7 @@ import type { HatName, PersonName } from '../../domain/company/company.types';
 import type { FrameLayout } from '../../domain/film/frame-layout.types';
 import type { PictureSettings } from '../../domain/film/picture-settings.types';
 import type { DepthEstimator } from '../../domain/ports/depth-estimator.port';
+import type { KeptDepth } from '../../domain/ports/kept-depth.port';
 import type { QualityChoice } from '../../domain/quality/quality.types';
 import type { Loading } from '../../domain/watched/loading-card.types';
 import type { Preparation } from '../../domain/watched/preparation.types';
@@ -33,6 +34,7 @@ export interface CinemaOptions {
   isLightDevice: boolean;
   /** Null when this browser can't run the AI. */
   newDepth: (() => DepthEstimator) | null;
+  keptDepth: KeptDepth;
 }
 
 export interface CinemaEvents {
