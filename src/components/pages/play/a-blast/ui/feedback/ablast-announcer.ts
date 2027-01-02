@@ -66,7 +66,11 @@ export class AblastAnnouncer {
 
   private announceBoss(type: AblastEvent['type'], boss: AblastEnemyType): void {
     const name = bossSpec(boss)?.name;
-    if (type === 'boss-intro') this.announce(name ?? '', 'WARNING: BOSS INCOMING', DANGER, 2.6);
+    if (type === 'boss-intro') {
+      this.announce(name ?? '', 'WARNING: BOSS INCOMING', DANGER, 2.6);
+      // Still there once the title is gone.
+      this.tip = { text: 'ITS PURPLE SHOTS CANNOT BE SHOT DOWN', left: 5.5 };
+    }
     if (type === 'boss-phase') {
       const sub = boss === 'warden' ? 'SHIELD UP: BREAK THE NODES' : 'FASTER ATTACKS';
       this.announce(`${name} IS ANGRY`, sub, DANGER, 1.6);

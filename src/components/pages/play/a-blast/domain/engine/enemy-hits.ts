@@ -1,10 +1,10 @@
 import { bossPhase, bossSpec, isBossType } from '../ablast-bosses';
 import type { AblastBossSpec } from '../ablast-bosses.types';
-import { BOMB_BOSS_DAMAGE, BOMB_REACH, FINALE_S } from '../ablast.constants';
+import { BOMB_BOSS_DAMAGE, BOMB_OPEN_S, BOMB_REACH, FINALE_S } from '../ablast.constants';
 import type { AblastBullet, AblastEnemy, AblastEvent } from '../ablast.types';
 import type { AblastWorld } from './ablast-world';
+import { closeArmor, isOpen, openArmor } from './boss-armor';
 import { endBossFight } from './boss-fight';
-import { spawnShieldNodes } from './enemy-spawner';
 import { maybeDropPickup } from './pickups';
 import { isSpider } from './spiders';
 import { sweptDistance } from './swept-distance';
@@ -54,6 +54,7 @@ export function damage(world: AblastWorld, enemy: AblastEnemy, amount: number, e
   if (enemy.hp <= 0) return kill(world, enemy, events);
   const boss = bossSpec(enemy.type);
   if (boss) angerBoss(world, enemy, boss, events);
+  if (isOpen(enemy) && enemy.hp <= enemy.closeAt!) closeArmor(world, enemy, events);
   return false;
 }
 
@@ -63,20 +64,20 @@ function angerBoss(world: AblastWorld, enemy: AblastEnemy, boss: AblastBossSpec,
   if (phase <= (enemy.bossPhase ?? 0)) return;
   enemy.bossPhase = phase;
   enemy.attackIndex = 0;
-  enemy.volley = 0;
-  enemy.shootTimer = 1.4;
-  if (boss.nodes) spawnShieldNodes(world, enemy, boss.nodes);
+  closeArmor(world, enemy, events);
   events.push({ type: 'boss-phase', enemyType: enemy.type });
 }
 
-/** Takes the spiders around it along, and some life from their mother. Other bombs go off too. */
+/** Takes the spiders around it along, and some life from their mother, whose armor it opens. Other bombs go off too. */
 function burstBomb(world: AblastWorld, bomb: AblastEnemy, events: AblastEvent[]): boolean {
   world.explode(bomb, '#ffb703', 0.6, BOMB_REACH * 0.8);
   events.push({ type: 'bomb-blast', enemyType: bomb.type });
   for (const near of [...world.state.enemies]) {
     if (!world.state.enemies.includes(near)) continue;
     if (Math.hypot(near.x - bomb.x, near.y - bomb.y, near.z - bomb.z) > BOMB_REACH + near.radius) continue;
-    if (damage(world, near, isBossType(near.type) ? BOMB_BOSS_DAMAGE : near.hp, events)) return true;
+    const isMother = isBossType(near.type);
+    if (damage(world, near, isMother ? BOMB_BOSS_DAMAGE : near.hp, events)) return true;
+    if (isMother && !isOpen(near) && near.hp > 0) openArmor(near, events, BOMB_OPEN_S);
   }
   return false;
 }

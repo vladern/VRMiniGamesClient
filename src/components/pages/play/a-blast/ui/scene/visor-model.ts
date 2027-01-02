@@ -25,7 +25,7 @@ export function visorModel(state: AblastState, context: VisorContext): VisorMode
     maxWaves: state.maxWaves,
     left: state.waveEnemiesLeft,
     weapon: visorWeapon(state, context),
-    boss: boss && { name: boss.name, pct: boss.health, marks: boss.marks, shielded: boss.shielded },
+    boss: boss && { name: boss.name, pct: boss.health, marks: boss.marks, shielded: boss.shielded, tip: boss.tip },
     message: context.message,
     hint: context.hint,
   };

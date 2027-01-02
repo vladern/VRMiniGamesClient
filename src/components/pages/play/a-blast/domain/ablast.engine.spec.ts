@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { bossSpec, isBossType } from './ablast-bosses';
 import { AblastEngine } from './ablast.engine';
 import { ABLAST_WAVES } from './ablast-waves';
+import type { AblastEnemy } from './ablast.types';
+import { openArmor } from './engine/boss-armor';
 
 /** Kills every enemy (alive and queued) of the current wave by stepping until the wave changes. */
 function clearWave(engine: AblastEngine): ReturnType<AblastEngine['step']> {
@@ -367,9 +369,10 @@ describe('AblastEngine', () => {
       engine.firePlayerShot({ x: b.x, y: b.y, z: b.z + 1.3 }, { x: 0, y: 0, z: -1 });
       return engine.step(0.01);
     };
+    const open = (b: AblastEnemy) => openArmor(b, []);
     /** Plays one attack `n` against a player that stays still; returns hits taken. */
     const attackHits = (wave: number, attack: string, move = 0) => {
-      const { state, boss } = toBoss(wave);
+      const { state, boss } = toBoss(wave, true);
       state.bullets.length = 0;
       const spec = bossSpec(boss.type)!;
       boss.bossPhase = spec.phases.findIndex((p) => p.some((a) => a.attack === attack));
@@ -415,10 +418,11 @@ describe('AblastEngine', () => {
 
     it('bosses change phase at their HP thresholds and the Warden raises its shield again', () => {
       const { state, boss } = toBoss(6);
+      open(boss);
       boss.hp = Math.floor(boss.maxHp * 0.66) + 1;
       expect(shoot(boss).some((e) => e.type === 'boss-phase')).toBe(true);
       expect(boss.bossPhase).toBe(1);
-      expect(state.enemies.filter((e) => e.type === 'node')).toHaveLength(3);
+      expect(state.enemies.filter((e) => e.type === 'node')).toHaveLength(4);
     });
 
     it('bursts punish standing still', () => {
@@ -435,19 +439,22 @@ describe('AblastEngine', () => {
       expect(attackHits(6, 'wall', 1.3)).toBe(0);
     });
 
-    it('the Hive Mother summons, but never more than four minions', () => {
+    it('the Hive Mother summons, but never more than seven minions', () => {
       const { state, boss } = toBoss(9);
+      let most = 0;
       for (let i = 0; i < 600; i++) {
         state.health = 8;
         boss.hp = boss.maxHp;
         engine.step(0.05);
-        expect(state.enemies.filter((e) => e.orbitOf === boss.id).length).toBeLessThanOrEqual(4);
+        most = Math.max(most, state.enemies.filter((e) => e.orbitOf === boss.id).length);
       }
-      expect(state.enemies.some((e) => e.orbitOf === boss.id)).toBe(true);
+      expect(most).toBeGreaterThan(4);
+      expect(most).toBeLessThanOrEqual(7);
     });
 
     it('killing a mid boss clears the field and jumps to the next sector', () => {
       const { state, boss } = toBoss(3);
+      open(boss);
       boss.hp = 1;
       expect(shoot(boss).some((e) => e.type === 'boss-kill')).toBe(true);
       expect(state.enemies).toHaveLength(0);
@@ -460,6 +467,7 @@ describe('AblastEngine', () => {
 
     it('the last boss dies in a finale before the victory screen', () => {
       const { state, boss } = toBoss(9);
+      open(boss);
       boss.hp = 1;
       expect(shoot(boss).some((e) => e.type === 'finale')).toBe(true);
       expect(state.status).toBe('playing');

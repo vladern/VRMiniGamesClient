@@ -19,6 +19,20 @@
     geometry="primitive: icosahedron; detail: 1; radius: 0.2"
     material="shader: flat; wireframe: true; color: #9fe4ff; transparent: true; opacity: 0.7; depthWrite: false"
   ></a-entity>
+} @else if (bullet().solid) {
+  <!-- A boss shot: violet and with a cage, because bolts go through it -->
+  <a-entity
+    geometry="primitive: sphere; radius: 0.1; segmentsWidth: 10; segmentsHeight: 8"
+    material="shader: flat; color: #f3eaff"
+  ></a-entity>
+  <a-entity
+    geometry="primitive: icosahedron; detail: 0; radius: 0.25"
+    material="shader: flat; wireframe: true; color: #c9a6ff"
+  ></a-entity>
+  <a-entity
+    geometry="primitive: sphere; radius: 0.27; segmentsWidth: 12; segmentsHeight: 8"
+    material="shader: flat; color: #7b2dff; transparent: true; opacity: 0.6; depthWrite: false; blending: additive"
+  ></a-entity>
 } @else {
   <a-entity
     geometry="primitive: sphere; radius: 0.09; segmentsWidth: 10; segmentsHeight: 8"

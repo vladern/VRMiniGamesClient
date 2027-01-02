@@ -5,7 +5,7 @@ import { aimFrame } from './enemy-fire';
 import { spawnEnemy } from './enemy-spawner';
 
 /** More than this would bury the fight. */
-const MAX_BROOD = 4;
+const MAX_BROOD = 7;
 const MAX_NURSES = 2;
 /** Height the threads hang from, above the view. */
 const CEILING = 7;
@@ -18,7 +18,7 @@ const SPIDER_OF: Record<AblastBroodAttack, AblastSpiderType> = {
   spitters: 'spitter',
   nurses: 'nurse',
 };
-const HOPPER_X = [-2.6, 2.6, 0.2];
+const HOPPER_X = [-2.6, 2.6, 0.2, -4.6, 4.6];
 
 /** Brings up to `n` spiders. Returns false when there was no room for any. */
 export function hatch(world: AblastWorld, mother: AblastEnemy, attack: AblastBroodAttack, n: number): boolean {
@@ -62,7 +62,7 @@ function place(spider: AblastEnemy, mother: AblastEnemy, k: number): AblastEnemy
     return Object.assign(spider, offset, { x: mother.x, y: mother.y, z: mother.z + 0.4 });
   }
   const spot = spotOf(spider, side, k);
-  spider.shootTimer += spider.type === 'hopper' ? k * 0.55 : 0;
+  spider.shootTimer += spider.type === 'hopper' ? k * 0.35 : 0;
   return Object.assign(spider, spot, { x: spot.baseX, y: CEILING });
 }
 
@@ -71,5 +71,5 @@ function spotOf({ type, id }: AblastEnemy, side: number, k: number): Pick<Ablast
   const spread = ((id * 37) % 10) / 10 - 0.5;
   if (type === 'weaver') return { baseX: k === 0 ? -PAIR_HALF_WIDTH : PAIR_HALF_WIDTH, baseY: 1.9, z: -7 };
   if (type === 'spitter') return { baseX: side * 3.4, baseY: 2.9 + spread * 0.4, z: -6.6 };
-  return { baseX: HOPPER_X[k % HOPPER_X.length] + spread, baseY: 2.2 + (k % 2) * 0.4, z: -5.8 - k * 0.3 };
+  return { baseX: HOPPER_X[k % HOPPER_X.length] + spread, baseY: 2.2 + (k % 2) * 0.4, z: -5.8 + Math.max(0, k - 2) * 0.5 };
 }

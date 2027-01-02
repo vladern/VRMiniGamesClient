@@ -99,8 +99,8 @@ function drawTop(ctx: CanvasRenderingContext2D, m: VisorModel): void {
   }
   const w = 620;
   const x = cx - w / 2;
-  const color = m.boss.shielded ? '#b79cff' : WARN;
-  text(ctx, m.boss.shielded ? `${m.boss.name}: BREAK THE NODES` : m.boss.name, cx, 114, 32, color, 'center', true);
+  const color = m.boss.shielded ? '#b79cff' : GOLD;
+  text(ctx, `${m.boss.name}: ${m.boss.tip}`, cx, 114, 32, color, 'center', true);
   ctx.fillStyle = 'rgba(3, 6, 14, 0.7)';
   ctx.fillRect(x - 4, 124, w + 8, 26);
   ctx.fillStyle = color;

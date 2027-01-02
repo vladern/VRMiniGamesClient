@@ -6,10 +6,10 @@ export const ENEMY_CFG: Record<AblastEnemyType, { hp: number; points: number; in
   heavy: { hp: 5, points: 400, interval: 2.6, radius: 0.7, color: '#ff5400' },
   diver: { hp: 1, points: 250, interval: 3, radius: 0.5, color: '#ff2a55' },
   node: { hp: 5, points: 150, interval: 99, radius: 0.42, color: '#9b5de5' },
-  hopper: { hp: 1, points: 120, interval: 1.5, radius: 0.45, color: '#ff7a1a' },
-  weaver: { hp: 2, points: 200, interval: 1.7, radius: 0.45, color: '#24a0ff' },
-  bomb: { hp: 1, points: 150, interval: 2.4, radius: 0.5, color: '#ff2a2a' },
-  spitter: { hp: 2, points: 200, interval: 2.8, radius: 0.45, color: '#dff4ff' },
+  hopper: { hp: 1, points: 120, interval: 0.8, radius: 0.45, color: '#ff7a1a' },
+  weaver: { hp: 2, points: 200, interval: 0.9, radius: 0.45, color: '#24a0ff' },
+  bomb: { hp: 1, points: 150, interval: 1.6, radius: 0.5, color: '#ff2a2a' },
+  spitter: { hp: 2, points: 200, interval: 1.5, radius: 0.45, color: '#dff4ff' },
   nurse: { hp: 2, points: 250, interval: 6, radius: 0.45, color: '#3dff7a' },
   web: { hp: 3, points: 50, interval: 99, radius: 0.65, color: '#bfeaff' },
   brute: { hp: 90, points: 2000, interval: 2, radius: 1, color: '#ff7a1a' },
@@ -41,6 +41,8 @@ export const PICKUP_HOVER_DIST = 3.2;
 /** A bomb takes whatever is this close to it, and this much life from a boss. */
 export const BOMB_REACH = 2.6;
 export const BOMB_BOSS_DAMAGE = 12;
+/** Seconds that a bomb leaves the armor of its mother open. */
+export const BOMB_OPEN_S = 2;
 
 /** How long a web holds a gun. With two, the other one can shoot it free. */
 export const GLUE_S = 3;

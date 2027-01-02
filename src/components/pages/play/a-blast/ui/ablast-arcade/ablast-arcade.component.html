@@ -4,7 +4,7 @@
 }
 @if (boss(); as boss) {
   <div class="boss-bar mono" [class.shielded]="boss.shielded">
-    <span>{{ boss.name }}@if (boss.shielded) { · SHIELDED }</span>
+    <span>{{ boss.name }} · {{ boss.tip }}</span>
     <i [style.width.%]="boss.health * 100"></i>
   </div>
 }

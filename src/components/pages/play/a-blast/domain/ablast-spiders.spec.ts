@@ -50,12 +50,12 @@ describe('the young of the Hive Mother', () => {
     expect(mother.type).toBe('hive');
   });
 
-  it('hoppers come down in threes, wait and leap at the head', () => {
+  it('hoppers come down in fives, wait and leap at the head', () => {
     order('hoppers');
-    expect(ofType('hopper')).toHaveLength(3);
-    expect(run(1).some(({ type }) => type === 'dive')).toBe(false);
+    expect(ofType('hopper')).toHaveLength(5);
+    expect(run(0.6).some(({ type }) => type === 'dive')).toBe(false);
     const events = run(4);
-    expect(events.filter(({ type }) => type === 'dive')).toHaveLength(3);
+    expect(events.filter(({ type }) => type === 'dive')).toHaveLength(5);
     expect(state.hitsTaken).toBeGreaterThan(0);
     expect(ofType('hopper')).toHaveLength(0);
   });
@@ -153,9 +153,9 @@ describe('the young of the Hive Mother', () => {
 
   it('a nurse never takes her mother back to an earlier phase', () => {
     order('nurses');
-    mother.hp = mother.maxHp * 0.33 - 1;
+    mother.hp = mother.maxHp / 3 - 1;
     run(5);
-    expect(mother.hp).toBeCloseTo(mother.maxHp * 0.33);
+    expect(mother.hp).toBeCloseTo(mother.maxHp / 3);
   });
 
   describe('webs', () => {
@@ -174,7 +174,7 @@ describe('the young of the Hive Mother', () => {
     it('a spitter runs out of webs and leaps', () => {
       order('spitters');
       const events = run(16);
-      expect(events.filter(({ type, enemyType }) => type === 'enemy-shoot' && enemyType === 'spitter')).toHaveLength(3);
+      expect(events.filter(({ type, enemyType }) => type === 'enemy-shoot' && enemyType === 'spitter')).toHaveLength(6);
       expect(ofType('spitter')).toHaveLength(0);
     });
 

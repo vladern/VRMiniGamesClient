@@ -1,3 +1,4 @@
+import { isBossType } from '../ablast-bosses';
 import { fanDirections } from '../ablast-weapons';
 import type { AblastEnemy, AblastEvent, Vec3 } from '../ablast.types';
 import type { AblastWorld } from './ablast-world';
@@ -70,6 +71,7 @@ export function pushEnemyBullet(world: AblastWorld, enemy: AblastEnemy, dir: Vec
     ttl: shot.ttl ?? 3.2,
     pattern: shot.pattern,
     web: shot.web,
+    solid: isBossType(enemy.type),
   });
 }
 

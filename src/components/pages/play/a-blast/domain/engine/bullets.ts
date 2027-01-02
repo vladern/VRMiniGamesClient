@@ -15,7 +15,7 @@ export function moveBullets(world: AblastWorld, dt: number): void {
   }
 }
 
-/** Player bullets shoot enemy bullets down. */
+/** Player bullets shoot enemy bullets down, except those of a boss. */
 export function interceptBullets(world: AblastWorld, dt: number, events: AblastEvent[]): void {
   const { bullets } = world.state;
   for (let i = bullets.length - 1; i >= 0; i--) {
@@ -24,7 +24,7 @@ export function interceptBullets(world: AblastWorld, dt: number, events: AblastE
     for (let j = bullets.length - 1; j >= 0; j--) {
       if (i === j) continue;
       const eb = bullets[j];
-      if (!eb || eb.fromPlayer) continue;
+      if (!eb || eb.fromPlayer || eb.solid) continue;
       if (sweptDistance(pb, eb, dt) > pb.radius + eb.radius) continue;
       world.explode(eb, '#ffe66d', 0.35, 0.65);
       world.state.score += 25;

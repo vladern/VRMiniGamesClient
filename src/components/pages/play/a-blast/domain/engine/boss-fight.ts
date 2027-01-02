@@ -2,9 +2,12 @@ import { bossSpec } from '../ablast-bosses';
 import type { AblastBossStep } from '../ablast-bosses.types';
 import type { AblastEnemy, AblastEnemyType, AblastEvent } from '../ablast.types';
 import type { AblastWorld } from './ablast-world';
+import { hasEscort, isOpen, openArmor } from './boss-armor';
 import { fireAimedFan, fireRing, fireWall } from './enemy-fire';
 import { spawnEnemy } from './enemy-spawner';
 import { hatch, throwNet } from './spider-brood';
+
+const WAITING: AblastBossStep = { attack: 'burst', n: 2, gap: 2 };
 
 export function updateBoss(world: AblastWorld, boss: AblastEnemy, dt: number, events: AblastEvent[]): void {
   if ((boss.volley ?? 0) > 0) {
@@ -19,8 +22,14 @@ export function updateBoss(world: AblastWorld, boss: AblastEnemy, dt: number, ev
   if (boss.shootTimer > 0) return;
   const spec = bossSpec(boss.type)!;
   const cycle = spec.phases[boss.bossPhase ?? 0];
-  const step = cycle[(boss.attackIndex ?? 0) % cycle.length];
-  boss.attackIndex = (boss.attackIndex ?? 0) + 1;
+  const next = cycle[(boss.attackIndex ?? 0) % cycle.length];
+  if (!isOpen(boss) && next.attack === 'open' && !(spec.guard === 'brood' && hasEscort(world, boss))) {
+    boss.attackIndex = (boss.attackIndex ?? 0) + 1;
+    return openArmor(boss, events);
+  }
+  // Her spiders are still around: she shoots until they are gone.
+  const step = isOpen(boss) ? spec.openAttack! : next.attack === 'open' ? WAITING : next;
+  if (step === next) boss.attackIndex = (boss.attackIndex ?? 0) + 1;
   boss.shootTimer = step.gap / world.wave.fireRate;
   boss.isCharging = false;
   bossAttack(world, boss, step);
@@ -48,6 +57,8 @@ export function bossAttack(world: AblastWorld, boss: AblastEnemy, step: AblastBo
       break;
     case 'divers':
       summon(world, boss, 'diver', step.n);
+      break;
+    case 'open':
       break;
     case 'net':
       throwNet(world, boss);

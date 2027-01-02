@@ -108,6 +108,14 @@ export function drawAblastFrame(ctx: CanvasRenderingContext2D, state: AblastStat
     ctx.stroke();
     ctx.shadowBlur = 0;
 
+    if (enemy.invulnerable) {
+      ctx.strokeStyle = '#b79cff';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(p.sx, p.sy, r * 1.45, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
     // Horns
     ctx.fillStyle = ABLAST_NEON.orange;
     const lx = p.sx - r * 0.55;

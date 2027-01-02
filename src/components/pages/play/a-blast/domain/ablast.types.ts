@@ -34,13 +34,16 @@ export interface AblastEnemy {
   phase: number;
   baseX: number;
   baseY: number;
-  /** Boss: takes no damage (Warden while its shield nodes live). */
+  /** Boss: takes no damage, because its armor is closed. */
   invulnerable?: boolean;
   /** Boss: 0-based phase, position in its attack cycle, and shots left in the current burst. */
   bossPhase?: number;
   attackIndex?: number;
   volley?: number;
   volleyTimer?: number;
+  /** Boss: seconds its armor stays open, and the life at which it closes before that. */
+  openFor?: number;
+  closeAt?: number;
   /** Velocity once it has started its attack run. */
   dive?: Vec3;
   /** Hive Mother: nurses she has called in this fight. */
@@ -76,6 +79,8 @@ export interface AblastBullet {
   pierced?: number[];
   /** Boss ring shots: do not use up the wave's fire budget. */
   pattern?: boolean;
+  /** Boss shots: bolts go through them, so they have to be dodged. */
+  solid?: boolean;
   /** Enemy spit: glues a gun instead of hurting. */
   web?: boolean;
 }
@@ -122,6 +127,8 @@ export interface AblastEvent {
     | 'finale'
     | 'boss-deflect'
     | 'boss-phase'
+    | 'boss-open'
+    | 'boss-close'
     | 'boss-kill'
     | 'bomb-blast'
     | 'gun-webbed'

@@ -79,6 +79,7 @@ export function spawnEnemy(world: AblastWorld, type: AblastEnemyType): AblastEne
     baseY: y,
   };
   world.state.enemies.push(enemy);
+  if (boss) enemy.invulnerable = true;
   const nodes = bossSpec(type)?.nodes;
   if (nodes) spawnShieldNodes(world, enemy, nodes);
   return enemy;
@@ -114,5 +115,4 @@ export function spawnShieldNodes(world: AblastWorld, warden: AblastEnemy, count:
     });
     world.state.waveEnemiesLeft++;
   }
-  warden.invulnerable = true;
 }

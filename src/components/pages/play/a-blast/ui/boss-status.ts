@@ -12,6 +12,7 @@ export function bossStatus(enemies: readonly AblastEnemy[]): BossStatus | null {
       health: Math.max(0, enemy.hp / enemy.maxHp),
       marks: spec.thresholds,
       shielded: Boolean(enemy.invulnerable),
+      tip: enemy.invulnerable ? spec.closedTip : 'OPEN: FIRE!',
     };
   }
   return null;

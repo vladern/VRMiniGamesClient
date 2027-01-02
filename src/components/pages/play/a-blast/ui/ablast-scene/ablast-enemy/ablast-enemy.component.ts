@@ -11,10 +11,13 @@ import {
 } from '@angular/core';
 import { prefersReducedMotion } from '../../../../../../../shared/utils/prefers-reduced-motion';
 import type { AframeEntity } from '../../../../../../shared/aframe/aframe.types';
+import { getThree } from '../../../../../../shared/aframe/three-global';
 import type { ThreeObject } from '../../../../../../shared/aframe/three.types';
+import { isBossType } from '../../../domain/ablast-bosses';
 import type { AblastEnemy, Vec3 } from '../../../domain/ablast.types';
 import { droneMotion } from '../../scene/ablast-motion';
 import { enemyHaloMaterial } from '../../scene/ablast-visuals';
+import { BossShell } from '../../scene/enemies/boss-shell';
 import type { EnemyRig } from '../../scene/enemies/enemy-rig';
 import type { EnemyStock } from '../../scene/enemies/enemy-stock';
 
@@ -42,6 +45,7 @@ export class AblastEnemyComponent implements OnDestroy {
   private readonly reducedMotion = prefersReducedMotion();
   private spawnedS: number | null = null;
   private rig: EnemyRig | null = null;
+  private shell: BossShell | null = null;
 
   /** Follows the live enemy, facing the player. */
   sync(enemy: AblastEnemy, playerX: number, playerZ: number, nowS: number, stock: EnemyStock): void {
@@ -50,6 +54,9 @@ export class AblastEnemyComponent implements OnDestroy {
     body?.position.set(enemy.x, enemy.y, enemy.z);
     body?.lookAt(playerX, HEAD_HEIGHT, playerZ);
     this.animate(enemy, nowS);
+    if (!isBossType(enemy.type)) return;
+    this.shell ??= this.wrap(body);
+    this.shell?.update(Boolean(enemy.invulnerable), nowS, this.reducedMotion);
   }
 
   private animate(enemy: AblastEnemy, nowS: number): void {
@@ -88,6 +95,16 @@ export class AblastEnemyComponent implements OnDestroy {
 
   ngOnDestroy(): void {
     this.release()?.dispose();
+    this.shell?.dispose();
+  }
+
+  private wrap(body: ThreeObject): BossShell | null {
+    const three = getThree();
+    if (!three || !body) return null;
+    const { radius, color } = this.enemy();
+    const shell = new BossShell(three, radius, color);
+    body.add(shell.mesh);
+    return shell;
   }
 
   private wear(stock: EnemyStock): EnemyRig | null {

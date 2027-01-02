@@ -35,6 +35,10 @@ export class AblastSounds {
         return this.clip('hitwall', 0.6, 1.5);
       case 'boss-intro':
         return this.clip('explosion3', 0.8, 0.5);
+      case 'boss-open':
+        return this.clip('hitwall', 0.9, 0.8);
+      case 'boss-close':
+        return this.clip('hitwall', 0.6, 0.4);
       case 'boss-phase':
         return this.sound.playLineClear(4);
       case 'boss-kill':

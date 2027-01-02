@@ -8,8 +8,8 @@ const STYLES: Record<ThreadKind, { core: string; glow: string; radius: number; g
   medicine: { core: '#d9ffe4', glow: '#3dff7a', radius: 0.016, glowRadius: 0.06 },
 };
 const KINDS = Object.keys(STYLES) as ThreadKind[];
-/** Four spiders, each with its thread at most, and the one of a pair. */
-const MAX_THREADS = 8;
+/** Seven spiders, each with its thread at most, and the ones of the pairs. */
+const MAX_THREADS = 12;
 
 /** The threads of the spiders. Every kind is one or two draws, however many there are. */
 export class SpiderThreads {

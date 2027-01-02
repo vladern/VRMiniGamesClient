@@ -7,6 +7,7 @@ const RECOIL_S = 0.35;
 /** How much the lights of the model grow when it is hit and while it charges. */
 const HIT_GLOW = 3.2;
 const CHARGE_GLOW = 0.9;
+const OPEN_GLOW = 1.6;
 
 /** One enemy body in motion: keeps its mood smooth and passes it to the pose of its kind. */
 export class EnemyRig {
@@ -35,7 +36,7 @@ export class EnemyRig {
       nozzle.add(copy);
       this.flames.push(copy);
     }
-    this.mood = { timeS: 0, seed, charge: 0, recoil: 0, hurt: 0, vx: 0, vy: 0, rushS: 0, walkedM: 0, dive: 0 };
+    this.mood = { timeS: 0, seed, charge: 0, recoil: 0, hurt: 0, vx: 0, vy: 0, rushS: 0, walkedM: 0, dive: 0, open: 0 };
   }
 
   update(enemy: AblastEnemy, nowS: number, isCalm: boolean): void {
@@ -57,6 +58,7 @@ export class EnemyRig {
     this.wasCharging = enemy.isCharging;
     mood.charge += ((enemy.isCharging && !isDiving ? 1 : 0) - mood.charge) * follow(9);
     mood.dive += ((isDiving ? 1 : 0) - mood.dive) * follow(10);
+    mood.open += (((enemy.openFor ?? 0) > 0 ? 1 : 0) - mood.open) * follow(8);
     mood.hurt = Math.max(enemy.hitFlash > 0 ? 1 : 0, mood.hurt - dt * 4);
     mood.vx += (Math.max(-3, Math.min(3, enemy.vx)) - mood.vx) * follow(5);
     mood.vy += (Math.max(-3, Math.min(3, enemy.vy)) - mood.vy) * follow(5);
@@ -78,9 +80,10 @@ export class EnemyRig {
   }
 
   private glow(): void {
-    const { charge, hurt } = this.mood;
+    const { charge, hurt, open, timeS } = this.mood;
+    const pulse = open * (0.6 + 0.4 * Math.sin(timeS * 9)) * OPEN_GLOW;
     for (const material of this.model.userData['materials']) {
-      material.emissiveIntensity = 1 + charge * CHARGE_GLOW + hurt * HIT_GLOW;
+      material.emissiveIntensity = 1 + charge * CHARGE_GLOW + hurt * HIT_GLOW + pulse;
       // The whole hull flashes, not only its lights.
       material.envMapIntensity = 1 + hurt * 5;
     }

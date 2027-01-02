@@ -1,6 +1,7 @@
 import { isBossType } from '../ablast-bosses';
 import type { AblastEnemy, AblastEvent } from '../ablast.types';
 import type { AblastWorld } from './ablast-world';
+import { updateArmor } from './boss-armor';
 import { updateBoss } from './boss-fight';
 import { flyDiver, startDive } from './divers';
 import { fireAimedShot } from './enemy-fire';
@@ -19,9 +20,7 @@ export function updateEnemies(world: AblastWorld, dt: number, events: AblastEven
       continue;
     }
     moveEnemy(world, enemy, dt);
-    if (enemy.type === 'warden') {
-      enemy.invulnerable = world.state.enemies.some((e) => e.orbitOf === enemy.id);
-    }
+    if (isBossType(enemy.type)) updateArmor(world, enemy, dt, events);
     if (enemy.hitFlash > 0) enemy.hitFlash = Math.max(0, enemy.hitFlash - dt);
 
     // Enemies rising from below the arena do not fire until they reach their lane.

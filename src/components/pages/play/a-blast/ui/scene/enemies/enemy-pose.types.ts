@@ -20,6 +20,8 @@ export interface EnemyMood {
   walkedM: number;
   /** 0 to 1: folded for an attack run. */
   dive: number;
+  /** Boss: 0 to 1, its armor is open. */
+  open: number;
 }
 
 /** Turns a part (radians, around its hinge) and stretches it. Parts a model doesn't have are ignored. */

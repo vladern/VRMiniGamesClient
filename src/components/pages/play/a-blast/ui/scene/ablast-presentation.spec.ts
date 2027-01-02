@@ -71,7 +71,7 @@ describe('ablast visor', () => {
   };
 
   it('shows score, weapon, shield and wave, all inside the screen', () => {
-    const boss = { name: 'HIVE MOTHER', pct: 0.4, marks: [0.66, 0.33], shielded: false };
+    const boss = { name: 'HIVE MOTHER', pct: 0.4, marks: [0.66, 0.33], shielded: false, tip: 'KILL THE SPIDERLINGS' };
     const message = { title: 'HIVE MOTHER DESTROYED', sub: 'THE SWARM IS FALLING', color: '#fff' };
     expect(draw(model).map((t) => t.s)).toEqual(expect.arrayContaining(['1234', 'SPREAD', '6s', 'SHIELD 8', '12 HOSTILES']));
     for (const m of [model, { ...model, boss, message }, { ...model, boss: { ...boss, shielded: true }, hint: 'SIDESTEP OR DUCK' }]) {
