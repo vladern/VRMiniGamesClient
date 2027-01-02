@@ -24,14 +24,14 @@ async function init({ variant, width, height, isAhead, batch }: DepthInit): Prom
   ort.env.wasm.wasmPaths = { wasm: ORT_WASM_URL };
 
   // Older graphics chips have no 16-bit numbers, so they need the bigger file.
-  const { weights, origin } = await loadModel(adapter.features.has('shader-f16') ? variant : 'fp32', (loaded, total) => send({ type: 'progress', loaded, total }));
+  const { weights, origin, steps } = await loadModel(adapter.features.has('shader-f16') ? variant : 'fp32', (loaded, total) => send({ type: 'progress', loaded, total }));
   model = await openModel(weights, width, height, batch);
   const device = await ort.env.webgpu.device;
   pace = new PacedQueue(device.queue);
   pace.rest = rest;
   void device.lost.then(({ message }) => send({ type: 'error', message: `The GPU restarted: ${message}`, fatal: true }));
   const { vendor, architecture, description } = adapter.info;
-  send({ type: 'ready', gpu: [vendor, architecture, description].filter(Boolean).join(' '), loadMs: performance.now() - started, origin });
+  send({ type: 'ready', gpu: [vendor, architecture, description].filter(Boolean).join(' '), loadMs: performance.now() - started, origin, steps });
 }
 
 async function process({ id, frame, startsShot }: DepthJob): Promise<void> {

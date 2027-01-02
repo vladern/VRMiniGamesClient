@@ -45,6 +45,7 @@ export interface Glimpse {
 export interface LoadedModel {
   weights: Uint8Array;
   origin: ModelOrigin;
+  steps: string[];
 }
 
 /** The model, ready to run on the GPU. */

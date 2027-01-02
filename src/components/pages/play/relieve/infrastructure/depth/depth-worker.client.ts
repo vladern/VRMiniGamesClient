@@ -9,9 +9,12 @@ export class DepthWorkerClient implements DepthEstimator {
   private busy = true;
   private rest: number | null = null;
 
+  /** `onReady` also learns whether the browser promised not to throw away what is kept. */
+  constructor(private readonly onReady: (ready: DepthReady, isPersistent: boolean) => void = () => undefined) {}
+
   start(options: DepthOptions, onProgress: (loaded: number, total: number) => void): Promise<DepthReady> {
     // Without this, the browser may throw the model away when it needs room. A worker can't ask for it.
-    void navigator.storage?.persist?.().catch(() => false);
+    const persistence = Promise.resolve(navigator.storage?.persist?.() ?? false).catch(() => false);
     return new Promise((resolve, reject) => {
       this.worker.onerror = (event) => {
         const message = event.message || 'The AI stopped.';
@@ -27,6 +30,7 @@ export class DepthWorkerClient implements DepthEstimator {
           case 'ready':
             this.busy = false;
             resolve(data);
+            void persistence.then((isPersistent) => this.onReady(data, isPersistent));
             break;
           case 'map':
             this.busy = false;

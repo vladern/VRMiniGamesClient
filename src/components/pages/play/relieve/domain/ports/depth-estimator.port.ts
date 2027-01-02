@@ -19,6 +19,8 @@ export interface DepthReady {
   gpu: string;
   loadMs: number;
   origin: ModelOrigin;
+  /** What happened on the way to the model, to find out why it wasn't on the device. */
+  steps: string[];
 }
 
 export interface DepthMap {
