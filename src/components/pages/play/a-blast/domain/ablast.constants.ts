@@ -47,3 +47,11 @@ export const BOMB_OPEN_S = 2;
 /** How long a web holds a gun. With two, the other one can shoot it free. */
 export const GLUE_S = 3;
 export const GLUE_SINGLE_S = 1.5;
+
+/** The deflector: energy that every block takes, and damage and speed of a returned shot. */
+export const DEFLECT_COST = 1 / 7;
+export const DEFLECT_DAMAGE = 2;
+export const DEFLECT_SPEED = 24;
+export const DEFLECTOR_REFILL_PER_S = 0.2;
+/** Energy needed to raise it, so an empty one doesn't flicker. */
+export const DEFLECTOR_MIN_ENERGY = 0.28;

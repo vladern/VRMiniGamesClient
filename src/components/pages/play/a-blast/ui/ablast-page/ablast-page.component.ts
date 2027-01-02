@@ -29,7 +29,7 @@ import { AblastArcadeComponent } from '../ablast-arcade/ablast-arcade.component'
 import { AblastHudComponent } from '../ablast-hud/ablast-hud.component';
 import { ScorePop } from '../ablast-hud/score-pop';
 import { AblastSceneComponent } from '../ablast-scene/ablast-scene.component';
-import type { AblastFrame, HandSide } from '../ablast-scene/ablast-scene.types';
+import type { AblastFrame, HandGrip, HandSide } from '../ablast-scene/ablast-scene.types';
 import { cloneState, renderKey } from '../ablast-snapshot';
 import { ABLAST_MUSIC, provideAblast } from '../composition-root';
 import { AblastAnnouncer } from '../feedback/ablast-announcer';
@@ -38,10 +38,12 @@ import { AblastMusicDirector } from '../feedback/ablast-music-director';
 import { AblastSounds } from '../feedback/ablast-sounds';
 import { ABLAST_CONTROLS } from '../input/ablast-controls.constants';
 import { AblastControls } from '../input/ablast-controls';
+import type { DeflectorHand } from '../input/ablast-controls.types';
 import { assistAim, isOnTarget } from '../input/aim-assist';
 import type { AimRay, ScreenPoint } from '../input/aim.types';
 import { fromView, rayThrough } from '../input/flat-view';
 import type { FlatView } from '../input/flat-view.types';
+import { HeldDeflector } from '../input/held-deflector';
 import { nextTarget } from '../input/next-target';
 import { RunOverlayComponent } from '../run-overlay/run-overlay.component';
 import { SECTORS } from '../scene/ablast-sectors.constants';
@@ -99,6 +101,7 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
     this.menus.gate({
       gameId: GAME_ID,
       controls: ABLAST_CONTROLS,
+      gripUse: 'In this game: deflect shots',
       moment: () => momentOf(this.engine.getState().status),
       isPaused: () => this.isPaused(),
       setPaused: (isPaused) => this.setPaused(isPaused),
@@ -122,6 +125,7 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
   readonly scenery = signal(0);
   readonly reticle = signal<ScreenPoint>({ x: 50, y: 50 });
   readonly isLocked = signal(false);
+  protected readonly deflector = new HeldDeflector();
   readonly scoreScale = signal(1);
   readonly isPaused = signal(false);
 
@@ -267,16 +271,30 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
     this.controls.setTrigger(side, false);
   }
 
+  onGrip({ side, held }: HandGrip): void {
+    this.controls.setGrip(side, held);
+  }
+
+  onDeflectButton(held: boolean): void {
+    this.controls.setDeflectButton(held);
+  }
+
+  /** The hand with the deflector up can't fire. */
+  private isDeflecting(hand: DeflectorHand): boolean {
+    return this.engine.getState().deflectorUp && this.deflector.hand() === hand;
+  }
+
   // Shots
 
   /** On a flat screen every shot goes to the crosshair, whatever fires it. */
   private firePointer(): void {
-    if (this.engine.getState().status !== 'playing') return;
+    if (this.engine.getState().status !== 'playing' || this.isDeflecting('desktop')) return;
     this.shootFromGun(this.pointerRay());
     this.fireCooldown = this.engine.fireCooldown();
   }
 
   private fireHand(side: HandSide): void {
+    if (this.isDeflecting(side)) return;
     const ray = this.scene()?.handRay(side);
     if (ray) this.shoot(side, ray);
   }
@@ -326,6 +344,7 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
     this.moveGuns(state, dt);
     this.engine.setHeadPosition(this.scene()?.headPosition() ?? null);
     this.engine.setHands(this.scene()?.hands() ?? null);
+    this.engine.setDeflector(this.deflector.hold(this.controls.deflectorHand(), (hand) => this.rayOf(hand)));
     this.react(this.engine.step(dt));
 
     this.runSeconds += dt;
@@ -335,6 +354,10 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
     this.updateSnapshot(state);
     // With the headset on, the player saves it from the menu.
     if (momentOf(state.status) === 'over' && !this.isRunSaved && !this.scene()?.inVr()) void this.saveRun();
+  }
+
+  private rayOf(hand: DeflectorHand): AimRay | null {
+    return hand === 'desktop' ? this.pointerRay() : (this.scene()?.handRay(hand) ?? null);
   }
 
   private saveRun(): Promise<number | null | false> {
@@ -396,6 +419,7 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
       nowS,
       turn: this.turn.right,
       guns: this.guns,
+      deflector: this.deflector.onFlatScreen(),
       lastHit: this.lastHit,
       visor: {
         onForS: this.runSeconds,

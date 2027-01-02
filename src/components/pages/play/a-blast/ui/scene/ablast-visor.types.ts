@@ -5,6 +5,8 @@ export interface VisorModel {
   playing: boolean;
   shield: number;
   maxShield: number;
+  /** Shots the deflector can still stop. */
+  deflector: { charges: number; max: number; up: boolean };
   score: number;
   combo: number;
   sector: string;

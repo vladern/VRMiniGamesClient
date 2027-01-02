@@ -73,6 +73,17 @@ describe('Tutorial', () => {
     expect(tutorial.isOver).toBe(true);
   });
 
+  it('tells what the grip does in a game with its own use for it', () => {
+    const recap = (tutorial: Tutorial) => {
+      tutorial.act('next');
+      tutorial.pressMenu();
+      tutorial.holdStick();
+      return tutorial.card(0).lines;
+    };
+    expect(recap(new Tutorial())).toContainEqual(['GRIP', 'Fit the game to your body']);
+    expect(recap(new Tutorial('Deflect'))).toContainEqual(['GRIP', 'Deflect']);
+  });
+
   it('can be skipped', () => {
     const tutorial = new Tutorial();
     tutorial.act('skip');

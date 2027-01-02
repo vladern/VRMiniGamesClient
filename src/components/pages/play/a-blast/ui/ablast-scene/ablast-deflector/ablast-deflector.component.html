@@ -1,0 +1,14 @@
+<a-entity
+  [attr.geometry]="'primitive: circle; segments: 40; radius: ' + radius()"
+  [attr.material]="fill()"
+></a-entity>
+<a-entity
+  [attr.geometry]="'primitive: ring; segmentsTheta: 48; radiusInner: ' + radius() * 0.95 + '; radiusOuter: ' + radius() + '; thetaStart: 90; thetaLength: ' + rimDeg()"
+  [attr.material]="rim()"
+></a-entity>
+@for (size of [0.72, 0.4]; track size) {
+  <a-entity
+    [attr.geometry]="'primitive: ring; segmentsTheta: 6; radiusInner: ' + radius() * size * 0.96 + '; radiusOuter: ' + radius() * size"
+    [attr.material]="grid()"
+  ></a-entity>
+}

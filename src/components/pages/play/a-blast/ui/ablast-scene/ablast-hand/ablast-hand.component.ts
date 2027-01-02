@@ -15,9 +15,11 @@ import { getThree } from '../../../../../../shared/aframe/three-global';
 import type { AblastWeaponId } from '../../../domain/ablast-weapons.types';
 import type { AimRay } from '../../input/aim.types';
 import { muzzleShiftAttr } from '../../scene/ablast-guns';
-import { BARREL_AXIS } from '../../scene/ablast-guns.constants';
+import { DEFLECTOR_GRIP } from '../../scene/ablast-deflector.constants';
+import { BARREL_AXIS, BARREL_PITCH_RAD, MUZZLE } from '../../scene/ablast-guns.constants';
 import type { BlasterPose } from '../../scene/ablast-weapon-anim.types';
 import type { GunStock } from '../../scene/guns/gun-stock';
+import { AblastDeflectorComponent } from '../ablast-deflector/ablast-deflector.component';
 import { AblastGunModelComponent } from '../ablast-gun-model/ablast-gun-model.component';
 import { AblastMuzzleFlashComponent } from '../ablast-muzzle-flash/ablast-muzzle-flash.component';
 
@@ -26,7 +28,7 @@ const DEG = Math.PI / 180;
 /** A headset controller holding a gun with its laser sight. */
 @Component({
   selector: 'a-entity[vrmgAblastHand]',
-  imports: [AblastGunModelComponent, AblastMuzzleFlashComponent],
+  imports: [AblastDeflectorComponent, AblastGunModelComponent, AblastMuzzleFlashComponent],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './ablast-hand.component.html',
@@ -35,6 +37,14 @@ export class AblastHandComponent {
   readonly weapon = input.required<AblastWeaponId>();
   readonly side = input.required<'left' | 'right'>();
   readonly sightColor = input.required<string>();
+  /** This hand holds the raised deflector. */
+  readonly deflecting = input(false);
+  readonly deflectorEnergy = input(1);
+  readonly deflectFlash = input(false);
+
+  protected readonly deflectorRadius = DEFLECTOR_GRIP.hand.radius;
+  protected readonly deflectorPosition = `0 ${MUZZLE.y + BARREL_AXIS.y * DEFLECTOR_GRIP.hand.ahead} ${MUZZLE.z + BARREL_AXIS.z * DEFLECTOR_GRIP.hand.ahead}`;
+  protected readonly deflectorRotation = `${BARREL_PITCH_RAD / DEG} 0 0`;
 
   protected readonly muzzleShift = computed(() => muzzleShiftAttr(this.weapon()));
   private readonly element = inject<ElementRef<AframeEntity>>(ElementRef);

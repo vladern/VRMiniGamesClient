@@ -14,6 +14,10 @@
   <span class="hud-lbl">WEAPON</span>
   <strong>{{ weapon().label }}@if (weaponSeconds() > 0) { <small>{{ weaponSeconds() }}s</small> }</strong>
 </div>
+<div class="hud-cell deflector-cell" [class.up]="state().deflectorUp">
+  <span class="hud-lbl">DEFLECTOR · E</span>
+  <strong>{{ deflector() }}<small>/{{ maxDeflector }}</small></strong>
+</div>
 <div class="hud-cell hp-cell" [class.danger]="state().health <= 2">
   <span class="hud-lbl">SHIELD {{ state().health }}/{{ state().maxHealth }}</span>
   <span class="hp-bar" aria-hidden="true">

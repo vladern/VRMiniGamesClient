@@ -4,6 +4,15 @@
   <a-entity [attr.position]="muzzleShift()">
     <a-entity #muzzle position="0 -0.18 -0.12"></a-entity>
     <a-entity #aim position="0 -1.9688 -1.0144"></a-entity>
+    <a-entity
+      vrmgAblastDeflector
+      [energy]="deflectorEnergy()"
+      [flashing]="deflectFlash()"
+      [radius]="deflectorRadius"
+      [attr.position]="deflectorPosition"
+      [attr.rotation]="deflectorRotation"
+      [attr.visible]="deflecting()"
+    ></a-entity>
     <a-entity [attr.line]="'start: 0 -0.18 -0.12; end: 0 -16.28 -8.17; color: ' + sightColor() + '; opacity: 0.82'"></a-entity>
     <a-entity
       vrmgAblastMuzzleFlash

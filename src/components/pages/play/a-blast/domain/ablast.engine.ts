@@ -3,9 +3,10 @@ import { ABLAST_WAVES, sectorOf } from './ablast-waves';
 import { weaponSpec } from './ablast-weapons';
 import type { AblastWeaponId } from './ablast-weapons.types';
 import { SLOW_MOTION } from './ablast.constants';
-import type { AblastEvent, AblastGun, AblastState, Vec3 } from './ablast.types';
+import type { AblastDeflectorPose, AblastEvent, AblastGun, AblastState, Vec3 } from './ablast.types';
 import { AblastWorld } from './engine/ablast-world';
 import { hitPlayer, interceptBullets, moveBullets } from './engine/bullets';
+import { deflectShots, updateDeflector } from './engine/deflector';
 import { resolveDivers } from './engine/divers';
 import { hitEnemies } from './engine/enemy-hits';
 import { setupWave, updateSpawns } from './engine/enemy-spawner';
@@ -71,6 +72,11 @@ export class AblastEngine {
     this.world.hands = hands;
   }
 
+  /** Where the player holds the deflector, or null when it is lowered. */
+  setDeflector(pose: AblastDeflectorPose | null): void {
+    this.world.deflector = pose;
+  }
+
   /** A glued gun does nothing. `sight` is where the player really points, before any help with the aim. */
   firePlayerShot(origin: Vec3, dir: Vec3, gun: AblastGun = 'desktop', sight: Vec3 = dir): AblastEvent[] {
     if (this.world.state.status !== 'playing' || this.world.state.webbed[gun] > 0) return [];
@@ -97,15 +103,18 @@ export class AblastEngine {
     state.time += stepDt;
     world.graceTimer = Math.max(0, world.graceTimer - stepDt);
     updateWeaponTimer(world, stepDt, events);
+    updateDeflector(world, stepDt);
     updateGluedGuns(world, stepDt, events);
     updatePickups(world, stepDt, events);
     updateSpawns(world, stepDt, events);
     updateEnemies(world, stepDt, events);
+    moveBullets(world, stepDt);
+    // Before anything reaches the head.
+    if (deflectShots(world, stepDt, events)) return events;
     resolveDivers(world, events);
     resolveSpiders(world, events);
     if (state.health <= 0) return events;
 
-    moveBullets(world, stepDt);
     interceptBullets(world, stepDt, events);
     if (hitEnemies(world, stepDt, events)) return events;
     hitPlayer(world, events);

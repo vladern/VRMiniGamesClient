@@ -30,6 +30,24 @@ describe('AblastControls', () => {
     ]);
   });
 
+  it('holds one deflector: a grip first, then the keyboard or the button on the screen', () => {
+    const controls = new AblastControls();
+    expect(controls.deflectorHand()).toBeNull();
+    controls.pressKey('E');
+    expect(controls.deflectorHand()).toBe('desktop');
+    controls.setGrip('right', true);
+    controls.setGrip('left', true);
+    expect(controls.deflectorHand()).toBe('right');
+    controls.setGrip('right', false);
+    expect(controls.deflectorHand()).toBe('left');
+    controls.clear();
+    expect(controls.deflectorHand()).toBeNull();
+    controls.setDeflectButton(true);
+    expect(controls.deflectorHand()).toBe('desktop');
+    controls.setDeflectButton(false);
+    expect(controls.deflectorHand()).toBeNull();
+  });
+
   it('fires with space or F', () => {
     expect([' ', 'F', 'f', 'g'].map(isFireKey)).toEqual([true, true, true, false]);
   });

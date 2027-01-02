@@ -1,5 +1,5 @@
 import type { GameboyDpadEvent } from '../../../../../shared/direction-pad/dpad-tracker.types';
-import type { Trigger } from './ablast-controls.types';
+import type { DeflectorHand, Trigger } from './ablast-controls.types';
 
 const MOVE_KEYS: Record<string, { x: number; z: number }> = {
   a: { x: -1, z: 0 },
@@ -24,6 +24,8 @@ export class AblastControls {
   private readonly keys = new Set<string>();
   private readonly pad = { up: false, down: false, left: false, right: false };
   private readonly triggers = new Set<Trigger>();
+  private readonly grips = new Set<'left' | 'right'>();
+  private isDeflectButtonHeld = false;
 
   pressKey(key: string): void {
     this.keys.add(key.toLowerCase());
@@ -40,6 +42,22 @@ export class AblastControls {
   setTrigger(trigger: Trigger, held: boolean): void {
     if (held) this.triggers.add(trigger);
     else this.triggers.delete(trigger);
+  }
+
+  setGrip(side: 'left' | 'right', held: boolean): void {
+    if (held) this.grips.add(side);
+    else this.grips.delete(side);
+  }
+
+  setDeflectButton(held: boolean): void {
+    this.isDeflectButtonHeld = held;
+  }
+
+  /** There is a single deflector: the first grip held keeps it. */
+  deflectorHand(): DeflectorHand | null {
+    const [side] = this.grips;
+    if (side) return side;
+    return this.isDeflectButtonHeld || this.keys.has('e') || this.keys.has('shift') ? 'desktop' : null;
   }
 
   isHeld(trigger: Trigger): boolean {
@@ -67,6 +85,8 @@ export class AblastControls {
   clear(): void {
     this.keys.clear();
     this.triggers.clear();
+    this.grips.clear();
+    this.isDeflectButtonHeld = false;
     this.pad.up = this.pad.down = this.pad.left = this.pad.right = false;
   }
 }

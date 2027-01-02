@@ -9,7 +9,7 @@ const BULLET_REACH = 1.8;
 /** Below this cosine the aim was bent, so there is a target. */
 const LOCKED_DOT = 0.99995;
 
-/** Bends the aim to the closest enemy or pickup near the line of fire; enemy shots only when nothing else is there. */
+/** Bends the aim to the closest enemy or pickup near the line of fire; enemy shots only when nothing else is there and a bolt can stop them. */
 export function assistAim(ray: AimRay, { enemies, pickups, bullets }: Targets): Vec3 {
   const dir = unit(ray.dir);
   const target =
@@ -20,7 +20,7 @@ export function assistAim(ray: AimRay, { enemies, pickups, bullets }: Targets): 
     closestOnLine(
       ray.origin,
       dir,
-      bullets.filter((b) => !b.fromPlayer).map((b) => ({ at: b, reach: b.radius * BULLET_REACH }))
+      bullets.filter((b) => !b.fromPlayer && !b.solid).map((b) => ({ at: b, reach: b.radius * BULLET_REACH }))
     );
   return target ? unit(subtract(target, ray.origin)) : dir;
 }

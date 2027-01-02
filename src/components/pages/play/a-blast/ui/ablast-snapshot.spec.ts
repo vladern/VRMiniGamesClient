@@ -27,4 +27,16 @@ describe('Volt Akimbo snapshot', () => {
     state.enemies[0].hitFlash = 0.1;
     expect(renderKey(state)).not.toBe(key);
   });
+
+  it('asks for a new render when the deflector changes', () => {
+    const state = cloneState(playing());
+    const keys = [renderKey(state)];
+    state.deflectorUp = true;
+    keys.push(renderKey(state));
+    state.deflectorEnergy = 0.5;
+    keys.push(renderKey(state));
+    state.deflectFlash = 0.2;
+    keys.push(renderKey(state));
+    expect(new Set(keys).size).toBe(4);
+  });
 });

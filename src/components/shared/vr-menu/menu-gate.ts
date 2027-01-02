@@ -123,7 +123,7 @@ export class MenuGate implements FrameGate {
   }
 
   private teach(time: number, scene: AframeScene): void {
-    this.tutorial = new Tutorial();
+    this.tutorial = new Tutorial(this.options.host.gripUse);
     this.stickSince = null;
     this.open('tutorial', time, scene);
   }

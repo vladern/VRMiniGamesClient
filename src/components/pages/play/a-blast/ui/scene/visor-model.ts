@@ -1,3 +1,4 @@
+import { MAX_DEFLECTOR_CHARGES, deflectorCharges } from '../../domain/ablast-deflector';
 import { weaponSpec } from '../../domain/ablast-weapons';
 import { WEAPON_DURATION_S } from '../../domain/ablast-weapons.constants';
 import type { AblastState } from '../../domain/ablast.types';
@@ -18,6 +19,7 @@ export function visorModel(state: AblastState, context: VisorContext): VisorMode
     playing: state.status === 'playing',
     shield: state.health,
     maxShield: state.maxHealth,
+    deflector: { charges: deflectorCharges(state.deflectorEnergy), max: MAX_DEFLECTOR_CHARGES, up: state.deflectorUp },
     score: state.score,
     combo: state.combo,
     sector: SECTORS[state.sector].name,

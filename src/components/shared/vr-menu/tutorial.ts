@@ -8,6 +8,9 @@ export class Tutorial {
   private step = 0;
   isOver = false;
 
+  /** `gripUse`: what the grip does, for a game that has its own use for it. */
+  constructor(private readonly gripUse = 'Fit the game to your body') {}
+
   /** `held`: how much of the long press is done, 0 to 1. */
   card(held: number): Card {
     const note = `Tutorial · ${this.step + 1} of ${STEPS.length}`;
@@ -22,7 +25,7 @@ export class Tutorial {
         return {
           title: 'The same in every game',
           note,
-          lines: [['TRIGGER', 'Play, and choose in the menus'], ['X OR Y', 'Menu: pause, restart, leave'], ['HOLD STICK', 'Portals to the other games'], ['GRIP', 'Fit the game to your body']],
+          lines: [['TRIGGER', 'Play, and choose in the menus'], ['X OR Y', 'Menu: pause, restart, leave'], ['HOLD STICK', 'Portals to the other games'], ['GRIP', this.gripUse]],
           rows: [[{ action: 'next', label: 'Got it', isMain: true }]],
         };
     }

@@ -3,7 +3,7 @@ import type { AblastWaveSpec } from '../ablast-waves.types';
 import { WEAPON_DURATION_S } from '../ablast-weapons.constants';
 import type { AblastWeaponId } from '../ablast-weapons.types';
 import { HIT_GRACE_S } from '../ablast.constants';
-import type { AblastEnemyType, AblastEvent, AblastState, Vec3 } from '../ablast.types';
+import type { AblastDeflectorPose, AblastEnemyType, AblastEvent, AblastState, Vec3 } from '../ablast.types';
 import { createAblastState } from './ablast-state';
 
 /** What the engine's systems share: the public state, the wave script and the running timers. */
@@ -14,6 +14,10 @@ export class AblastWorld {
   head: Vec3 | null = null;
   /** Where the guns are in a headset; null on a flat screen, with a single gun. */
   hands: Record<'left' | 'right', Vec3> | null = null;
+  /** Where the player holds the deflector; null while lowered. */
+  deflector: AblastDeflectorPose | null = null;
+  /** Ran out of energy: it has to be lowered before it works again. */
+  isDeflectorSpent = false;
   spawnQueue: AblastEnemyType[] = [];
   spawnTimer = 0;
   spawnIndex = 0;
@@ -45,6 +49,7 @@ export class AblastWorld {
   restart(): void {
     this.state = createAblastState(this.state.maxWaves);
     this.dropIndex = 0;
+    this.isDeflectorSpent = false;
     this.graceTimer = 0;
     this.slowTimer = 0;
     this.finaleTimer = 0;

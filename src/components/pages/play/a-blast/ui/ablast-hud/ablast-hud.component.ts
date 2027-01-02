@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { MAX_DEFLECTOR_CHARGES, deflectorCharges } from '../../domain/ablast-deflector';
 import { weaponSpec } from '../../domain/ablast-weapons';
 import type { AblastState } from '../../domain/ablast.types';
 
@@ -17,6 +18,8 @@ export class AblastHudComponent {
   protected readonly weapon = computed(() => weaponSpec(this.state().weapon));
   protected readonly weaponSeconds = computed(() => Math.ceil(this.state().weaponTimer));
   protected readonly combo = computed(() => Math.max(1, this.state().combo));
+  protected readonly maxDeflector = MAX_DEFLECTOR_CHARGES;
+  protected readonly deflector = computed(() => deflectorCharges(this.state().deflectorEnergy));
   protected readonly shield = computed(() => {
     const { health, maxHealth } = this.state();
     return Array.from({ length: maxHealth }, (_, i) => i < health);

@@ -1,4 +1,5 @@
 import { isBossType } from '../domain/ablast-bosses';
+import { deflectorCharges } from '../domain/ablast-deflector';
 import type { AblastState } from '../domain/ablast.types';
 
 /** Copy of the live state, so the templates see a new value. */
@@ -24,7 +25,8 @@ export function renderKey(state: AblastState): string {
     state.shotsHit,
     state.enemiesKilled,
     state.enemies.map((e) => `${e.id}:${e.isCharging ? 1 : 0}:${e.hitFlash > 0 ? 1 : 0}`).join(','),
-    state.bullets.map((b) => b.id).join(','),
+    // A returned shot keeps its id and changes its looks.
+    state.bullets.map((b) => (b.fromPlayer ? b.id : -b.id)).join(','),
     state.pickups.map((p) => p.id).join(','),
     state.enemies
       .filter((e) => isBossType(e.type))
@@ -32,6 +34,9 @@ export function renderKey(state: AblastState): string {
       .join(','),
     state.weapon,
     Math.ceil(state.weaponTimer),
+    state.deflectorUp ? 1 : 0,
+    deflectorCharges(state.deflectorEnergy),
+    state.deflectFlash > 0 ? 1 : 0,
     state.explosions.length,
     state.hurtFlash > 0 ? state.hurtFlash.toFixed(1) : '0',
     state.waveBannerTimer > 0 ? 1 : 0,

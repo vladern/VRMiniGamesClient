@@ -33,6 +33,10 @@ export class AblastSounds {
         return this.clip('hitwall', 0.8, 0.55);
       case 'gun-freed':
         return this.clip('hitwall', 0.6, 1.5);
+      case 'deflect':
+        return this.clip('hitbullet', 0.75, 1.5);
+      case 'deflector-break':
+        return this.clip('hitwall', 0.9, 0.6);
       case 'boss-intro':
         return this.clip('explosion3', 0.8, 0.5);
       case 'boss-open':

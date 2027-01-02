@@ -49,7 +49,7 @@ describe('ablast report', () => {
 
 describe('ablast visor', () => {
   const model: VisorModel = {
-    boot: 1, accent: '#00f5d4', playing: true, shield: 8, maxShield: 8, score: 1234, combo: 3, sector: 'EMBER FOUNDRY', wave: 4,
+    boot: 1, accent: '#00f5d4', playing: true, shield: 8, maxShield: 8, deflector: { charges: 7, max: 7, up: false }, score: 1234, combo: 3, sector: 'EMBER FOUNDRY', wave: 4,
     maxWaves: 9, left: 12, weapon: { label: 'SPREAD', color: '#ffb703', frac: 0.5, secs: 6, top: false }, boss: null, message: null, hint: null,
   };
   /** Records drawn text with its estimated box. */
@@ -73,7 +73,7 @@ describe('ablast visor', () => {
   it('shows score, weapon, shield and wave, all inside the screen', () => {
     const boss = { name: 'HIVE MOTHER', pct: 0.4, marks: [0.66, 0.33], shielded: false, tip: 'KILL THE SPIDERLINGS' };
     const message = { title: 'HIVE MOTHER DESTROYED', sub: 'THE SWARM IS FALLING', color: '#fff' };
-    expect(draw(model).map((t) => t.s)).toEqual(expect.arrayContaining(['1234', 'SPREAD', '6s', 'SHIELD 8', '12 HOSTILES']));
+    expect(draw(model).map((t) => t.s)).toEqual(expect.arrayContaining(['1234', 'SPREAD', '6s', 'SHIELD 8', 'DEFLECTOR', '12 HOSTILES']));
     for (const m of [model, { ...model, boss, message }, { ...model, boss: { ...boss, shielded: true }, hint: 'SIDESTEP OR DUCK' }]) {
       for (const t of draw(m)) {
         expect(t.left, t.s).toBeGreaterThanOrEqual(0);

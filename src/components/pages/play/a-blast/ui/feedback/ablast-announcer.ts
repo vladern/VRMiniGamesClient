@@ -50,6 +50,8 @@ export class AblastAnnouncer {
         this.tip ??= { text: DIVE_HINT[event.enemyType ?? 'diver'] ?? 'DIVER!', left: 0.8 };
       } else if (event.type === 'gun-webbed') {
         this.tip = event.gun === 'desktop' ? { text: 'GUN STUCK', left: 1.3 } : { text: 'GUN STUCK: SHOOT THE WEB OFF IT', left: 2 };
+      } else if (event.type === 'deflector-break') {
+        this.tip = { text: 'DEFLECTOR EMPTY: LOWER IT', left: 1.8 };
       } else if (event.type === 'boss-attack' && event.attack) {
         const text = ATTACK_HINT[event.attack];
         if (text) this.tip = { text, left: 1.3 };
@@ -69,7 +71,7 @@ export class AblastAnnouncer {
     if (type === 'boss-intro') {
       this.announce(name ?? '', 'WARNING: BOSS INCOMING', DANGER, 2.6);
       // Still there once the title is gone.
-      this.tip = { text: 'ITS PURPLE SHOTS CANNOT BE SHOT DOWN', left: 5.5 };
+      this.tip = { text: 'PURPLE SHOTS: DODGE, OR DEFLECT THEM', left: 5.5 };
     }
     if (type === 'boss-phase') {
       const sub = boss === 'warden' ? 'SHIELD UP: BREAK THE NODES' : 'FASTER ATTACKS';

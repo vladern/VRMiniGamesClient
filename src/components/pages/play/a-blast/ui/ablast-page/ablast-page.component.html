@@ -4,7 +4,7 @@
       <a routerLink="/" class="btn btn-ghost">← Hub</a>
       <div>
         <h1 class="mono title"><span class="title-glow">VOLT AKIMBO</span> <span class="badge">NEON ORBIT</span></h1>
-        <p class="sub">Mouse or finger to aim, hold to blast (or Space) · WASD to dodge · P to pause · Dual VR blasters in WebXR</p>
+        <p class="sub">Mouse or finger to aim, hold to blast (or Space) · WASD to dodge · Hold E to deflect · P to pause · Dual VR blasters in WebXR</p>
       </div>
     </div>
 
@@ -54,11 +54,13 @@
           [scenery]="scenery()"
           [reticle]="reticle()"
           [isLocked]="isLocked()"
+          [deflectorHand]="deflector.hand()"
           (aimAt)="onAim($event)"
           (fire)="onPointerFire()"
           (ceaseFire)="onPointerRelease()"
           (handPress)="onHandPress($event)"
           (handRelease)="onHandRelease($event)"
+          (grip)="onGrip($event)"
           (threat)="onThreat($event)"
           (vrChange)="onVrChange()"
         />
@@ -82,6 +84,16 @@
         </vrmg-stage-overlay>
       } @else if (snapshot().status === 'playing') {
         <vrmg-direction-pad class="stage-pad" [diagonals]="true" (dpadChange)="onDpad($event)" />
+        <button
+          type="button"
+          class="deflect-button mono"
+          [class.up]="snapshot().deflectorUp"
+          (pointerdown)="onDeflectButton(true)"
+          (pointerup)="onDeflectButton(false)"
+          (pointercancel)="onDeflectButton(false)"
+          (pointerleave)="onDeflectButton(false)"
+          (contextmenu)="$event.preventDefault()"
+        >DEFLECT</button>
       }
     </section>
 

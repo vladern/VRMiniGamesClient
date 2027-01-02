@@ -31,6 +31,8 @@ export interface RunEnd {
 /** What the common menu needs from the game on screen. */
 export interface MenuHost extends PortalHost {
   controls: readonly ControlLine[];
+  /** What the grip does, when the game has its own use for it. */
+  gripUse?: string;
   moment(): Moment;
   /** The game runs by itself since the page opens, but nobody has played yet. */
   isUntouched?(): boolean;

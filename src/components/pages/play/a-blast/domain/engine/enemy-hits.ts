@@ -83,7 +83,7 @@ function burstBomb(world: AblastWorld, bomb: AblastEnemy, events: AblastEvent[])
 }
 
 /** Removes the enemy and scores it. Returns true when it was the last boss of the run. */
-function kill(world: AblastWorld, enemy: AblastEnemy, events: AblastEvent[]): boolean {
+export function kill(world: AblastWorld, enemy: AblastEnemy, events: AblastEvent[]): boolean {
   const { state } = world;
   const isBoss = isBossType(enemy.type);
   state.enemies.splice(state.enemies.indexOf(enemy), 1);

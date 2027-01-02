@@ -27,6 +27,7 @@ describe('aim assist', () => {
     expect(assistAim(ray, targets([], [], [shot])).x).toBeGreaterThan(0);
     expect(assistAim(ray, targets([at(-0.5, -9)], [], [shot])).x).toBeLessThan(0);
     expect(assistAim(ray, targets([], [], [{ ...shot, fromPlayer: true }])).x).toBe(0);
+    expect(assistAim(ray, targets([], [], [{ ...shot, solid: true }])).x).toBe(0);
   });
 
   it('ignores what is behind', () => {

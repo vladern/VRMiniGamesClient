@@ -1,6 +1,6 @@
 import { paintStrip } from '../../../../../shared/vr-menu/paint-strip';
 import type { VisorModel } from './ablast-visor.types';
-import { FONT, GOLD, INK, VISOR_H, VISOR_W, WARN } from './ablast-visor.constants';
+import { DEFLECTOR, FONT, GOLD, INK, VISOR_H, VISOR_W, WARN } from './ablast-visor.constants';
 
 export function drawVisor(ctx: CanvasRenderingContext2D, m: VisorModel): void {
   ctx.clearRect(0, 0, VISOR_W, VISOR_H);
@@ -10,6 +10,7 @@ export function drawVisor(ctx: CanvasRenderingContext2D, m: VisorModel): void {
   drawFrame(ctx, low ? WARN : m.accent, m.boot);
   sideArc(ctx, -1, m.maxShield, m.shield, low ? WARN : m.accent);
   drawWeapon(ctx, m);
+  drawDeflector(ctx, m.deflector);
   drawTop(ctx, m);
   drawMessage(ctx, m, low);
   ctx.restore();
@@ -85,6 +86,19 @@ function drawWeapon(ctx: CanvasRenderingContext2D, m: VisorModel): void {
   const y = m.weapon.top ? 104 : 668;
   text(ctx, m.weapon.secs > 0 ? `${m.weapon.secs}s` : 'READY', VISOR_W - 130, y, 28, m.weapon.color, 'right');
   text(ctx, m.weapon.label, VISOR_W - 130, y + 56, 48, INK, 'right', true);
+}
+
+/** One pip per shot the deflector can still stop. */
+function drawDeflector(ctx: CanvasRenderingContext2D, { charges, max, up }: VisorModel['deflector']): void {
+  const color = charges <= 2 ? WARN : up ? DEFLECTOR : INK;
+  text(ctx, 'DEFLECTOR', 190, 640, 24, color);
+  for (let k = 0; k < max; k++) {
+    ctx.save();
+    ctx.globalAlpha *= k < charges ? 0.95 : 0.22;
+    ctx.fillStyle = color;
+    ctx.fillRect(190 + k * 20, 652, 14, 16);
+    ctx.restore();
+  }
 }
 
 /** The strip that every game shows, and under it the boss or the enemies that are left. */

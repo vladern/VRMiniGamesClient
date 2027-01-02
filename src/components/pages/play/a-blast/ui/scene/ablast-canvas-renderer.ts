@@ -2,11 +2,15 @@ import { weaponSpec } from '../../domain/ablast-weapons';
 import { enemyLook } from './ablast-visuals';
 import type { AblastState, Vec3 } from '../../domain/ablast.types';
 import { toView } from '../input/flat-view';
-import { COURT_FOCAL, COURT_HORIZON } from './ablast-canvas.constants';
+import { COURT_EYE, COURT_FOCAL, COURT_HORIZON } from './ablast-canvas.constants';
+import { DEFLECTOR_GRIP } from './ablast-deflector.constants';
 import { drawNet, drawThreads } from './canvas-webs';
 import { courtEye } from './court-view';
 import type { CanvasStar, ProjectedPoint, ReticleState } from './ablast-canvas-renderer.types';
 import { ABLAST_NEON } from './ablast-visuals.constants';
+
+/** The disc on a flat screen, as big as what it covers. */
+const DISC_PX = (COURT_FOCAL * DEFLECTOR_GRIP.desktop.radius) / (DEFLECTOR_GRIP.desktop.ahead + COURT_EYE.behind);
 
 export function projectPoint(point: Vec3, eye: Vec3, turn: number, width: number, height: number): ProjectedPoint {
   const { right, up, ahead } = toView(point, eye, turn);
@@ -234,7 +238,23 @@ export function drawAblastFrame(ctx: CanvasRenderingContext2D, state: AblastStat
   }
   ctx.globalAlpha = 1;
 
-  // h. Reticle LAST
+  // h. Deflector: a disc over the aim point whose rim empties with every block
+  if (state.deflectorUp) {
+    ctx.strokeStyle = state.deflectFlash > 0 ? '#ffffff' : '#7dfcff';
+    ctx.fillStyle = '#7dfcff';
+    ctx.lineWidth = 4;
+    ctx.globalAlpha = 0.14;
+    ctx.beginPath();
+    ctx.arc(reticle.x, reticle.y, DISC_PX, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 0.9;
+    ctx.beginPath();
+    ctx.arc(reticle.x, reticle.y, DISC_PX, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * state.deflectorEnergy);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  // i. Reticle LAST
   ctx.strokeStyle = state.webbed?.desktop > 0 ? '#8a94a6' : reticle.locked ? ABLAST_NEON.danger : ABLAST_NEON.cyan;
   ctx.lineWidth = 2;
   ctx.beginPath();

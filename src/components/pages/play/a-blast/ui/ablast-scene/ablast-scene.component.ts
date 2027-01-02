@@ -2,7 +2,7 @@ import {
   CUSTOM_ELEMENTS_SCHEMA,
   ChangeDetectionStrategy,
   Component,
-  type ElementRef,
+  ElementRef,
   type OnDestroy,
   computed,
   input,
@@ -19,10 +19,12 @@ import { fullscreenStage } from '../../../../../shared/aframe/fullscreen-stage';
 import { getThree } from '../../../../../shared/aframe/three-global';
 import type { Three } from '../../../../../shared/aframe/three.types';
 import { isXrPresenting } from '../../../../../shared/aframe/xr-presenting';
-import type { AblastState, Vec3 } from '../../domain/ablast.types';
+import type { AblastDeflectorPose, AblastState, Vec3 } from '../../domain/ablast.types';
+import type { DeflectorHand } from '../input/ablast-controls.types';
 import type { AimRay, ScreenPoint } from '../input/aim.types';
 import type { FlatView } from '../input/flat-view.types';
 import { PointerAimDirective } from '../input/pointer-aim.directive';
+import { DEFLECTOR_GRIP } from '../scene/ablast-deflector.constants';
 import { SECTORS } from '../scene/ablast-sectors.constants';
 import { edgeCue, hitCueOpacity } from '../scene/ablast-threat';
 import type { ThreatCue } from '../scene/ablast-threat.types';
@@ -38,12 +40,13 @@ import { sectorRoom } from '../scene/sector-room';
 import { ThreatWatch } from '../scene/threat-watch';
 import { visorModel } from '../scene/visor-model';
 import { AblastBulletComponent } from './ablast-bullet/ablast-bullet.component';
+import { AblastDeflectorComponent } from './ablast-deflector/ablast-deflector.component';
 import { AblastDesktopGunComponent } from './ablast-desktop-gun/ablast-desktop-gun.component';
 import { AblastEnemyComponent } from './ablast-enemy/ablast-enemy.component';
 import { AblastHandComponent } from './ablast-hand/ablast-hand.component';
 import { AblastPickupComponent } from './ablast-pickup/ablast-pickup.component';
 import { AblastPlatformComponent } from './ablast-platform/ablast-platform.component';
-import type { AblastFrame, HandSide } from './ablast-scene.types';
+import type { AblastFrame, HandGrip, HandSide } from './ablast-scene.types';
 import { AblastSectorComponent } from './ablast-sector/ablast-sector.component';
 import { AblastThreatCuesComponent } from './ablast-threat-cues/ablast-threat-cues.component';
 import { toVec3 } from '../scene/to-vec3';
@@ -60,6 +63,7 @@ const VISOR_ASPECT = 1.15;
   selector: 'vrmg-ablast-scene',
   imports: [
     AblastBulletComponent,
+    AblastDeflectorComponent,
     AblastDesktopGunComponent,
     AblastEnemyComponent,
     AblastHandComponent,
@@ -80,9 +84,11 @@ export class AblastSceneComponent implements OnDestroy {
   readonly scenery = input.required<number>();
   readonly reticle = input.required<ScreenPoint>();
   readonly isLocked = input.required<boolean>();
+  readonly deflectorHand = input<DeflectorHand | null>(null);
   readonly vrChange = output<void>();
   readonly handPress = output<HandSide>();
   readonly handRelease = output<HandSide>();
+  readonly grip = output<HandGrip>();
   readonly threat = output<ThreatCue>();
 
   /** Only while a headset is presenting. */
@@ -91,6 +97,7 @@ export class AblastSceneComponent implements OnDestroy {
   readonly isImmersed = signal(false);
   protected readonly sectors = SECTORS;
   protected readonly menuDrone = MENU_DRONE;
+  protected readonly deflectorRadius = DEFLECTOR_GRIP.desktop.radius;
   protected readonly rigPosition = computed(
     () => `${this.state().playerX.toFixed(3)} 0 ${this.state().playerZ.toFixed(3)}`
   );
@@ -102,6 +109,7 @@ export class AblastSceneComponent implements OnDestroy {
   private readonly leftHand = viewChild.required<AblastHandComponent>('left');
   private readonly rightHand = viewChild.required<AblastHandComponent>('right');
   private readonly desktopGun = viewChild(AblastDesktopGunComponent);
+  private readonly deflectorRef = viewChild.required<unknown, ElementRef<AframeEntity>>('deflector', { read: ElementRef });
   private readonly threatCues = viewChild.required(AblastThreatCuesComponent);
   private readonly sectorViews = viewChildren(AblastSectorComponent);
   private readonly enemies = viewChildren(AblastEnemyComponent);
@@ -141,6 +149,7 @@ export class AblastSceneComponent implements OnDestroy {
     rig?.position.set(state.playerX, 0, state.playerZ);
     rig?.rotation.set(0, this.inVr() ? 0 : -frame.turn, 0);
     this.syncActors(state, nowS);
+    this.syncDeflector(state.deflectorUp ? frame.deflector : null);
     this.desktopGun()?.apply(guns.getPose('desktop'), this.gunStock);
     this.leftHand().apply(guns.getPose('left'), this.gunStock);
     this.rightHand().apply(guns.getPose('right'), this.gunStock);
@@ -243,6 +252,16 @@ export class AblastSceneComponent implements OnDestroy {
       const bullet = state.bullets.find((b) => b.id === view.bullet().id);
       if (bullet) view.sync(bullet);
     }
+  }
+
+  private syncDeflector(pose: AblastDeflectorPose | null): void {
+    const disc = this.deflectorRef().nativeElement.object3D;
+    if (!disc) return;
+    disc.visible = pose !== null;
+    if (!pose) return;
+    const { center, normal } = pose;
+    disc.position.set(center.x, center.y, center.z);
+    disc.lookAt(center.x + normal.x, center.y + normal.y, center.z + normal.z);
   }
 
   private syncThreats({ state, nowS, lastHit }: AblastFrame, three: Three, camera: AframeObject3D): void {

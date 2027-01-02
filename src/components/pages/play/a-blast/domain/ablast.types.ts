@@ -85,6 +85,14 @@ export interface AblastBullet {
   web?: boolean;
 }
 
+/** Hand-held energy disc: stops the shots that reach its front face. */
+export interface AblastDeflectorPose {
+  center: Vec3;
+  /** Unit vector out of the front face. */
+  normal: Vec3;
+  radius: number;
+}
+
 /** Floating weapon core: shoot it to equip its weapon for a while. */
 export interface AblastPickup {
   id: number;
@@ -132,7 +140,9 @@ export interface AblastEvent {
     | 'boss-kill'
     | 'bomb-blast'
     | 'gun-webbed'
-    | 'gun-freed';
+    | 'gun-freed'
+    | 'deflect'
+    | 'deflector-break';
   enemyType?: AblastEnemyType;
   weapon?: AblastWeaponId;
   attack?: AblastBossAttack;
@@ -169,6 +179,12 @@ export interface AblastState {
   weaponTimer: number;
   /** Seconds each gun will stay glued by a web; 0 when it can fire. */
   webbed: Record<AblastGun, number>;
+  /** The deflector is raised and has energy. */
+  deflectorUp: boolean;
+  /** 0..1; every blocked shot takes some and it refills while lowered. */
+  deflectorEnergy: number;
+  /** Seconds left of the flash after a block. */
+  deflectFlash: number;
   pickups: AblastPickup[];
   enemies: AblastEnemy[];
   bullets: AblastBullet[];

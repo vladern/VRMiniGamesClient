@@ -40,6 +40,11 @@
       meta-touch-controls="hand: left; model: false"
       (triggerdown)="handPress.emit('left')"
       (triggerup)="handRelease.emit('left')"
+      (gripdown)="grip.emit({ side: 'left', held: true })"
+      (gripup)="grip.emit({ side: 'left', held: false })"
+      [deflecting]="state().deflectorUp && deflectorHand() === 'left'"
+      [deflectorEnergy]="state().deflectorEnergy"
+      [deflectFlash]="state().deflectFlash > 0"
     ></a-entity>
     <a-entity
       #right
@@ -50,8 +55,22 @@
       meta-touch-controls="hand: right; model: false"
       (triggerdown)="handPress.emit('right')"
       (triggerup)="handRelease.emit('right')"
+      (gripdown)="grip.emit({ side: 'right', held: true })"
+      (gripup)="grip.emit({ side: 'right', held: false })"
+      [deflecting]="state().deflectorUp && deflectorHand() === 'right'"
+      [deflectorEnergy]="state().deflectorEnergy"
+      [deflectFlash]="state().deflectFlash > 0"
     ></a-entity>
   </a-entity>
+
+  <a-entity
+    #deflector
+    vrmgAblastDeflector
+    [energy]="state().deflectorEnergy"
+    [flashing]="state().deflectFlash > 0"
+    [radius]="deflectorRadius"
+    visible="false"
+  ></a-entity>
 
   @if (state().status === 'menu') {
     <a-entity vrmgAblastEnemy [enemy]="menuDrone"></a-entity>
