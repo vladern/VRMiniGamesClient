@@ -26,8 +26,3 @@ const after = ([x, y, z, w]: Pose['turn'], [a, b, c, d]: Pose['turn']): Pose['tu
   w * c + x * b - y * a + z * d,
   w * d - x * a - y * b - z * c,
 ];
-
-/** How closed a hand without a controller is, from how far the tip of the middle finger is from the wrist, in metres. */
-export function closedBy(reach: number): number {
-  return Math.min(1, Math.max(0, (0.16 - reach) / 0.08));
-}

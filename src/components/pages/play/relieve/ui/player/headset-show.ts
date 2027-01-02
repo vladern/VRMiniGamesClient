@@ -157,7 +157,7 @@ export class HeadsetShow {
         view: this.view, title: this.title, message: (now < this.notice.until && this.notice.text) || this.message || message, position, duration, wantsPlay, isRelief, intensity, swapEyes, captions, hasCaptionsOn,
         canStart: state.preparation !== null || state.others !== '', seat: this.seat, hasSnacks: this.snacks.isOn, person: personFor(me.person, id), hat: me.hat, hasMic: neighbours.length > 0 ? me.hasMic : null, others: neighbours,
       };
-      if (this.nextSeat === null) this.people.update(frame, this.space, this.session.inputSources, seconds, this.controls.isVisible && this.view === 'look');
+      if (this.nextSeat === null) this.people.update(frame, this.space, this.session.inputSources, seconds, this.controls.isVisible && this.view === 'look', (source) => this.snacks.heldBy(source));
       this.snacks.update(frame, this.space, this.session.inputSources, seconds);
       this.controls.update(now, frame, this.space, panel, phase === 'preparing' || phase === 'waiting' || this.isComparing);
       this.listen(frame);

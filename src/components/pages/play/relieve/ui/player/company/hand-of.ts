@@ -1,19 +1,29 @@
-import type { Pose } from '../../../domain/company/company.types';
-import { closedBy, wristOfGrip } from '../../../domain/company/wrist-of-grip';
-import { apart } from '../../../domain/snacks/points';
+import type { Fingers, Pose } from '../../../domain/company/company.types';
+import { fingersHolding, fingersOfController, fingersOfHand } from '../../../domain/company/fingers';
+import { wristOfGrip } from '../../../domain/company/wrist-of-grip';
+import type { Point, SnackHold } from '../../../domain/snacks/snacks.types';
+import type { ControllerTouches } from './controller-touch';
 import { poseOf } from './pose-of';
 
-/** How closed a hand is around a controller when no button is pressed. */
-const HOLDING = 0.6;
+const FINGERS = ['index', 'middle', 'ring', 'pinky'] as const;
+const JOINTS = ['metacarpal', 'phalanx-proximal', 'phalanx-intermediate', 'phalanx-distal', 'tip'] as const;
 
-/** From the fingers if the headset sees them, and otherwise from the controller and its buttons. */
-export function handOf({ hand, gripSpace, gamepad }: XRInputSource, side: 'left' | 'right', frame: XRFrame, space: XRReferenceSpace): { pose: Pose; grip: number } | null {
+/** From the fingers if the headset sees them, and otherwise from the controller, what it feels and what it holds. */
+export function handOf(source: XRInputSource, side: 'left' | 'right', held: SnackHold | null, touches: ControllerTouches, frame: XRFrame, space: XRReferenceSpace): { pose: Pose; fingers: Fingers | null } | null {
+  const { hand, gripSpace } = source;
   if (hand) {
-    const [wrist, tip] = (['wrist', 'middle-finger-tip'] as const).map((name) => frame.getJointPose?.(hand.get(name)!, space));
-    return wrist ? { pose: poseOf(wrist.transform), grip: tip ? closedBy(apart(wrist.transform.position, tip.transform.position)) : 0 } : null;
+    const wrist = frame.getJointPose?.(hand.get('wrist')!, space);
+    return wrist ? { pose: poseOf(wrist.transform), fingers: seenFingers(hand, frame, space) } : null;
   }
   const pose = gripSpace && frame.getPose(gripSpace, space);
   if (!pose) return null;
-  const pressed = Math.max(gamepad?.buttons[0]?.value ?? 0, gamepad?.buttons[1]?.value ?? 0);
-  return { pose: wristOfGrip(poseOf(pose.transform), side), grip: HOLDING + (1 - HOLDING) * pressed };
+  return { pose: wristOfGrip(poseOf(pose.transform), side), fingers: held ? fingersHolding(held) : fingersOfController(touches.of(source)) };
+}
+
+/** Null while some joint is out of sight. */
+function seenFingers(hand: XRHand, frame: XRFrame, space: XRReferenceSpace): Fingers | null {
+  const placeOf = (joint: XRHandJoint): Point | undefined => frame.getJointPose?.(hand.get(joint)!, space)?.transform.position;
+  const thumbTip = placeOf('thumb-tip');
+  const fingers = FINGERS.map((finger) => JOINTS.flatMap((joint) => placeOf(`${finger}-finger-${joint}`) ?? []));
+  return thumbTip && fingers.every(({ length }) => length === JOINTS.length) ? fingersOfHand({ fingers, thumbTip }) : null;
 }

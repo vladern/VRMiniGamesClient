@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { turned } from '../snacks/points';
 import type { Pose } from './company.types';
-import { closedBy, wristOfGrip } from './wrist-of-grip';
+import { wristOfGrip } from './wrist-of-grip';
 
 /** Between the controller and the hand that holds it. */
 const SLANT = (35 * Math.PI) / 180;
@@ -37,13 +37,5 @@ describe('wristOfGrip', () => {
   it('puts both hands around the controller alike', () => {
     const [left, right] = (['left', 'right'] as const).map((side) => wristOfGrip(grip, side).at);
     expectPoint(left, 2 - right.x, right.y, right.z);
-  });
-});
-
-describe('closedBy', () => {
-  it('goes from an open hand to a fist', () => {
-    expect(closedBy(0.18)).toBe(0);
-    expect(closedBy(0.12)).toBeCloseTo(0.5);
-    expect(closedBy(0.06)).toBe(1);
   });
 });

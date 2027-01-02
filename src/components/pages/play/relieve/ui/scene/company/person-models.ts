@@ -1,4 +1,4 @@
-import type { BufferGeometry, Object3D, Texture } from 'three';
+import type { Object3D, SkinnedMesh } from 'three';
 import { THREE } from '../three';
 import type { HandModel, ModelLoader, PersonModel } from './person-looks.types';
 import { moving, partOf, pictureOf } from './model-parts';
@@ -18,13 +18,14 @@ export class PersonModels {
   hand(url: string): Promise<HandModel> {
     return this.once(url, (scene) => {
       const hand = partOf(scene, 'hand');
-      return { hand: moving(hand.geometry), picture: pictureOf(hand) };
+      const { bones, boneInverses } = (hand as unknown as SkinnedMesh).skeleton;
+      return { hand: hand.geometry, picture: pictureOf(hand), palm: bones[0], backs: bones.map(({ name }, i) => ({ name, back: boneInverses[i] })) };
     });
   }
 
   dispose(): void {
     for (const model of this.asked.values()) {
-      model.then((parts) => Object.values(parts).forEach((part: BufferGeometry | Texture) => part.dispose())).catch(() => undefined);
+      model.then((parts) => ('hand' in parts ? [parts.hand, parts.picture] : [parts.head, parts.body, parts.picture]).forEach((part) => part.dispose())).catch(() => undefined);
     }
     this.asked.clear();
   }

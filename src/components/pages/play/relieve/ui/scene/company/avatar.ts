@@ -79,7 +79,7 @@ export class Avatar {
     placeAt(this.torso, sitting.body);
     this.torso.scale.y = sitting.stretch;
     this.torso.position.y -= this.look.drop;
-    this.hands.show(here.hands, here.grips, seconds);
+    this.hands.show(here, seconds);
     const goalOpening = loudness < QUIET ? 0 : Math.sqrt(loudness);
     this.opening += (goalOpening - this.opening) * Math.min(1, seconds * (goalOpening > this.opening ? JAW.opens : JAW.closes));
     if (this.face) this.face.moves.value = this.opening;

@@ -83,7 +83,7 @@ export class Crew {
       this.hands = new PersonHands(person, this.ownPaint, this.models, true);
       this.group.add(this.hands.group);
     }
-    this.hands.show(me.hands, me.grips, seconds);
+    this.hands.show(me, seconds);
     if (this.body?.person !== person) {
       if (this.body) this.group.remove(this.body.group);
       this.body?.dispose();

@@ -7,6 +7,9 @@ export interface Point {
 
 export type SnackName = 'popcorn' | 'drink';
 
+/** What a hand can have: one of them, or some popcorn between the fingers. */
+export type SnackHold = SnackName | 'handful';
+
 export interface HandNow {
   /** The same for as long as it is the same hand. */
   id: string;

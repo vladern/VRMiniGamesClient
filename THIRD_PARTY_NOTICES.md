@@ -50,7 +50,7 @@ These files come from it (models converted to `.glb` with `scripts/convert_ablas
 - `public/relieve/people/*.glb`: the six people of the cinema (cat, robot, bulldog, chameleon, wolf and alien) and their hands, 2026-12-29.
   Original characters drawn for this project with Nano Banana 3 in the Gemini app, under the Google terms below. TRELLIS (MIT, see
   "AI-generated models") turned their front, side and back views into the heads and bodies. The hands were shaped from their drawings
-  with own scripts, without an AI model. Blender 4.5 cut the necks and mouths and painted everything with the drawings.
+  with own scripts, without an AI model, and `scripts/rig_cinema_hands.py` gave them bones and closed their wrists (2027-01-02). Blender 4.5 cut the necks and mouths and painted everything with the drawings.
 - The hats, the popcorn and the drink are built by code (`hat-shapes.ts` and the `snacks` folder), without third-party models.
 - The lighthouse of the start screen (`demo-scene.component.html`) was drawn for this project.
 

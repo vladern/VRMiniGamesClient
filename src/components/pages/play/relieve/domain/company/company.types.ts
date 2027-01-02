@@ -31,6 +31,9 @@ export interface Person {
   label: string;
 }
 
+/** How bent each finger is, from 0, straight, to 1: thumb, index, middle, ring and little. The thumb goes from being up to lying across the palm. */
+export type Fingers = readonly [number, number, number, number, number];
+
 /** How somebody looks to the others. */
 export interface Presence {
   seat: Seat;
@@ -38,8 +41,10 @@ export interface Presence {
   head: Pose | null;
   /** Left and right. */
   hands: readonly [Pose | null, Pose | null];
-  /** How closed each hand is, from 0 to 1. */
+  /** How closed each hand is, from 0 to 1. It is all that older versions tell and understand. */
   grips: readonly [number, number];
+  /** Left and right. Missing from older versions. */
+  fingers?: readonly [Fingers | null, Fingers | null];
   /** Null until they choose. */
   person: PersonName | null;
   hat: HatName;

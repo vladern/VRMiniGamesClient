@@ -1,4 +1,4 @@
-import type { BufferGeometry, IUniform, Object3D, RawShaderMaterial, Texture } from 'three';
+import type { Bone, BufferGeometry, IUniform, Matrix4, Object3D, RawShaderMaterial, Texture } from 'three';
 
 /** Where something is worn, from the eyes, and how big it is there. */
 export interface HatFit {
@@ -33,6 +33,10 @@ export interface PersonModel {
 export interface HandModel {
   hand: BufferGeometry;
   picture: Texture;
+  /** All the other bones hang from it. */
+  palm: Bone;
+  /** The bones in the order of the skin, and the way back from where each one rests. */
+  backs: readonly { name: string; back: Matrix4 }[];
 }
 
 export interface MovingPaint {

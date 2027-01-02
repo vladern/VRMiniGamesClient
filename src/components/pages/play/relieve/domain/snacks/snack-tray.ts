@@ -1,7 +1,7 @@
 import type { SeatPlace } from '../room/seat.types';
 import { apart, minus, plus, times } from './points';
 import { BUCKET, CUP, HOMES, STRAW_TIP } from './snack-sizes';
-import type { Crumb, HandNow, Point, Snack, SnackEvent, SnackName } from './snacks.types';
+import type { Crumb, HandNow, Point, Snack, SnackEvent, SnackHold, SnackName } from './snacks.types';
 
 /** How near a hand has to be. Nobody sees their own hands well in the dark. */
 const REACH = 0.075;
@@ -60,7 +60,12 @@ export class SnackTray {
   }
 
   isBusy(hand: string): boolean {
-    return this.popcorn.heldBy === hand || this.drink.heldBy === hand || this.handfuls.has(hand);
+    return this.heldBy(hand) !== null;
+  }
+
+  heldBy(hand: string): SnackHold | null {
+    if (this.handfuls.has(hand)) return 'handful';
+    return this.drink.heldBy === hand ? 'drink' : this.popcorn.heldBy === hand ? 'popcorn' : null;
   }
 
   update(hands: readonly HandNow[], mouth: Point, seconds: number): SnackEvent[] {

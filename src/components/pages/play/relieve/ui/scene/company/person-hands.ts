@@ -1,17 +1,15 @@
-import type { Mesh } from 'three';
 import type { PersonName, Pose, Presence } from '../../../domain/company/company.types';
 import { easePose } from '../../../domain/company/ease-pose';
+import { FingerSprings } from '../../../domain/company/finger-springs';
+import { fingersOfGrip } from '../../../domain/company/fingers';
 import { THREE } from '../three';
+import { HandRig } from './hand-rig';
+import type { ShownHand } from './person-hands.types';
 import { PERSON_LOOKS } from './person-looks';
-import type { MovingPaint } from './person-looks.types';
 import type { PersonModels } from './person-models';
 import type { PersonPaint } from './person-paint';
 import { placeAt } from './place-at';
 
-/** Share of the way that fingers do in a second. */
-const FINGERS = 18;
-/** The models close halfway, and a fist goes farther. */
-const FIST = 1.6;
 /** The panel is drawn over the whole room, and the hands of the viewer over the panel and its beams. */
 const OVER_PANEL = 13;
 
@@ -19,7 +17,7 @@ const OVER_PANEL = 13;
 export class PersonHands {
   readonly group = new THREE.Group();
   /** Left and right, once they are loaded. */
-  private hands: (MovingPaint & { mesh: Mesh })[] = [];
+  private hands: ShownHand[] = [];
   private readonly poses: (Pose | null)[] = [null, null];
   private isGone = false;
 
@@ -32,11 +30,18 @@ export class PersonHands {
   ) {
     const { handUrl, shining } = PERSON_LOOKS[person];
     models.hand(handUrl).then(
-      ({ hand, picture }) => {
+      ({ hand, picture, palm, backs }) => {
         if (this.isGone) return;
         this.hands = [1, -1].map((side) => {
-          const { material, moves } = paint.moving(picture, shining);
-          const mesh = new THREE.Mesh(hand, material);
+          const material = paint.skinned(picture, shining);
+          const mesh = new THREE.SkinnedMesh(hand, material);
+          // Each hand has bones of its own. The skin is shared.
+          const ownPalm = palm.clone();
+          const bones = backs.map(({ name }) => (name === ownPalm.name ? ownPalm : ownPalm.getObjectByName(name)) as typeof palm);
+          mesh.add(ownPalm);
+          mesh.bind(new THREE.Skeleton(bones, backs.map(({ back }) => back)), new THREE.Matrix4());
+          // Fingers leave the sphere of the hand at rest, and these are always near somebody.
+          mesh.frustumCulled = false;
           mesh.scale.x = side;
           mesh.visible = false;
           if (isOwn) {
@@ -44,28 +49,32 @@ export class PersonHands {
             mesh.renderOrder = OVER_PANEL;
           }
           this.group.add(mesh);
-          return { mesh, material, moves };
+          return { mesh, material, rig: new HandRig(ownPalm), springs: new FingerSprings() };
         });
       },
       (error: unknown) => console.warn(`Volt Cinema: could not load ${handUrl}`, error),
     );
   }
 
-  show(poses: Presence['hands'], grips: Presence['grips'], seconds: number): void {
-    this.hands.forEach(({ mesh, moves }, side) => {
-      const seen = poses[side];
+  show({ hands, grips, fingers }: Pick<Presence, 'hands' | 'grips' | 'fingers'>, seconds: number): void {
+    this.hands.forEach(({ mesh, rig, springs }, side) => {
+      const seen = hands[side];
       const last = this.poses[side];
       const pose = seen && last && !this.isOwn ? easePose(last, seen, seconds) : seen;
       this.poses[side] = pose;
       mesh.visible = pose !== null;
-      if (pose) placeAt(mesh, pose);
-      moves.value += (grips[side] * FIST - moves.value) * Math.min(1, seconds * FINGERS);
+      if (!pose) return;
+      placeAt(mesh, pose);
+      rig.pose(springs.follow(fingers?.[side] ?? fingersOfGrip(grips[side]), seconds));
     });
   }
 
   dispose(): void {
     this.isGone = true;
     // The model stays: others may have the same hands.
-    for (const { material } of this.hands) material.dispose();
+    for (const { mesh, material } of this.hands) {
+      material.dispose();
+      mesh.skeleton.dispose();
+    }
   }
 }

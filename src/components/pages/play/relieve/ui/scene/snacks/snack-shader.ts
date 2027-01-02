@@ -1,7 +1,7 @@
 /**
  * Lit like the rest of the hall: by the lamps from above, and by the colours of the film from the front. `MANY` is
- * defined for what is drawn many times at once, `PICTURE` for what has its colours in one, and `MOVES` for what opens or
- * closes: the mouths and the hands.
+ * defined for what is drawn many times at once, `PICTURE` for what has its colours in one, `MOVES` for the mouths,
+ * which open and close, and `BONES` for the hands.
  */
 export const SNACK_VERTEX = /* glsl */ `
 precision highp float;
@@ -25,6 +25,20 @@ in mat4 instanceMatrix;
 in vec3 moved;
 uniform float moves;
 #endif
+#ifdef BONES
+in vec4 skinIndex;
+in vec4 skinWeight;
+/** three.js fills these in for anything with a skeleton. */
+uniform mat4 bindMatrix;
+uniform mat4 bindMatrixInverse;
+uniform highp sampler2D boneTexture;
+mat4 boneAt(float index) {
+  int width = textureSize(boneTexture, 0).x;
+  int first = int(index) * 4;
+  ivec2 spot = ivec2(first % width, first / width);
+  return mat4(texelFetch(boneTexture, spot, 0), texelFetch(boneTexture, spot + ivec2(1, 0), 0), texelFetch(boneTexture, spot + ivec2(2, 0), 0), texelFetch(boneTexture, spot + ivec2(3, 0), 0));
+}
+#endif
 out vec3 vPosition;
 out vec3 vNormal;
 void main() {
@@ -36,9 +50,16 @@ void main() {
 #ifdef MOVES
   place += moved * moves;
 #endif
+  vec3 way = normal;
+#ifdef BONES
+  mat4 skin = boneAt(skinIndex.x) * skinWeight.x + boneAt(skinIndex.y) * skinWeight.y + boneAt(skinIndex.z) * skinWeight.z + boneAt(skinIndex.w) * skinWeight.w;
+  skin = bindMatrixInverse * skin * bindMatrix;
+  place = (skin * vec4(place, 1.0)).xyz;
+  way = mat3(skin) * way;
+#endif
   vec4 spot = model * vec4(place, 1.0);
   vPosition = spot.xyz;
-  vNormal = mat3(model) * normal;
+  vNormal = mat3(model) * way;
 #ifdef PICTURE
   vUv = uv;
 #else

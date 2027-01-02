@@ -1,7 +1,7 @@
 import type { Object3D, Texture } from 'three';
 import type { SeatPlace } from '../../domain/room/seat.types';
 import { SnackTray } from '../../domain/snacks/snack-tray';
-import type { HandNow, Point, SnackEvent } from '../../domain/snacks/snacks.types';
+import type { HandNow, Point, SnackEvent, SnackHold } from '../../domain/snacks/snacks.types';
 import { SnackScene } from '../scene/snacks/snack-scene';
 import type { SnackSound } from './snack-sound';
 
@@ -49,6 +49,11 @@ export class HeadsetSnacks {
   has(source: XRInputSource): boolean {
     const point = this.points.get(source);
     return this.isOn && point !== undefined && (this.tray.isBusy(this.name(source)) || this.tray.within(point) !== null);
+  }
+
+  /** What this hand has, for the fingers to go around it. */
+  heldBy(source: XRInputSource): SnackHold | null {
+    return this.isOn ? this.tray.heldBy(this.name(source)) : null;
   }
 
   update(frame: XRFrame, space: XRReferenceSpace, sources: Iterable<XRInputSource>, seconds: number): void {

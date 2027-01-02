@@ -23,7 +23,12 @@ export class PersonPaint {
     return material;
   }
 
-  /** For a mouth or a hand, which each one moves on their own. Whoever asks for it disposes of it. */
+  /** For a hand, which has bones. Whoever asks for it disposes of it. */
+  skinned(picture: Texture, shining: number): RawShaderMaterial {
+    return this.material({ PICTURE: '', BONES: '' }, { ...this.light, picture: { value: picture }, shining: { value: shining } });
+  }
+
+  /** For a mouth, which each one moves on their own. Whoever asks for it disposes of it. */
   moving(picture: Texture, shining: number): MovingPaint {
     const moves = { value: 0 };
     return { moves, material: this.material({ PICTURE: '', MOVES: '' }, { ...this.light, picture: { value: picture }, shining: { value: shining }, moves }) };
