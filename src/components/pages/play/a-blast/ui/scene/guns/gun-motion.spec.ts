@@ -94,4 +94,16 @@ describe('GunMotion', () => {
     expect(first).toBeGreaterThan(1);
     expect(turnIn(0.05)).toBeLessThan(first / 5);
   });
+
+  it('changes the gun for the deflector, opening the fingers on the way, and a shot brings the gun back at once', () => {
+    const motion = new GunMotion();
+    motion.deflect(true);
+    run(motion, 0.07);
+    expect(motion.pose().release).toBeGreaterThan(0.9);
+    run(motion, 0.2);
+    expect(motion.pose()).toMatchObject({ shield: 1, release: 0 });
+    motion.deflect(false);
+    motion.fire();
+    expect(motion.pose().shield).toBe(0);
+  });
 });

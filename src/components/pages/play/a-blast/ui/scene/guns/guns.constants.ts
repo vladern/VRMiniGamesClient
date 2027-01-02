@@ -9,4 +9,6 @@ export const TRIGGER_RAD = 0.26;
 export const RAIL_COIL_M = 0.17;
 /** The finger inside the guard. */
 export const TWIRL_PIVOT = { y: -0.034, z: -0.02 } as const;
+/** Moment of the change, from 0 (gun) to 1 (raised deflector), when the hand lets go of one and takes the other. */
+export const SHIELD_SWAP = 0.35;
 export const GRIP_LEAN_RAD = 0.26;

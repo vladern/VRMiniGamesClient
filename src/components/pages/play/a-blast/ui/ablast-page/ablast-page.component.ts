@@ -357,7 +357,7 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
   }
 
   private rayOf(hand: DeflectorHand): AimRay | null {
-    return hand === 'desktop' ? this.pointerRay() : (this.scene()?.handRay(hand) ?? null);
+    return hand === 'desktop' ? this.pointerRay() : (this.scene()?.deflectorRay(hand) ?? null);
   }
 
   private saveRun(): Promise<number | null | false> {
@@ -402,6 +402,7 @@ export class AblastPageComponent implements AfterViewInit, OnDestroy {
     for (const side of ['left', 'right'] as const) {
       this.guns.hold(side, Math.max(Number(this.controls.isHeld(side)), this.scene()?.handTrigger(side) ?? 0));
     }
+    for (const slot of ['desktop', 'left', 'right'] as const) this.guns.deflect(slot, this.isDeflecting(slot));
     this.guns.step(dt);
   }
 

@@ -1,5 +1,6 @@
 import type { AblastWeaponId } from '../../../domain/ablast-weapons.types';
 import type { GunPose } from './gun-pose.types';
+import { SHIELD_SWAP } from './guns.constants';
 
 const KICK_S = 0.018;
 /** Seconds the slide needs to come back. The rapid gun fires every 0.08 s. */
@@ -12,6 +13,8 @@ const SPIN_SPEED = 34;
 const SPIN_LOSS = 1.5;
 /** A finger that keeps the trigger down lets go a little between shots. */
 const HELD_PULL = 0.6;
+/** Seconds to change the gun for the deflector. */
+const SHIELD_S = 0.2;
 const REGRIP_EVERY_S = 5.5;
 const REGRIP_S = 0.9;
 const LONG_AGO = 99;
@@ -36,6 +39,8 @@ export class GunMotion {
   private drumRad = 0;
   private drumTarget = 0;
   private restS = 0;
+  private isShielding = false;
+  private shield = 0;
 
   /** `restS` shifts the moment when the fingers move, so that both hands don't do it at once. */
   constructor(private readonly startRestS = 0) {
@@ -55,8 +60,14 @@ export class GunMotion {
     this.held = clamp01(pull);
   }
 
+  /** Puts the gun away and takes the handle of the deflector, or the other way round. */
+  deflect(isUp: boolean): void {
+    this.isShielding = isUp;
+  }
+
   fire(): void {
     this.sinceShot = 0;
+    this.shield = 0;
     // A shot matters more than the twirl: the gun is back in place at once.
     this.sinceSwap = LONG_AGO;
     this.trigger = 1;
@@ -69,6 +80,8 @@ export class GunMotion {
     this.sinceShot = Math.min(LONG_AGO, this.sinceShot + dt);
     this.sinceSwap = Math.min(LONG_AGO, this.sinceSwap + dt);
     this.restS += dt;
+    const change = dt / SHIELD_S;
+    this.shield = clamp01(this.shield + (this.isShielding ? change : -change));
     this.trigger += (this.held * HELD_PULL - this.trigger) * (1 - Math.exp(-14 * dt));
     this.spinSpeed *= Math.exp(-SPIN_LOSS * dt);
     this.spinRad = (this.spinRad + this.spinSpeed * dt) % (Math.PI * 2);
@@ -77,13 +90,15 @@ export class GunMotion {
 
   reset(): void {
     this.sinceShot = this.sinceSwap = LONG_AGO;
-    this.held = this.trigger = this.spinSpeed = 0;
+    this.held = this.trigger = this.spinSpeed = this.shield = 0;
+    this.isShielding = false;
     this.restS = this.startRestS;
   }
 
   pose(): GunPose {
     const { weapon, sinceShot, spinRad, drumRad } = this;
     const swap = clamp01(this.sinceSwap / TWIRL_S);
+    const twirlRelease = swap < 1 ? smooth(swap / 0.12) * (1 - smooth((swap - 0.76) / 0.24)) : 0;
     const wave = (this.restS % REGRIP_EVERY_S) / REGRIP_S;
     return {
       trigger: clamp01(Math.max(this.trigger, this.held * HELD_PULL)),
@@ -93,9 +108,11 @@ export class GunMotion {
       drumRad,
       glow: Math.exp(-sinceShot * 9),
       twirlRad: swap < 1 ? Math.PI * 2 * smooth(swap / 0.86) : 0,
-      release: swap < 1 ? smooth(swap / 0.12) * (1 - smooth((swap - 0.76) / 0.24)) : 0,
+      // The fingers open at the moment of the change and close on the other handle.
+      release: Math.max(twirlRelease, smooth(1 - Math.abs(this.shield - SHIELD_SWAP) / SHIELD_SWAP)),
       regrip: wave < 1 && this.restS >= REGRIP_EVERY_S ? wave : 0,
       kick: kickBack(sinceShot, 0.16),
+      shield: this.shield,
     };
   }
 }

@@ -35,6 +35,7 @@ import { SpiderThreads } from '../scene/effects/spider-threads';
 import { threadsOf } from '../scene/effects/threads-of';
 import { EnemyStock } from '../scene/enemies/enemy-stock';
 import { GunStock } from '../scene/guns/gun-stock';
+import { shieldOpen } from '../scene/guns/shield-open';
 import { MENU_DRONE } from '../scene/enemies/menu-drone.constants';
 import { sectorRoom } from '../scene/sector-room';
 import { ThreatWatch } from '../scene/threat-watch';
@@ -149,7 +150,7 @@ export class AblastSceneComponent implements OnDestroy {
     rig?.position.set(state.playerX, 0, state.playerZ);
     rig?.rotation.set(0, this.inVr() ? 0 : -frame.turn, 0);
     this.syncActors(state, nowS);
-    this.syncDeflector(state.deflectorUp ? frame.deflector : null);
+    this.syncDeflector(state.deflectorUp ? frame.deflector : null, guns.getPose('desktop').gun.shield);
     this.desktopGun()?.apply(guns.getPose('desktop'), this.gunStock);
     this.leftHand().apply(guns.getPose('left'), this.gunStock);
     this.rightHand().apply(guns.getPose('right'), this.gunStock);
@@ -192,6 +193,10 @@ export class AblastSceneComponent implements OnDestroy {
 
   handRay(side: HandSide): AimRay | null {
     return this.hand(side).ray();
+  }
+
+  deflectorRay(side: HandSide): AimRay | null {
+    return this.hand(side).deflectorRay();
   }
 
   /** Real position of the headset, so moving the body dodges shots. Null on a flat screen. */
@@ -254,13 +259,15 @@ export class AblastSceneComponent implements OnDestroy {
     }
   }
 
-  private syncDeflector(pose: AblastDeflectorPose | null): void {
+  private syncDeflector(pose: AblastDeflectorPose | null, shield: number): void {
     const disc = this.deflectorRef().nativeElement.object3D;
     if (!disc) return;
     disc.visible = pose !== null;
     if (!pose) return;
     const { center, normal } = pose;
     disc.position.set(center.x, center.y, center.z);
+    const size = Math.max(0.001, shieldOpen(shield));
+    disc.scale.set(size, size, size);
     disc.lookAt(center.x + normal.x, center.y + normal.y, center.z + normal.z);
   }
 

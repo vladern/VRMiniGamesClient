@@ -20,4 +20,6 @@ export interface GunPose {
   regrip: number;
   /** The kick of the last shot, which the wrist takes. */
   kick: number;
+  /** The handle of the deflector instead of the gun: 0 is the gun, 1 the raised deflector. */
+  shield: number;
 }

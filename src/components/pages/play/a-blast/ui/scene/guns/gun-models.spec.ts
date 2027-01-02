@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { GUNS, HAND_MODEL } from '../ablast-guns.constants';
+import { GUNS, HAND_MODEL, SHIELD_MODEL } from '../ablast-guns.constants';
 
 /** The rigs look for the bones by name, and a missing one is skipped without a word. */
 const BONES: Record<string, readonly string[]> = {
@@ -35,6 +35,13 @@ describe('gun and hand models', () => {
       for (const bone of bones) if (bone.name !== 'frame') expect(bone.rotation ?? [0, 0, 0, 1]).toEqual([0, 0, 0, 1].map((n) => expect.closeTo(n, 3)));
     });
   }
+
+  it('deflector handle: has the four arms that unfold, in one light mesh', () => {
+    const { joints, meshes, triangles } = read(SHIELD_MODEL);
+    expect(joints).toEqual(expect.arrayContaining(['frame', 'prong0', 'prong1', 'prong2', 'prong3']));
+    expect(meshes).toBe(1);
+    expect(triangles).toBeLessThan(9000);
+  });
 
   it('hand: has three bones in each finger and a wrist', () => {
     const { joints, meshes, triangles } = read(HAND_MODEL);

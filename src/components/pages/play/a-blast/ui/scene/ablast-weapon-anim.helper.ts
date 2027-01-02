@@ -56,6 +56,11 @@ export class AblastWeaponAnimator {
     this.motions[slot].hold(pull);
   }
 
+  /** Changes the gun of a hand for the handle of the deflector, and back. */
+  deflect(slot: BlasterSlot, isUp: boolean): void {
+    this.motions[slot].deflect(isUp);
+  }
+
   triggerFire(slot: BlasterSlot): void {
     this.motions[slot].fire();
     const s = this.slots[slot];

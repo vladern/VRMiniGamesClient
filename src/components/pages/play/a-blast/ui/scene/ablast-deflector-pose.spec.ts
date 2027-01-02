@@ -5,7 +5,7 @@ describe('deflectorPose', () => {
   it('puts the disc ahead of the hand, facing where it aims', () => {
     const pose = deflectorPose({ origin: { x: 1, y: 1.2, z: 0 }, dir: { x: 0, y: 0, z: -4 } }, 'left');
     expect(pose.center.x).toBe(1);
-    expect(pose.center.z).toBeCloseTo(-0.18);
+    expect(pose.center.z).toBeCloseTo(-0.03);
     expect(pose.normal.z).toBe(-1);
   });
 

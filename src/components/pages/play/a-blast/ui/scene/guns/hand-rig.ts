@@ -2,12 +2,14 @@ import type { Three, ThreeObject } from '../../../../../../shared/aframe/three.t
 import { bonesOf } from './bones';
 import type { Bone } from './bones.types';
 import type { GunPose } from './gun-pose.types';
-import { GRIP_LEAN_RAD } from './guns.constants';
+import { GRIP_LEAN_RAD, SHIELD_SWAP } from './guns.constants';
 
 /** How much each bone of a finger turns when the hand lets go, from the knuckle to the tip. */
 const OPEN_RAD = [-0.3, -0.85, -0.7];
 const THUMB_OPEN_RAD = [0.55, 0.25, 0.15];
 const PULL_RAD = [0.02, 0.2, 0.26];
+/** With no trigger to rest on, the index finger closes around the handle too. */
+const CLOSE_RAD = [0.3, 0.55, 0.75];
 const REGRIP_RAD = 0.3;
 const WRIST_KICK_RAD = 0.24;
 const HOLDING = ['middle', 'ring', 'little'];
@@ -30,13 +32,13 @@ export class HandRig {
     this.side = new three.Vector3(1, 0, 0);
   }
 
-  apply({ trigger, release, regrip, kick }: GunPose): void {
+  apply({ trigger, release, regrip, kick, shield }: GunPose): void {
     HOLDING.forEach((finger, i) => {
       // The wave goes from the little finger up.
       const lift = Math.max(0, Math.sin(Math.PI * Math.min(1, Math.max(0, regrip * 1.7 - (2 - i) * 0.3)))) * REGRIP_RAD;
       this.bend(finger, (bone) => OPEN_RAD[bone] * (release + lift));
     });
-    this.bend('index', (bone) => PULL_RAD[bone] * trigger);
+    this.bend('index', (bone) => shield > SHIELD_SWAP ? CLOSE_RAD[bone] * shield + OPEN_RAD[bone] * release : PULL_RAD[bone] * trigger);
     this.bend('thumb', (bone) => THUMB_OPEN_RAD[bone] * release);
     this.rotate('arm', this.side, kick * WRIST_KICK_RAD);
   }
