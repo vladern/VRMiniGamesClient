@@ -218,6 +218,7 @@ export class MenuGate implements FrameGate {
   }
 
   private useCard(time: number, scene: AframeScene, hands: ReturnType<typeof handRays>): void {
+    this.keepInFront(time, scene);
     this.board?.show(this.draw(time), hands.map(({ ray }) => ray));
     hands.forEach(({ source }, hand) => {
       const isPressed = isDown(source, TRIGGER);
@@ -231,6 +232,12 @@ export class MenuGate implements FrameGate {
       this.options.sound.playMove();
       this.act(button.action, time, scene);
     });
+  }
+
+  private keepInFront(time: number, scene: AframeScene): void {
+    const three = getThree();
+    if (!three || !scene.camera) return;
+    this.board?.follow(time, scene.camera.getWorldPosition(new three.Vector3()), scene.camera.getWorldDirection(new three.Vector3()));
   }
 
   private draw(time: number): Card {

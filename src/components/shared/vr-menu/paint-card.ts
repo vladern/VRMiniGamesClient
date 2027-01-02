@@ -34,7 +34,7 @@ export function paintCard(ink: CanvasRenderingContext2D, card: Card, layout: Car
 
 function paintButton(ink: CanvasRenderingContext2D, { x, y, width, height, label, isMain, isOff }: PlacedButton, isHovered: boolean): void {
   const isBright = isMain && !isOff;
-  ink.fillStyle = isOff ? CARD_COLORS.off : isBright ? CARD_COLORS.main : isHovered ? CARD_COLORS.pointed : CARD_COLORS.button;
+  ink.fillStyle = isOff ? CARD_COLORS.off : isBright ? (isHovered ? CARD_COLORS.mainPointed : CARD_COLORS.main) : isHovered ? CARD_COLORS.pointed : CARD_COLORS.button;
   ink.beginPath();
   ink.roundRect(x, y, width, height, 16);
   ink.fill();
@@ -42,8 +42,18 @@ function paintButton(ink: CanvasRenderingContext2D, { x, y, width, height, label
     ink.strokeStyle = CARD_COLORS.ink;
     ink.lineWidth = 5;
     ink.stroke();
+    if (isBright) paintRing(ink, x, y, width, height);
   }
   write(ink, label, x + width / 2, y + height / 2 + 2, `600 31px ${TEXT_FONT}`, isOff ? CARD_COLORS.main : isBright ? CARD_COLORS.night : CARD_COLORS.ink, width - 20);
+}
+
+/** White on a light button can't be seen: a dark ring inside it can. */
+function paintRing(ink: CanvasRenderingContext2D, x: number, y: number, width: number, height: number): void {
+  ink.strokeStyle = CARD_COLORS.night;
+  ink.lineWidth = 5;
+  ink.beginPath();
+  ink.roundRect(x + 7, y + 7, width - 14, height - 14, 10);
+  ink.stroke();
 }
 
 function write(ink: CanvasRenderingContext2D, text: string, x: number, y: number, font: string, color: string, room: number): void {

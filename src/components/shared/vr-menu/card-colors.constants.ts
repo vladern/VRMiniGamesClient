@@ -3,6 +3,7 @@ export const CARD_COLORS = {
   button: '#26346f',
   pointed: '#4660c9',
   main: '#5ff3ff',
+  mainPointed: '#ffffff',
   ink: '#ffffff',
   soft: '#b9c0e6',
   night: '#071026',

@@ -1,5 +1,6 @@
 import type { Three, ThreeObject } from '../aframe/three.types';
 import type { Ray } from '../portals/portals.types';
+import { CardFollow } from './card-follow';
 import { CARD_MAX_H, CARD_W, buttonAt, cardLayout } from './card-layout';
 import { paintCard } from './paint-card';
 import type { Card, CardLayout, PlacedButton } from './vr-menu.types';
@@ -29,6 +30,7 @@ export class CardBoard {
   private layout: CardLayout | null = null;
   private painted = '';
   private pointed: number[] = [];
+  private readonly turning = new CardFollow();
 
   constructor(private readonly T: Three, private readonly accent: string) {
     this.canvas.width = CARD_W * SHARPNESS;
@@ -61,11 +63,17 @@ export class CardBoard {
 
   /** Puts it in front of the player. `look` is where the head points. */
   place(head: ThreeObject, look: ThreeObject): void {
+    this.turning.reset();
     const flat = Math.hypot(look.x, look.z) || 1;
     this.veil.position.copy(head);
     this.plate.position.set(head.x + (look.x / flat) * AWAY_M, head.y - DROP_M, head.z + (look.z / flat) * AWAY_M);
     this.plate.lookAt(head.x, head.y - DROP_M, head.z);
     this.group.updateMatrixWorld(true);
+  }
+
+  /** Brings it back in front of a player who turned away. Between turns it stays still. */
+  follow(time: number, head: ThreeObject, look: ThreeObject): void {
+    if (this.turning.step(time, head, look, this.plate.position)) this.place(head, look);
   }
 
   /** Paints the card if something changed, and follows the hands. */
