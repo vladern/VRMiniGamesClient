@@ -46,6 +46,10 @@ export class JellyfinClient {
     return this.ask<T>('POST', this.url(path), body, isLast);
   }
 
+  delete(path: string, query: Record<string, string>): Promise<unknown> {
+    return this.ask('DELETE', this.url(path, query), undefined, true);
+  }
+
   url(path: string, query: Record<string, string | number | boolean> = {}): string {
     const text = new URLSearchParams(Object.entries(query).map(([name, value]) => [name, String(value)])).toString();
     return this.account.address + path + (text ? `?${text}` : '');

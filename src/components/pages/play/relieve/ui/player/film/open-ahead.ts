@@ -12,7 +12,8 @@ import { playSpeed } from './play-speed';
 export async function openAhead(source: VideoSource, { renderer, depth, depths, follower, memory, position }: AheadCrew, { aheadSeconds, enoughSeconds, startSeconds, isGentle, level }: FilmReelSettings): Promise<OpenAhead> {
   const until = await memory.bringBack(position());
   const { clears } = depths;
-  const { video: lead, close: closeVideo } = await source.open({ muted: true, loop: false });
+  const settings = { muted: true, loop: false };
+  const { video: lead, close: closeVideo } = await (source.openApart?.(settings) ?? source.open(settings));
   const watcher = new FrameWatcher(lead);
   const finder = new CutFinder(renderer, follower);
   const parts: AheadParts = {

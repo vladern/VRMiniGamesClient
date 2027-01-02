@@ -24,8 +24,10 @@ export interface VideoSource {
   start: number;
   /** Tells whoever lent the film how far it is. */
   report?(moment: 'playing' | 'progress' | 'stopped', position: number, isPaused: boolean): void;
-  /** Opens it in a new player. Reading ahead needs a second one. */
+  /** Opens it in a new player. */
   open(settings?: Partial<HTMLVideoElement>): Promise<OpenVideo>;
+  /** Opens it to be read elsewhere while the other one is watched, when that isn't the same as opening it twice. */
+  openApart?(settings?: Partial<HTMLVideoElement>): Promise<OpenVideo>;
 }
 
 export interface PhotoSource {

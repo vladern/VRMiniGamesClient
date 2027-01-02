@@ -12,6 +12,14 @@ export interface PlayableCaptions {
   url: string;
 }
 
+/** A film the server converts once more, for another player. */
+export interface SecondReading {
+  url: string;
+  /** Tells the server now and then that it is still wanted, or it stops converting. */
+  keep(): void;
+  close(): void;
+}
+
 /** How a film of the server can be played in this browser. */
 export interface PlayableFilm {
   url: string;
@@ -21,6 +29,11 @@ export interface PlayableFilm {
   captions: PlayableCaptions[];
   /** Position in `captions` of the ones the server would put on, or -1. */
   chosen: number;
+  /**
+   * Asks for a conversion of its own. Two players far apart in the same one make the server start it over again and again,
+   * with the film cut in other places each time. Null when the server sends the film as it is.
+   */
+  readApart: (() => Promise<SecondReading>) | null;
   report(moment: 'playing' | 'progress' | 'stopped', position: number, isPaused: boolean): void;
 }
 

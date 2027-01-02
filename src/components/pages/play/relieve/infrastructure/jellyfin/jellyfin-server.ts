@@ -118,10 +118,10 @@ export class JellyfinServer implements MediaServer {
   async play({ id, position }: LibraryItem): Promise<PlayableFilm> {
     const probe = document.createElement('video');
     const DeviceProfile = deviceProfile((type) => probe.canPlayType(type) !== '', this.isLightDevice);
-    const answer = await this.client.post<JellyfinPlayback>(`/Items/${id}/PlaybackInfo`, {
+    const ask = (): Promise<JellyfinPlayback> => this.client.post<JellyfinPlayback>(`/Items/${id}/PlaybackInfo`, {
       UserId: this.client.userId, StartTimeTicks: Math.round(position * TICKS), SubtitleStreamIndex: -1, DeviceProfile,
     });
-    return playableFilm(this.client, id, answer);
+    return playableFilm(this.client, id, await ask(), ask);
   }
 
   private enter({ AccessToken, User }: JellyfinLogin): void {
