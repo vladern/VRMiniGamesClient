@@ -9,14 +9,20 @@ const CACHE = 'relieve-models-v1';
 
 const words = (error: unknown): string => (error instanceof Error ? `${error.name}: ${error.message}` : String(error));
 
+/** Whether it can be opened without downloading anything. */
+export async function isModelKept(variant: ModelVariant): Promise<boolean> {
+  return caches.open(CACHE).then(async (cache) => (await cache.match(`${REPOSITORY}/${FILES[variant]}`)) !== undefined, () => false);
+}
+
 /** Returns the model, downloading it only if it isn't on the device. `steps` tells what happened on the way. */
 export async function loadModel(variant: ModelVariant, onProgress: (loaded: number, total: number) => void): Promise<LoadedModel> {
   const url = `${REPOSITORY}/${FILES[variant]}`;
   const steps = [FILES[variant]];
   const attempt = async <T>(name: string, action: () => Promise<T>): Promise<T | null> => {
+    const began = performance.now();
     try {
       const result = await action();
-      steps.push(`${name}: ${result instanceof Blob ? `${result.size} bytes` : result === null ? 'nothing' : 'done'}`);
+      steps.push(`${name}: ${result instanceof Blob ? `${result.size} bytes` : result === null ? 'nothing' : 'done'} in ${Math.round(performance.now() - began)} ms`);
       return result;
     } catch (error) {
       steps.push(`${name}: ${words(error)}`);

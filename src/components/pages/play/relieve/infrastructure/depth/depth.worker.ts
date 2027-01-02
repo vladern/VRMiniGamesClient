@@ -25,7 +25,7 @@ async function init({ variant, width, height, isAhead, batch }: DepthInit): Prom
 
   // Older graphics chips have no 16-bit numbers, so they need the bigger file.
   const { weights, origin, steps } = await loadModel(adapter.features.has('shader-f16') ? variant : 'fp32', (loaded, total) => send({ type: 'progress', loaded, total }));
-  model = await openModel(weights, width, height, batch);
+  model = await openModel(weights, width, height, batch, steps);
   const device = await ort.env.webgpu.device;
   pace = new PacedQueue(device.queue);
   pace.rest = rest;

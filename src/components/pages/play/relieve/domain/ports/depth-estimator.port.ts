@@ -36,6 +36,13 @@ export interface DepthMap {
   cuts: number;
 }
 
+/** Where the estimators come from. */
+export interface DepthEstimators {
+  warm(): Promise<void>;
+  take(): DepthEstimator;
+  cool(): void;
+}
+
 /** Works out how far each part of a video frame is. Takes one frame at a time. */
 export interface DepthEstimator {
   readonly idle: boolean;

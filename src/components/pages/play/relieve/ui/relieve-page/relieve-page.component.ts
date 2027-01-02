@@ -12,6 +12,7 @@ import { makeInstallable } from '../session/installable';
 import { RelieveSession } from '../session/relieve-session';
 import { WatchParty } from '../session/watch-party';
 import type { Screen } from '../session/relieve-session.types';
+import { DEPTH_ESTIMATORS } from '../tokens';
 
 /** Volt Cinema: one screen at a time. The address tells which, so the back button works as anywhere else. */
 @Component({
@@ -27,6 +28,7 @@ export class RelievePageComponent implements OnDestroy {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly session = inject(RelieveSession);
+  private readonly estimators = inject(DEPTH_ESTIMATORS);
   protected readonly party = inject(WatchParty);
   private readonly asked = toSignal(this.route.queryParamMap.pipe(map((params) => params.get('view') as Screen | null)));
 
@@ -39,6 +41,8 @@ export class RelievePageComponent implements OnDestroy {
   private hasRoomFilm = false;
 
   constructor() {
+    // While the viewer picks a film, the AI starts.
+    void this.estimators.warm();
     // A guest watches what the host puts on, and leaves with it.
     effect(() => {
       const film = this.party.film();
@@ -55,6 +59,8 @@ export class RelievePageComponent implements OnDestroy {
     effect(() => {
       const screen = this.screen();
       if (last === 'player' && screen !== 'player' && untracked(this.party.film)) untracked(() => this.party.leave());
+      // For the next film.
+      if (last === 'player' && screen !== 'player') void this.estimators.warm();
       last = screen;
     });
   }
@@ -62,6 +68,7 @@ export class RelievePageComponent implements OnDestroy {
   ngOnDestroy(): void {
     this.removeManifest();
     this.session.close();
+    this.estimators.cool();
   }
 
   /** Back to where the film came from. */

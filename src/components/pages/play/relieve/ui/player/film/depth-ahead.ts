@@ -128,7 +128,8 @@ export class DepthAhead implements DepthReading {
     // The clock of the video and the time of its frames may differ by a hair.
     if (time < this.from - 0.001 || this.lookedAt === MOST_LOOKED_AT) return;
     if (time < this.next - 0.001 && Math.abs(time - this.lastSeen) < (isPlaying && this.settings.isGentle ? GENTLE_LOOK_EVERY_SECONDS : LOOK_EVERY_SECONDS)) return;
-    void this.look({ frame: this.parts.grab(), time }, now);
+    const frame = this.parts.grab();
+    if (frame) void this.look({ frame, time }, now);
   }
 
   /** Stops reading until the next update. */

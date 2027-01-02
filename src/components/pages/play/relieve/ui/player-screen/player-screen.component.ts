@@ -10,7 +10,7 @@ import { loadRoom } from '../scene/room/load-room';
 import { isLightDevice } from '../session/is-light-device';
 import { RelieveSession } from '../session/relieve-session';
 import { WatchParty } from '../session/watch-party';
-import { BENCH_REPORTS, KEPT_DEPTH, NEW_DEPTH_ESTIMATOR } from '../tokens';
+import { BENCH_REPORTS, DEPTH_ESTIMATORS, KEPT_DEPTH } from '../tokens';
 import { ViewingPanelComponent } from './viewing-panel.component';
 
 /** Seconds from where it starts within which nobody has watched it yet. */
@@ -32,7 +32,7 @@ const REMEMBER_MS = 10_000;
 export class PlayerScreenComponent implements OnDestroy {
   private readonly zone = inject(NgZone);
   private readonly reports = inject(BENCH_REPORTS);
-  private readonly newDepth = inject(NEW_DEPTH_ESTIMATOR);
+  private readonly estimators = inject(DEPTH_ESTIMATORS);
   private readonly keptDepth = inject(KEPT_DEPTH);
   protected readonly session = inject(RelieveSession);
   protected readonly party = inject(WatchParty);
@@ -247,7 +247,7 @@ export class PlayerScreenComponent implements OnDestroy {
       if (!hasGpu && source.layout === 'mono' && this.party.role() !== 'guest') this.problem.set("This browser can't make 3D, so you'll see the original picture. Files that are 3D already do work. A recent Chrome or Edge, or the browser of a Quest, can make it.");
       // The cinema draws on every frame, and Angular has nothing to check in most of them.
       const cinema = await this.zone.runOutsideAngular(() =>
-        Cinema.open(canvas, source, { picture: this.session.picture(), quality: this.session.quality(), isLightDevice: isLightDevice(), newDepth: hasGpu ? this.newDepth : null, keptDepth: this.keptDepth }, {
+        Cinema.open(canvas, source, { picture: this.session.picture(), quality: this.session.quality(), isLightDevice: isLightDevice(), newDepth: hasGpu ? () => this.estimators.take() : null, keptDepth: this.keptDepth }, {
           onState: (state) => this.follow(state),
           onPicture: (picture) => this.session.setPicture(picture),
           onNextCaptions: () => this.session.nextTrack(),

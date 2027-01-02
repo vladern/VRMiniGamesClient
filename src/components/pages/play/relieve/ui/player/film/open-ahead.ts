@@ -3,6 +3,7 @@ import type { AheadParts } from './depth-ahead.types';
 import { DepthAhead } from './depth-ahead';
 import type { FilmReelSettings } from './film-reel.types';
 import type { VideoSource } from './film.types';
+import { grabFrame, hasPicture } from './grab-frame';
 import { FrameWatcher } from './frame-watcher';
 import type { AheadCrew, OpenAhead } from './open-ahead.types';
 import { playSpeed } from './play-speed';
@@ -16,8 +17,8 @@ export async function openAhead(source: VideoSource, { renderer, depth, depths, 
   const finder = new CutFinder(renderer, follower);
   const parts: AheadParts = {
     depth, lead, maps: depths.maps, room: depths.capacity,
-    take: () => watcher.take(),
-    grab: () => new VideoFrame(lead),
+    take: () => (hasPicture(lead) ? watcher.take() : null),
+    grab: () => grabFrame(lead),
     isCut: (frame) => finder.isCut(frame),
     mark: (frame) => depths.mark(renderer, frame),
   };

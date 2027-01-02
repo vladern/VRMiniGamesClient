@@ -25,7 +25,9 @@ function setUp(length: number, aiMs: number, settings = { seconds: 20, enoughSec
     return frame / FPS;
   };
   const cutsAt: number[] = [];
-  const grab = () => ({ time: shownFrame / FPS, close: () => undefined }) as unknown as VideoFrame;
+  /** Like a film that comes from a server and has no picture at times. */
+  const lost = { every: 0, count: 0 };
+  const grab = () => (lost.every && ++lost.count % lost.every === 0 ? null : ({ time: shownFrame / FPS, close: () => undefined }) as unknown as VideoFrame);
   let seen = 0;
   const isCut = (frame: VideoFrame) => {
     const { time } = frame as unknown as { time: number };
@@ -50,7 +52,7 @@ function setUp(length: number, aiMs: number, settings = { seconds: 20, enoughSec
       onStep();
     }
   };
-  return { ahead, lead, maps, film, run, cutsAt, depth };
+  return { ahead, lead, maps, film, run, cutsAt, depth, lost };
 }
 const gaps = (maps: { time: number }[]): number[] => maps.slice(1).map(({ time }, i) => time - maps[i].time);
 
@@ -257,4 +259,12 @@ it('has nothing to do for a film that was kept whole', async () => {
   await run(5);
   expect(ahead.margin(0)).toBe(Infinity);
   expect(depth.send).not.toHaveBeenCalled();
+});
+
+it('goes on when a picture is gone before it can be read', async () => {
+  const { ahead, maps, run, lost } = setUp(300, 97);
+  lost.every = 3;
+  await run(20);
+  expect(ahead.isReady(0)).toBe(true);
+  expect(Math.max(...gaps(maps))).toBeLessThan(0.6);
 });
